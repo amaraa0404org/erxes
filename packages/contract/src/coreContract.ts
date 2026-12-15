@@ -63,6 +63,7 @@ import { leadsContract } from './leads';
 import { licenseContract } from './license';
 import { loyaltyContract } from './loyalty';
 import { loyaltyProgramsContract } from './loyaltyPrograms';
+import { workspacesContract } from './workspaces';
 
 /** The whole core API's type, each module by name, so its declaration stays small. */
 export type CoreContract = {
@@ -127,6 +128,7 @@ export type CoreContract = {
   users: typeof usersContract;
   views: typeof viewsContract;
   webhooks: typeof webhooksContract;
+  workspaces: typeof workspacesContract;
   portals: typeof portalsContract;
   portalAuth: typeof portalAuthContract;
   portalContact: typeof portalContactContract;
@@ -196,6 +198,7 @@ export const coreContract: CoreContract = {
   users: usersContract,
   views: viewsContract,
   webhooks: webhooksContract,
+  workspaces: workspacesContract,
   portals: portalsContract,
   portalAuth: portalAuthContract,
   portalContact: portalContactContract,

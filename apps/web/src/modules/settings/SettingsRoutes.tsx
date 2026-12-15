@@ -4,6 +4,7 @@ import { paths } from '~/lib/paths';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { NotFoundPage } from '~/modules/app/NotFoundPage';
 import { usePlan } from '~/modules/saas/usePlan';
+import { useBillingEnabled } from '~/modules/workspaces/workspaces';
 import { RecordPage } from '~/modules/side-panel/RecordPage';
 import { AppearanceSettingsPage } from './appearance/AppearanceSettingsPage';
 import { AuditLogPage } from './audit-log/AuditLogPage';
@@ -100,6 +101,9 @@ const LoyaltyProgramPage = lazyNamed(
   'ProgramPage',
 );
 
+// billing-ui's remote loads with the page, the first time it opens.
+const BillingPage = lazyNamed(() => import('./billing/BillingPage'), 'BillingPage');
+
 const EmailSettingsPage = lazyNamed(() => import('./email/EmailSettingsPage'), 'EmailSettingsPage');
 
 const IntegrationPage = lazyNamed(
@@ -115,6 +119,14 @@ const PluginsRoute = () => {
 
   return <PluginsSettingsPage />;
 };
+
+/** Settings › Plan, or Plan & billing where billing is set up: old Plan links land there. */
+const PlanRoute = () =>
+  useBillingEnabled() ? <Navigate to={paths.settings.billing} replace /> : <PlanPage />;
+
+/** Settings › Plan & billing; where billing isn't set up, the plan as before. */
+const BillingRoute = () =>
+  useBillingEnabled() ? <BillingPage /> : <Navigate to={paths.settings.plan} replace />;
 
 /** Everything under `/settings/*` (mount as `<Route path="settings/*" element={<SettingsRoutes />} />`). */
 export const SettingsRoutes = () => (
@@ -150,7 +162,8 @@ export const SettingsRoutes = () => (
         element={<RecordPage contentType={CONNECTION_CONTENT_TYPE} />}
       />
       <Route path="recycle-bin" element={<RecycleBinPage />} />
-      <Route path="plan" element={<PlanPage />} />
+      <Route path="plan" element={<PlanRoute />} />
+      <Route path="billing" element={<BillingRoute />} />
       <Route path="license" element={<LicensePage />} />
       <Route path="support-access" element={<SupportAccessPage />} />
       <Route path="notifications" element={<NotificationSettingsPage />} />

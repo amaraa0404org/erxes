@@ -155,6 +155,7 @@ export const createApp = (log: Logger = logger): Express => {
       '/core/v1/setup',
       '/core/v1/auth/password-reset',
       '/core/v1/auth/invitation',
+      '/core/v1/workspaces/link',
       '/core/v1/email/reply-tos/confirm',
     ],
     limit.signIn,

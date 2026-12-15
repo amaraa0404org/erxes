@@ -1,12 +1,15 @@
 import { atomFamily } from 'jotai-family';
 import { atomWithStorage, createJSONStorage } from 'jotai/utils';
 import type { z } from 'zod';
+import { workspaceStorageKey } from 'erxes-ui/utils/workspace';
 
 /*
  * Everything the browser keeps goes through here: one atom per key, named
- * `erxes:<area>:<name>`, read through a zod schema. A value that is missing, malformed or
- * from an older shape reads as `initial`, from storage and from other tabs alike. Blocked
- * storage (a sandboxed frame) or full storage keeps the value for this page only.
+ * `erxes:<area>:<name>`, read through a zod schema. On a page under `/o/<orgId>/` the key is
+ * the organisation's own (`workspaceStorageKey`), except `erxes:ui:` and `erxes:account:` ones.
+ * A value that is missing, malformed or from an older shape reads as `initial`, from storage and
+ * from other tabs alike. Blocked storage (a sandboxed frame) or full storage keeps the value for
+ * this page only.
  */
 
 interface StoredOptions<T> {
@@ -39,25 +42,48 @@ export const stored = <T>({ key, schema, initial, session }: StoredOptions<T>) =
     return parsed.success ? parsed.data : initial;
   };
 
+  // The key is placed when it's read, after web has set the page's organisation.
   return atomWithStorage(
     key,
     initial,
     {
-      getItem: (name) => valid(json.getItem(name, initial)),
+      getItem: (name) => valid(json.getItem(workspaceStorageKey(name), initial)),
       setItem: (name, value) => {
         try {
-          json.setItem(name, value);
+          json.setItem(workspaceStorageKey(name), value);
         } catch {
           // Full storage: the value lasts for this page.
         }
       },
-      removeItem: json.removeItem,
+      removeItem: (name) => json.removeItem(workspaceStorageKey(name)),
       subscribe:
         subscribe &&
-        ((name, callback) => subscribe(name, (value) => callback(valid(value)), initial)),
+        ((name, callback) =>
+          subscribe(workspaceStorageKey(name), (value) => callback(valid(value)), initial)),
     },
     { getOnInit: true },
   );
+};
+
+/**
+ * Drops what the browser keeps for one organisation. Its tabs, drafts and assistant state go
+ * when the session no longer works there.
+ */
+export const forgetWorkspaceStorage = (orgId: string) => {
+  const prefix = `erxes:o:${orgId}:`;
+
+  for (const session of [false, true]) {
+    try {
+      const storage = session ? window.sessionStorage : window.localStorage;
+      const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index));
+
+      keys
+        .filter((key): key is string => key?.startsWith(prefix) ?? false)
+        .forEach((key) => storage.removeItem(key));
+    } catch {
+      // Blocked storage keeps nothing to drop.
+    }
+  }
 };
 
 /** One stored atom per id (a table, a user, a list), under `<key>:<id>`. */

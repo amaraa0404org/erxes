@@ -210,6 +210,10 @@ export * from './views';
 
 export * from './webhooks';
 
+export * from './workspaces';
+
+export * from './workspacePaths';
+
 export * from './portalKeys';
 
 export * from './portalContact';

@@ -4,7 +4,7 @@ import { HostSessionProvider, useToast } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { createContext, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isApiError, messageOf, orpc } from '@erxes/core-contract/client';
+import { isApiError, messageOf, orpc, workspaceOrgId } from '@erxes/core-contract/client';
 
 /** Whether the installation still needs its first organisation (asked only when signed out). */
 export const useSetupStatus = (enabled: boolean) =>
@@ -22,11 +22,17 @@ export const useSessionQuery = () =>
 
 export const isSignedOut = (error: unknown) => isApiError(error, 'UNAUTHORIZED');
 
-/** Starts the app with the session a sign-in (or setup, or invitation) returned. */
+/**
+ * Starts the app with the session a sign-in (or setup, or invitation) returned. That session is
+ * the home organisation's, so a page under `/o/<orgId>/` asks again as its own organisation.
+ */
 export const useSignedIn = () => {
   const client = useQueryClient();
 
-  return (session: Session) => client.setQueryData(orpc.auth.me.queryKey(), session);
+  return (session: Session) =>
+    workspaceOrgId && workspaceOrgId !== session.organization.id
+      ? void client.resetQueries({ queryKey: orpc.auth.me.queryKey(), exact: true })
+      : client.setQueryData(orpc.auth.me.queryKey(), session);
 };
 
 const SessionContext = createContext<Session | null>(null);

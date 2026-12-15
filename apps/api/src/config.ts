@@ -67,6 +67,7 @@ const sesApi: { endpoint?: string } = {};
 export const config = {
   isProduction,
   port: env.PORT,
+  bindHost: env.CORE_BIND_HOST,
   log: {
     level: env.LOG_LEVEL ?? 'info',
     /** Readable lines (pino-pretty, a development dependency) instead of JSON lines. */
@@ -115,6 +116,11 @@ export const config = {
     accessTokenTtlSeconds: env.CORE_ACCESS_TOKEN_TTL_SECONDS,
     /** Browser session (HttpOnly cookie) length. */
     sessionHours: env.CORE_SESSION_HOURS,
+    /**
+     * One browser session across organisations: a member links their members elsewhere
+     * (proving both), then works there with `X-Erxes-Org`. Off: only the session's own.
+     */
+    multiOrg: env.CORE_MULTI_ORG ?? false,
     /**
      * Organisation used for sign-in when neither the address nor the request
      * names one (self-hosted single organisation, local development).
@@ -215,6 +221,14 @@ export const config = {
     supportKeys: env.SUPPORT_LOGIN_JWKS,
     /** Where owners manage the subscription; `{subdomain}` is replaced. */
     billingUrl: env.SAAS_BILLING_URL ?? 'https://erxes.io/organizations',
+  },
+  /**
+   * Plan & billing (`workspaces.billing`): erxes billing's API and the HS256 secret core signs
+   * its one-minute member assertions with. Both set: billing is on, self-hosted too.
+   */
+  billing: {
+    url: env.BILLING_API_URL,
+    secret: env.BILLING_SHARED_SECRET,
   },
   /**
    * Self-hosted: the erxes license (`ERXES_LICENSE`, a JWT erxes signs) and erxes' public keys

@@ -93,6 +93,18 @@ export const applyWorkspace = async (orgId: string, input: SaasWorkspace) => {
   };
 };
 
+/** Seats: who signs in. Members kept on the team without sign-in take none, nor erxes support. */
+export const seatCount = async (tx: Transaction) => {
+  const [row] = await tx
+    .select({ members: sql<number>`count(*)::int` })
+    .from(users)
+    .where(
+      and(ne(users.status, 'disabled'), eq(users.isSupport, false), eq(users.canSignIn, true)),
+    );
+
+  return row?.members ?? 0;
+};
+
 /** What erxes.io may read back: the workspace and its usage. */
 export const workspaceUsage = (orgId: string) =>
   withOrg(orgId, async (tx) => {
@@ -102,13 +114,7 @@ export const workspaceUsage = (orgId: string) =>
 
     const [row] = await tx.select().from(entitlements).limit(1);
 
-    const [{ members } = { members: 0 }] = await tx
-      .select({ members: sql<number>`count(*)::int` })
-      .from(users)
-      // Seats: who signs in. Members kept on the team without sign-in take none.
-      .where(
-        and(ne(users.status, 'disabled'), eq(users.isSupport, false), eq(users.canSignIn, true)),
-      );
+    const members = await seatCount(tx);
 
     const installed = await tx
       .select({

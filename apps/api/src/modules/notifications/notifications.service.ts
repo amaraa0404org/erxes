@@ -22,7 +22,7 @@ import { unique } from '~/lib/contacts';
 import { assertActors, assertPluginNamespace } from '~/lib/guards';
 import { lockKeys } from '~/lib/locks';
 import { inOrder } from '~/lib/sequence';
-import { appLink, sendEmail } from '~/modules/email/email';
+import { appPageLink, sendEmail } from '~/modules/email/email';
 import { publishCoreEvents } from '~/modules/events/events.service';
 import { actsNow } from '~/modules/supportAccess/onVisit';
 import { deliveryFor } from './delivery';
@@ -219,7 +219,7 @@ const emailNotified = async (
 
   const [org] = await client.select({ name: organizations.name }).from(organizations).limit(1);
 
-  const app = await appLink(client, '');
+  const app = await appPageLink(client, '');
 
   await sendEmail(
     client,

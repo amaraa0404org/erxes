@@ -2,6 +2,7 @@ import type { View, ViewListType } from '@erxes/core-contract';
 import { listFilterQuery } from 'erxes-ui';
 import { createSerializer, parseAsString } from 'nuqs';
 import { LIST_PATHS } from '~/lib/paths';
+import { routerPathname } from '~/modules/workspaces/workspaces';
 
 /** A list's query: erxes-ui's filter bar's (the advanced filter and the search) and the selected view. */
 export const listQuery = { ...listFilterQuery, view: parseAsString };
@@ -14,7 +15,7 @@ export const isPluginList = (recordType: ViewListType): recordType is `${string}
 
 /** Where a list lives: core's own path, or the page a plugin's list is on. */
 const listPath = (recordType: ViewListType) =>
-  isPluginList(recordType) ? window.location.pathname : LIST_PATHS[recordType];
+  isPluginList(recordType) ? routerPathname() : LIST_PATHS[recordType];
 
 /** A view's address: its list with the view, its filter and its search in the query (as the list keeps them). */
 export const viewHref = (recordType: ViewListType, view: View) =>

@@ -275,6 +275,7 @@ value customerTitle
 value displayNum
 value editorText
 value fixNum
+value forgetWorkspaceStorage
 value formatAmount
 value formatMoney
 value formatPhoneNumber
@@ -301,6 +302,7 @@ value printElement
 value printHtml
 value productTitle
 value readImage
+value scopeCoreAddress
 value setConnectionPicker
 value setDraftExtensions
 value setFileStorage
@@ -358,4 +360,5 @@ value useTagOptions
 value useToast
 value useUnits
 value useUpload
+value workspaceBasePath
 value zoneOffset

@@ -1,16 +1,16 @@
 import { paths } from '~/lib/paths';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { IconEye, IconEyeOff } from '@tabler/icons-react';
-import { useMutation } from '@tanstack/react-query';
 import { Button, Form, Input, InputGroup, Spinner } from 'erxes-ui';
 import { useEffect, useState } from 'react';
 import { type ControllerRenderProps, useForm, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { z } from 'zod';
-import { isApiError, messageOf, orpc } from '@erxes/core-contract/client';
-import { useSignedIn } from '~/modules/auth/session';
+import { isApiError, messageOf } from '@erxes/core-contract/client';
 import { AuthForm, AuthShell } from './components/AuthParts';
+import { OrganizationStep } from './OrganizationStep';
+import { type OrganizationChoice, useSignIn } from './useSignIn';
 import { type Provider, ProviderButtons, ProviderSignInForm } from './ProviderSignIn';
 import { TwoFactorStep } from './TwoFactorStep';
 
@@ -106,10 +106,19 @@ const SignInTextField = ({
   );
 };
 
-/** Email and password; asks for the organisation when the email belongs to several. */
-const SignInForm = ({ onChallenge }: { onChallenge: (challenge: string) => void }) => {
+/**
+ * Email and password. An email several organisations have: with CORE_MULTI_ORG the password
+ * tells them apart, and when it opens several the member chooses (a page under `/o/<orgId>/`
+ * takes its own); otherwise the form asks for the organisation's address.
+ */
+const SignInForm = ({
+  onChallenge,
+  onChoose,
+}: {
+  onChallenge: (challenge: string) => void;
+  onChoose: (choice: OrganizationChoice) => void;
+}) => {
   const { t } = useTranslation('common', { keyPrefix: 'auth' });
-  const signedIn = useSignedIn();
   const [needsOrganization, setNeedsOrganization] = useState(false);
 
   const form = useForm<Values>({
@@ -117,18 +126,16 @@ const SignInForm = ({ onChallenge }: { onChallenge: (challenge: string) => void 
     defaultValues: { email: '', password: '', subdomain: '' },
   });
 
-  const signIn = useMutation(
-    orpc.auth.signIn.mutationOptions({
-      onSuccess: (result) =>
-        'challenge' in result ? onChallenge(result.challenge) : signedIn(result),
-      onError: (error) => {
-        if (isApiError(error, 'ORGANIZATION_REQUIRED')) setNeedsOrganization(true);
-      },
-    }),
-  );
+  const { signIn, submit } = useSignIn({
+    onChallenge,
+    onChoose,
+    onError: (error) => {
+      if (isApiError(error, 'ORGANIZATION_REQUIRED')) setNeedsOrganization(true);
+    },
+  });
 
   const onSubmit = form.handleSubmit((values) =>
-    signIn.mutate({ ...values, subdomain: values.subdomain || undefined }),
+    submit({ ...values, subdomain: values.subdomain || undefined }),
   );
 
   return (
@@ -182,12 +189,27 @@ const SignInForm = ({ onChallenge }: { onChallenge: (challenge: string) => void 
   );
 };
 
-/** The step the member is on: email and password (or a sign-in provider's form), then two-step sign-in's code. */
+/**
+ * The step the member is on: email and password (or a sign-in provider's form), the organisation
+ * when the password opens several, then two-step sign-in's code.
+ */
 const SignInSteps = () => {
   const [challenge, setChallenge] = useState<string | null>(null);
   const [provider, setProvider] = useState<Provider | null>(null);
+  const [choice, setChoice] = useState<OrganizationChoice | null>(null);
 
   if (challenge) return <TwoFactorStep challenge={challenge} onBack={() => setChallenge(null)} />;
+
+  if (choice) {
+    return (
+      <OrganizationStep
+        choice={choice}
+        onChallenge={setChallenge}
+        onChoose={setChoice}
+        onBack={() => setChoice(null)}
+      />
+    );
+  }
 
   if (provider) {
     return (
@@ -201,7 +223,7 @@ const SignInSteps = () => {
 
   return (
     <>
-      <SignInForm onChallenge={setChallenge} />
+      <SignInForm onChallenge={setChallenge} onChoose={setChoice} />
       <ProviderButtons onPick={setProvider} />
     </>
   );

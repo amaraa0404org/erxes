@@ -2,6 +2,7 @@ import { cn } from 'erxes-ui';
 import { type Components, defaultComponents, type ExtraProps, Streamdown } from 'streamdown';
 import { ReferenceChip, TableChips } from './RecordChip';
 import { referenceOfHref, withReferenceLinks } from './references';
+import { linkHref } from '~/modules/workspaces/workspaces';
 import { replyLink } from './replyLinks';
 
 const NO_IMAGES = ['img'];
@@ -17,9 +18,12 @@ const ReplyLink = (props: React.JSX.IntrinsicElements['a'] & ExtraProps) => {
 
   if (handle) return <ReferenceChip handle={handle} />;
 
-  if (DefaultLink) return <DefaultLink {...props} />;
+  // An app path in a reply opens in this tab's organisation.
+  const href = props.href === undefined ? undefined : linkHref(props.href);
 
-  return <a href={props.href}>{props.children}</a>;
+  if (DefaultLink) return <DefaultLink {...props} href={href} />;
+
+  return <a href={href}>{props.children}</a>;
 };
 
 const ReplyTh = ({ children, ...props }: React.JSX.IntrinsicElements['th'] & ExtraProps) =>

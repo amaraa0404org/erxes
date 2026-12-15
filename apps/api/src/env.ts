@@ -29,6 +29,7 @@ const SECRETS = [
   'SAAS_PLATFORM_TOKEN',
   'SAAS_JWT_TOKEN_SECRET',
   'SAAS_STRIPE_SECRET_KEY',
+  'BILLING_SHARED_SECRET',
   'S3_ACCESS_KEY_ID',
   'S3_SECRET_ACCESS_KEY',
   'CLOUDFLARE_ACCESS_KEY_ID',
@@ -113,6 +114,7 @@ const Env = z
   .object({
     NODE_ENV: text,
     PORT: positive(3400),
+    CORE_BIND_HOST: text,
 
     LOG_LEVEL: optional(z.enum(LOG_LEVELS)),
     LOG_FORMAT: optional(z.enum(LOG_FORMATS)),
@@ -136,6 +138,7 @@ const Env = z
     CORE_JWT_SECRET: text,
     CORE_ACCESS_TOKEN_TTL_SECONDS: positive(3600),
     CORE_SESSION_HOURS: positive(12),
+    CORE_MULTI_ORG: flag,
     DEFAULT_SUBDOMAIN: optional(z.string().toLowerCase()),
     FAILED_SIGN_IN_ALERT: positive(10),
     CORE_SIGNING_KEY: text,
@@ -195,6 +198,8 @@ const Env = z
     SAAS_GRACE_DAYS: positive(7),
     SAAS_BILLING_URL: text,
     SAAS_STRIPE_SECRET_KEY: text,
+    BILLING_API_URL: overrideUrl,
+    BILLING_SHARED_SECRET: optional(z.string().min(32)),
     // erxes.io's public keys for "Open as support" links: a JSON array of P-256 JWKs with `kid`.
     SUPPORT_LOGIN_JWKS: supportJwks,
     // Self-hosted: the erxes license (a JWT) given by hand, or the server's activation key, with
@@ -269,6 +274,14 @@ const Env = z
       ctx.addIssue({
         code: 'custom',
         message: 'SAAS=true needs SAAS_PLATFORM_TOKEN (≥ 32 characters) and SAAS_STRIPE_SECRET_KEY',
+      });
+    }
+
+    if (env.CORE_MULTI_ORG && env.APP_URL.includes('{subdomain}')) {
+      ctx.addIssue({
+        code: 'custom',
+        message:
+          'CORE_MULTI_ORG serves every organisation at one address: set APP_URL to it, without {subdomain}',
       });
     }
 

@@ -17,7 +17,7 @@ import { randomToken, safeEqual, sha256 } from '~/lib/crypto';
 import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { invalidLink } from '~/modules/auth/tokens.service';
-import { appLink, sendEmail } from './email';
+import { appPageLink, sendEmail } from './email';
 
 const CONFIRM_DAYS = 7;
 
@@ -109,7 +109,7 @@ export const addReplyTo = async (client: Db, email: string) => {
   });
 
   const [org] = await client.select({ name: organizations.name }).from(organizations).limit(1);
-  const app = await appLink(client, '');
+  const app = await appPageLink(client, '');
 
   await sendEmail(
     client,

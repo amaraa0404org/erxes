@@ -65,7 +65,7 @@ const start = async () => {
     log.error({ err: error }, 'could not store the erxes license');
   });
 
-  const server = createApp().listen(config.port, () => {
+  const server = createApp().listen({ port: config.port, host: config.bindHost }, () => {
     log.info({ port: config.port, tracing: Boolean(config.otel.endpoint) }, 'api ready');
   });
 

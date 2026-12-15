@@ -240,7 +240,7 @@ export const completeTwoFactor = async (
 };
 
 /** Lockout per account, across replicas: 10 failed sign-in steps in 15 minutes. */
-export const assertNotLockedOut = async (orgId: string, userId: string) => {
+export const isLockedOut = async (orgId: string, userId: string) => {
   const [recent] = await withOrg(orgId, (tx) =>
     tx
       .select({ failures: sql<number>`count(*)::int` })
@@ -254,10 +254,12 @@ export const assertNotLockedOut = async (orgId: string, userId: string) => {
       ),
   );
 
-  if ((recent?.failures ?? 0) >= 10) {
-    throw fail(
-      'TOO_MANY_ATTEMPTS',
-      'Too many failed sign-ins for this account: try again in 15 minutes',
-    );
-  }
+  return (recent?.failures ?? 0) >= 10;
+};
+
+export const lockedOut = () =>
+  fail('TOO_MANY_ATTEMPTS', 'Too many failed sign-ins for this account: try again in 15 minutes');
+
+export const assertNotLockedOut = async (orgId: string, userId: string) => {
+  if (await isLockedOut(orgId, userId)) throw lockedOut();
 };

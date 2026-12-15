@@ -6,7 +6,7 @@ import { Suspense } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { CrashBoundary } from '~/components/CrashBoundary';
-import { messageOf } from '@erxes/core-contract/client';
+import { isApiError, messageOf } from '@erxes/core-contract/client';
 import { paths } from '~/lib/paths';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { queryClient } from '~/lib/queryClient';
@@ -18,6 +18,9 @@ import {
   useSetupStatus,
 } from '~/modules/auth/session';
 import { SignInPage } from '~/modules/auth/SignInPage';
+import { WorkspaceGate } from '~/modules/workspaces/WorkspaceGate';
+import { WorkspaceUnavailable } from '~/modules/workspaces/WorkspaceUnavailable';
+import { routerBasename } from '~/modules/workspaces/workspaces';
 import { i18n } from './i18n';
 
 // Sign-in is the first page signed out; the rarer pages load when needed. The app's code starts
@@ -114,6 +117,8 @@ const Screen = () => {
 
   if (isSignedOut(session.error)) return <SignedOut />;
 
+  if (isApiError(session.error, 'WORKSPACE_UNAVAILABLE')) return <WorkspaceUnavailable />;
+
   if (session.isError) {
     return <FullScreenError error={session.error} onRetry={() => void session.refetch()} />;
   }
@@ -128,7 +133,9 @@ const Screen = () => {
 
   return (
     <SessionProvider session={session.data}>
-      <AppRoutes />
+      <WorkspaceGate>
+        <AppRoutes />
+      </WorkspaceGate>
     </SessionProvider>
   );
 };
@@ -137,7 +144,8 @@ export const App = () => (
   <QueryClientProvider client={queryClient}>
     <I18nextProvider i18n={i18n}>
       {/* Jotai runs on its default store, which i18n also reads the saved language from. */}
-      <BrowserRouter>
+      {/* Under `/o/<orgId>/` every route and link is that organisation's. */}
+      <BrowserRouter basename={routerBasename}>
         {/* Query state goes through the router (not shallow), so useLocation sees it and
               history state such as the side panel's tabs survives; a change adds a history entry. */}
         <NuqsAdapter defaultOptions={{ shallow: false, history: 'push' }}>

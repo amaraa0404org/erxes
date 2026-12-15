@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import { orpc } from '@erxes/core-contract/client';
 import { useSignedIn } from '~/modules/auth/session';
 import { AuthField, AuthForm, AuthShell, BackToSignIn, ErrorLine } from './components/AuthParts';
+import { pageOrganization } from '~/modules/workspaces/workspaces';
 
 const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
 
@@ -27,7 +28,7 @@ export const ForgotPasswordPage = () => {
     event.preventDefault();
     setSubmitted(true);
 
-    if (!invalid) request.mutate({ email: email.trim() });
+    if (!invalid) request.mutate({ email: email.trim(), ...pageOrganization() });
   };
 
   return (

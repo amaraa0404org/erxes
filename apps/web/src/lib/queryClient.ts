@@ -1,5 +1,5 @@
 import { hashKey, MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
-import { orpc } from '@erxes/core-contract/client';
+import { isApiError, orpc } from '@erxes/core-contract/client';
 import { isSignedOut } from '~/modules/auth/session';
 import { keepFirstPageOnLeave } from './cursorList';
 
@@ -13,9 +13,15 @@ const SESSION_KEY = orpc.auth.me.queryKey();
 export const recheckSession = () =>
   queryClient.invalidateQueries({ queryKey: SESSION_KEY, exact: true });
 
-/** Any call core refuses with "sign in to continue" (the session check itself excepted). */
+/**
+ * Any call core refuses with "sign in to continue", or with "this organisation is no longer
+ * yours" on a page under `/o/<orgId>/` (the session check itself excepted): the session check
+ * then shows sign-in or the organisation's end.
+ */
 const onSignedOut = (error: Error, queryHash?: string) => {
-  if (isSignedOut(error) && queryHash !== hashKey(SESSION_KEY)) void recheckSession();
+  const ended = isSignedOut(error) || isApiError(error, 'WORKSPACE_UNAVAILABLE');
+
+  if (ended && queryHash !== hashKey(SESSION_KEY)) void recheckSession();
 };
 
 export const queryClient: QueryClient = new QueryClient({

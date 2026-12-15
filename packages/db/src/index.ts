@@ -41,6 +41,7 @@ export {
   broadcastSchedules,
   broadcasts,
   suppressions,
+  accountLinks,
   auditCheckpoints,
   authTokens,
   auditLogs,

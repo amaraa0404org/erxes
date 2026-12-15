@@ -242,6 +242,9 @@ export type DefaultGrantRole = (typeof DEFAULT_GRANT_ROLES)[number];
 
 export const AUTH_TOKEN_PURPOSES = ['invite', 'password_reset'] as const;
 
+/** How a member proved control when it was linked to another organisation's member. */
+export const ACCOUNT_LINK_PROOFS = ['password', 'password_code'] as const;
+
 /**
  * What an API key is: `member` acts as its maker with their role now (keys made before
  * rules); `regular` works with data, `management` with organisation setup, each limited by

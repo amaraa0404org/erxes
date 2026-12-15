@@ -7,6 +7,11 @@ interface ImportMetaEnv {
    * registry API in a later slice.
    */
   readonly PUBLIC_PLUGINS?: string;
+  /**
+   * billing-ui's Module Federation manifest, for Settings › Plan & billing, e.g.
+   * `http://127.0.0.1:3561/mf-manifest.json`. Unset, the page shows the read-only plan.
+   */
+  readonly PUBLIC_BILLING_UI_URL?: string;
 }
 
 interface ImportMeta {

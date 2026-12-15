@@ -162,7 +162,7 @@ export { fixNum } from './lib/numbers';
 
 export { type CurrencyCode, isCurrencyCode } from './constants/currencyCode';
 
-export { stored, storedFamily } from './lib/stored';
+export { forgetWorkspaceStorage, stored, storedFamily } from './lib/stored';
 
 export { oneOf, textOf } from './lib/text';
 
@@ -496,6 +496,8 @@ export {
 } from './utils/plugin-runtime';
 
 export { addPluginStyles } from './utils/plugin-styles';
+
+export { scopeCoreAddress, workspaceBasePath } from './utils/workspace';
 
 export { printElement, printHtml } from './utils/print';
 

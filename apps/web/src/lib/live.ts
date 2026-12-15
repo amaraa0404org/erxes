@@ -1,6 +1,7 @@
 import type { StreamTopic } from '@erxes/core-contract';
 import { type Query, type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useSyncExternalStore } from 'react';
+import { workspaceOrgId } from '@erxes/core-contract/client';
 import { LiveClient } from './liveClient';
 
 declare module '@tanstack/react-query' {
@@ -9,8 +10,8 @@ declare module '@tanstack/react-query' {
   }
 }
 
-/** This tab's share of the browser's one live stream (`LiveClient`). */
-const live = new LiveClient();
+/** This tab's share of the browser's one live stream for its organisation (`LiveClient`). */
+const live = new LiveClient(workspaceOrgId);
 
 /** `live` when changes are pushed; otherwise queries should poll. */
 export const useLiveMode = () =>

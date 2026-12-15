@@ -7,17 +7,55 @@ import type { ERRORS, ErrorCode } from './errors';
 import type { coreContract } from './coreContract';
 import { coreRoutes } from './routes';
 import { CORE_API_PREFIX } from './values';
+import { ORG_HEADER, ORG_QUERY, orgOfPath } from './workspacePaths';
+
+export { ORG_HEADER, ORG_QUERY, orgBasePath, orgOfPath } from './workspacePaths';
+
+/**
+ * The organisation this page works in, read once from its address. Switching organisation
+ * loads a new page, so the value never changes under a running tab, and each tab keeps its own.
+ * Null on an unscoped page: calls then use the session's own organisation.
+ */
+export const workspaceOrgId: string | null = orgOfPath(globalThis.location?.pathname ?? '');
+
+const CORE_ADDRESS = /^\/core\//;
+
+/**
+ * A core address the browser opens itself (`<img src>`, a download link, an EventSource), with
+ * `erxesOrg` added for `orgId` so it reaches the same organisation as this page's calls. Other
+ * addresses and those that already name one pass as they are.
+ */
+export const scopeCoreAddress = (address: string, orgId: string | null = workspaceOrgId) => {
+  if (!orgId || !CORE_ADDRESS.test(address)) return address;
+
+  const hashAt = address.indexOf('#');
+  const path = hashAt < 0 ? address : address.slice(0, hashAt);
+  const hash = hashAt < 0 ? '' : address.slice(hashAt);
+  const queryAt = path.indexOf('?');
+  const params = new URLSearchParams(queryAt < 0 ? '' : path.slice(queryAt + 1));
+
+  if (params.has(ORG_QUERY)) return address;
+
+  params.set(ORG_QUERY, orgId);
+
+  return `${queryAt < 0 ? path : path.slice(0, queryAt)}?${params.toString()}${hash}`;
+};
 
 /**
  * The browser's typed client for /core/v1, from the contract the server implements. web and
  * plugin UIs both import it. They are served from web's origin, so the HttpOnly session cookie
- * goes with every request. Calls return the result or throw an `ORPCError` (`code`, `status`,
+ * goes with every request, and on a page under `/o/<orgId>/` each call names that organisation
+ * in `X-Erxes-Org`. Calls return the result or throw an `ORPCError` (`code`, `status`,
  * `data`). It imports no table: the routes come from `routes.json` and the types stay types.
  */
 const client: ContractRouterClient<typeof coreContract> = createORPCClient(
   new OpenAPILink(coreRoutes, {
     url: () => `${window.location.origin}${CORE_API_PREFIX}`,
-    fetch: (request, init) => globalThis.fetch(request, { ...init, credentials: 'same-origin' }),
+    fetch: (request, init) => {
+      if (workspaceOrgId) request.headers.set(ORG_HEADER, workspaceOrgId);
+
+      return globalThis.fetch(request, { ...init, credentials: 'same-origin' });
+    },
   }),
 );
 

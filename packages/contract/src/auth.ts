@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Appearance, appearanceContract } from './authAppearance';
-import { base } from './authBase';
+import { base, OrganizationId, Subdomain } from './authBase';
 import { twoFactorContract } from './authTwoFactor';
 import { workspaceContract } from './authWorkspace';
 import { isoDate } from './common';
@@ -28,8 +28,14 @@ const SignedIn = z.union([
   z.object({ twoFactorRequired: z.literal(true), challenge: z.string() }),
 ]);
 
-/** Names the organisation where the address doesn't. */
-const Subdomain = z.string().trim().max(63).optional();
+/**
+ * CORE_MULTI_ORG: the password is right in several organisations that have this email. Sign in
+ * again with one's `id` as `organizationId`. Only organisations this password opens are listed.
+ */
+const OrganizationChoice = z.object({
+  organizationRequired: z.literal(true),
+  organizations: z.array(z.object({ id: z.string(), name: z.string() })),
+});
 
 const { EMAIL_REQUIRED, PLUGIN_UNREACHABLE, SIGN_IN_UNAVAILABLE } = ERRORS;
 
@@ -73,7 +79,8 @@ export const authContract = {
       method: 'POST',
       path: '/auth/sign-in',
       summary: 'Sign in with email and password',
-      description: 'Sets the session cookie',
+      description:
+        'Sets the session cookie. An email several organisations have: 400 ORGANIZATION_REQUIRED, to name one by `subdomain`; under CORE_MULTI_ORG the password tells them apart, and when it opens several the answer lists them (`organizationRequired`) to name one by `organizationId`',
     })
     .input(
       z.object({
@@ -81,18 +88,19 @@ export const authContract = {
         password: z.string().min(1).max(200),
         /** Needed only when the address does not name the organisation. */
         subdomain: Subdomain,
+        organizationId: OrganizationId,
       }),
     )
-    .output(SignedIn),
+    .output(z.union([SignedIn, OrganizationChoice])),
   signInProviders: base
     .route({
       method: 'GET',
       path: '/auth/sign-in/providers',
       summary: 'List the ways to sign in besides email',
       description:
-        "The organisation's sign-in providers, for the sign-in screen: plugins that check a member's login with another system (a company directory), each with the label to show. The organisation is the one `subdomain`, the address or DEFAULT_SUBDOMAIN names, else a self-hosted server's only one; none when that names none",
+        "The organisation's sign-in providers, for the sign-in screen: plugins that check a member's login with another system (a company directory), each with the label to show. The organisation is the one `organizationId` (CORE_MULTI_ORG) or `subdomain` names; without CORE_MULTI_ORG, else the one the address or DEFAULT_SUBDOMAIN names; else a self-hosted server's only one; none when that names none",
     })
-    .input(z.object({ subdomain: Subdomain }))
+    .input(z.object({ subdomain: Subdomain, organizationId: OrganizationId }))
     .output(z.object({ providers: z.array(z.object({ plugin: z.string(), label: z.string() })) })),
   signInWithProvider: base
     .errors({ EMAIL_REQUIRED, PLUGIN_UNREACHABLE, SIGN_IN_UNAVAILABLE })
@@ -101,7 +109,7 @@ export const authContract = {
       path: '/auth/sign-in/provider',
       summary: 'Sign in through a sign-in provider',
       description:
-        "Sets the session cookie. The plugin named checks the login and password with its system and says who the member is; core signs them in, the first time as a new member. 401 INVALID_CREDENTIALS, 400 SIGN_IN_UNAVAILABLE when the plugin can't sign members in here, 400 EMAIL_REQUIRED or 409 TAKEN when a new member has no email or another member has it, 502 PLUGIN_UNREACHABLE",
+        "Sets the session cookie. The plugin named checks the login and password with its system and says who the member is; core signs them in, the first time as a new member. 401 INVALID_CREDENTIALS, 400 SIGN_IN_UNAVAILABLE when the plugin can't sign members in here, 400 EMAIL_REQUIRED or 409 TAKEN when a new member has no email or another member has it, 502 PLUGIN_UNREACHABLE. The organisation is found as `signInProviders` finds it; 400 ORGANIZATION_REQUIRED when that names none",
     })
     .input(
       z.object({
@@ -110,6 +118,7 @@ export const authContract = {
         login: z.string().trim().min(1).max(200),
         password: z.string().min(1).max(200),
         subdomain: Subdomain,
+        organizationId: OrganizationId,
       }),
     )
     .output(SignedIn),
@@ -118,12 +127,14 @@ export const authContract = {
       method: 'POST',
       path: '/auth/password-reset',
       summary: 'Email a password reset link',
-      description: 'Always answers ok: it never tells whether an email has an account',
+      description:
+        'Always answers ok: it never tells whether an email has an account. With no organisation named, each organisation that has the email sends its own link',
     })
     .input(
       z.object({
         email: z.string().trim().check(z.email()).max(254),
-        subdomain: z.string().trim().max(63).optional(),
+        subdomain: Subdomain,
+        organizationId: OrganizationId,
       }),
     )
     .output(z.object({ ok: z.literal(true) })),

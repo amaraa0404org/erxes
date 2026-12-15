@@ -204,6 +204,7 @@
     "app-code-required": "Enter the 6 digits from the app",
     "back": "Back",
     "back-to-sign-in": "Back to sign in",
+    "choose-organization": "Choose the organization to sign in to.",
     "email-invalid": "Enter your email, like name@example.com",
     "first-name": "First name",
     "last-name": "Last name",

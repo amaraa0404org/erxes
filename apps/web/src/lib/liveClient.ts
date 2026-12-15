@@ -1,4 +1,5 @@
-import { StreamChanged, LiveMode } from '@erxes/core-contract';
+import { CORE_API_PREFIX, StreamChanged, LiveMode } from '@erxes/core-contract';
+import { scopeCoreAddress } from '@erxes/core-contract/client';
 import { jsonOf } from 'erxes-ui';
 import { z } from 'zod';
 
@@ -49,10 +50,23 @@ const readEvent = <T>(event: MessageEvent<unknown>, schema: z.ZodType<T>) => {
   return null;
 };
 
-const CHANNEL = 'erxes-live';
-const LOCK = 'erxes-live-leader';
-
+/**
+ * One stream per browser and organisation: tabs in the same organisation share it, and a tab
+ * under `/o/<orgId>/` never hears another organisation's signals.
+ */
 export class LiveClient {
+  private readonly channelName: string;
+  private readonly lockName: string;
+  private readonly streamUrl: string;
+
+  constructor(orgId: string | null = null) {
+    const suffix = orgId ? `:${orgId}` : '';
+
+    this.channelName = `erxes-live${suffix}`;
+    this.lockName = `erxes-live-leader${suffix}`;
+    this.streamUrl = scopeCoreAddress(`${CORE_API_PREFIX}/stream`, orgId);
+  }
+
   private mode: LiveMode = 'connecting';
   private readonly modeListeners = new Set<() => void>();
   private readonly listeners = new Set<(message: LiveMessage) => void>();
@@ -130,7 +144,7 @@ export class LiveClient {
     window.addEventListener('online', this.onOnline);
 
     if (typeof BroadcastChannel !== 'undefined') {
-      this.channel = new BroadcastChannel(CHANNEL);
+      this.channel = new BroadcastChannel(this.channelName);
       this.channel.addEventListener('message', this.onChannelMessage);
       // A follower asks the leader how things stand.
       this.post({ event: 'mode?' });
@@ -151,7 +165,7 @@ export class LiveClient {
     this.lockRequest = request;
     navigator.locks
       .request(
-        LOCK,
+        this.lockName,
         { signal: request.signal },
         () =>
           new Promise<void>((release) => {
@@ -185,7 +199,7 @@ export class LiveClient {
   private open() {
     if (this.source || !this.leading || this.users === 0) return;
 
-    const source = new EventSource('/core/v1/stream', { withCredentials: true });
+    const source = new EventSource(this.streamUrl, { withCredentials: true });
 
     this.source = source;
     source.addEventListener('hello', (event) => {

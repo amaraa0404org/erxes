@@ -9,7 +9,8 @@ import {
 import { acceptInvitation, invitationInfo } from '~/modules/auth/tokens.service';
 import { findWorkspace } from '~/modules/auth/workspace.service';
 import { requestPasswordReset, resetPassword } from '~/modules/auth/passwordReset.service';
-import { memberOf, sessionClaims } from '~/http/auth';
+import { memberOf } from '~/http/member';
+import { sessionClaims } from '~/http/auth';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { SESSION_COOKIE, sessionCookieOptions } from '~/http/cookies';
 import { startSession as startBrowserSession } from '~/http/session';
@@ -24,6 +25,8 @@ import { getSession, markOnboarded, signIn, recordSignedIn } from '~/modules/aut
 import { listSignInProviders, signInWithProvider } from '~/modules/auth/providerSignIn.service';
 import { runSetup, setupRequired } from '~/modules/setup/setup.service';
 import { httpOf, scoped, unscoped, type CoreContext } from '~/orpc';
+import { isLinkedRequest } from '~/http/linkedOrg';
+import { keepLink } from '~/modules/workspaces/link.service';
 
 /** Signs the member in on this browser (HttpOnly session cookie). */
 const startSession = async (context: CoreContext, userId: string, orgId: string) => {
@@ -34,16 +37,39 @@ const startSession = async (context: CoreContext, userId: string, orgId: string)
   await startBrowserSession(req, res, { userId, orgId, sessionVersion });
 };
 
-/** A checked sign-in: two-factor members get no session until the second step. */
-const finishSignIn = async <T extends { user: { id: string }; organization: { id: string } }>(
-  context: CoreContext,
-  result: T | { twoFactorRequired: true; challenge: string },
-) => {
-  if ('challenge' in result) return result;
+type SignInAnswer =
+  | Awaited<ReturnType<typeof signIn>>
+  | Awaited<ReturnType<typeof signInWithProvider>>;
 
-  await startSession(context, result.user.id, result.organization.id);
+const started = (result: SignInAnswer): result is Extract<SignInAnswer, { user: unknown }> =>
+  'user' in result;
+
+/**
+ * A checked sign-in starts the session. Two-factor members get none until the second step, nor
+ * does a password that opens several organisations until the member picks one.
+ */
+const finishSignIn = async <T extends SignInAnswer>(context: CoreContext, result: T) => {
+  if (started(result)) await startSession(context, result.user.id, result.organization.id);
 
   return result;
+};
+
+/**
+ * After a change that ends the member's other sessions, this browser stays signed in: its cookie
+ * is renewed and the member's link follows. In a linked organisation the cookie is the home
+ * member's, so it stays as it is. Bearer callers get a fresh token at their next sign-in.
+ */
+const keepThisBrowser = async (context: CoreContext) => {
+  const { req } = httpOf(context);
+
+  if (req.headers.authorization || req.sessionVersion === undefined) return;
+
+  const { userId } = caller('user');
+  const orgId = requestOrgId();
+
+  await keepLink(userId, req.sessionVersion);
+
+  if (!isLinkedRequest(req, orgId)) await startSession(context, userId, orgId);
 };
 
 const endSession = (context: CoreContext) => {
@@ -70,7 +96,7 @@ export const authRouter = {
     listSignInProviders(input, httpOf(context).req.get('host')),
   ),
   workspace: unscoped.auth.workspace.handler(({ input, context }) =>
-    findWorkspace(input.subdomain, httpOf(context).req.get('host')),
+    findWorkspace(input, httpOf(context).req.get('host')),
   ),
   signInWithProvider: unscoped.auth.signInWithProvider.handler(async ({ input, context }) =>
     finishSignIn(context, await signInWithProvider(input, httpOf(context).req.get('host'))),
@@ -89,8 +115,7 @@ export const authRouter = {
     const result = await enableTwoFactor(db(), input.code);
 
     // Other sessions ended; this browser stays signed in.
-    if (!httpOf(context).req.headers.authorization)
-      await startSession(context, caller('user').userId, requestOrgId());
+    await keepThisBrowser(context);
 
     return result;
   }),
@@ -127,9 +152,8 @@ export const authRouter = {
   changePassword: scoped.auth.changePassword.handler(async ({ input, context }) => {
     const result = await changeOwnPassword(input);
 
-    // Other sessions ended; this browser stays signed in (bearer callers get a fresh token next sign-in).
-    if (!httpOf(context).req.headers.authorization)
-      await startSession(context, caller('user').userId, requestOrgId());
+    // Other sessions ended; this browser stays signed in.
+    await keepThisBrowser(context);
 
     return result;
   }),
@@ -154,7 +178,8 @@ export const authRouter = {
   signOutEverywhere: scoped.auth.signOutEverywhere.handler(async ({ context }) => {
     const result = await signOutEverywhere();
 
-    endSession(context);
+    // In a linked organisation that member's sessions and link end; the home sign-in stays.
+    if (!isLinkedRequest(httpOf(context).req, requestOrgId())) endSession(context);
 
     return result;
   }),

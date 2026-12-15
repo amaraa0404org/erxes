@@ -4,8 +4,10 @@ import { ORPCError } from '@orpc/server';
 import { type Request, type RequestHandler, type Response, Router } from 'express';
 import { z } from 'zod';
 import { config } from '~/config';
-import { memberOf, sessionClaims } from '~/http/auth';
-import { appLink } from '~/modules/email/email';
+import { memberOf } from '~/http/member';
+import { sessionClaims } from '~/http/auth';
+import { linkedMemberOf } from '~/http/linkedOrg';
+import { appLink, appPageLink } from '~/modules/email/email';
 import { exchangeCode, openState, signInApp } from './oauth';
 import { saveSignIn } from './signIns';
 
@@ -37,17 +39,26 @@ const refuse = (res: Response, status: number, text: string) => {
   res.status(status).type('text/plain').send(text);
 };
 
+/**
+ * The member who started the sign-in, if this browser's session is still theirs: the session's
+ * own member, or its member in a linked organisation (a sign-in started in a linked tab).
+ */
 export const startedHere = async (req: Request, state: Pick<State, 'userId' | 'orgId'>) => {
   const session = await sessionClaims(req);
+  const home = session && (await memberOf(session.orgId, session.userId, session.sessionVersion));
 
-  if (session?.userId !== state.userId || session.orgId !== state.orgId) return null;
+  if (!session || !home) return null;
 
-  return memberOf(session.orgId, session.userId, session.sessionVersion);
+  if (session.orgId === state.orgId) return home.userId === state.userId ? home : null;
+
+  const linked = await linkedMemberOf(session, state.orgId);
+
+  return linked?.member.userId === state.userId ? linked.member : null;
 };
 
 export const pageAfterSignIn = (orgId: string, path: string, query: Record<string, string>) =>
   withOrg(orgId, async (tx) => {
-    const url = new URL(await appLink(tx, path));
+    const url = new URL(await appPageLink(tx, path));
 
     url.searchParams.delete('connected');
     url.searchParams.delete('error');

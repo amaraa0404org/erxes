@@ -33,6 +33,7 @@ import { integrationsRouter } from '~/modules/integrations/integrations.router';
 import { githubAppRouter } from '~/modules/integrations/githubApp.router';
 import { secretsRouter } from '~/modules/secrets/secrets.router';
 import { webhooksRouter } from '~/modules/webhooks/webhooks.router';
+import { workspacesRouter } from '~/modules/workspaces/workspaces.router';
 import { trashRouter } from '~/modules/trash/trash.router';
 import { rolesRouter } from '~/modules/roles/roles.router';
 import { pluginsRouter } from '~/modules/plugins/plugins.router';
@@ -100,6 +101,7 @@ export const coreRouter = unscoped.router({
   productInventories: productInventoriesRouter,
   products: productsRouter,
   webhooks: webhooksRouter,
+  workspaces: workspacesRouter,
   integrations: integrationsRouter,
   githubApp: githubAppRouter,
   banks: banksRouter,

@@ -6,6 +6,8 @@ import { Router, type Request } from 'express';
 import { config } from '~/config';
 import { sessionClaims } from '~/http/auth';
 import { fail } from '~/http/errors';
+import { linkedMemberOf } from '~/http/linkedOrg';
+import { memberOf } from '~/http/member';
 import { type LiveSignal, liveHub } from './hub';
 
 const HEARTBEAT_MS = 25_000;
@@ -77,7 +79,20 @@ const signalBatcher = (actor: Listener, send: Send) => {
  * now and core checks that one.
  */
 const endReason = async (req: Request, actor: Listener) => {
-  if (!req.headers.authorization && !(await sessionClaims(req))) return 'reconnect';
+  const session = req.headers.authorization ? undefined : await sessionClaims(req);
+
+  if (session === null) return 'reconnect';
+
+  // In a linked organisation: the home member and the link must hold too.
+  const home = req.homeSession;
+
+  if (session && home && home.orgId !== actor.orgId) {
+    const holds =
+      (await memberOf(home.orgId, home.userId, session.sessionVersion)) &&
+      (await linkedMemberOf(home, actor.orgId));
+
+    if (!holds) return 'session-ended';
+  }
 
   const [user] = await withOrg(actor.orgId, (tx) =>
     tx

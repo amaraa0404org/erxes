@@ -16,7 +16,7 @@ import {
 import { and, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
-import { appLink, sendEmail } from '~/modules/email/email';
+import { appPageLink, sendEmail } from '~/modules/email/email';
 import { hashPassword, randomToken, safeEqual, sha256 } from '~/lib/crypto';
 import { asMember } from './account.service';
 
@@ -111,7 +111,7 @@ export const sendInvitations = async (tx: Db, invited: { id: string; email: stri
     .where(eq(users.id, caller('user').userId))
     .limit(1);
 
-  const app = await appLink(tx, '');
+  const app = await appPageLink(tx, '');
 
   await sendEmail(
     tx,

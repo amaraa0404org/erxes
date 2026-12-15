@@ -8,6 +8,7 @@ import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { useTranslation } from 'react-i18next';
 import { uploadErrorMessage, uploadFile } from '~/lib/files';
+import { routerPathname } from '~/modules/workspaces/workspaces';
 import { pageOfPath } from './recordPages';
 
 export interface Picked {
@@ -190,7 +191,7 @@ export const usePagePicker = () => {
       const selection: AssistantSelection = {
         id: key,
         title,
-        path: pageOfPath(window.location.pathname)?.path ?? '/',
+        path: pageOfPath(routerPathname())?.path ?? '/',
         text,
         width: Math.max(1, Math.round(width)),
         height: Math.max(1, Math.round(height)),

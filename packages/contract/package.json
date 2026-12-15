@@ -157,6 +157,8 @@
     "./values": "./src/values.ts",
     "./views": "./src/views.ts",
     "./webhooks": "./src/webhooks.ts",
+    "./workspacePaths": "./src/workspacePaths.ts",
+    "./workspaces": "./src/workspaces.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -303,6 +305,8 @@
       "./values": "./dist/values.js",
       "./views": "./dist/views.js",
       "./webhooks": "./dist/webhooks.js",
+      "./workspacePaths": "./dist/workspacePaths.js",
+      "./workspaces": "./dist/workspaces.js",
       "./package.json": "./package.json"
     },
     "access": "public",

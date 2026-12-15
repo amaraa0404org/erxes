@@ -1,6 +1,6 @@
 import { agents, apiKeys, type Caller, type Db, users, withOrg } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
-import { memberOf } from '~/http/auth';
+import { memberOf } from '~/http/member';
 import { actingFor } from '~/modules/apiKeys/actingFor';
 import { keyCaller } from '~/modules/apiKeys/keyCaller';
 

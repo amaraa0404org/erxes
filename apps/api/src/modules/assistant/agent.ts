@@ -8,7 +8,7 @@ import {
 import { assistantThreads, assistantWorks, type Caller, enterScope, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
-import { memberOf } from '~/http/auth';
+import { memberOf } from '~/http/member';
 import type { Agent, AgentScope, UsedBy } from '~/modules/agents/agent';
 import { apiTools, readFileTool, runCode } from '~/modules/apiTools/agentTools';
 import type { Denial, ToolScope } from '~/modules/apiTools/calls';

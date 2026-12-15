@@ -5,11 +5,9 @@ import {
   enterScope,
   pluginInstallations,
   plugins,
-  roles,
-  users,
   withOrg,
 } from '@erxes/core-db';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { NextFunction, Request, Response } from 'express';
 import { decodeProtectedHeader } from 'jose';
 import { z } from 'zod';
@@ -25,7 +23,8 @@ import { requestedScopes } from '~/modules/plugins/requestedScopes';
 import { livePortal } from '~/modules/customerAuth/customerPortals';
 import { portalClaimsOfCall } from '~/modules/customerAuth/portalCalls';
 import { customerOfToken } from '~/modules/customerAuth/customerSessions';
-import { actsNow } from '~/modules/supportAccess/onVisit';
+import { memberOf } from '~/http/member';
+import { linkedMemberOf, requestedOrg, workspaceUnavailable } from '~/http/linkedOrg';
 
 declare global {
   namespace Express {
@@ -79,45 +78,6 @@ const isCrossSiteWrite = (req: Request) => {
   const origin = req.headers.origin;
 
   return Boolean(origin) && origin !== `${req.protocol}://${req.get('host')}`;
-};
-
-/**
- * The member a token names, if still active at the token's session version,
- * with their role's permissions. Role and status are read on every request,
- * so a disabled member or a role change applies at once. erxes support counts
- * only while their visit lasts: its end cuts off every session, key and app.
- */
-export const memberOf = async (orgId: string, userId: string, sessionVersion?: number) => {
-  const [user] = await withOrg(orgId, (tx) =>
-    tx
-      .select({
-        id: users.id,
-        role: users.role,
-        status: users.status,
-        canSignIn: users.canSignIn,
-        sessionVersion: users.sessionVersion,
-        permissions: roles.permissions,
-        isSupport: users.isSupport,
-      })
-      .from(users)
-      .innerJoin(roles, and(eq(roles.orgId, users.orgId), eq(roles.key, users.role)))
-      .where(and(eq(users.id, userId), actsNow(tx)))
-      .limit(1),
-  );
-
-  // Disabled, kept on the team without sign-in, erxes support after the visit, or the session
-  // predates a password change, reset or sign-out everywhere.
-  if (user?.status !== 'active' || !user.canSignIn) return null;
-
-  if (sessionVersion !== undefined && user.sessionVersion !== sessionVersion) return null;
-
-  return {
-    type: 'user',
-    userId: user.id,
-    role: user.role,
-    permissions: user.permissions,
-    ...(user.isSupport ? { support: true } : {}),
-  } satisfies Caller;
 };
 
 interface Resolved {
@@ -246,7 +206,12 @@ const resolveOrgApp = async (req: Request, token: string): Promise<Resolved> => 
   return { caller: who, orgId: claims.org };
 };
 
-const resolveMember = async (req: Request, res: Response, bearer: string): Promise<Resolved> => {
+const resolveMember = async (
+  req: Request,
+  res: Response,
+  bearer: string,
+  target: string | undefined,
+): Promise<Resolved> => {
   const cookie = bearer ? '' : (readCookies(req.headers.cookie)[SESSION_COOKIE] ?? '');
   const token = bearer || cookie;
 
@@ -262,6 +227,20 @@ const resolveMember = async (req: Request, res: Response, bearer: string): Promi
   if (!claims || !member) throw unauthorized();
 
   if (cookie) await renewSession(req, res, claims);
+
+  // Only the browser session works in linked organisations (X-Erxes-Org).
+  if (cookie) req.homeSession = { orgId: claims.org, userId: claims.sub };
+
+  if (cookie && target && target !== claims.org) {
+    const linked = await linkedMemberOf({ orgId: claims.org, userId: claims.sub }, target);
+
+    if (!linked) throw workspaceUnavailable();
+
+    req.sessionVersion = linked.sessionVersion;
+    req.log.setBindings({ orgId: target, actorId: linked.member.userId, homeOrgId: claims.org });
+
+    return { caller: linked.member, orgId: target };
+  }
 
   req.sessionVersion = claims.sv;
   req.log.setBindings({ orgId: claims.org, actorId: member.userId });
@@ -368,6 +347,7 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
   const header = req.headers.authorization ?? '';
   const bearer = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
   const typ = bearer ? typOf(bearer) : undefined;
+  const target = requestedOrg(req);
 
   // Nobody else's token works on the customer's own routes.
   const resolved = /^\/portal\/me(\/|$)/.test(req.path)
@@ -378,7 +358,10 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
         ? await resolveOrgApp(req, bearer)
         : bearer && isApiKey(bearer)
           ? await resolveApiKey(req, bearer)
-          : await resolveMember(req, res, bearer);
+          : await resolveMember(req, res, bearer, target);
+
+  // Every caller acts in the organisation the request names, or the request fails.
+  if (target && resolved.orgId !== target) throw workspaceUnavailable();
 
   enterScope(resolved.caller, resolved.orgId, next);
 };

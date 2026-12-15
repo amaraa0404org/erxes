@@ -83,6 +83,8 @@ export const paths = {
     fileUpload: '/settings/file-upload',
     plugins: '/settings/plugins',
     plan: '/settings/plan',
+    /** Plan & billing, billing-ui's page, where billing is set up. */
+    billing: '/settings/billing',
     license: '/settings/license',
     supportAccess: '/settings/support-access',
     recycleBin: '/settings/recycle-bin',

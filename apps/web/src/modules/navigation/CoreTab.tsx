@@ -8,6 +8,7 @@ import { FavoriteStar } from '~/modules/favorites/FavoriteStar';
 import { NotificationsBell } from '~/modules/notifications/NotificationsBell';
 import { GlobalSearch } from '~/modules/search/GlobalSearch';
 import { useSession } from '~/modules/auth/session';
+import { WorkspaceSwitcher } from '~/modules/workspaces/WorkspaceSwitcher';
 import { SETTINGS_APP, useCoreAppLabel, useNavApps } from './apps';
 import { CoreTabAppSwitcher } from './CoreTabAppSwitcher';
 import { CoreTabAppTabs } from './CoreTabAppTabs';
@@ -64,6 +65,7 @@ export const CoreTab = ({
               </span>
             </Link>
           </CoreTabTooltip>
+          <WorkspaceSwitcher compact={vertical} />
           <CoreTabAppSwitcher apps={apps} activeId={routeApp?.id} onSelect={open} />
           <CoreTabAppTabs
             tabs={tabs}

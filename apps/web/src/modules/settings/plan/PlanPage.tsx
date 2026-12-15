@@ -131,10 +131,26 @@ const SaasPlan = ({ plan }: { plan: SubscriptionInfo }) => {
   );
 };
 
+/**
+ * What this workspace has, read only: each plugin's tier, payment status and access on
+ * erxes.io, or the self-hosted note.
+ */
+const PlanSummary = () => {
+  const { data, isLoading, error } = usePlan();
+
+  if (error) {
+    return <p className="py-12 text-center text-sm text-destructive-text">{messageOf(error)}</p>;
+  }
+
+  if (isLoading) return <Spinner area="lg" />;
+
+  return data?.saas ? <SaasPlan plan={data} /> : <SelfHosted />;
+};
+
 /** Settings › Plan (SaaS): what this workspace has on erxes.io — each plugin's tier, payment status and access. */
 export const PlanPage = () => {
   const { t } = useTranslation('workspace', { keyPrefix: 'plan' });
-  const { data, isLoading, error } = usePlan();
+  const { data } = usePlan();
 
   return (
     <PageContainer>
@@ -155,15 +171,7 @@ export const PlanPage = () => {
       </PageHeader>
       <ScrollArea className="flex-1">
         <div className="mx-auto max-w-3xl space-y-6 p-6">
-          {error ? (
-            <p className="py-12 text-center text-sm text-destructive-text">{messageOf(error)}</p>
-          ) : isLoading ? (
-            <Spinner area="lg" />
-          ) : !data?.saas ? (
-            <SelfHosted />
-          ) : (
-            <SaasPlan plan={data} />
-          )}
+          <PlanSummary />
         </div>
       </ScrollArea>
     </PageContainer>

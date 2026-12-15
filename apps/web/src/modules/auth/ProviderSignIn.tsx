@@ -3,6 +3,7 @@ import { Button, Spinner } from 'erxes-ui';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { orpc } from '@erxes/core-contract/client';
+import { pageOrganization } from '~/modules/workspaces/workspaces';
 import { AuthField, AuthForm, ErrorLine } from './components/AuthParts';
 import { useSignedIn } from './session';
 
@@ -14,7 +15,7 @@ export type Provider = Awaited<
 /** The other ways in, under the email form: a button per sign-in provider, nothing without one. */
 export const ProviderButtons = ({ onPick }: { onPick: (provider: Provider) => void }) => {
   const { t } = useTranslation('common', { keyPrefix: 'auth' });
-  const { data } = useQuery(orpc.auth.signInProviders.queryOptions({ input: {} }));
+  const { data } = useQuery(orpc.auth.signInProviders.queryOptions({ input: pageOrganization() }));
 
   if (!data?.providers.length) return null;
 
@@ -65,7 +66,12 @@ export const ProviderSignInForm = ({
 
     if (!login.trim() || !password) return;
 
-    signIn.mutate({ plugin: provider.plugin, login: login.trim(), password });
+    signIn.mutate({
+      plugin: provider.plugin,
+      login: login.trim(),
+      password,
+      ...pageOrganization(),
+    });
   };
 
   return (

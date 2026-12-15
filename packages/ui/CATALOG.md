@@ -333,6 +333,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `displayNum(value, p)` A number with separators and exactly `p` decimals (2 by default).
 - `type DraftExtensionsProps { contentType, defaults, contacts, onSave }` What the host component of a draft's extensions is given.
 - `fixNum(value, p)` A number, or "1,234.5" text, rounded to `p` decimals (4 by default).
+- `forgetWorkspaceStorage(orgId)` Drops what the browser keeps for one organisation.
 - `formatAmount(amount, kind)` An amount to read: 2 decimals, or with `short` "1.2k", "3m", "4b".
 - `formatMoney(amount, currency, language)` An amount as people read it in `language`: 150000 MNT → "MNT 1,500.00".
 - `formatPhoneNumber({ defaultCountry, value })` A phone number formatted as people write it, even half typed.
@@ -354,6 +355,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `RecordCardExtensions` Other plugins' lines on a card of this plugin's record.
 - `RecordExtensions` Other plugins' sections on a record of this plugin's.
 - `type RecordExtensionsProps` What the host component of a record's extensions is given.
+- `scopeCoreAddress(address)` A core address the browser opens itself, for the page's organisation.
 - `setDraftExtensions` Registers how other plugins' draft sections draw.
 - `setRecordCardExtensions` Registers how other plugins' lines on a record's card draw.
 - `setRecordExtensions` Registers how other plugins' record sections draw.
@@ -385,4 +387,5 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `useSortRoleDescription()` What a screen reader calls a sortable item, in the UI's language.
 - `useToast()` `{ toast }` as a hook; calling `toast` directly does the same.
 - `useUpload()` Uploads files to the host's file storage, one request per file.
+- `workspaceBasePath()` The router's base for this page: `/o/<orgId>`, or '' when unscoped.
 - `zoneOffset(zone)` A time zone's offset today, like "UTC+8".

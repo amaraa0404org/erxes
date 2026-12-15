@@ -1,3 +1,4 @@
+import { orgBasePath } from '@erxes/core-contract';
 import { type Db, newId, organizations, withOrg } from '@erxes/core-db';
 import { createTransport, type Transporter } from 'nodemailer';
 import { z } from 'zod';
@@ -228,14 +229,39 @@ export const routeFor = async (orgId: string, connectionId?: string | null) => {
   };
 };
 
-/** A link into the scope's organisation (`withOrg`) in erxes: `APP_URL`, with its subdomain. */
-export const appLink = async (client: Db, path: string) => {
+/** The scope's organisation (`withOrg`): its id and subdomain. */
+const organizationHere = async (client: Db) => {
   const [organization] = await client
-    .select({ subdomain: organizations.subdomain })
+    .select({ id: organizations.id, subdomain: organizations.subdomain })
     .from(organizations)
     .limit(1);
 
+  return organization;
+};
+
+/**
+ * An address on the scope's organisation's erxes server (`withOrg`): `APP_URL`, with its
+ * subdomain. For core addresses (`/core/v1/…`) and origins; an app page is `appPageLink`.
+ */
+export const appLink = async (client: Db, path: string) => {
+  const organization = await organizationHere(client);
+
   return `${config.app.url.replace('{subdomain}', organization?.subdomain ?? '')}${path}`;
+};
+
+/**
+ * A link to app page `path` (`/reset-password?token=…`) in the scope's organisation. Under
+ * CORE_MULTI_ORG one address serves every organisation, so the page is under its `/o/<orgId>`
+ * at `APP_URL`; otherwise it is at the organisation's own address (`appLink`).
+ */
+export const appPageLink = async (client: Db, path: string) => {
+  if (!config.auth.multiOrg) return appLink(client, path);
+
+  const organization = await organizationHere(client);
+
+  if (!organization) throw new Error('appPageLink needs an organisation scope (withOrg)');
+
+  return `${config.app.url}${orgBasePath(organization.id)}${path}`;
 };
 
 /** A queued email, its row in the delivery log, and the Mail service connection it goes through. */

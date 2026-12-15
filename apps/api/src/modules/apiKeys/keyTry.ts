@@ -7,7 +7,7 @@ import {
 } from '@orpc/contract';
 import { eq } from 'drizzle-orm';
 import { decideKeyCall, lackedPermission } from '~/http/access';
-import { memberOf } from '~/http/auth';
+import { memberOf } from '~/http/member';
 import { callPermission, keyNeed } from '~/http/keyRules';
 import { ACCESS } from '~/http/policies';
 import { sessionMember, visibleKey } from './apiKeys.service';

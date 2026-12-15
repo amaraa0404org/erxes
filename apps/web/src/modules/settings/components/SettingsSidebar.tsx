@@ -37,6 +37,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useCan } from '~/modules/auth/session';
 import { usePluginSettingsLinks } from '~/modules/plugins/pluginSettingsLinks';
 import { usePlan } from '~/modules/saas/usePlan';
+import { useBillingEnabled } from '~/modules/workspaces/workspaces';
 import { useMayOpenIntegrations } from '../integrations/catalog';
 import { useSettingsAssistantPaths } from './assistantPaths';
 import { useSettingsDataModelPaths } from './dataModelPaths';
@@ -48,12 +49,41 @@ interface SettingsPath {
   icon: Icon;
 }
 
+/**
+ * Plan & billing where billing is set up; otherwise Plan on erxes.io's SaaS and License on a
+ * self-hosted server, as before.
+ */
+const usePlanPaths = (): SettingsPath[] => {
+  const { t } = useTranslation('common', { keyPrefix: 'sidebar' });
+  const plan = usePlan().data;
+  const billingEnabled = useBillingEnabled();
+
+  return [
+    ...(billingEnabled
+      ? [
+          {
+            name: t('plan-billing', 'Plan & billing'),
+            to: paths.settings.billing,
+            icon: IconCreditCard,
+          },
+        ]
+      : []),
+    ...(plan?.saas && !billingEnabled
+      ? [{ name: t('plan', 'Plan'), to: paths.settings.plan, icon: IconCreditCard }]
+      : []),
+    ...(plan && !plan.saas
+      ? [{ name: t('license', 'License'), to: paths.settings.license, icon: IconCertificate }]
+      : []),
+  ];
+};
+
 /** The settings "Workspace" group. */
 const useSettingsWorkspacePaths = (): SettingsPath[] => {
   const { t } = useTranslation('common', { keyPrefix: 'sidebar' });
   const can = useCan();
   const mayOpenIntegrations = useMayOpenIntegrations();
   const plan = usePlan().data;
+  const planPaths = usePlanPaths();
 
   return [
     { name: t('general', 'General'), to: paths.settings.general, icon: IconSettings },
@@ -69,12 +99,7 @@ const useSettingsWorkspacePaths = (): SettingsPath[] => {
     ...(plan?.pluginsManaged
       ? []
       : [{ name: t('plugins', 'Plugins'), to: paths.settings.plugins, icon: IconApps }]),
-    ...(plan?.saas
-      ? [{ name: t('plan', 'Plan'), to: paths.settings.plan, icon: IconCreditCard }]
-      : []),
-    ...(plan && !plan.saas
-      ? [{ name: t('license', 'License'), to: paths.settings.license, icon: IconCertificate }]
-      : []),
+    ...planPaths,
     ...(plan?.saas && can('support.manage')
       ? [
           {

@@ -5221,6 +5221,48 @@
       }
     }
   },
+  "workspaces": {
+    "list": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/workspaces"
+        }
+      }
+    },
+    "link": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/workspaces/link"
+        }
+      }
+    },
+    "unlink": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/workspaces/unlink"
+        }
+      }
+    },
+    "billing": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/workspaces/billing"
+        }
+      }
+    }
+  },
   "portals": {
     "list": {
       "~orpc": {

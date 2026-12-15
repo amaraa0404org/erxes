@@ -22,6 +22,7 @@ import { toast } from 'erxes-ui/hooks/use-toast';
 import { stored } from 'erxes-ui/lib/stored';
 import { cn } from 'erxes-ui/lib/utils';
 import { errorMessage } from 'erxes-ui/utils/file-storage';
+import { workspaceBasePath } from 'erxes-ui/utils/workspace';
 import { PageContainer } from 'erxes-ui/modules/layout/components/Page';
 
 /** How a member prints reports, kept in this browser. */
@@ -165,7 +166,12 @@ const ExportButton = ({ onExport }: { onExport: () => Promise<void> | void }) =>
 const closeReport = () => {
   window.close();
 
-  if (!window.closed) window.location.assign(`/${window.location.pathname.split('/')[1] ?? ''}`);
+  if (window.closed) return;
+
+  const base = workspaceBasePath();
+  const app = window.location.pathname.slice(base.length).split('/')[1] ?? '';
+
+  window.location.assign(`${base}/${app}`);
 };
 
 /**

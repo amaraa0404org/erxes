@@ -41,8 +41,11 @@ const employeeApisOf = async (orgId: string) => {
  * The workspace an employee app signs in to: the organisation the request names (as sign-in
  * finds it) and its employee APIs; 404 when it names none.
  */
-export const findWorkspace = async (subdomain: string | undefined, host: string | undefined) => {
-  const orgId = await organizationOf(subdomain, host);
+export const findWorkspace = async (
+  input: Parameters<typeof organizationOf>[0],
+  host: string | undefined,
+) => {
+  const orgId = await organizationOf(input, host);
 
   if (!orgId) throw fail('NOT_FOUND', 'No workspace at this address');
 
