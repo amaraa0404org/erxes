@@ -62,17 +62,11 @@ const tabsOf = (entries: TabEntry[], here: string, apps: NavApp[], state: Worksp
 
 /**
  * Where the page at `location` puts the tabs: its app's last page, and its tab open. Settings
- * opens a tab only where it is the organisation's (`settingsTab`, with linked organisations);
- * alone it has the gear.
+ * has its own button, so it opens no tab, but its button returns to where it was.
  */
 const visit = (
   previous: PersonalTabs,
-  {
-    here,
-    app,
-    location,
-    settingsTab,
-  }: { here: string; app: NavApp; location: string; settingsTab: boolean },
+  { here, app, location }: { here: string; app: NavApp; location: string },
 ) => {
   const lastHere = previous.last[here] ?? {};
   // A print page (`/<app>/print/...`) opens in its own browser tab, so the app tab never
@@ -80,7 +74,7 @@ const visit = (
   const remember = !location.startsWith(`/${app.path}/print/`) && lastHere[app.id] !== location;
 
   const opens =
-    (settingsTab || app.id !== SETTINGS_APP.id) &&
+    app.id !== SETTINGS_APP.id &&
     !previous.tabs.some((tab) => tab.orgId === here && tab.appId === app.id);
 
   if (!remember && !opens) return previous;
@@ -99,22 +93,11 @@ const visit = (
   };
 };
 
-/**
- * The apps that open tabs and the app at `pathname`. With linked organisations Settings is the
- * organisation's, a tab like its apps.
- */
-const useTabApps = (apps: NavApp[], pathname: string) => {
+/** The app at `pathname`: one of `apps`, or Settings, which opens from its own button. */
+const useRouteApp = (apps: NavApp[], pathname: string) => {
   const appLabel = useCoreAppLabel();
-  const state = useWorkspaces();
-  const settingsTab = state?.enabled === true;
-  const settings = { ...SETTINGS_APP, label: appLabel(SETTINGS_APP) };
 
-  return {
-    state,
-    settingsTab,
-    tabApps: settingsTab ? [...apps, settings] : apps,
-    routeApp: appOfPath([...apps, settings], pathname),
-  };
+  return appOfPath([...apps, { ...SETTINGS_APP, label: appLabel(SETTINGS_APP) }], pathname);
 };
 
 /**
@@ -127,18 +110,19 @@ export const useAppTabs = (apps: NavApp[]) => {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const confirmLeave = useLeaveConfirm();
-  const { state, settingsTab, tabApps, routeApp } = useTabApps(apps, pathname);
+  const state = useWorkspaces();
+  const routeApp = useRouteApp(apps, pathname);
   const { value, here, update } = usePersonalTabs(state);
   const ids = value.tabs.map((entry) => tabIdOf(entry, here));
 
   useEffect(() => {
     if (!routeApp) return;
 
-    const page = { here, app: routeApp, location: pathname + search, settingsTab };
+    const page = { here, app: routeApp, location: pathname + search };
 
     // Written only when the page changes something, not on every render.
     if (visit(value, page) !== value) update((previous) => visit(previous, page));
-  }, [routeApp, pathname, search, here, value, update, settingsTab]);
+  }, [routeApp, pathname, search, here, value, update]);
 
   const go = (path: string) => {
     void navigate(path);
@@ -167,7 +151,7 @@ export const useAppTabs = (apps: NavApp[]) => {
 
   /** Opens this organisation's app `id`, or the home page when it isn't one. */
   const openHere = (id: string | undefined) => {
-    const next = tabApps.find((app) => app.id === id);
+    const next = apps.find((app) => app.id === id);
 
     if (next) open(next);
     else go(paths.home);
@@ -191,9 +175,8 @@ export const useAppTabs = (apps: NavApp[]) => {
     leave(rest, () => {
       setIds(rest);
 
-      const tabbed = settingsTab || routeApp?.id !== SETTINGS_APP.id;
-
-      if (routeApp && !rest.includes(routeApp.id) && tabbed) {
+      // Settings has no tab, so closing tabs leaves it open.
+      if (routeApp && routeApp.id !== SETTINGS_APP.id && !rest.includes(routeApp.id)) {
         openHere(rest[0]);
       }
     });
@@ -222,7 +205,7 @@ export const useAppTabs = (apps: NavApp[]) => {
   return {
     routeApp,
     // Tabs of plugins that are still loading (or gone) are kept but not drawn.
-    tabs: tabsOf(value.tabs, here, tabApps, state),
+    tabs: tabsOf(value.tabs, here, apps, state),
     open,
     close,
     closeOthers,

@@ -5,11 +5,10 @@ import {
   IconChevronDown,
   IconSettings,
   IconSettings2,
-  IconUserCircle,
 } from '@tabler/icons-react';
-import { Badge, Button, buttonVariants, Command, Popover } from 'erxes-ui';
+import { Badge, Button, buttonVariants, cn, Command, IconTip, Popover } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
-import { type MouseEvent, useState } from 'react';
+import { type ComponentProps, type MouseEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { useCoreTabSide } from '~/modules/navigation/coreTabSide';
@@ -33,7 +32,14 @@ const keepNewTabClicks = (event: MouseEvent<HTMLAnchorElement>) => {
   else event.preventDefault();
 };
 
-/** This tab's organisation, its role, and the way into its settings in this tab. */
+/** Whether `workspace`'s name or role holds the search `query`. */
+const matches = (workspace: Workspace, query: string) => {
+  const words = query.trim().toLocaleLowerCase();
+
+  return [workspace.name, workspace.role].some((text) => text.toLocaleLowerCase().includes(words));
+};
+
+/** This tab's organisation, the person's role in it, and the way into its settings here. */
 const CurrentWorkspace = ({
   workspace,
   onLeave,
@@ -41,119 +47,174 @@ const CurrentWorkspace = ({
   workspace: Workspace;
   onLeave: () => void;
 }) => {
-  const { t } = useTranslation('workspace', { keyPrefix: 'workspaces' });
-  const { t: nav } = useTranslation('common', { keyPrefix: 'navigation' });
+  const { t } = useTranslation('crossWorkspace');
 
   return (
-    <>
-      <div className="flex items-center gap-3 border-b p-3">
-        <WorkspaceBadge name={workspace.name} size="xl" />
-        <div className="grid min-w-0 flex-1">
-          <span className="truncate text-sm font-medium">{workspace.name}</span>
-          <span className="truncate text-xs text-muted-foreground">
-            {t('you-are', 'You are {{role}} here', { role: workspace.role })}
-          </span>
-        </div>
-        <Badge variant="success" size="sm">
-          <IconCheck />
-          {t('current', 'Current')}
-        </Badge>
+    <div className="flex items-center gap-3 border-b bg-muted/20 p-3">
+      <WorkspaceBadge name={workspace.name} size="xl" />
+      <div className="grid min-w-0 flex-1 gap-1">
+        <span className="truncate text-sm font-semibold">{workspace.name}</span>
+        <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+          <span className="truncate">{workspace.role}</span>
+          <Badge variant="success" size="sm">
+            <IconCheck />
+            {t('current', 'Current')}
+          </Badge>
+        </span>
       </div>
       <Link
         to={paths.settings.general}
         onClick={onLeave}
-        className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-accent"
+        className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'shrink-0')}
       >
-        <IconSettings className="size-4" />
-        {nav('organization-settings', 'Organization settings')}
+        <IconSettings />
+        {t('settings', 'Settings')}
       </Link>
-    </>
+    </div>
   );
 };
 
-const OtherWorkspaces = ({ state, target }: { state: WorkspaceState; target: string }) => {
-  const { t } = useTranslation('workspace', { keyPrefix: 'workspaces' });
-  const { t: tw } = useTranslation('crossWorkspace');
-  const last = useAtomValue(lastWorkspaceState);
-  const others = state.organizations.filter(({ orgId }) => orgId !== state.current?.orgId);
+/**
+ * An option opening `path` in organisation `orgId`: Enter or a click opens it in this tab, a
+ * modified click in a new one. The tooltip's trigger props land on the link.
+ */
+const WorkspaceItem = ({
+  orgId,
+  path,
+  value,
+  children,
+  ...props
+}: Omit<ComponentProps<'a'>, 'href'> & { orgId: string; path: string; value: string }) => (
+  <Command.Item asChild value={value} inset="flush" onSelect={() => openWorkspace(orgId, path)}>
+    <a {...props} href={workspaceAddress(orgId, path)} onClickCapture={keepNewTabClicks}>
+      {children}
+    </a>
+  </Command.Item>
+);
+
+/**
+ * One organisation to switch to, and beside it its settings. Both are options of the list, side
+ * by side, so neither holds the other and the arrow keys reach each.
+ */
+const WorkspaceRow = ({
+  workspace,
+  target,
+  lastUsed,
+}: {
+  workspace: Workspace;
+  target: string;
+  lastUsed: boolean;
+}) => {
+  const { t } = useTranslation('crossWorkspace');
+  const settingsLabel = t('settings-for', 'Settings for {{name}}', { name: workspace.name });
 
   return (
-    <Command.Group
-      heading={
-        state.current ? t('switch-to', 'Switch to') : tw('open-workspace', 'Open a workspace')
-      }
-    >
-      {others.map((workspace) => (
-        <Command.Item
-          asChild
-          key={workspace.orgId}
-          value={workspace.orgId}
-          keywords={[workspace.name, workspace.role]}
-          inset="flush"
-          onSelect={() => openWorkspace(workspace.orgId, target)}
+    <div className="flex items-center gap-1">
+      <WorkspaceItem
+        orgId={workspace.orgId}
+        path={target}
+        value={workspace.orgId}
+        className="flex h-9 min-w-0 flex-1 items-center gap-2.5 px-2"
+      >
+        <WorkspaceBadge name={workspace.name} />
+        <span className="min-w-0 flex-1 truncate">{workspace.name}</span>
+        {lastUsed && (
+          <Badge variant="secondary" size="sm">
+            {t('last-used', 'Last used')}
+          </Badge>
+        )}
+        <span className="shrink-0 text-xs text-muted-foreground">{workspace.role}</span>
+      </WorkspaceItem>
+      <IconTip label={settingsLabel}>
+        <WorkspaceItem
+          orgId={workspace.orgId}
+          path={paths.settings.general}
+          value={`${workspace.orgId}/settings`}
+          aria-label={settingsLabel}
+          className="flex size-9 shrink-0 items-center justify-center text-muted-foreground"
         >
-          <a
-            href={workspaceAddress(workspace.orgId, target)}
-            onClickCapture={keepNewTabClicks}
-            className="flex size-full items-center gap-2 px-2"
-          >
-            <WorkspaceBadge name={workspace.name} />
-            <span className="min-w-0 flex-1 truncate">{workspace.name}</span>
-            {!state.current && workspace.orgId === last && (
-              <Badge variant="secondary" size="sm">
-                {tw('last-used', 'Last used')}
-              </Badge>
-            )}
-            <span className="text-xs text-muted-foreground">{workspace.role}</span>
-          </a>
-        </Command.Item>
-      ))}
-    </Command.Group>
+          <IconSettings />
+        </WorkspaceItem>
+      </IconTip>
+    </div>
   );
 };
 
-const WorkspaceSearch = ({ state }: { state: WorkspaceState }) => {
-  const { t } = useTranslation('workspace', { keyPrefix: 'workspaces' });
+/**
+ * A search over the other organisations, each opening in this tab. The list filters here, not
+ * in cmdk, so each row's settings hide with its row.
+ */
+const OtherWorkspaces = ({ state }: { state: WorkspaceState }) => {
+  const { t } = useTranslation('crossWorkspace');
   const { pathname } = useLocation();
+  const last = useAtomValue(lastWorkspaceState);
+  const [query, setQuery] = useState('');
+  const others = state.organizations.filter(({ orgId }) => orgId !== state.current?.orgId);
+  const shown = others.filter((workspace) => matches(workspace, query));
+  const target = switchTarget(pathname);
 
   return (
-    <Command>
-      <Command.Input
-        placeholder={t('find', 'Find a workspace')}
-        aria-label={t('find', 'Find a workspace')}
-        variant="secondary"
-        focusOnMount
-      />
-      <Command.List className="max-h-72 overflow-y-auto">
+    <Command shouldFilter={false}>
+      <div className="pt-1">
+        <Command.Input
+          value={query}
+          onValueChange={setQuery}
+          placeholder={t('find', 'Find a workspace')}
+          aria-label={t('find', 'Find a workspace')}
+          variant="primary"
+          focusOnMount
+        />
+      </div>
+      <Command.List>
         <Command.Empty>
-          {t('no-match', 'No workspace matches. Ask an admin there to invite you.')}
+          <span className="block px-4 text-muted-foreground">
+            {others.length
+              ? t('no-match', 'No workspace matches. Ask an admin there to invite you.')
+              : t('no-others', 'No other workspaces yet. Create or link one in Manage workspaces.')}
+          </span>
         </Command.Empty>
-        <OtherWorkspaces state={state} target={switchTarget(pathname)} />
+        {shown.length > 0 && (
+          <Command.Group
+            heading={
+              state.current ? t('switch-to', 'Switch to') : t('open-workspace', 'Open a workspace')
+            }
+          >
+            <div className="flex flex-col gap-1">
+              {shown.map((workspace) => (
+                <WorkspaceRow
+                  key={workspace.orgId}
+                  workspace={workspace}
+                  target={target}
+                  lastUsed={!state.current && workspace.orgId === last}
+                />
+              ))}
+            </div>
+          </Command.Group>
+        )}
       </Command.List>
     </Command>
   );
 };
 
-/** Manage workspaces and My profile: the person's own pages, outside every organisation. */
+/** The way to the person's page that manages their workspaces, outside every organisation. */
 const SwitcherFooter = ({ onLeave }: { onLeave: () => void }) => {
   const { t } = useTranslation('crossWorkspace');
-  const className = buttonVariants({ variant: 'ghost', size: 'sm' });
 
   return (
-    <div className="flex items-center justify-between gap-2 border-t p-1">
-      <PersonalPageLink to={paths.personal.workspaces} onClick={onLeave} className={className}>
+    <div className="border-t p-1.5">
+      <PersonalPageLink
+        to={paths.personal.workspaces}
+        onClick={onLeave}
+        className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'w-full justify-start')}
+      >
         <IconSettings2 />
         {t('manage-workspaces', 'Manage workspaces')}
-      </PersonalPageLink>
-      <PersonalPageLink to={paths.personal.root} onClick={onLeave} className={className}>
-        <IconUserCircle />
-        {t('my-profile', 'My profile')}
       </PersonalPageLink>
     </div>
   );
 };
 
-/** What the trigger shows: this tab's organisation, or the person's own space on Profile. */
+/** What the trigger shows: this tab's organisation, or all of them on Profile. */
 const TriggerFace = ({ current, compact }: { current: Workspace | null; compact: boolean }) => {
   const { t } = useTranslation('crossWorkspace');
 
@@ -177,13 +238,19 @@ const TriggerFace = ({ current, compact }: { current: Workspace | null; compact:
 };
 
 /**
- * The organisation picker beside the erxes mark: this tab's organisation and role, and a search
- * over the others. Picking one opens it in this tab; Plan & billing stays on Plan & billing.
- * On Profile, outside every organisation, it lists them all, the last one used marked.
+ * The organisation picker beside the erxes mark: this tab's organisation, its role and settings,
+ * and a search over the others, each with its own settings. Picking one opens it in this tab;
+ * Plan & billing stays on Plan & billing. On Profile, outside every organisation, it lists them
+ * all, the last one used marked, and is `active` on the page that manages them.
  */
-export const WorkspaceSwitcher = ({ compact = false }: { compact?: boolean }) => {
-  const { t } = useTranslation('workspace', { keyPrefix: 'workspaces' });
-  const { t: tw } = useTranslation('crossWorkspace');
+export const WorkspaceSwitcher = ({
+  compact = false,
+  active = false,
+}: {
+  compact?: boolean;
+  active?: boolean;
+}) => {
+  const { t } = useTranslation('crossWorkspace');
   const state = useWorkspaces();
   const side = useCoreTabSide();
   const [open, setOpen] = useState(false);
@@ -198,7 +265,7 @@ export const WorkspaceSwitcher = ({ compact = false }: { compact?: boolean }) =>
         ...current,
         initials: workspaceInitials(current.name),
       })
-    : tw('personal-trigger', 'Workspaces. Switch workspace');
+    : t('personal-trigger', 'Workspaces. Switch workspace');
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -210,6 +277,7 @@ export const WorkspaceSwitcher = ({ compact = false }: { compact?: boolean }) =>
               variant="nav"
               size={compact ? 'icon' : 'default'}
               aria-label={label}
+              aria-current={active ? 'page' : undefined}
               className="min-w-0 shrink"
             />
           }
@@ -223,10 +291,10 @@ export const WorkspaceSwitcher = ({ compact = false }: { compact?: boolean }) =>
         side={side}
         sideOffset={8}
         variant="flush"
-        className="w-80"
+        className="w-84 overflow-hidden"
       >
         {current && <CurrentWorkspace workspace={current} onLeave={leave} />}
-        <WorkspaceSearch state={state} />
+        <OtherWorkspaces state={state} />
         <SwitcherFooter onLeave={leave} />
       </Popover.Content>
     </Popover>

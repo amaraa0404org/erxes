@@ -86,11 +86,12 @@ export const PersonalTopBar = ({
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const onAssistant = pathname === paths.personal.assistant;
+  const onWorkspaces = pathname === paths.personal.workspaces;
 
   return (
     <CoreTabBar vertical={vertical} atEnd={atEnd}>
       <CoreTabBrand label={t('personal-account', 'Personal account')} to={paths.personal.root} />
-      <WorkspaceSwitcher compact={vertical} />
+      <WorkspaceSwitcher compact={vertical} active={onWorkspaces} />
       <WorkspaceTabs />
       <CoreTabActions>
         <PersonalSearch />
@@ -98,7 +99,7 @@ export const PersonalTopBar = ({
         <NotificationsBell />
         <CoreTabSettingsButton
           label={t('profile-settings', 'Profile settings')}
-          active={!onAssistant}
+          active={!onAssistant && !onWorkspaces}
           onClick={() => void navigate(paths.personal.root)}
         />
         <CoreTabUserMenu person={person} />

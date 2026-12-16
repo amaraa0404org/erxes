@@ -2,10 +2,10 @@
 import { IconCalculator, IconUsers } from '@tabler/icons-react';
 import { act, createElement, useLayoutEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { MemoryRouter, useNavigate } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { type WorkspaceState, WorkspacesContext } from '~/modules/workspaces/workspaces';
-import type { NavApp } from '../apps';
+import { type NavApp, SETTINGS_APP } from '../apps';
 import { type AppTab, useAppTabs } from '../useAppTabs';
 
 const ACCOUNTING: NavApp = {
@@ -33,6 +33,9 @@ let root: Root | undefined;
 let shown: AppTab[] = [];
 let openTab: (tab: AppTab) => void = () => undefined;
 
+/** The router's address, query included. */
+let at = '';
+
 beforeAll(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 });
@@ -47,11 +50,13 @@ afterEach(() => {
 const Tabs = ({ visit }: { visit?: string }) => {
   const { tabs, open } = useAppTabs([ACCOUNTING, HR]);
   const navigate = useNavigate();
+  const { pathname, search } = useLocation();
 
   useLayoutEffect(() => {
     shown = tabs;
     openTab = open;
-  }, [tabs, open]);
+    at = pathname + search;
+  }, [tabs, open, pathname, search]);
 
   return createElement('button', { onClick: () => visit && void navigate(visit) });
 };
@@ -96,10 +101,16 @@ describe('app tabs across workspaces', () => {
     expect(assign).toHaveBeenCalledWith('/o/tuul/accounting/journal?year=2026');
   });
 
-  it('open the organisation’s settings as a tab, beside its apps', async () => {
-    await pageIn(stateIn(TUUL), '/hr', '/settings/general');
+  it('leave the organisation’s settings to its own button, which returns where it was', async () => {
+    await pageIn(stateIn(TUUL), '/hr', '/settings/roles?tab=members');
 
-    expect(shown.find(({ id }) => id === 'settings')?.label).toBe('Organization settings');
+    expect(shown.map(({ id }) => id)).not.toContain('settings');
+    expect(shown.map(({ id }) => id)).toContain('hr');
+
+    await pageIn(stateIn(TUUL), '/hr');
+    act(() => openTab(SETTINGS_APP));
+
+    expect(at).toBe('/settings/roles?tab=members');
   });
 
   it('leave settings to the gear for one organisation alone', async () => {

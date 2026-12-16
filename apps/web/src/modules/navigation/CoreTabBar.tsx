@@ -53,6 +53,18 @@ export const CoreTabActions = ({ children }: { children: ReactNode }) => (
   </div>
 );
 
+/** A thin rule between groups of the bar's buttons, across the bar's direction. */
+export const CoreTabDivider = () => {
+  const vertical = useCoreTabVertical();
+
+  return (
+    <span
+      aria-hidden
+      className={cn('shrink-0 bg-border/60', vertical ? 'my-0.5 h-px w-4' : 'mx-0.5 h-4 w-px')}
+    />
+  );
+};
+
 /** The mark at the bar's start, opening `to`. */
 export const CoreTabBrand = ({ label, to }: { label: string; to: string }) => (
   <CoreTabTooltip label={label}>
@@ -68,7 +80,10 @@ export const CoreTabBrand = ({ label, to }: { label: string; to: string }) => (
   </CoreTabTooltip>
 );
 
-/** The gear: the organisation's settings alone, the person's own (Profile) with linked ones. */
+/**
+ * A gear: the organisation's settings at the bar's end alone; with linked organisations, the
+ * workspace's beside its switcher and the person's own (Profile) at the end.
+ */
 export const CoreTabSettingsButton = ({
   label,
   active,

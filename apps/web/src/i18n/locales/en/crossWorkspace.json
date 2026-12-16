@@ -9,7 +9,15 @@
   "open-workspace": "Open a workspace",
   "last-used": "Last used",
   "manage-workspaces": "Manage workspaces",
-  "my-profile": "My profile",
   "workspaces": "Workspaces",
-  "personal-trigger": "Workspaces. Switch workspace"
+  "personal-trigger": "Workspaces. Switch workspace",
+  "switch": "Switch workspace",
+  "trigger": "{{initials}} {{name}}, {{role}}. Switch workspace",
+  "find": "Find a workspace",
+  "no-match": "No workspace matches. Ask an admin there to invite you.",
+  "no-others": "No other workspaces yet. Create or link one in Manage workspaces.",
+  "switch-to": "Switch to",
+  "current": "Current",
+  "settings": "Settings",
+  "settings-for": "Settings for {{name}}"
 }

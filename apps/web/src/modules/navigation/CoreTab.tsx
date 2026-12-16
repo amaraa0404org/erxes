@@ -10,15 +10,22 @@ import { WorkspaceSwitcher } from '~/modules/workspaces/WorkspaceSwitcher';
 import { SETTINGS_APP, useCoreAppLabel, useNavApps } from './apps';
 import { CoreTabAppSwitcher } from './CoreTabAppSwitcher';
 import { CoreTabAppTabs } from './CoreTabAppTabs';
-import { CoreTabActions, CoreTabBar, CoreTabBrand, CoreTabSettingsButton } from './CoreTabBar';
+import {
+  CoreTabActions,
+  CoreTabBar,
+  CoreTabBrand,
+  CoreTabDivider,
+  CoreTabSettingsButton,
+} from './CoreTabBar';
 import { CoreTabUserMenu } from './CoreTabUserMenu';
 import { useAppTabs } from './useAppTabs';
 
 /**
  * The only navigation core draws: brand, app switcher, open
  * app tabs, settings and the user menu, as a bar or (sidebar layout) a rail of icons.
- * Each app draws its own sidebar. With linked organisations the organisation's settings are a
- * tab and the gear opens the person's Profile, outside every organisation.
+ * Each app draws its own sidebar. With linked organisations the workspace's settings have a gear
+ * beside the workspace switcher, and the gear at the end opens the person's Profile, outside
+ * every organisation.
  */
 export const CoreTab = ({
   vertical = false,
@@ -38,6 +45,16 @@ export const CoreTab = ({
     <CoreTabBar vertical={vertical} atEnd={atEnd}>
       <CoreTabBrand label={organization.name} to={paths.home} />
       <WorkspaceSwitcher compact={vertical} />
+      {personal && (
+        <>
+          <CoreTabSettingsButton
+            label={t('workspace-settings', 'Workspace settings')}
+            active={routeApp?.id === SETTINGS_APP.id}
+            onClick={() => open(SETTINGS_APP)}
+          />
+          <CoreTabDivider />
+        </>
+      )}
       <CoreTabAppSwitcher apps={apps} activeId={routeApp?.id} onSelect={open} />
       <CoreTabAppTabs
         tabs={tabs}
