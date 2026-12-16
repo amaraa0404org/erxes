@@ -1,4 +1,3 @@
-import { paths } from '~/lib/paths';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { IconSparkles } from '@tabler/icons-react';
 import { Button } from 'erxes-ui';
@@ -31,11 +30,11 @@ const AssistantToggle = () => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
   const [open, setOpen] = useAtom(assistantOpenState);
   const [unread, setUnread] = useAtom(assistantUnreadState);
-  const onPage = useOnAssistantPage();
-  const personal = useWorkspaces()?.enabled;
+  const personal = useWorkspaces()?.enabled === true;
+  const onAssistantPage = useOnAssistantPage();
+  const onPage = !personal && onAssistantPage;
 
   const toggle = () => {
-    if (personal) return window.location.assign(paths.personal.assistant);
     setUnread(false);
 
     if (onPage) {

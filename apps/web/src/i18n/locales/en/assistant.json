@@ -275,6 +275,7 @@
     "edit": "Edit connector",
     "empty": "No connectors yet",
     "empty-description": "Give the assistant tools from any MCP server.",
+    "empty-description-org": "Give the AI employees of {{name}} tools from any MCP server. Your own connectors are on Profile.",
     "url": "Server URL",
     "name": "Name",
     "continue": "Continue",

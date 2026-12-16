@@ -324,6 +324,22 @@ export const modelsFor = (keys: RunEndpoint[]): MutableModels => {
 export const modelOf = (endpoint: Endpoint, id: string) =>
   catalogOf({ ...endpoint, models: [id] }).find((model) => model.id === id);
 
+/**
+ * The models erxes knows for `provider`, from its bundled catalog: no call to the provider, so
+ * a list without a key. Each id once, in the catalog's order.
+ */
+export const providerModels = (provider: AssistantProvider) => {
+  const seen = new Set<string>();
+
+  return catalogOf({ provider, baseUrl: '' }).flatMap(({ id, name }) => {
+    if (seen.has(id)) return [];
+
+    seen.add(id);
+
+    return [{ id, name: name || id }];
+  });
+};
+
 const MESSAGE_LIMIT = 200;
 
 const configuredHeaderValues = () =>

@@ -16,6 +16,7 @@ import { RecordPageHeader } from '~/modules/side-panel/RecordPageHeader';
 import { RecordSidePanel } from '~/modules/side-panel/RecordSidePanel';
 import type { IRecordViewProps } from '~/modules/side-panel/recordView';
 import { SidePanelEmpty, SidePanelFailed } from '~/modules/side-panel/SidePanelEmpty';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import type { Integration } from '../integrations/catalog';
 import { useIntegrationText } from '../integrations/IntegrationStatusBadge';
 import { ConnectionEdit, useConnectionChanges } from './ConnectionEdit';
@@ -42,6 +43,7 @@ const ConnectionFacts = ({
   const active = connection.status === 'active';
   const { name } = useIntegrationText()(integration);
   const account = signedInAccount(connection);
+  const orgOnly = useWorkspaces()?.enabled === true;
 
   return (
     <dl className="space-y-2 rounded-lg border p-3">
@@ -73,7 +75,7 @@ const ConnectionFacts = ({
             {account ?? t('account-unknown', 'Not known')}
             <SignInAgain
               integration={integration}
-              scope={connection.ownerId === null ? 'org' : 'personal'}
+              scope={orgOnly || connection.ownerId === null ? 'org' : 'personal'}
             />
           </span>
         </Fact>

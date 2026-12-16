@@ -45,12 +45,17 @@ const unreadCountOptions = (target: WorkspaceTarget) =>
     retry: false,
   });
 
+/** Whether `targets` take in this tab's organisation: always without them, never on `/profile`. */
+export const reachesHere = (targets: WorkspaceTarget[] | null) =>
+  !targets || targets.some(({ current }) => current);
+
 /**
  * Unread notifications in each organisation and in all of them. This tab's organisation counts
- * as the bell always has; another's refreshes every minute and on focus.
+ * as the bell always has; another's refreshes every minute and on focus. A page outside every
+ * organisation counts nothing of its own.
  */
 export const useWorkspaceUnreadCounts = (targets: WorkspaceTarget[] | null) => {
-  const here = useUnreadCounts();
+  const here = useUnreadCounts(reachesHere(targets));
   const others = (targets ?? []).filter(({ current }) => !current);
   const queries = useQueries({ queries: others.map(unreadCountOptions) });
 

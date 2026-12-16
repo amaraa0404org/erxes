@@ -134,6 +134,44 @@ const ChatSwitcher = ({ tabs, onHistory }: { tabs: AssistantTabs; onHistory: () 
   );
 };
 
+/** Open as a page, and Close: the last of an assistant panel's header actions. */
+export const PanelEdgeActions = ({
+  onExpand,
+  onClose,
+}: {
+  onExpand: () => void;
+  onClose: () => void;
+}) => {
+  const { t } = useTranslation('assistant');
+
+  return (
+    <>
+      <IconTip label={t('expand', 'Open as a page')}>
+        <Button
+          variant="ghost"
+          size="icon"
+          tone="muted"
+          aria-label={t('expand', 'Open as a page')}
+          onClick={onExpand}
+        >
+          <IconArrowsMaximize className="size-4" />
+        </Button>
+      </IconTip>
+      <IconTip label={t('close-panel', 'Close assistant')} hotkey={ASSISTANT_SHORTCUT}>
+        <Button
+          variant="ghost"
+          size="icon"
+          tone="muted"
+          aria-label={t('close-panel', 'Close assistant')}
+          onClick={onClose}
+        >
+          <IconX className="size-4" />
+        </Button>
+      </IconTip>
+    </>
+  );
+};
+
 export const PanelHeader = ({
   tabs,
   onClose,
@@ -168,28 +206,7 @@ export const PanelHeader = ({
         onCloseTab={() => tabs.active && tabs.closeTab(tabs.active.key)}
         onDeleted={tabs.forgetThread}
       />
-      <IconTip label={t('expand', 'Open as a page')}>
-        <Button
-          variant="ghost"
-          size="icon"
-          tone="muted"
-          aria-label={t('expand', 'Open as a page')}
-          onClick={onExpand}
-        >
-          <IconArrowsMaximize className="size-4" />
-        </Button>
-      </IconTip>
-      <IconTip label={t('close-panel', 'Close assistant')} hotkey={ASSISTANT_SHORTCUT}>
-        <Button
-          variant="ghost"
-          size="icon"
-          tone="muted"
-          aria-label={t('close-panel', 'Close assistant')}
-          onClick={onClose}
-        >
-          <IconX className="size-4" />
-        </Button>
-      </IconTip>
+      <PanelEdgeActions onExpand={onExpand} onClose={onClose} />
       <HistoryDialog
         open={history}
         onOpenChange={setHistory}

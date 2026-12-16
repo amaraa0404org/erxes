@@ -2,15 +2,15 @@ import { Switch } from 'erxes-ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { resolveFrameStyle } from '~/modules/appearance/frames';
-import { useAppearance } from '~/modules/appearance/useAppearance';
+import type { AppearanceEditor } from './AppearanceChoices';
 
 /**
  * Lets an animated theme move or hold still. It only matters for a framed layout on a theme
  * with motion; the system's reduced-motion setting stills it either way.
  */
-export const MotionSwitch = () => {
+export const MotionSwitch = ({ editor }: { editor: AppearanceEditor }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'appearance' });
-  const { appearance, setAppearance } = useAppearance();
+  const { appearance, setAppearance } = editor;
   const id = useId();
 
   const moving =

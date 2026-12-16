@@ -9,6 +9,7 @@ import { type Query, type QueryClient, useQueryClient } from '@tanstack/react-qu
 import { useEffect } from 'react';
 import {
   openWorkspace,
+  type Workspace,
   type WorkspaceState,
   workspaceAddress,
   workspacesQuery,
@@ -32,14 +33,34 @@ export const ALL_WORKSPACES = '*';
 export type WorkspaceScope = typeof ALL_WORKSPACES | (string & {});
 
 /**
+ * Every organisation of `organizations` as one this page isn't in, for a page outside all of
+ * them (`/profile`): each is read through its own client and opens in its own address.
+ */
+const personalWorkspaceTargets = (
+  organizations: Pick<Workspace, 'orgId' | 'name' | 'userId'>[],
+): WorkspaceTarget[] =>
+  organizations.map(({ orgId, name, userId }) => ({
+    orgId,
+    name,
+    userId,
+    current: false,
+    api: workspaceOrpc(orgId, userId),
+  }));
+
+/**
  * The session's organisations, this tab's first, when the top bar reaches across them: linked
- * organisations on, this tab in one of them, and more than one. Null otherwise, so a single
- * organisation, the switch off or a session core couldn't list works as before.
+ * organisations on, and either this tab in one of several, or a page outside every one
+ * (`/profile`, all of them, none current). Null otherwise, so a single organisation, the switch
+ * off or a session core couldn't list works as before.
  */
 export const workspaceTargetsOf = (state: WorkspaceState | null): WorkspaceTarget[] | null => {
-  const current = state?.current;
+  if (!state?.enabled) return null;
 
-  if (!state?.enabled || !current || state.organizations.length < 2) return null;
+  const { current } = state;
+
+  if (!current) return personalWorkspaceTargets(state.organizations);
+
+  if (state.organizations.length < 2) return null;
 
   const others = state.organizations.filter(({ orgId }) => orgId !== current.orgId);
 

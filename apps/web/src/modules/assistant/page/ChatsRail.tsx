@@ -13,14 +13,13 @@ import { Button, buttonVariants, cn, IconTip, InputGroup, stored } from 'erxes-u
 import { useAtom } from 'jotai';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { useDebounce } from 'use-debounce';
 import { z } from 'zod';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { AssistantAvatar } from '../AssistantAvatar';
 import { IconAction } from '../IconAction';
-import { useAssistantSettingsPath } from '../settingsPath';
-import { paths } from '~/lib/paths';
+import { PersonalPageLink } from '~/modules/personal/personalLinks';
+import { useAssistantSettingsPath, useMemoryPath } from '../settingsPath';
 import { RailSkeleton } from './RailSkeleton';
 
 const ChatList = lazyNamed(() => import('./ChatList'), 'ChatList');
@@ -101,33 +100,34 @@ const RailLink = ({
 }) =>
   compact ? (
     <IconTip label={label}>
-      <Link
+      <PersonalPageLink
         to={to}
         aria-label={label}
         className={buttonVariants({ variant: 'ghost', tone: 'muted', size: 'icon' })}
       >
         <Icon />
-      </Link>
+      </PersonalPageLink>
     </IconTip>
   ) : (
-    <Link
+    <PersonalPageLink
       to={to}
       className={cn(buttonVariants({ variant: 'ghost', tone: 'muted' }), 'w-full justify-start')}
     >
       <Icon />
       {label}
-    </Link>
+    </PersonalPageLink>
   );
 
 const SettingsLinks = ({ compact }: { compact: boolean }) => {
   const { t } = useTranslation('assistant');
   const settingsPath = useAssistantSettingsPath();
+  const memoryPath = useMemoryPath(null);
 
   return (
     <>
       <RailLink
         compact={compact}
-        to={paths.settings.assistantMemory}
+        to={memoryPath}
         label={t('memory-and-skills', 'Memory & skills')}
         icon={IconBrain}
       />

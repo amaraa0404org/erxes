@@ -17,6 +17,7 @@ import {
 } from './assistantState';
 import { ArtifactThreadContext } from './artifacts/canvasContext';
 import { Conversation } from './Conversation';
+import { ASSISTANT_PANEL_CLASS, focusAssistantToggle } from './panelFrame';
 import { PanelHeader } from './PanelHeader';
 import { useAssistantTabs } from './useAssistantTabs';
 import { useShownRecords } from './useShownRecords';
@@ -26,12 +27,6 @@ const pageOf = (tab: AssistantTab | null) => {
   if (tab?.threadId) return paths.assistantThread(tab.threadId);
 
   return tab?.agent ? paths.assistantAgent(tab.agent) : paths.assistant;
-};
-
-const focusToggle = () => {
-  const toggle = document.querySelector('[aria-controls="assistant-panel"]');
-
-  if (toggle instanceof HTMLElement) toggle.focus();
 };
 
 /** The panel's open chat, with its thread for the files it publishes. */
@@ -72,7 +67,7 @@ export const AssistantPanel = ({ open }: { open: boolean }) => {
 
   const close = () => {
     setOpen(false);
-    focusToggle();
+    focusAssistantToggle();
   };
 
   return (
@@ -80,7 +75,7 @@ export const AssistantPanel = ({ open }: { open: boolean }) => {
       id="assistant-panel"
       label={t('title', 'Assistant')}
       hidden={!open}
-      className="absolute top-12 right-2 bottom-2 z-30 rounded-xl border shadow-xl max-md:fixed max-md:inset-0 max-md:z-50 max-md:w-full max-md:rounded-none max-md:border-0"
+      className={ASSISTANT_PANEL_CLASS}
       width={width}
       maxWidth={ASSISTANT_WIDTH.max}
       onWidthChange={setWidth}

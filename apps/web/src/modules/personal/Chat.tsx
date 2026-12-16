@@ -1,295 +1,128 @@
-import {
-  type PersonalConversation,
-  type PersonalIdentity,
-  AssistantAvatarBody,
-  AssistantAvatarColor,
-  AssistantAvatarExpression,
-} from '@erxes/core-contract';
-import { orpc } from '@erxes/core-contract/client';
-import { IconPlus, IconSend, IconTrash } from '@tabler/icons-react';
-import { useMutation, useQuery, useQueryClient, skipToken } from '@tanstack/react-query';
-import { Button, Input, Spinner, Textarea } from 'erxes-ui';
+import type { AssistantAppearance, PersonalIdentity } from '@erxes/core-contract';
+import { IconPalette, IconPlus, IconSparkles } from '@tabler/icons-react';
+import { Button, Dialog, IconTip, ScrollArea } from 'erxes-ui';
+import { useSetAtom } from 'jotai';
 import { useQueryState } from 'nuqs';
-import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
-import { BloubAvatar } from '~/modules/assistant/AssistantAvatar';
-import { ErrorLine } from '~/modules/auth/components/AuthParts';
-import { Choices, useSave } from './Account';
+import { LookPickers } from '~/modules/assistant/LookPickers';
+import { personalAskState } from './chat/personalChatState';
+import { PersonalChat } from './chat/PersonalConversation';
+import { PersonalAvatar } from './chat/PersonalMessages';
+import { PersonalThreadList, PersonalThreadSwitcher } from './chat/PersonalThreadList';
+import { usePersonalSave } from './personalSave';
+import { ProfileSection } from './ProfileSection';
 
 type Props = { person: PersonalIdentity };
 
-const Look = ({ person }: Props) => {
+/** How the assistant looks, picked in a dialog and saved to the person as each choice is made. */
+const LookDialog = ({ person }: Props) => {
   const { t } = useTranslation('personal');
-  const save = useSave();
+  const save = usePersonalSave();
+
+  const appearance: AssistantAppearance = {
+    body: person.assistantBody,
+    color: person.assistantColor,
+    expression: person.assistantExpression,
+  };
 
   return (
-    <details className="rounded-xl border p-4 text-sm">
-      <summary className="cursor-pointer font-medium">{t('look')}</summary>
-      <div className="mt-4 grid gap-4">
-        <Choices
-          label={t('shape')}
-          values={AssistantAvatarBody.options}
-          current={person.assistantBody}
-          onChange={(assistantBody) => save.mutate({ assistantBody })}
-        />
-        <Choices
-          label={t('color')}
-          values={AssistantAvatarColor.options}
-          current={person.assistantColor}
-          onChange={(assistantColor) => save.mutate({ assistantColor })}
-        />
-        <Choices
-          label={t('expression')}
-          values={AssistantAvatarExpression.options}
-          current={person.assistantExpression}
-          onChange={(assistantExpression) => save.mutate({ assistantExpression })}
-        />
-        <ErrorLine error={save.error} />
-      </div>
-    </details>
-  );
-};
-
-const Messages = ({ person, data }: Props & { data?: PersonalConversation }) => {
-  const { t } = useTranslation('personal');
-
-  return (
-    <>
-      {' '}
-      <div className="flex items-center gap-3">
-        <Suspense fallback={<Spinner />}>
-          <BloubAvatar
-            size={44}
-            appearance={{
-              body: person.assistantBody,
-              color: person.assistantColor,
-              expression: person.assistantExpression,
-            }}
+    <Dialog>
+      <IconTip label={t('look')}>
+        <Dialog.Trigger
+          render={<Button variant="ghost" size="icon" tone="muted" aria-label={t('look')} />}
+        >
+          <IconPalette />
+        </Dialog.Trigger>
+      </IconTip>
+      <Dialog.Content>
+        <Dialog.HeaderCombined title={t('look')} description={t('lookHelp')} />
+        <div className="flex max-h-128 flex-col gap-5 overflow-y-auto">
+          <LookPickers
+            appearance={appearance}
+            onPick={(next) =>
+              save.mutate({
+                assistantBody: next.body,
+                assistantColor: next.color,
+                assistantExpression: next.expression,
+              })
+            }
           />
-        </Suspense>
-        <Link
-          to={paths.personal.integrations}
-          className="min-w-0 truncate text-sm font-medium text-primary-text hover:underline"
-        >
-          {person.assistantModel ?? t('connectModel')}
-        </Link>
-      </div>
-      {data?.organizations.map((org) => (
-        <span className="mr-2 text-xs text-muted-foreground" key={org}>
-          {person.organizations.find((item) => item.orgId === org)?.name}
-        </span>
-      ))}
-      {data?.messages.map((turn, index) => (
-        <div
-          className={
-            turn.role === 'user' ? 'ml-auto w-fit max-w-full rounded-xl bg-muted p-3' : 'p-2'
-          }
-          key={turn.role + String(index)}
-        >
-          <p className="whitespace-pre-wrap text-sm wrap-anywhere">{turn.text}</p>
         </div>
-      ))}
-    </>
+      </Dialog.Content>
+    </Dialog>
   );
 };
 
-const Sources = ({
-  person,
-  selected,
-  select,
-  lookup,
-  search,
-}: Props & {
-  selected: string[];
-  select: (v: string[]) => void;
-  lookup: string;
-  search: (v: string) => void;
+/** The conversations beside the chat: New chat on top, then the list. */
+const ThreadRail = ({
+  current,
+  open,
+  fresh,
+}: {
+  current: string | null;
+  open: (id: string | null) => void;
+  fresh: () => void;
 }) => {
   const { t } = useTranslation('personal');
 
   return (
-    <>
-      {' '}
-      {person.organizations.length > 0 && (
-        <details className="text-sm">
-          <summary className="cursor-pointer font-medium">
-            {t('addContext')} ({selected.length})
-          </summary>
-          <p className="my-3 text-xs text-muted-foreground">{t('shareHelp')}</p>
-          <div className="mb-3 flex flex-wrap gap-2">
-            {person.organizations.map(({ orgId, name }) => (
-              <Button
-                type="button"
-                size="sm"
-                key={orgId}
-                aria-pressed={selected.includes(orgId)}
-                variant={selected.includes(orgId) ? 'default' : 'outline'}
-                onClick={() =>
-                  select(
-                    selected.includes(orgId)
-                      ? selected.filter((v) => v !== orgId)
-                      : [...selected, orgId],
-                  )
-                }
-              >
-                {name}
-              </Button>
-            ))}
-          </div>
-          <Input
-            value={lookup}
-            aria-label={t('search')}
-            placeholder={t('search')}
-            onChange={(event) => search(event.target.value)}
-          />
-        </details>
-      )}
-    </>
+    <aside className="flex w-64 shrink-0 flex-col gap-2 border-r p-2 max-md:hidden">
+      <Button variant="outline" className="justify-start" onClick={fresh}>
+        <IconPlus />
+        {t('fresh')}
+      </Button>
+      <h2 className="px-2 pt-2 text-xs font-medium text-muted-foreground">{t('recent')}</h2>
+      <ScrollArea className="min-h-0 flex-1">
+        <PersonalThreadList
+          current={current}
+          onOpen={open}
+          onRemoved={(id) => id === current && open(null)}
+        />
+      </ScrollArea>
+    </aside>
   );
 };
 
-const useHistory = (id: string | null) =>
-  useQuery(
-    orpc.personal.history.queryOptions({
-      input: id ? { id } : skipToken,
-      retry: false,
-      gcTime: 0,
-      refetchInterval: 30000,
-    }),
-  );
-
-const Conversation = ({
-  person,
-  id,
-  open,
-}: Props & { id: string | null; open: (id: string) => void }) => {
+/** `/profile/assistant`: every conversation with the person's own assistant, one open. */
+export const AssistantPage = ({ person }: Props) => {
   const { t } = useTranslation('personal');
+  const [id, setId] = useQueryState('thread');
+  const clearAsk = useSetAtom(personalAskState);
+  const open = (next: string | null) => void setId(next);
 
-  const [message, write] = useState(
-    () => new URLSearchParams(window.location.hash.slice(1)).get('ask') ?? '',
-  );
-
-  const [lookup, search] = useState('');
-  const [selected, select] = useState<string[]>([]);
-  const client = useQueryClient();
-
-  const chat = useHistory(id);
-
-  const send = useMutation(
-    orpc.personal.send.mutationOptions({
-      onSuccess: (row) => {
-        client.setQueryData(orpc.personal.history.queryKey({ input: { id: row.id } }), row);
-        void client.invalidateQueries({ queryKey: orpc.personal.threads.key() });
-        write('');
-        search('');
-        select([]);
-        open(row.id);
-      },
-    }),
-  );
-
-  if (chat.isError) return <ErrorLine error={chat.error} />;
-
-  if (id && chat.isPending) return <Spinner />;
+  const fresh = () => {
+    clearAsk(null);
+    open(null);
+  };
 
   return (
-    <div className="space-y-4 rounded-xl border p-4">
-      <Messages person={person} data={chat.data} />
-      <form
-        className="grid gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          send.mutate({
-            message,
-            threadId: id ?? undefined,
-            revision: chat.data?.revision,
-            organizationIds: selected,
-            lookup,
-          });
-        }}
-      >
-        <Textarea
-          required
-          aria-label={t('ask')}
-          placeholder={t('ask')}
-          value={message}
-          onChange={(event) => write(event.target.value)}
-          disabled={send.isPending}
-        />
-        <Sources
-          person={person}
-          selected={selected}
-          select={select}
-          lookup={lookup}
-          search={search}
-        />
-        <ErrorLine error={send.error} />
-        <Button
-          type="submit"
-          disabled={
-            !person.assistantModel ||
-            send.isPending ||
-            !message.trim() ||
-            (selected.length > 0 && !lookup.trim())
-          }
-        >
-          {send.isPending ? <Spinner /> : <IconSend />}
-          {t('send')}
-        </Button>
-      </form>
-    </div>
-  );
-};
-
-export const Chat = ({ person }: Props) => {
-  const { t } = useTranslation('personal');
-  const [id, open] = useQueryState('thread');
-  const client = useQueryClient();
-  const threads = useQuery(orpc.personal.threads.queryOptions({ refetchInterval: 30000 }));
-
-  const remove = useMutation(
-    orpc.personal.remove.mutationOptions({
-      onSuccess: () => {
-        void open(null);
-        void client.invalidateQueries({ queryKey: orpc.personal.threads.key() });
-      },
-    }),
-  );
-
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={() => void open(null)}>
-          <IconPlus />
-          {t('fresh')}
-        </Button>
-        {id && (
-          <Button variant="ghost" onClick={() => remove.mutate({ id })}>
-            <IconTrash />
-            {t('delete')}
+    <ProfileSection
+      to={paths.personal.assistant}
+      title={t('assistant')}
+      icon={IconSparkles}
+      fill
+      actions={
+        <>
+          <Button variant="ghost" size="sm" className="md:hidden" onClick={fresh}>
+            <IconPlus />
+            {t('fresh')}
           </Button>
-        )}
-      </div>
-      <Conversation key={id} id={id} open={(value) => void open(value)} person={person} />
-      <Look person={person} />
-      <ErrorLine error={threads.error ?? remove.error} />
-      {threads.data?.length ? (
-        <div className="grid gap-1">
-          <h2 className="mb-2 text-sm font-medium">{t('recent')}</h2>
-          {threads.data.map((row) => (
-            <Button
-              variant={id === row.id ? 'secondary' : 'ghost'}
-              className="min-w-0 justify-start"
-              onClick={() => void open(row.id)}
-              key={row.id}
-            >
-              <span className="truncate">{row.title}</span>
-            </Button>
-          ))}
+          <LookDialog person={person} />
+        </>
+      }
+    >
+      <ThreadRail current={id} open={open} fresh={fresh} />
+      <section aria-label={t('assistant')} className="flex min-w-0 flex-1 flex-col">
+        <div className="flex items-center gap-2 border-b px-4 py-2">
+          <PersonalAvatar person={person} size={28} />
+          <h1 className="sr-only">{t('assistant')}</h1>
+          <PersonalThreadSwitcher current={id} onOpen={open} />
         </div>
-      ) : null}
-    </div>
+        <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
+          <PersonalChat person={person} id={id} onThread={open} />
+        </div>
+      </section>
+    </ProfileSection>
   );
 };

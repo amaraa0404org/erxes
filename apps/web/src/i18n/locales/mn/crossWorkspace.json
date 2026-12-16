@@ -3,5 +3,13 @@
   "in": "{{name}} дотор",
   "mark-failed": "Зарим ажлын орчинд уншсан гэж тэмдэглэж чадсангүй",
   "scope": "Ажлын орчин",
-  "tab-in": "{{name}} дахь {{page}}"
+  "tab-in": "{{name}} дахь {{page}}",
+  "no-notifications": "Ажлын орчны мэдэгдэл алга",
+  "no-notifications-description": "Мэдэгдэл авахын тулд ажлын орчинд нэгдэх эсвэл шинээр үүсгэнэ үү.",
+  "open-workspace": "Ажлын орчин нээх",
+  "last-used": "Сүүлд ашигласан",
+  "manage-workspaces": "Ажлын орчин удирдах",
+  "my-profile": "Миний мэдээлэл",
+  "workspaces": "Ажлын орчин",
+  "personal-trigger": "Ажлын орчин. Ажлын орчин солих"
 }

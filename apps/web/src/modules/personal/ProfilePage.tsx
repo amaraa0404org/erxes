@@ -1,116 +1,92 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
-import {
-  IconBuilding,
-  IconChevronRight,
-  IconLogout,
-  IconPlug,
-  IconShieldLock,
-  IconSparkles,
-  IconUserCircle,
-  IconAdjustments,
-  IconBrain,
-} from '@tabler/icons-react';
-import { Button, cn } from 'erxes-ui';
+import { AppLayout, Spinner } from 'erxes-ui';
+import { Suspense, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink, useLocation, Link } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { CrashBoundary } from '~/components/CrashBoundary';
+import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
-import { Logo } from '~/modules/auth/components/Logo';
-import { useSignOut } from '~/modules/auth/session';
-import { Account, Preferences, Security } from './Account';
-import { Spaces } from './Spaces';
-import { Connections, Instructions } from './Connections';
-import { Chat } from './Chat';
+import { FramedShell } from '~/modules/app/FramedShell';
+import { type WorkspaceState, WorkspacesContext } from '~/modules/workspaces/workspaces';
+import { AccountPage } from './Account';
+import { PersonalTopBar } from './PersonalTopBar';
+import { ProfileSidebar } from './ProfileSidebar';
+import { SecurityPage } from './Security';
+import { WorkspacesPage } from './Spaces';
+
+// The heavier pages load on their first visit: the assistant draws its avatar and chat, the
+// preferences preview every layout, integrations list every provider.
+const AssistantPage = lazyNamed(() => import('./Chat'), 'AssistantPage');
+const PreferencesPage = lazyNamed(() => import('./Preferences'), 'PreferencesPage');
+const IntegrationsPage = lazyNamed(() => import('./Connections'), 'IntegrationsPage');
+const MemoryPage = lazyNamed(() => import('./Memory'), 'MemoryPage');
 
 const p = paths.personal;
 
-const pages = [
-  [p.root, 'profile', IconUserCircle, Account],
-  [p.workspaces, 'spaces', IconBuilding, Spaces],
-  [p.preferences, 'preferences', IconAdjustments, Preferences],
-  [p.security, 'security', IconShieldLock, Security],
-  [p.integrations, 'connections', IconPlug, Connections],
-  [p.assistant, 'assistant', IconSparkles, Chat],
-  [p.notes, 'memory', IconBrain, Instructions],
-] as const;
+/**
+ * The person's organisations as the top bar reads them on Profile: linked organisations on,
+ * every one of them reachable, none of them this page's.
+ */
+const workspacesOf = (person: PersonalIdentity): WorkspaceState => ({
+  enabled: true,
+  billingEnabled: false,
+  // As `workspaces.list` names it for a person: their first workspace, so tabs stay theirs.
+  homeOrgId: person.organizations[0]?.orgId ?? '',
+  organizations: person.organizations,
+  current: null,
+});
 
+/** The person's language, as every workspace opens in it. */
+const usePersonLanguage = (language: string | null) => {
+  const { i18n } = useTranslation();
+
+  useEffect(() => {
+    if (language && language !== i18n.language) void i18n.changeLanguage(language);
+  }, [language, i18n]);
+};
+
+const ProfileRoutes = ({ person }: { person: PersonalIdentity }) => (
+  <Routes>
+    <Route path={p.root} element={<AccountPage person={person} />} />
+    <Route path={p.security} element={<SecurityPage person={person} />} />
+    <Route path={p.preferences} element={<PreferencesPage person={person} />} />
+    <Route path={p.integrations} element={<IntegrationsPage person={person} />} />
+    <Route path={p.assistant} element={<AssistantPage person={person} />} />
+    <Route path={p.notes} element={<MemoryPage />} />
+    <Route path={p.workspaces} element={<WorkspacesPage person={person} />} />
+    <Route path="*" element={<Navigate to={p.root} replace />} />
+  </Routes>
+);
+
+/**
+ * `/profile`: the person's own account, outside every organisation. The same frame and top
+ * bar as a workspace, in the layout they chose, with Profile's pages in an app sidebar.
+ */
 export const ProfilePage = ({ person }: { person: PersonalIdentity }) => {
   const { t } = useTranslation('personal');
-  const { pathname } = useLocation();
-  const logout = useSignOut();
-  const [, section, , Page] = pages.find(([path]) => path === pathname) ?? pages[0];
+
+  usePersonLanguage(person.language);
 
   return (
-    <div className="h-svh overflow-y-auto bg-background text-foreground">
-      <header className="flex items-center justify-between gap-3 border-b px-4 py-3 sm:px-7">
-        <Link to={p.root} className="flex items-center gap-3 text-sm font-medium">
-          <Logo className="h-7 w-14 text-primary-text" aria-label="erxes" />
-          <span className="border-l pl-3">{t('account')}</span>
-        </Link>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => logout.mutate()}
-          disabled={logout.isPending}
+    <WorkspacesContext value={workspacesOf(person)}>
+      <FramedShell
+        appearance={person.appearance}
+        renderBar={(place) => <PersonalTopBar person={person} {...place} />}
+      >
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background outline-none"
         >
-          <IconLogout />
-          {t('signOut')}
-        </Button>
-      </header>
-      <div className="mx-auto grid max-w-6xl gap-6 p-4 sm:p-8 md:flex md:gap-12 md:pt-12">
-        <aside className="min-w-0 md:w-56 md:shrink-0">
-          <Link to={p.root} className="mb-5 flex min-w-0 items-center gap-3 px-1">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-lg font-semibold text-primary-foreground">
-              {(person.fullName || person.email).slice(0, 1).toUpperCase()}
-            </span>
-            <span className="grid min-w-0">
-              <span className="truncate text-sm font-semibold">
-                {person.fullName || t('account')}
-              </span>
-              <span className="truncate text-xs text-muted-foreground">{person.email}</span>
-            </span>
-          </Link>
-          <nav
-            aria-label={t('account')}
-            className="grid grid-cols-2 gap-1 pb-2 sm:grid-cols-3 md:grid-cols-1"
-          >
-            {pages.map(([to, key, Icon]) => (
-              <NavLink
-                key={to}
-                to={to}
-                end
-                className={({ isActive }) =>
-                  cn(
-                    'flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm font-medium hover:bg-accent',
-                    isActive ? 'bg-accent text-primary-text' : 'text-muted-foreground',
-                    key === 'connections' && 'md:mt-4',
-                  )
-                }
-              >
-                <Icon className="size-4" />
-                {t(key)}
-              </NavLink>
-            ))}
-          </nav>
-        </aside>
-        <main className="mx-auto w-full min-w-0 max-w-3xl space-y-6 pb-12">
-          <div className="space-y-1.5">
-            <h1 className="text-2xl font-semibold tracking-tight">{t(section)}</h1>
-            <p className="text-sm text-muted-foreground">{t(section + 'Help')}</p>
-          </div>
-          <Page person={person} />
-          {section === 'profile' && (
-            <Link
-              to={p.workspaces}
-              className="flex items-center gap-3 rounded-xl border p-5 text-sm font-medium hover:bg-accent"
-            >
-              <IconBuilding className="size-5 text-primary-text" />
-              {t('spaces')}
-              <span className="ml-auto text-muted-foreground">{person.organizations.length}</span>
-              <IconChevronRight className="size-4" />
-            </Link>
-          )}
+          <AppLayout id="profile" title={t('account')} sidebar={<ProfileSidebar person={person} />}>
+            <CrashBoundary scope="page">
+              <Suspense fallback={<Spinner area="lg" />}>
+                <ProfileRoutes person={person} />
+              </Suspense>
+            </CrashBoundary>
+          </AppLayout>
         </main>
-      </div>
-    </div>
+      </FramedShell>
+    </WorkspacesContext>
   );
 };

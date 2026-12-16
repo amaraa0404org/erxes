@@ -34,10 +34,10 @@ export const useInboxOrder = () => useSavedOrder(inboxOrderState);
  * a pooler where live push isn't possible, so counts refresh every 30 seconds
  * and whenever the window regains focus.
  */
-export const useUnreadCounts = () => {
+export const useUnreadCounts = (enabled = true) => {
   const query = useQuery(
     orpc.notifications.unreadCount.queryOptions({
-      input: {},
+      input: enabled ? {} : skipToken,
       ...liveOptions(['inbox']),
       refetchOnWindowFocus: true,
     }),
@@ -161,6 +161,9 @@ const configFor = (plugins: ReturnType<typeof usePlugins>['plugins'], source: st
       plugin.config.path.replace(/^\/+|\/+$/g, '').toLowerCase() === source,
   )?.config;
 
+/** erxes' own inbox, the one every organisation has. */
+export const CORE_INBOX_ENTRY: Inbox = { source: CORE_INBOX, label: 'erxes', icon: OrgLogoIcon };
+
 /**
  * Every inbox the member has, like Atlassian's per-product inboxes: erxes'
  * own first, then each plugin that notified them (or that they muted), in the order they
@@ -185,7 +188,7 @@ export const useInboxes = (): Inbox[] => {
   );
 
   return [
-    { source: CORE_INBOX, label: 'erxes', icon: OrgLogoIcon },
+    CORE_INBOX_ENTRY,
     ...sources.map((source) => {
       const config = configFor(plugins, source);
 

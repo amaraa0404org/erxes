@@ -6,7 +6,7 @@ import { hasUnsavedChanges } from '~/lib/useLeaveWarning';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { openWorkspace, useWorkspaces, type WorkspaceState } from '~/modules/workspaces/workspaces';
-import { appOfPath, type NavApp, SETTINGS_APP } from './apps';
+import { appOfPath, type NavApp, SETTINGS_APP, useCoreAppLabel } from './apps';
 import { type PersonalTabs, tabIdOf, type TabEntry, usePersonalTabs } from './useAppTabsState';
 
 /** A tab in the bar: an app here, or (with `workspace`) one open in another organisation. */
@@ -60,10 +60,19 @@ const tabsOf = (entries: TabEntry[], here: string, apps: NavApp[], state: Worksp
     ];
   });
 
-/** Where the page at `location` puts the tabs: its app's last page, and its tab open. */
+/**
+ * Where the page at `location` puts the tabs: its app's last page, and its tab open. Settings
+ * opens a tab only where it is the organisation's (`settingsTab`, with linked organisations);
+ * alone it has the gear.
+ */
 const visit = (
   previous: PersonalTabs,
-  { here, app, location }: { here: string; app: NavApp; location: string },
+  {
+    here,
+    app,
+    location,
+    settingsTab,
+  }: { here: string; app: NavApp; location: string; settingsTab: boolean },
 ) => {
   const lastHere = previous.last[here] ?? {};
   // A print page (`/<app>/print/...`) opens in its own browser tab, so the app tab never
@@ -71,7 +80,7 @@ const visit = (
   const remember = !location.startsWith(`/${app.path}/print/`) && lastHere[app.id] !== location;
 
   const opens =
-    app.id !== SETTINGS_APP.id &&
+    (settingsTab || app.id !== SETTINGS_APP.id) &&
     !previous.tabs.some((tab) => tab.orgId === here && tab.appId === app.id);
 
   if (!remember && !opens) return previous;
@@ -91,6 +100,24 @@ const visit = (
 };
 
 /**
+ * The apps that open tabs and the app at `pathname`. With linked organisations Settings is the
+ * organisation's, a tab like its apps.
+ */
+const useTabApps = (apps: NavApp[], pathname: string) => {
+  const appLabel = useCoreAppLabel();
+  const state = useWorkspaces();
+  const settingsTab = state?.enabled === true;
+  const settings = { ...SETTINGS_APP, label: appLabel(SETTINGS_APP) };
+
+  return {
+    state,
+    settingsTab,
+    tabApps: settingsTab ? [...apps, settings] : apps,
+    routeApp: appOfPath([...apps, settings], pathname),
+  };
+};
+
+/**
  * Browser-like app tabs: opening an app adds a tab, a tab remembers where it was, closing the
  * active tab moves to its neighbour. Tabs are the person's: they stay open when the workspace
  * changes, each in the organisation it was opened in, and each organisation's apps return to
@@ -100,19 +127,18 @@ export const useAppTabs = (apps: NavApp[]) => {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const confirmLeave = useLeaveConfirm();
-  const state = useWorkspaces();
+  const { state, settingsTab, tabApps, routeApp } = useTabApps(apps, pathname);
   const { value, here, update } = usePersonalTabs(state);
-  const routeApp = appOfPath([...apps, SETTINGS_APP], pathname);
   const ids = value.tabs.map((entry) => tabIdOf(entry, here));
 
   useEffect(() => {
     if (!routeApp) return;
 
-    const page = { here, app: routeApp, location: pathname + search };
+    const page = { here, app: routeApp, location: pathname + search, settingsTab };
 
     // Written only when the page changes something, not on every render.
     if (visit(value, page) !== value) update((previous) => visit(previous, page));
-  }, [routeApp, pathname, search, here, value, update]);
+  }, [routeApp, pathname, search, here, value, update, settingsTab]);
 
   const go = (path: string) => {
     void navigate(path);
@@ -141,7 +167,7 @@ export const useAppTabs = (apps: NavApp[]) => {
 
   /** Opens this organisation's app `id`, or the home page when it isn't one. */
   const openHere = (id: string | undefined) => {
-    const next = apps.find((app) => app.id === id);
+    const next = tabApps.find((app) => app.id === id);
 
     if (next) open(next);
     else go(paths.home);
@@ -165,7 +191,9 @@ export const useAppTabs = (apps: NavApp[]) => {
     leave(rest, () => {
       setIds(rest);
 
-      if (routeApp && !rest.includes(routeApp.id) && routeApp.id !== SETTINGS_APP.id) {
+      const tabbed = settingsTab || routeApp?.id !== SETTINGS_APP.id;
+
+      if (routeApp && !rest.includes(routeApp.id) && tabbed) {
         openHere(rest[0]);
       }
     });
@@ -194,7 +222,7 @@ export const useAppTabs = (apps: NavApp[]) => {
   return {
     routeApp,
     // Tabs of plugins that are still loading (or gone) are kept but not drawn.
-    tabs: tabsOf(value.tabs, here, apps, state),
+    tabs: tabsOf(value.tabs, here, tabApps, state),
     open,
     close,
     closeOthers,

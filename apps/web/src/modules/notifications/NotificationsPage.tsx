@@ -12,7 +12,9 @@ import {
 } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { PersonalPageLink } from '~/modules/personal/personalLinks';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { InboxNav } from './InboxNav';
 import { NotificationList } from './NotificationList';
 import { type NotificationTab, NotificationTabs } from './NotificationTabs';
@@ -27,13 +29,17 @@ import {
 const PageActions = ({ source, unread }: { source?: string; unread: number }) => {
   const { t } = useTranslation('common', { keyPrefix: 'notifications' });
   const { markRead } = useNotificationActions();
+  const personal = useWorkspaces()?.enabled === true;
 
   return (
     <PageHeader.End>
-      <Link to={paths.settings.notifications} className={buttonVariants({ variant: 'ghost' })}>
+      <PersonalPageLink
+        to={personal ? paths.personal.preferences : paths.settings.notifications}
+        className={buttonVariants({ variant: 'ghost' })}
+      >
         <IconSettings />
         {t('settings-link', 'Settings')}
-      </Link>
+      </PersonalPageLink>
       <Button
         variant="outline"
         disabled={!unread || markRead.isPending}

@@ -29,6 +29,23 @@ import {
 import { CoreTabTooltip } from './CoreTabTooltip';
 import { useCoreTabVertical } from './coreTabSide';
 
+/**
+ * A tab's text. Another workspace's tab shows its mark and short label, and reads its full
+ * `label` ("Settings in Tuul"), so what is seen stays part of what is read.
+ */
+const TabLabel = ({ app, label }: { app: AppTab; label: string }) =>
+  app.workspace ? (
+    <>
+      <WorkspaceMark name={app.workspace.name} />
+      <span aria-hidden className="min-w-0 flex-1 truncate">
+        {app.label}
+      </span>
+      <span className="sr-only">{label}</span>
+    </>
+  ) : (
+    <span className="min-w-0 flex-1 truncate">{app.label}</span>
+  );
+
 const CoreTabAppTab = ({
   app,
   active,
@@ -88,7 +105,7 @@ const CoreTabAppTab = ({
           aria-selected={active}
           tabIndex={tabbable ? 0 : -1}
           title={vertical ? undefined : label}
-          aria-label={vertical || app.workspace ? label : undefined}
+          aria-label={vertical ? label : undefined}
           data-active={active}
           render={
             // A rail has room for the icon only: a square pill, its label in a tooltip.
@@ -106,8 +123,7 @@ const CoreTabAppTab = ({
           <TabIcon icon={app.icon} active={active} dragging={isDragging} />
           {!vertical && (
             <>
-              {app.workspace && <WorkspaceMark name={app.workspace.name} />}
-              <span className="min-w-0 flex-1 truncate">{app.label}</span>
+              <TabLabel app={app} label={label} />
               <TabCloseButton label={closeLabel} active={active} onClose={onClose} />
             </>
           )}

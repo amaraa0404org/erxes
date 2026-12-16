@@ -173,6 +173,8 @@ export const AddConnectorSheet = ({
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
   const ids = { url: useId(), name: useId() };
   const manages = useCan()('assistant.manage');
+  const orgOnly = useWorkspaces()?.enabled === true;
+  const scopes: IntegrationScope[] = manages ? ['personal', 'org'] : ['personal'];
   const flow = useAddFlow(onOpenChange);
   const { url, setUrl, name, setName, scope, setScope, auth, setAuth } = flow.fields;
   const { found } = flow;
@@ -200,7 +202,7 @@ export const AddConnectorSheet = ({
             />
           </div>
           <ConnectionScopePicker
-            open={manages ? ['personal', 'org'] : ['personal']}
+            open={orgOnly ? ['org'] : scopes}
             scope={scope}
             onChange={setScope}
           />

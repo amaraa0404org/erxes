@@ -196,7 +196,13 @@ export const personalContract = {
     .output(
       z.object({
         providers: z.array(
-          z.object({ key: z.string(), name: z.string(), model: z.string().nullable() }),
+          z.object({
+            key: z.string(),
+            name: z.string(),
+            /** The model a new connection starts on and the catalog's models; none for a non-AI provider. */
+            model: z.string().nullable(),
+            models: z.array(z.object({ id: z.string(), name: z.string() })),
+          }),
         ),
         connections: z.array(
           byId.extend({ key: z.string(), name: z.string(), updatedAt: isoDate() }),

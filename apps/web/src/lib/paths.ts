@@ -21,6 +21,7 @@ export const paths = {
     security: '/profile/security',
     integrations: '/profile/integrations',
     assistant: '/profile/assistant',
+    assistantThread: (threadId: string) => `/profile/assistant?thread=${id(threadId)}`,
     notes: '/profile/memory',
   },
   welcome: '/welcome',

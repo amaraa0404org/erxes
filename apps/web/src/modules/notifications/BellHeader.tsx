@@ -17,6 +17,7 @@ export const BellHeader = ({
   onMarkAll,
   inboxPath,
   inboxIn,
+  inboxShown = true,
   onLeave,
 }: {
   unread: number;
@@ -25,6 +26,8 @@ export const BellHeader = ({
   inboxPath: string;
   /** The organisation whose inbox opens; this tab's when left out. */
   inboxIn?: WorkspaceTarget;
+  /** False where no inbox has an address: outside every organisation, with several shown. */
+  inboxShown?: boolean;
   onLeave: () => void;
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'notifications' });
@@ -39,20 +42,21 @@ export const BellHeader = ({
           <IconChecks className="size-4" />
           {t('mark-all-read', 'Mark all read')}
         </Button>
-        {inboxIn && !inboxIn.current ? (
-          <a
-            href={targetHref(inboxIn, inboxPath)}
-            onClick={onLeave}
-            aria-label={label}
-            className={className}
-          >
-            <IconInbox className="size-4" />
-          </a>
-        ) : (
-          <Link to={inboxPath} onClick={onLeave} aria-label={label} className={className}>
-            <IconInbox className="size-4" />
-          </Link>
-        )}
+        {inboxShown &&
+          (inboxIn && !inboxIn.current ? (
+            <a
+              href={targetHref(inboxIn, inboxPath)}
+              onClick={onLeave}
+              aria-label={label}
+              className={className}
+            >
+              <IconInbox className="size-4" />
+            </a>
+          ) : (
+            <Link to={inboxPath} onClick={onLeave} aria-label={label} className={className}>
+              <IconInbox className="size-4" />
+            </Link>
+          ))}
       </div>
     </div>
   );

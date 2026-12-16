@@ -4,28 +4,42 @@ import { Suspense, useState } from 'react';
 import { CrashBoundary } from '~/components/CrashBoundary';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { useCan } from '~/modules/auth/session';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { assistantOpenState, assistantTuckedState } from './assistantState';
 import { PageActionHost } from './PageActionHost';
 import { useOnAssistantPage } from './useOnAssistantPage';
 
 const AssistantPanel = lazyNamed(() => import('./AssistantPanel'), 'AssistantPanel');
 
+const PersonalAssistantPanel = lazyNamed(
+  () => import('./PersonalAssistantPanel'),
+  'PersonalAssistantPanel',
+);
+
+/**
+ * The floating assistant, loaded the first time it opens. With linked organisations it is the
+ * person's own assistant; alone, the organisation's.
+ */
 export const AssistantHost = () => {
-  const onPage = useOnAssistantPage();
+  const onAssistantPage = useOnAssistantPage();
   const tucked = useAtomValue(assistantTuckedState);
+  const personal = useWorkspaces()?.enabled === true;
+  const onPage = onAssistantPage && !personal;
   const open = useAtomValue(assistantOpenState) && !onPage && !tucked;
-  const allowed = useCan()('assistant.chat');
+  const allowed = useCan()('assistant.chat') || personal;
   const [loaded, setLoaded] = useState(open);
 
   if (open && !loaded) setLoaded(true);
 
   if (!allowed) return null;
 
-  if (!loaded) return <PageActionHost />;
+  const actions = personal ? null : <PageActionHost />;
+
+  if (!loaded) return actions;
 
   return (
     <CrashBoundary scope="page">
-      <PageActionHost />
+      {actions}
       <Suspense
         fallback={
           open && (
@@ -35,7 +49,7 @@ export const AssistantHost = () => {
           )
         }
       >
-        <AssistantPanel open={open} />
+        {personal ? <PersonalAssistantPanel open={open} /> : <AssistantPanel open={open} />}
       </Suspense>
     </CrashBoundary>
   );

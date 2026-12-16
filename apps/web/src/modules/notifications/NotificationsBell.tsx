@@ -22,7 +22,7 @@ import {
   useNotificationActions,
   useNotificationList,
 } from './useNotifications';
-import { useWorkspaceUnreadCounts } from './workspaceNotifications';
+import { reachesHere, useWorkspaceUnreadCounts } from './workspaceNotifications';
 import { WorkspacesBellPanel } from './WorkspacesBellPanel';
 
 /** "(3) erxes": the unread count in the browser tab, as Slack and Gmail do. */
@@ -226,14 +226,19 @@ export const NotificationsBell = () => {
   const targets = useWorkspaceTargets();
   const counts = useWorkspaceUnreadCounts(targets);
   const inScope = targets ? targetsInScope(targets, scope) : [];
-  const hereOnly = inScope.length === 0 || (inScope.length === 1 && inScope[0]?.current === true);
+  // Outside every organisation (`/profile`) there is no inbox here to show.
+  const here = reachesHere(targets);
+
+  const hereOnly =
+    here && (inScope.length === 0 || (inScope.length === 1 && inScope[0]?.current === true));
+
   const unreadInScope = inScope.reduce((sum, { orgId }) => sum + (counts.byOrg[orgId] ?? 0), 0);
   const leave = () => setOpen(false);
   const bellLabel = useBellLabel(counts.total);
 
   useUnreadTitle(counts.total);
 
-  const picker = targets && (
+  const picker = targets && targets.length > 1 && (
     <WorkspaceScopePicker
       targets={targets}
       value={scope}
@@ -275,6 +280,7 @@ export const NotificationsBell = () => {
         )}
         {open && !hereOnly && (
           <WorkspacesBellPanel
+            here={here}
             targets={inScope}
             unread={unreadInScope}
             tab={tab}

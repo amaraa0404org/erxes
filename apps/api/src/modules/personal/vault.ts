@@ -13,7 +13,12 @@ import { and, eq, sql } from 'drizzle-orm';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { sealPersonal, openPersonal } from '../secrets/vault';
-import { defaultModelOf, keyedProviders, providerLabel } from '../assistant/providers';
+import {
+  defaultModelOf,
+  keyedProviders,
+  providerLabel,
+  providerModels,
+} from '../assistant/providers';
 import { serverClient } from '../integrations/oauth';
 import { github } from '../integrations/apps/github';
 import { inspect } from '../mcpClient/mcpServers.service';
@@ -23,12 +28,13 @@ const providers = () => [
     key,
     name: providerLabel(key),
     model: defaultModelOf(key) ?? null,
+    models: providerModels(key),
   })),
   ...(serverClient('googlesheets')
-    ? [{ key: 'googlesheets', name: 'Google Sheets', model: null }]
+    ? [{ key: 'googlesheets', name: 'Google Sheets', model: null, models: [] }]
     : []),
-  { key: 'github', name: 'GitHub', model: null },
-  { key: 'mcp', name: 'MCP server', model: null },
+  { key: 'github', name: 'GitHub', model: null, models: [] },
+  { key: 'mcp', name: 'MCP server', model: null, models: [] },
 ];
 
 export const bound = (accountId: string, key: string, id: string) =>

@@ -56,8 +56,8 @@ const Tabs = ({ visit }: { visit?: string }) => {
   return createElement('button', { onClick: () => visit && void navigate(visit) });
 };
 
-/** Renders a page in `state`'s organisation at `path`, then visits `visit` there. */
-const pageIn = async (state: WorkspaceState, path: string, visit?: string) => {
+/** Renders a page in `state`'s organisation (none: one organisation alone) at `path`, then visits `visit` there. */
+const pageIn = async (state: WorkspaceState | null, path: string, visit?: string) => {
   act(() => root?.unmount());
 
   const container = document.createElement('div');
@@ -94,6 +94,19 @@ describe('app tabs across workspaces', () => {
     if (accounting) act(() => openTab(accounting));
 
     expect(assign).toHaveBeenCalledWith('/o/tuul/accounting/journal?year=2026');
+  });
+
+  it('open the organisation’s settings as a tab, beside its apps', async () => {
+    await pageIn(stateIn(TUUL), '/hr', '/settings/general');
+
+    expect(shown.find(({ id }) => id === 'settings')?.label).toBe('Organization settings');
+  });
+
+  it('leave settings to the gear for one organisation alone', async () => {
+    await pageIn(null, '/hr', '/settings/general');
+
+    expect(shown.map(({ id }) => id)).not.toContain('settings');
+    expect(shown.map(({ id }) => id)).toContain('hr');
   });
 
   it('drop the tabs of a workspace the session no longer works in', async () => {

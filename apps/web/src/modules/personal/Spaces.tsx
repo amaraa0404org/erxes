@@ -1,18 +1,43 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
-import { IconBuilding, IconLink, IconPlus, IconSettings, IconUnlink } from '@tabler/icons-react';
+import {
+  IconArrowUpRight,
+  IconBuilding,
+  IconBuildingCommunity,
+  IconLink,
+  IconPlus,
+  IconSettings,
+  IconUnlink,
+} from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Input, forgetWorkspaceStorage, buttonVariants } from 'erxes-ui';
-import { useState } from 'react';
+import {
+  Badge,
+  Button,
+  buttonVariants,
+  Empty,
+  forgetWorkspaceStorage,
+  IconTip,
+  Input,
+  Label,
+  Spinner,
+  useConfirm,
+} from 'erxes-ui';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '~/lib/paths';
 import { ErrorLine } from '~/modules/auth/components/AuthParts';
 import { LinkForm } from '~/modules/workspaces/ManageWorkspacesDialog';
 import { WorkspaceBadge } from '~/modules/workspaces/WorkspaceBadge';
 import { workspaceAddress } from '~/modules/workspaces/workspaces';
+import { PlainLink } from './personalLinks';
+import { ProfileCard, ProfileSection } from './ProfileSection';
 
+type Membership = PersonalIdentity['organizations'][number];
+
+/** Names a new organization and opens it once it exists. */
 const CreateSpace = () => {
   const { t } = useTranslation('personal');
+  const id = useId();
   const [name, setName] = useState('');
 
   const create = useMutation(
@@ -29,142 +54,197 @@ const CreateSpace = () => {
         create.mutate({ name });
       }}
     >
-      <label className="grid gap-2 text-sm font-medium">
-        {t('spaceName')}
+      <div className="grid gap-1.5">
+        <Label htmlFor={id}>{t('spaceName')}</Label>
         <Input
+          id={id}
           value={name}
           onChange={(event) => setName(event.target.value)}
           autoComplete="organization"
           required
         />
-      </label>
+      </div>
       <ErrorLine error={create.error} />
       <Button type="submit" disabled={!name.trim() || create.isPending}>
+        {create.isPending && <Spinner size="sm" />}
         {t('create')}
       </Button>
     </form>
   );
 };
 
-const Memberships = ({
-  person,
-  mode,
-  show,
-  pending,
-  remove,
+/** One workspace: open it, its settings, and unlinking it from this account. */
+const SpaceCard = ({
+  membership,
+  unlinkable,
+  onUnlinked,
 }: {
-  person: PersonalIdentity;
-  mode: string;
-  show: (v: string) => void;
-  pending: boolean;
-  remove: (v: string) => void;
+  membership: Membership;
+  unlinkable: boolean;
+  onUnlinked: () => void;
 }) => {
   const { t } = useTranslation('personal');
-
-  return (
-    <div className="divide-y rounded-xl border">
-      {person.organizations.map(({ orgId, name, role }, index) => (
-        <div key={orgId} className="flex flex-wrap items-center gap-2 p-4">
-          <a
-            href={workspaceAddress(orgId)}
-            className="flex min-w-0 flex-1 items-center gap-3 hover:text-primary-text"
-          >
-            <WorkspaceBadge name={name} size="xl" />
-            <span className="grid min-w-0">
-              <span className="truncate text-sm font-medium">{name}</span>
-              <span className="truncate text-xs text-muted-foreground">
-                {role} · {orgId}
-              </span>
-            </span>
-          </a>
-          <a
-            href={workspaceAddress(orgId, paths.settings.general)}
-            aria-label={t('configure', { name })}
-            className={buttonVariants({ size: 'icon', variant: 'ghost' })}
-          >
-            <IconSettings />
-          </a>
-          {(index > 0 || person.independent) && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t('unlink') + ' ' + name}
-              onClick={() => show(orgId)}
-            >
-              <IconUnlink />
-            </Button>
-          )}
-          {mode === orgId && (
-            <div className="flex w-full flex-wrap items-center gap-3 border-t pt-3 text-sm">
-              {t('confirmUnlink', { name })}
-              <Button variant="outline" size="sm" onClick={() => show('')}>
-                {t('cancel')}
-              </Button>
-              <Button size="sm" disabled={pending} onClick={() => remove(orgId)}>
-                {t('unlink')}
-              </Button>
-            </div>
-          )}
-        </div>
-      ))}
-      {!person.organizations.length && (
-        <div className="space-y-2 p-6 text-center">
-          <IconBuilding className="mx-auto size-7 text-muted-foreground" />
-          <h2 className="font-medium">{t('empty')}</h2>
-          <p className="text-sm text-muted-foreground">{t('emptyHelp')}</p>
-        </div>
-      )}
-    </div>
-  );
-};
-
-export const Spaces = ({ person }: { person: PersonalIdentity }) => {
-  const { t } = useTranslation('personal');
-  const [mode, show] = useState('');
-  const client = useQueryClient();
-
-  const refresh = () => {
-    show('');
-    void client.invalidateQueries({ queryKey: orpc.personal.key() });
-  };
+  const { confirm } = useConfirm();
+  const { orgId, name, role } = membership;
+  const settingsLabel = t('configure', { name });
+  const unlinkLabel = t('unlinkSpace', { name });
 
   const unlink = useMutation(
     orpc.personal.unlink.mutationOptions({
-      onSuccess: (_, input) => {
-        forgetWorkspaceStorage(input.organizationId);
-        refresh();
+      onSuccess: () => {
+        forgetWorkspaceStorage(orgId);
+        onUnlinked();
       },
     }),
   );
 
   return (
-    <div className="space-y-5">
-      <Memberships
-        person={person}
-        mode={mode}
-        show={show}
-        pending={unlink.isPending}
-        remove={(orgId) => unlink.mutate({ organizationId: orgId })}
-      />
-      <ErrorLine error={unlink.error} />
-      <div className="flex flex-wrap gap-2">
-        {person.canCreate && (
-          <Button onClick={() => show(mode === 'create' ? '' : 'create')}>
-            <IconPlus />
-            {t('create')}
+    <li className="flex flex-wrap items-center gap-2 p-4">
+      <a
+        href={workspaceAddress(orgId)}
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-md hover:text-primary-text"
+      >
+        <WorkspaceBadge name={name} size="xl" />
+        <span className="truncate text-sm font-medium">{name}</span>
+        <Badge variant="secondary">{role}</Badge>
+      </a>
+      <Button variant="outline" size="sm" render={<PlainLink to={workspaceAddress(orgId)} />}>
+        {t('open')}
+        <IconArrowUpRight />
+      </Button>
+      <IconTip label={settingsLabel}>
+        <a
+          href={workspaceAddress(orgId, paths.settings.general)}
+          aria-label={settingsLabel}
+          className={buttonVariants({ size: 'icon', variant: 'ghost' })}
+        >
+          <IconSettings />
+        </a>
+      </IconTip>
+      {unlinkable && (
+        <IconTip label={unlinkLabel}>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={unlinkLabel}
+            disabled={unlink.isPending}
+            onClick={() =>
+              void confirm({
+                message: t('confirmUnlink', { name }),
+                options: { description: t('confirmUnlinkHelp'), okLabel: t('unlink') },
+              }).then(() => unlink.mutate({ organizationId: orgId }))
+            }
+          >
+            <IconUnlink />
           </Button>
-        )}
-        <Button variant="outline" onClick={() => show(mode === 'link' ? '' : 'link')}>
-          <IconLink />
-          {t('link')}
-        </Button>
-      </div>
-      {(mode === 'create' || mode === 'link') && (
-        <div className="rounded-xl border p-5">
-          {mode === 'create' ? <CreateSpace /> : <LinkForm onLinked={refresh} />}
+        </IconTip>
+      )}
+      {unlink.error && (
+        <div className="w-full">
+          <ErrorLine error={unlink.error} />
         </div>
       )}
-      <p className="text-sm text-muted-foreground">{t('inviteHelp', { email: person.email })}</p>
-    </div>
+    </li>
+  );
+};
+
+const NoSpaces = () => {
+  const { t } = useTranslation('personal');
+
+  return (
+    <Empty variant="outline">
+      <Empty.Header>
+        <Empty.Media variant="icon">
+          <IconBuilding />
+        </Empty.Media>
+        <Empty.Title>{t('empty')}</Empty.Title>
+        <Empty.Description>{t('emptyHelp')}</Empty.Description>
+      </Empty.Header>
+    </Empty>
+  );
+};
+
+/** Creating a workspace or linking one the person already has a member in. */
+const AddSpace = ({ person, onLinked }: { person: PersonalIdentity; onLinked: () => void }) => {
+  const { t } = useTranslation('personal');
+  const [mode, setMode] = useState<'create' | 'link' | ''>('');
+  const toggle = (next: 'create' | 'link') => setMode(mode === next ? '' : next);
+
+  return (
+    <ProfileCard
+      title={t('addSpace')}
+      description={t('inviteHelp', { email: person.email })}
+      actions={
+        <div className="flex flex-wrap gap-2">
+          {person.canCreate && (
+            <Button
+              size="sm"
+              variant={mode === 'create' ? 'secondary' : 'default'}
+              aria-expanded={mode === 'create'}
+              onClick={() => toggle('create')}
+            >
+              <IconPlus />
+              {t('create')}
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant={mode === 'link' ? 'secondary' : 'outline'}
+            aria-expanded={mode === 'link'}
+            onClick={() => toggle('link')}
+          >
+            <IconLink />
+            {t('link')}
+          </Button>
+        </div>
+      }
+    >
+      {mode && (
+        <div className="border-t pt-4">
+          {mode === 'create' ? (
+            <CreateSpace />
+          ) : (
+            <LinkForm
+              onLinked={() => {
+                setMode('');
+                onLinked();
+              }}
+            />
+          )}
+        </div>
+      )}
+    </ProfileCard>
+  );
+};
+
+/** `/profile/workspaces`: every workspace the person belongs to, and adding more. */
+export const WorkspacesPage = ({ person }: { person: PersonalIdentity }) => {
+  const { t } = useTranslation('personal');
+  const client = useQueryClient();
+  const refresh = () => void client.invalidateQueries({ queryKey: orpc.personal.key() });
+
+  return (
+    <ProfileSection
+      to={paths.personal.workspaces}
+      title={t('spaces')}
+      icon={IconBuildingCommunity}
+      help={t('spacesHelp')}
+    >
+      {person.organizations.length > 0 ? (
+        <ul className="divide-y rounded-lg border bg-background">
+          {person.organizations.map((membership, index) => (
+            <SpaceCard
+              key={membership.orgId}
+              membership={membership}
+              unlinkable={index > 0 || person.independent}
+              onUnlinked={refresh}
+            />
+          ))}
+        </ul>
+      ) : (
+        <NoSpaces />
+      )}
+      <AddSpace person={person} onLinked={refresh} />
+    </ProfileSection>
   );
 };

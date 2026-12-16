@@ -26,13 +26,6 @@ export const useMemberAppearance = (): Appearance => ({
 /** On a narrow screen a frame would take room the page needs. */
 export const useNarrowScreen = () => useMediaQuery(NARROW);
 
-/** The layout the app draws: Default on a narrow screen, the member's choice once it is wide. */
-export const useShownLayout = (): Appearance['layout'] => {
-  const { layout } = useMemberAppearance();
-
-  return useNarrowScreen() ? 'default' : layout;
-};
-
 /**
  * The member's layout around the app, saved on their account so it follows them to every
  * device. A change shows at once everywhere the session is read. Once the last save settles,

@@ -1,261 +1,194 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
-import { IconCheck, IconPlug, IconTrash } from '@tabler/icons-react';
+import { IconCheck, IconLock, IconPlug, IconPlugConnected, IconUnlink } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Input, Spinner, Textarea } from 'erxes-ui';
+import { Alert, Badge, Button, useConfirm, useToast } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { QueryState } from '~/components/QueryState';
+import { paths } from '~/lib/paths';
 import { ErrorLine } from '~/modules/auth/components/AuthParts';
-import { Resources, GoogleConnect } from './Resources';
-import { Choices, useSave } from './Account';
+import { logoUrlOf } from '~/modules/settings/integrations/logos';
+import { ConnectForm } from './ConnectForm';
+import { ModelPicker } from './ModelPicker';
+import { ProfileSection } from './ProfileSection';
+import { GoogleConnect, Resources } from './Resources';
 
-const ConnectForm = ({ provider, onDone }: { provider: string; onDone: () => void }) => {
-  const { t } = useTranslation('personal');
-  const [url, setUrl] = useState('');
-  const [secret, setSecret] = useState('');
+type Vault = Awaited<ReturnType<typeof orpc.personal.vault.call>>;
 
-  const connect = useMutation(
-    orpc.personal.connect.mutationOptions({ onSuccess: onDone, gcTime: 0 }),
-  );
+type Provider = Vault['providers'][number];
+
+/** The provider's logo, or a plug for an MCP server and its initial for the rest. */
+const ProviderMark = ({ provider }: { provider: Provider }) => {
+  const url = logoUrlOf(provider.key);
 
   return (
-    <form
-      className="grid gap-3 rounded-lg bg-muted/50 p-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        connect.mutate({ key: provider, secret, url: url || undefined });
-      }}
+    <span
+      className={
+        url
+          ? 'flex size-9 shrink-0 items-center justify-center rounded-md border bg-white'
+          : 'flex size-9 shrink-0 items-center justify-center rounded-md border bg-muted'
+      }
     >
-      {provider === 'mcp' && (
-        <label className="grid gap-2 text-sm">
-          {t('server')}
-          <Input type="url" required value={url} onChange={(event) => setUrl(event.target.value)} />
-        </label>
+      {url ? (
+        <img src={url} alt="" className="size-5 rounded-sm object-contain" />
+      ) : provider.key === 'mcp' ? (
+        <IconPlug aria-hidden className="size-5 text-muted-foreground" />
+      ) : (
+        <span aria-hidden className="text-sm font-semibold">
+          {provider.name.charAt(0).toUpperCase()}
+        </span>
       )}
-      <label className="grid gap-2 text-sm">
-        {provider === 'mcp' ? t('bearer') : provider === 'github' ? t('token') : t('apiKey')}
-        <Input
-          type="password"
-          autoComplete="off"
-          value={secret}
-          onChange={(event) => setSecret(event.target.value)}
-          required={provider !== 'mcp'}
-        />
-      </label>
-      <ErrorLine error={connect.error} />
-      <Button type="submit" disabled={connect.isPending}>
-        {connect.isPending ? <Spinner /> : t('verify')}
-      </Button>
-    </form>
+    </span>
   );
 };
 
-const Model = ({ provider, model }: { provider: string; model: string }) => {
-  const save = useSave();
-  const { t } = useTranslation('personal');
-  const [draft, setValue] = useState<string>();
-  const value = draft ?? model;
-
-  return (
-    <form
-      className="flex flex-wrap items-end gap-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        save.mutate({ assistantProvider: provider, assistantModel: value });
-      }}
-    >
-      <label className="grid min-w-0 flex-1 gap-2 text-sm">
-        {t('model')}
-        <Input value={value} onChange={(event) => setValue(event.target.value)} required />
-      </label>
-      <Button type="submit" variant="outline" disabled={save.isPending}>
-        {t('use')}
-      </Button>
-      <ErrorLine error={save.error} />
-    </form>
-  );
-};
-
-const Saved = ({
-  rows,
-  model,
-  pending,
-  remove,
+/** One saved connection: its name, a way to see what it reaches, and disconnect. */
+const SavedConnection = ({
+  row,
+  ai,
+  onGone,
 }: {
-  rows: { id: string; name: string }[];
-  model: string | null;
-  pending: boolean;
-  remove: (id: string) => void;
+  row: Vault['connections'][number];
+  ai: boolean;
+  onGone: () => void;
 }) => {
   const { t } = useTranslation('personal');
+  const { confirm } = useConfirm();
+  const { toast } = useToast();
 
-  return (
-    <>
-      {' '}
-      {rows.map((row) => (
-        <div key={row.id}>
-          <div className="flex items-center justify-between text-sm text-muted-foreground">
-            <span>
-              {row.name} · {t('connected')}
-            </span>
-            <Button variant="ghost" size="sm" disabled={pending} onClick={() => remove(row.id)}>
-              {t('disconnect')}
-            </Button>
-          </div>
-          {!model && <Resources id={row.id} />}
-        </div>
-      ))}
-    </>
-  );
-};
-
-export const Connections = ({ person }: { person: PersonalIdentity }) => {
-  const { t } = useTranslation('personal');
-  const [active, setActive] = useState('');
-  const client = useQueryClient();
-
-  const refresh = () => {
-    setActive('');
-    void client.invalidateQueries({ queryKey: orpc.personal.key() });
-  };
-
-  const list = useQuery(orpc.personal.vault.queryOptions());
-  const remove = useMutation(orpc.personal.disconnect.mutationOptions({ onSuccess: refresh }));
-
-  if (list.isError) return <ErrorLine error={list.error} />;
-
-  if (list.isPending) return <Spinner />;
-
-  return (
-    <div className="space-y-4">
-      <p className="text-sm font-medium">{person.email}</p>
-      <ErrorLine error={remove.error} />
-      {list.data.providers.some((row) => row.key === 'googlesheets') && <GoogleConnect />}
-      <div className="divide-y rounded-xl border">
-        {list.data.providers.map(({ key, name, model }) => {
-          const rows = list.data.connections.filter((row) => row.key === key);
-          const selected = person.assistantProvider === key;
-
-          return (
-            <section className="grid gap-3 p-4" key={key}>
-              <div className="flex items-center gap-3">
-                <IconPlug className="size-5 text-muted-foreground" />
-                <h2 className="flex-1 text-sm font-medium">{name}</h2>
-                {selected && (
-                  <span className="flex items-center gap-1 text-xs text-primary-text">
-                    <IconCheck className="size-4" />
-                    {t('default')}
-                  </span>
-                )}
-                {key !== 'googlesheets' && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setActive(active === key ? '' : key)}
-                  >
-                    {active === key
-                      ? t('cancel')
-                      : rows.length && model
-                        ? t('replace')
-                        : t('connect')}
-                  </Button>
-                )}
-              </div>
-              <Saved
-                rows={rows}
-                model={model}
-                pending={remove.isPending}
-                remove={(id) => remove.mutate({ id })}
-              />
-              {rows.length > 0 && model && (
-                <Model
-                  key={person.assistantModel}
-                  provider={key}
-                  model={selected ? (person.assistantModel ?? model) : model}
-                />
-              )}
-              {active === key && <ConnectForm provider={key} onDone={refresh} />}
-            </section>
-          );
-        })}
-      </div>
-    </div>
-  );
-};
-
-export const Instructions = () => {
-  const { t } = useTranslation('personal');
-  const [kind, pick] = useState<'memory' | 'skill'>('memory');
-  const [name, setName] = useState('');
-  const [content, write] = useState('');
-  const client = useQueryClient();
-  const refresh = () => client.invalidateQueries({ queryKey: orpc.personal.notes.key() });
-  const notes = useQuery(orpc.personal.notes.queryOptions());
-
-  const add = useMutation(
-    orpc.personal.remember.mutationOptions({
+  const remove = useMutation(
+    orpc.personal.disconnect.mutationOptions({
       onSuccess: () => {
-        setName('');
-        write('');
-        void refresh();
+        toast({ title: t('disconnected', { name: row.name }) });
+        onGone();
       },
     }),
   );
 
-  const remove = useMutation(orpc.personal.forget.mutationOptions({ onSuccess: refresh }));
+  const ask = () =>
+    void confirm({
+      message: t('confirmDisconnect', { name: row.name }),
+      options: { description: t('confirmDisconnectHelp'), okLabel: t('disconnect') },
+    }).then(() => remove.mutate({ id: row.id }));
 
   return (
-    <div className="space-y-4">
-      <form
-        className="grid gap-4 rounded-xl border p-5 text-sm"
-        onSubmit={(event) => {
-          event.preventDefault();
-          add.mutate({ kind, name, content });
-        }}
-      >
-        <Choices
-          label={t('type')}
-          current={kind}
-          values={['memory', 'skill'] as const}
-          onChange={pick}
-        />
-        <Input
-          aria-label={t('title')}
-          placeholder={t('title')}
-          required
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <Textarea
-          aria-label={t('instructions')}
-          placeholder={t('instructions')}
-          required
-          value={content}
-          onChange={(event) => write(event.target.value)}
-        />
-        <Button type="submit" disabled={add.isPending}>
-          {t('save')}
+    <div className="grid gap-2 rounded-md bg-muted/50 p-3">
+      <div className="flex items-center gap-2 text-sm">
+        <IconPlugConnected className="size-4 text-muted-foreground" />
+        <span className="min-w-0 flex-1 truncate">{row.name}</span>
+        <Button variant="ghost" size="sm" disabled={remove.isPending} onClick={ask}>
+          <IconUnlink />
+          {t('disconnect')}
         </Button>
-      </form>
-      <ErrorLine error={notes.error ?? add.error ?? remove.error} />
-      {notes.data?.map((row) => (
-        <div key={row.id} className="flex items-start gap-3 rounded-xl border p-4 text-sm">
-          <div className="min-w-0 flex-1 space-y-2 wrap-anywhere">
-            <h2 className="font-medium">
-              {row.name} · {t(row.kind)}
-            </h2>
-            <p className="whitespace-pre-wrap">{row.content}</p>
-          </div>
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label={t('delete') + ' ' + row.name}
-            onClick={() => remove.mutate({ id: row.id })}
-          >
-            <IconTrash />
-          </Button>
-        </div>
-      ))}
+      </div>
+      <ErrorLine error={remove.error} />
+      {!ai && <Resources id={row.id} />}
     </div>
+  );
+};
+
+/** A provider: connected or not, the default model's, its connections and its model. */
+const ProviderRow = ({
+  provider,
+  rows,
+  person,
+  onChanged,
+}: {
+  provider: Provider;
+  rows: Vault['connections'];
+  person: PersonalIdentity;
+  onChanged: () => void;
+}) => {
+  const { t } = useTranslation('personal');
+  const [connecting, setConnecting] = useState(false);
+  const ai = provider.model !== null;
+  const selected = person.assistantProvider === provider.key;
+
+  const done = () => {
+    setConnecting(false);
+    onChanged();
+  };
+
+  return (
+    <section className="grid gap-3 p-4" aria-label={provider.name}>
+      <div className="flex flex-wrap items-center gap-3">
+        <ProviderMark provider={provider} />
+        <h2 className="min-w-0 flex-1 truncate text-sm font-medium">{provider.name}</h2>
+        {rows.length > 0 && <Badge variant="success">{t('connected')}</Badge>}
+        {selected && (
+          <Badge>
+            <IconCheck />
+            {t('defaultModel')}
+          </Badge>
+        )}
+        {provider.key !== 'googlesheets' && (
+          <Button variant="outline" size="sm" onClick={() => setConnecting(!connecting)}>
+            {connecting ? t('cancel') : rows.length && ai ? t('replace') : t('connect')}
+          </Button>
+        )}
+      </div>
+      {rows.map((row) => (
+        <SavedConnection key={row.id} row={row} ai={ai} onGone={onChanged} />
+      ))}
+      {rows.length > 0 && provider.model && (
+        <ModelPicker
+          provider={provider.key}
+          models={provider.models}
+          current={selected ? (person.assistantModel ?? provider.model) : provider.model}
+        />
+      )}
+      {connecting && <ConnectForm provider={provider.key} onDone={done} />}
+    </section>
+  );
+};
+
+/** Whose these connections are: the person's alone, never a workspace's. */
+const Ownership = ({ person }: { person: PersonalIdentity }) => {
+  const { t } = useTranslation('personal');
+
+  return (
+    <Alert>
+      <IconLock />
+      <Alert.Title>{t('ownership', { name: person.fullName || person.email })}</Alert.Title>
+      <Alert.Description>{t('ownershipHelp')}</Alert.Description>
+    </Alert>
+  );
+};
+
+/** `/profile/integrations`: the person's own AI providers, GitHub, Google Sheets and MCP servers. */
+export const IntegrationsPage = ({ person }: { person: PersonalIdentity }) => {
+  const { t } = useTranslation('personal');
+  const client = useQueryClient();
+  const list = useQuery(orpc.personal.vault.queryOptions());
+  const refresh = () => void client.invalidateQueries({ queryKey: orpc.personal.key() });
+
+  return (
+    <ProfileSection
+      to={paths.personal.integrations}
+      title={t('connections')}
+      icon={IconPlug}
+      help={t('connectionsHelp')}
+    >
+      <Ownership person={person} />
+      <QueryState query={list}>
+        {({ providers, connections }) => (
+          <>
+            {providers.some(({ key }) => key === 'googlesheets') && <GoogleConnect />}
+            <div className="divide-y rounded-lg border bg-background">
+              {providers.map((provider) => (
+                <ProviderRow
+                  key={provider.key}
+                  provider={provider}
+                  rows={connections.filter((row) => row.key === provider.key)}
+                  person={person}
+                  onChanged={refresh}
+                />
+              ))}
+            </div>
+          </>
+        )}
+      </QueryState>
+    </ProfileSection>
   );
 };

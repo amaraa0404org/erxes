@@ -52,6 +52,32 @@ describe('the organisations the top bar reaches', () => {
     expect(cross.workspaceTargetsOf(stateOf(HOME, [HOME]))).toBeNull();
   });
 
+  it('reaches every organisation from Profile, none of them current, even zero or one', async () => {
+    const { cross, client, requests } = await pageAt('/profile');
+
+    const onProfile = (organizations: (typeof HOME)[]) =>
+      cross.workspaceTargetsOf({ ...stateOf(HOME, organizations), current: null });
+
+    expect(onProfile([])).toEqual([]);
+    expect(onProfile([HOME])?.map(({ orgId, current }) => [orgId, current])).toEqual([
+      ['tuul', false],
+    ]);
+
+    const targets = onProfile([HOME, OTHER]) ?? [];
+
+    expect(targets.map(({ orgId, current }) => [orgId, current])).toEqual([
+      ['tuul', false],
+      ['northwind', false],
+    ]);
+
+    await targets[0]?.api.favorites.list.call({});
+
+    expect(requests[0]?.headers.get(client.ORG_HEADER)).toBe('tuul');
+    expect(
+      cross.workspaceTargetsOf({ ...stateOf(HOME), current: null, enabled: false }),
+    ).toBeNull();
+  });
+
   it('puts this tab’s organisation first and calls it through the page’s own client', async () => {
     const { cross, client } = await pageAt('/o/northwind/');
     const targets = cross.workspaceTargetsOf(stateOf(OTHER)) ?? [];

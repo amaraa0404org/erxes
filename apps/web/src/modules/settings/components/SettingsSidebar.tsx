@@ -67,7 +67,7 @@ const usePlanPaths = (): SettingsPath[] => {
     ...(plan?.saas && !billingEnabled
       ? [{ name: t('plan', 'Plan'), to: paths.settings.plan, icon: IconCreditCard }]
       : []),
-    ...(plan && !plan.saas
+    ...(plan && !plan.saas && !billingEnabled
       ? [{ name: t('license', 'License'), to: paths.settings.license, icon: IconCertificate }]
       : []),
   ];

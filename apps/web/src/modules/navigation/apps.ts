@@ -16,6 +16,7 @@ import { pluginApps } from '~/modules/plugins/pluginConfig';
 import { pluginName, usePluginText } from '~/modules/plugins/pluginText';
 import { usePlugins } from '~/modules/plugins/usePlugins';
 import { pluginReportsOf } from '~/modules/reports/pluginReports';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 
 /** Something the top bar can open: a core app or a plugin. */
 export interface NavApp {
@@ -44,18 +45,27 @@ const CORE_APP_LOOKS: Record<CoreAppPath, Pick<NavApp, 'label' | 'icon'>> = {
   objects: { label: 'Objects', icon: IconBox },
 };
 
-const CORE_APPS = CoreAppPath.options.map((path) => ({
+/** Core's own apps, in English; `useNavApps` names them in the member's language. */
+export const CORE_APPS = CoreAppPath.options.map((path) => ({
   id: path,
   path,
   kind: 'core' as const,
   ...CORE_APP_LOOKS[path],
 }));
 
-/** A core app's name in the member's language; a plugin's comes from its own text (`usePluginText`). */
+/**
+ * A core app's name in the member's language; a plugin's comes from its own text
+ * (`usePluginText`). With linked organisations, Settings is the organisation's: the person's
+ * own settings are Profile's.
+ */
 export const useCoreAppLabel = () => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
+  const organizationOnly = useWorkspaces()?.enabled === true;
 
-  return (app: NavApp) => t(`apps.${app.id}`, app.label);
+  return (app: NavApp) =>
+    organizationOnly && app.id === SETTINGS_APP.id
+      ? t('organization-settings', 'Organization settings')
+      : t(`apps.${app.id}`, app.label);
 };
 
 /** Core apps and the plugins the member can use (settings has its own button). */

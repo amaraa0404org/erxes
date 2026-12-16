@@ -1,5 +1,8 @@
+import type { PersonalIdentity } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { useQuery } from '@tanstack/react-query';
+import { PersonalPageLink, usePersonalPages } from '~/modules/personal/personalLinks';
+import { useChangeLanguage } from '~/modules/personal/personalSave';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { paths } from '~/lib/paths';
 import {
@@ -32,27 +35,25 @@ import {
 import { useCoreTabSide } from './coreTabSide';
 import { CoreTabTooltip } from './CoreTabTooltip';
 
+/** Who the menu is for: the person's own name with linked organisations, else the member's. */
+interface Identity {
+  /** The menu's heading. */
+  name: string | null;
+  /** The avatar's tooltip and initial. */
+  label: string;
+  email: string | null;
+  avatarUrl?: string | null;
+}
+
 /** Name and email at the top of the menu. */
-const UserIdentity = () => {
-  const profile = useQuery(
-    orpc.personal.get.queryOptions({ enabled: useWorkspaces()?.enabled === true }),
-  );
-
-  const { user } = useSession();
-
-  return (
-    <div className="flex min-w-0 flex-1 items-center py-2">
-      <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
-        <span className="truncate font-semibold">
-          {profile.data?.fullName || user.fullName || user.email}
-        </span>
-        <span className="truncate text-xs font-medium text-accent-foreground">
-          {profile.data?.email ?? user.email}
-        </span>
-      </div>
+const UserIdentity = ({ identity }: { identity: Identity }) => (
+  <div className="flex min-w-0 flex-1 items-center py-2">
+    <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
+      <span className="truncate font-semibold">{identity.name}</span>
+      <span className="truncate text-xs font-medium text-accent-foreground">{identity.email}</span>
     </div>
-  );
-};
+  </div>
+);
 
 /** Light / dark / system as a three-icon toggle. */
 const ThemeSelector = () => {
@@ -133,9 +134,10 @@ const RecordOpenModeSelector = () => {
   );
 };
 
-/** Language submenu. */
+/** Language submenu: the person's language with linked organisations, this browser's alone. */
 const SelectLanguages = () => {
   const { t, i18n } = useTranslation('organization');
+  const changeLanguage = useChangeLanguage();
 
   return (
     <DropdownMenu.Sub>
@@ -144,10 +146,7 @@ const SelectLanguages = () => {
         <IconChevronRight className="ml-auto" />
       </DropdownMenu.SubTrigger>
       <DropdownMenu.SubContent className="min-w-56" sideOffset={8}>
-        <DropdownMenu.RadioGroup
-          value={i18n.language}
-          onValueChange={(value) => void i18n.changeLanguage(value)}
-        >
+        <DropdownMenu.RadioGroup value={i18n.language} onValueChange={changeLanguage}>
           {LANGUAGES.map((language) => (
             <DropdownMenu.RadioItem key={language.code} value={language.code}>
               {language.label}
@@ -159,19 +158,36 @@ const SelectLanguages = () => {
   );
 };
 
-/** The avatar at the end of the top bar. */
-export const CoreTabUserMenu = () => {
-  const { user } = useSession();
+/** With linked organisations: the person's own pages, under their name. */
+const PersonalItems = () => {
+  const [, ...pages] = usePersonalPages();
+
+  return (
+    <>
+      <DropdownMenu.Separator />
+      {pages.map(({ to, label, icon: Icon }) => (
+        <DropdownMenu.LinkItem key={to} className="h-7" render={<PersonalPageLink to={to} />}>
+          <Icon />
+          {label}
+        </DropdownMenu.LinkItem>
+      ))}
+    </>
+  );
+};
+
+/**
+ * The avatar at the end of the top bar. With linked organisations (`personal`) it is the
+ * person's: their own name, their pages and their language, saved to their account.
+ */
+const UserMenu = ({ identity, personal }: { identity: Identity; personal: boolean }) => {
   const signOut = useSignOut();
   const { t } = useTranslation('organization');
   const { t: sidebarT } = useTranslation('common', { keyPrefix: 'sidebar' });
-  const userName = user.fullName || sidebarT('profile');
   const side = useCoreTabSide();
-  const personal = useWorkspaces()?.enabled;
 
   return (
     <DropdownMenu>
-      <CoreTabTooltip label={userName}>
+      <CoreTabTooltip label={identity.label}>
         <DropdownMenu.Trigger
           render={
             <Button
@@ -183,28 +199,30 @@ export const CoreTabUserMenu = () => {
           }
         >
           <Avatar corners="square" className="size-6">
-            {user.avatarUrl && <Avatar.Image src={user.avatarUrl} alt={userName} />}
-            <Avatar.Fallback>{userName.charAt(0)}</Avatar.Fallback>
+            {identity.avatarUrl && <Avatar.Image src={identity.avatarUrl} alt={identity.label} />}
+            <Avatar.Fallback>{identity.label.charAt(0)}</Avatar.Fallback>
           </Avatar>
         </DropdownMenu.Trigger>
       </CoreTabTooltip>
       <DropdownMenu.Content align="end" className="w-56 min-w-56!" side={side} sideOffset={8}>
         <DropdownMenu.LinkItem
+          aria-label={personal ? sidebarT('profile') : undefined}
           render={
             personal ? (
-              <a aria-label={sidebarT('profile')} href={paths.personal.root} />
+              <PersonalPageLink to={paths.personal.root} />
             ) : (
               <Link to={paths.settings.profile} />
             )
           }
         >
-          <UserIdentity />
+          <UserIdentity identity={identity} />
           <IconChevronRight className="text-muted-foreground" />
         </DropdownMenu.LinkItem>
+        {personal && <PersonalItems />}
         <DropdownMenu.Separator />
         <ThemeSelector />
         <RecordOpenModeSelector />
-        {!personal && <SelectLanguages />}
+        <SelectLanguages />
         <DropdownMenu.Separator />
         <DropdownMenu.Item
           className="h-7"
@@ -216,4 +234,31 @@ export const CoreTabUserMenu = () => {
       </DropdownMenu.Content>
     </DropdownMenu>
   );
+};
+
+/** In a workspace: the member's session, named by the person's own profile when organisations link. */
+const SessionUserMenu = () => {
+  const { user } = useSession();
+  const { t } = useTranslation('common', { keyPrefix: 'sidebar' });
+  const personal = useWorkspaces()?.enabled === true;
+  const profile = useQuery(orpc.personal.get.queryOptions({ enabled: personal }));
+  const name = profile.data?.fullName || user.fullName || user.email;
+
+  const identity = {
+    name,
+    label: (personal ? name : user.fullName) || t('profile'),
+    email: profile.data?.email ?? user.email,
+    avatarUrl: user.avatarUrl,
+  };
+
+  return <UserMenu identity={identity} personal={personal} />;
+};
+
+/** The avatar at the end of the top bar: in a workspace, or on Profile for `person`. */
+export const CoreTabUserMenu = ({ person }: { person?: PersonalIdentity }) => {
+  if (!person) return <SessionUserMenu />;
+
+  const name = person.fullName || person.email;
+
+  return <UserMenu identity={{ name, label: name, email: person.email }} personal />;
 };

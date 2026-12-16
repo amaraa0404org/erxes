@@ -15,6 +15,8 @@ import {
   type WorkspaceScope,
   type WorkspaceTarget,
 } from '~/modules/workspaces/crossWorkspace';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
+import { PersonalPagesGroup } from './PersonalPagesGroup';
 import { CORE_TYPES, GroupFailed, HitItem } from './searchHits';
 import { useGlobalSearch, useWorkspaceSearch } from './useGlobalSearch';
 import { FavoriteGroup, WorkspaceGroups } from './WorkspaceSearchGroups';
@@ -141,6 +143,8 @@ export const SearchResults = ({
   const { q, typing, core, plugins } = useGlobalSearch(text, reach.here);
   const elsewhere = useWorkspaceSearch(q, reach.others);
   const needle = text.trim().toLowerCase();
+  // With linked organisations the person's own pages are a search away too.
+  const personal = useWorkspaces()?.enabled === true;
 
   const matchingApps = reach.here
     ? apps.filter((app) => appLabel(app).toLowerCase().includes(needle))
@@ -175,6 +179,7 @@ export const SearchResults = ({
           ))}
         </Command.Group>
       )}
+      {personal && <PersonalPagesGroup needle={needle} onDone={onDone} />}
       {reach.here && core.error && <GroupFailed error={core.error} />}
       <CoreGroups hits={hits} onDone={onDone} />
       {ownPlugins.map((source) => (

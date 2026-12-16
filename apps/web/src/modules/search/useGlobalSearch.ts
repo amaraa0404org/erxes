@@ -26,14 +26,24 @@ const usePluginSources = () =>
     }),
   ).data ?? [];
 
+/** The text to search for once typing pauses (`q`, empty while too short), and whether it has. */
+export const useSearchText = (text: string) => {
+  const [debounced] = useDebounce(text.trim(), 250);
+
+  return {
+    q: debounced.length >= MIN_LENGTH ? debounced : '',
+    /** Still waiting for the pause after typing. */
+    typing: text.trim() !== debounced,
+  };
+};
+
 /**
  * Core's matches and each plugin's, for the text typed (after a pause). Each
  * source loads and fails on its own, so a slow or broken plugin never hides
  * the rest. With `here` false (another organisation picked) this tab's sources wait.
  */
 export const useGlobalSearch = (text: string, here = true) => {
-  const [debounced] = useDebounce(text.trim(), 250);
-  const q = debounced.length >= MIN_LENGTH ? debounced : '';
+  const { q, typing } = useSearchText(text);
   const ask = here ? q : '';
   const sources = usePluginSources();
 
@@ -62,8 +72,7 @@ export const useGlobalSearch = (text: string, here = true) => {
 
   return {
     q,
-    /** Still waiting for the pause after typing. */
-    typing: text.trim() !== debounced,
+    typing,
     core,
     plugins: sources.flatMap((source, index) => {
       const query = plugins[index];
