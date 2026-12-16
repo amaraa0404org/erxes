@@ -6,8 +6,11 @@ import { type HomeSession, linkTo } from '~/modules/workspaces/links';
 declare global {
   namespace Express {
     interface Request {
-      /** The browser session's own organisation and member, whichever organisation it acts in. */
-      homeSession?: HomeSession;
+      /**
+       * The browser session's own organisation and member, whichever organisation it acts in,
+       * and the member's session version the cookie was signed at.
+       */
+      homeSession?: HomeSession & { sessionVersion: number };
     }
   }
 }

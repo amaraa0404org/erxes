@@ -328,6 +328,8 @@
   "settings": {
     "model-title": "Model",
     "model-label": "Default model",
+    "workspace-provider": "Connect a provider in this organization’s Integrations for AI employees and automations.",
+    "workspace-model": "AI employees use this workspace default. Choose your own assistant model in Profile.",
     "model-help": "New chats and AI employees start on it. Members can switch in a chat.",
     "model-automatic": "Automatic",
     "model-search": "Find a model",

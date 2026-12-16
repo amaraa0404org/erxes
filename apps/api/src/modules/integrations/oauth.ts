@@ -23,7 +23,7 @@ import {
 } from '@erxes/plugin-sdk/integrations';
 import { installationKeys } from './githubApp';
 import { keyedOf } from './registry';
-import { ownerFor } from './scopes';
+import { ensureOrganizationRow, ownerFor } from './scopes';
 import { ensureNameFree } from './connectionNames';
 import { type KeyedIntegration, sealedValues, splitValues } from './define';
 import { metaRelayFor, withoutRelayPrefix } from './metaRelay';
@@ -176,7 +176,10 @@ export const authorizeUrl = async (tx: Db, input: z.output<typeof AuthorizeInput
   return { url: url.toString() };
 };
 
-const requestTokens = async (integration: OAuthIntegration, form: Record<string, string>) => {
+export const requestTokens = async (
+  integration: OAuthIntegration,
+  form: Record<string, string>,
+) => {
   const send = gatewayHttp(integration.name, '', {});
 
   const text = await send(integration.oauth.tokenUrl, {
@@ -192,7 +195,7 @@ const requestTokens = async (integration: OAuthIntegration, form: Record<string,
   return tokens.data;
 };
 
-const keysFrom = (tokens: z.infer<typeof Tokens>, before?: OAuthKeys): OAuthKeys => ({
+export const keysFrom = (tokens: z.infer<typeof Tokens>, before?: OAuthKeys): OAuthKeys => ({
   ...before,
   accessToken: tokens.access_token,
   refreshToken: tokens.refresh_token ?? before?.refreshToken,
@@ -258,6 +261,8 @@ const renewable = (keys: OAuthKeys): keys is OAuthKeys & { refreshToken: string 
   );
 
 export const freshKeys = async (tx: Db, integration: KeyedIntegration, row: ConnectionRow) => {
+  ensureOrganizationRow(row);
+
   if (row.auth === 'app') return installationKeys(tx, row);
 
   if (!isOAuth(integration)) return integration.keys.parse(await storedKeys(tx, row));

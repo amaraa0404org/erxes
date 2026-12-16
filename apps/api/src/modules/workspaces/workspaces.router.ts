@@ -1,33 +1,10 @@
-import { caller, requestOrgId } from '@erxes/core-db';
 import { config } from '~/config';
-import { fail } from '~/http/errors';
-import { httpOf, unscoped, type CoreContext } from '~/orpc';
+import { accessible } from '../personal/session';
+import { httpOf, unscoped } from '~/orpc';
 import { runBilling } from './billing.service';
+import { atHome, homeSessionOf } from './homeSession';
 import { linkWorkspace, unlinkWorkspace } from './link.service';
 import { workspacesOf, type HomeSession } from './links';
-
-/** The browser session's own member, from any of its organisations. */
-const homeSessionOf = (context: CoreContext) => {
-  const home = httpOf(context).req.homeSession;
-  const who = caller();
-
-  if (!home || who.type !== 'user' || who.apiKeyId || who.via || who.support) {
-    throw fail('HOME_SESSION_REQUIRED', 'Sign in to erxes in this browser to do this');
-  }
-
-  return home;
-};
-
-/** Linking and unlinking happen in the session's own organisation, never a linked one. */
-const atHome = (context: CoreContext) => {
-  const home = homeSessionOf(context);
-
-  if (home.orgId !== requestOrgId()) {
-    throw fail('HOME_SESSION_REQUIRED', 'Link organisations from the one you signed in to');
-  }
-
-  return home;
-};
 
 const listOf = async (home: HomeSession) => ({
   enabled: config.auth.multiOrg,
@@ -37,7 +14,19 @@ const listOf = async (home: HomeSession) => ({
 });
 
 export const workspacesRouter = {
-  list: unscoped.workspaces.list.handler(({ context }) => listOf(homeSessionOf(context))),
+  list: unscoped.workspaces.list.handler(async ({ context }) => {
+    const person = httpOf(context).req.personal;
+
+    if (!person) return listOf(homeSessionOf(context));
+    const organizations = await accessible(person);
+
+    return {
+      enabled: true,
+      billingEnabled: Boolean(config.billing.url && config.billing.secret),
+      homeOrgId: organizations[0]?.orgId ?? '',
+      organizations,
+    };
+  }),
   link: unscoped.workspaces.link.handler(async ({ input, context }) => {
     const home = atHome(context);
 

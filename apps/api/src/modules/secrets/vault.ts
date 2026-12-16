@@ -32,6 +32,19 @@ const keys = new Map(
   [current, ...config.auth.retiredEncryptionKeys.map(vaultKey)].map(({ id, key }) => [id, key]),
 );
 
+/** Personal secrets use distinct associated data and follow the same key rotation as tenant secrets. */
+export const sealPersonal = (value: string, bound: string) =>
+  current.id + '.' + encrypt(current.key, value, 'account:' + bound);
+
+export const openPersonal = (value: string, bound: string) => {
+  const separator = value.indexOf('.');
+  const key = keys.get(value.slice(0, separator));
+
+  if (!key) throw new Error('Personal encryption key unavailable');
+
+  return decrypt(key, value.slice(separator + 1), 'account:' + bound);
+};
+
 const legacyKeys = [config.auth.encryptionKey, config.auth.jwtSecret].map((secret) =>
   deriveKey(secret, 'erxes-core-secrets-v1'),
 );

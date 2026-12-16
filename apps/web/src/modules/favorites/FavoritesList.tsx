@@ -10,19 +10,61 @@ import { CSS } from '@dnd-kit/utilities';
 import type { Favorite } from '@erxes/core-contract';
 import { IconStarFilled } from '@tabler/icons-react';
 import { Button, cn, useSortList, useSortRoleDescription } from 'erxes-ui';
-import { useRef } from 'react';
+import { type MouseEvent, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useSortSensors } from '~/lib/sortSensors';
-import { useFavorites } from './useFavorites';
+import { targetHref, type WorkspaceTarget } from '~/modules/workspaces/crossWorkspace';
+import { useWorkspaceTargets } from '~/modules/workspaces/useWorkspaceTargets';
+import { WorkspaceTag } from '~/modules/workspaces/crossWorkspaceScope';
+import { useFavorites, useWorkspaceFavorites } from './useFavorites';
+
+const linkClassName = 'flex h-8 min-w-0 flex-1 items-center px-2 text-sm font-medium';
+
+/**
+ * The favorite's link: a router link in this tab's organisation, a page load into another's
+ * `/o/<orgId>/` (a modified click opens it in a new tab, as any link does).
+ */
+const FavoriteLink = ({
+  favorite,
+  target,
+  onClick,
+}: {
+  favorite: Favorite;
+  target?: WorkspaceTarget;
+  onClick: (event: MouseEvent<HTMLAnchorElement>) => void;
+}) => {
+  const label = <span className="truncate">{favorite.label}</span>;
+
+  if (target && !target.current) {
+    return (
+      <a
+        href={targetHref(target, favorite.path)}
+        title={`${favorite.label} · ${target.name}`}
+        className={linkClassName}
+        onClick={onClick}
+      >
+        {label}
+      </a>
+    );
+  }
+
+  return (
+    <Link to={favorite.path} title={favorite.label} className={linkClassName} onClick={onClick}>
+      {label}
+    </Link>
+  );
+};
 
 const FavoriteRow = ({
   favorite,
+  target,
   onOpen,
   onRemove,
   wasDragged,
 }: {
   favorite: Favorite;
+  target?: WorkspaceTarget;
   onOpen: () => void;
   onRemove: () => void;
   /** A drop ends with a click on the dragged link, which must not open it. */
@@ -49,17 +91,14 @@ const FavoriteRow = ({
         '--sortable-transition': transition,
       }}
     >
-      <Link
-        to={favorite.path}
-        title={favorite.label}
-        className="flex h-8 min-w-0 flex-1 items-center px-2 text-sm font-medium"
+      <FavoriteLink
+        favorite={favorite}
+        target={target}
         onClick={(event) => {
           if (wasDragged()) event.preventDefault();
           else onOpen();
         }}
-      >
-        <span className="truncate">{favorite.label}</span>
-      </Link>
+      />
       <Button
         type="button"
         size="icon"
@@ -77,10 +116,12 @@ const FavoriteRow = ({
   );
 };
 
-/** The member's favorites, drag to reorder; nothing when there are none. */
-export const FavoritesList = ({ onOpen }: { onOpen: () => void }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'favorites' });
-  const { favorites, remove, reorder } = useFavorites();
+/**
+ * One organisation's favorites, drag to reorder; changes go to that organisation. Under its
+ * name when the list shows several. Nothing when it has none.
+ */
+const FavoriteSection = ({ target, onOpen }: { target?: WorkspaceTarget; onOpen: () => void }) => {
+  const { favorites, remove, reorder } = useFavorites(target);
   const dragging = useRef(false);
 
   const sensors = useSortSensors();
@@ -107,10 +148,8 @@ export const FavoritesList = ({ onOpen }: { onOpen: () => void }) => {
   if (!favorites.length) return null;
 
   return (
-    <section className="py-1 first:pt-0">
-      <h2 className="flex h-7 items-center px-2 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
-        {t('title', 'Favorites')}
-      </h2>
+    <div>
+      {target && <WorkspaceTag name={target.name} className="h-6 px-2" />}
       <DndContext
         {...sortList}
         autoScroll={false}
@@ -134,6 +173,7 @@ export const FavoritesList = ({ onOpen }: { onOpen: () => void }) => {
               <FavoriteRow
                 key={favorite.id}
                 favorite={favorite}
+                target={target}
                 onOpen={onOpen}
                 onRemove={() => remove.mutate({ id: favorite.id })}
                 wasDragged={() => dragging.current}
@@ -142,6 +182,35 @@ export const FavoritesList = ({ onOpen }: { onOpen: () => void }) => {
           </ul>
         </SortableContext>
       </DndContext>
+    </div>
+  );
+};
+
+/**
+ * The member's favorites, drag to reorder; nothing when there are none. With linked
+ * organisations, every organisation's, each under its name and opening there.
+ */
+export const FavoritesList = ({ onOpen }: { onOpen: () => void }) => {
+  const { t } = useTranslation('common', { keyPrefix: 'favorites' });
+  const targets = useWorkspaceTargets();
+  const everywhere = useWorkspaceFavorites(targets);
+  const { favorites } = useFavorites();
+  const count = targets ? everywhere.length : favorites.length;
+
+  if (!count) return null;
+
+  return (
+    <section className="py-1 first:pt-0">
+      <h2 className="flex h-7 items-center px-2 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
+        {t('title', 'Favorites')}
+      </h2>
+      {targets ? (
+        targets.map((target) => (
+          <FavoriteSection key={target.orgId} target={target} onOpen={onOpen} />
+        ))
+      ) : (
+        <FavoriteSection onOpen={onOpen} />
+      )}
     </section>
   );
 };

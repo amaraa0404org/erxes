@@ -1,8 +1,6 @@
 import { paths } from '~/lib/paths';
 import {
   IconSourceCode,
-  IconBellCog,
-  IconLayoutDashboard,
   IconCash,
   IconChevronLeft,
   IconCloudUpload,
@@ -12,9 +10,7 @@ import {
   IconPlug,
   IconHierarchy2,
   IconLifebuoy,
-  IconLock,
   IconMail,
-  IconMoodSmile,
   IconPlugConnected,
   IconSettings,
   IconShieldCheck,
@@ -24,7 +20,6 @@ import {
   IconCertificate,
   IconCreditCard,
   IconCurrencyDollar,
-  IconUserCircle,
   IconUsersGroup,
   IconWebhook,
   IconWorldWww,
@@ -37,8 +32,9 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useCan } from '~/modules/auth/session';
 import { usePluginSettingsLinks } from '~/modules/plugins/pluginSettingsLinks';
 import { usePlan } from '~/modules/saas/usePlan';
-import { useBillingEnabled } from '~/modules/workspaces/workspaces';
+import { useWorkspaces, useBillingEnabled } from '~/modules/workspaces/workspaces';
 import { useMayOpenIntegrations } from '../integrations/catalog';
+import { useSettingsAccountPaths } from './accountPaths';
 import { useSettingsAssistantPaths } from './assistantPaths';
 import { useSettingsDataModelPaths } from './dataModelPaths';
 import { settingsReturnTo } from './settingsReturn';
@@ -238,36 +234,6 @@ function SettingsExitButton() {
   );
 }
 
-/** Settings that belong to the signed-in member, not the organisation. */
-const useSettingsAccountPaths = (): SettingsPath[] => {
-  const { t } = useTranslation('common', { keyPrefix: 'sidebar' });
-  const can = useCan();
-
-  return [
-    { name: t('profile', 'Profile'), to: paths.settings.profile, icon: IconUserCircle },
-    { name: t('security', 'Password & security'), to: paths.settings.security, icon: IconLock },
-    {
-      name: t('notifications', 'Notifications'),
-      to: paths.settings.notifications,
-      icon: IconBellCog,
-    },
-    {
-      name: t('appearance', 'Appearance'),
-      to: paths.settings.appearance,
-      icon: IconLayoutDashboard,
-    },
-    ...(can('assistant.chat')
-      ? [
-          {
-            name: t('assistant-look', 'Assistant look'),
-            to: paths.settings.assistantLook,
-            icon: IconMoodSmile,
-          },
-        ]
-      : []),
-  ];
-};
-
 function PluginSettingsLinks() {
   const { t } = useTranslation('common', { keyPrefix: 'sidebar' });
   const links = usePluginSettingsLinks();
@@ -297,6 +263,7 @@ export function SettingsSidebar() {
   const developer = useSettingsDeveloperPaths();
   const dataModel = useSettingsDataModelPaths();
   const account = useSettingsAccountPaths();
+  const current = useWorkspaces();
   const assistant = useSettingsAssistantPaths();
   const content = useActiveItemInView();
 
@@ -304,17 +271,28 @@ export function SettingsSidebar() {
     <>
       <SettingsExitButton />
       <Sidebar.Content ref={content}>
-        <SettingsNavigationGroup name={t('account', 'Account')}>
-          {account.map((item) => (
-            <NavigationMenuLinkItem key={item.to} to={item.to} name={item.name} icon={item.icon} />
-          ))}
-        </SettingsNavigationGroup>
-        <SettingsNavigationGroup name={t('workspace')}>
+        {!current?.enabled && (
+          <SettingsNavigationGroup name={t('account', 'Account')}>
+            {account.map((item) => (
+              <NavigationMenuLinkItem
+                key={item.to}
+                to={item.to}
+                name={item.name}
+                icon={item.icon}
+              />
+            ))}
+          </SettingsNavigationGroup>
+        )}
+        <SettingsNavigationGroup
+          name={current?.enabled ? (current.current?.name ?? t('workspace')) : t('workspace')}
+        >
           {workspace.map((item) => (
             <NavigationMenuLinkItem key={item.to} to={item.to} name={item.name} icon={item.icon} />
           ))}
         </SettingsNavigationGroup>
-        <SettingsNavigationGroup name={t('assistant', 'Assistant')}>
+        <SettingsNavigationGroup
+          name={current?.enabled ? t('agents', 'AI employees') : t('assistant', 'Assistant')}
+        >
           {assistant.map((item) => (
             <NavigationMenuLinkItem key={item.to} to={item.to} name={item.name} icon={item.icon} />
           ))}

@@ -5,6 +5,7 @@ import { Input, Label, useToast } from 'erxes-ui';
 import { type SubmitEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormSheet } from '~/components/FormSheet';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { useCan } from '~/modules/auth/session';
 import { ConnectionScopePicker } from '~/modules/settings/vault/ConnectionScope';
 import {
@@ -107,7 +108,8 @@ const useAddFlow = (onOpenChange: (open: boolean) => void) => {
   const { toast } = useToast();
   const [url, setUrl] = useState('');
   const [name, setName] = useState('');
-  const [scope, setScope] = useState<IntegrationScope>('personal');
+  const orgOnly = useWorkspaces()?.enabled;
+  const [scope, setScope] = useState<IntegrationScope>(orgOnly ? 'org' : 'personal');
   const [auth, setAuth] = useState<AuthDraft>(() => emptyAuth('none'));
   const probe = useProbe((result) => setAuth(emptyAuth(result.auth)));
   const signIn = useSignIn();

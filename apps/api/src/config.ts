@@ -121,6 +121,7 @@ export const config = {
      * (proving both), then works there with `X-Erxes-Org`. Off: only the session's own.
      */
     multiOrg: env.CORE_MULTI_ORG ?? false,
+    registration: env.CORE_ACCOUNT_REGISTRATION ?? false,
     /**
      * Organisation used for sign-in when neither the address nor the request
      * names one (self-hosted single organisation, local development).

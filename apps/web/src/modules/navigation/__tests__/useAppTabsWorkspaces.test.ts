@@ -1,0 +1,105 @@
+// @vitest-environment happy-dom
+import { IconCalculator, IconUsers } from '@tabler/icons-react';
+import { act, createElement, useLayoutEffect } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import { type WorkspaceState, WorkspacesContext } from '~/modules/workspaces/workspaces';
+import type { NavApp } from '../apps';
+import { type AppTab, useAppTabs } from '../useAppTabs';
+
+const ACCOUNTING: NavApp = {
+  id: 'accounting',
+  label: 'Accounting',
+  icon: IconCalculator,
+  path: 'accounting',
+  kind: 'plugin',
+};
+
+const HR: NavApp = { id: 'hr', label: 'HR', icon: IconUsers, path: 'hr', kind: 'plugin' };
+
+const TUUL = { orgId: 'tuul', name: 'Tuul', role: 'Owner', userId: 'u-ana' };
+const NORTHWIND = { orgId: 'northwind', name: 'Northwind', role: 'Member', userId: 'u-ana-nw' };
+
+const stateIn = (current: typeof TUUL, organizations = [TUUL, NORTHWIND]): WorkspaceState => ({
+  enabled: true,
+  billingEnabled: false,
+  homeOrgId: TUUL.orgId,
+  organizations,
+  current,
+});
+
+let root: Root | undefined;
+let shown: AppTab[] = [];
+let openTab: (tab: AppTab) => void = () => undefined;
+
+beforeAll(() => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+});
+
+afterEach(() => {
+  act(() => root?.unmount());
+  document.body.innerHTML = '';
+  vi.restoreAllMocks();
+});
+
+/** The tab bar's state at `path`, with a button that visits `visit` in the router. */
+const Tabs = ({ visit }: { visit?: string }) => {
+  const { tabs, open } = useAppTabs([ACCOUNTING, HR]);
+  const navigate = useNavigate();
+
+  useLayoutEffect(() => {
+    shown = tabs;
+    openTab = open;
+  }, [tabs, open]);
+
+  return createElement('button', { onClick: () => visit && void navigate(visit) });
+};
+
+/** Renders a page in `state`'s organisation at `path`, then visits `visit` there. */
+const pageIn = async (state: WorkspaceState, path: string, visit?: string) => {
+  act(() => root?.unmount());
+
+  const container = document.createElement('div');
+
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () => {
+    root?.render(
+      createElement(
+        WorkspacesContext,
+        { value: state },
+        createElement(MemoryRouter, { initialEntries: [path] }, createElement(Tabs, { visit })),
+      ),
+    );
+  });
+
+  if (visit) act(() => document.querySelector('button')?.click());
+};
+
+describe('app tabs across workspaces', () => {
+  it('stay open in another workspace and open where they were, in their own', async () => {
+    await pageIn(stateIn(TUUL), '/hr', '/accounting/journal?year=2026');
+    await pageIn(stateIn(NORTHWIND), '/hr');
+
+    expect(shown.map(({ id, workspace }) => [id, workspace?.name])).toEqual([
+      ['hr@tuul', 'Tuul'],
+      ['accounting@tuul', 'Tuul'],
+      ['hr', undefined],
+    ]);
+
+    const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => undefined);
+    const accounting = shown.find(({ id }) => id === 'accounting@tuul');
+
+    if (accounting) act(() => openTab(accounting));
+
+    expect(assign).toHaveBeenCalledWith('/o/tuul/accounting/journal?year=2026');
+  });
+
+  it('drop the tabs of a workspace the session no longer works in', async () => {
+    await pageIn(stateIn(NORTHWIND), '/accounting');
+    await pageIn(stateIn(TUUL, [TUUL]), '/hr');
+
+    expect(shown.some(({ workspace }) => workspace?.orgId === 'northwind')).toBe(false);
+  });
+});

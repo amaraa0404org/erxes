@@ -1,72 +1,23 @@
-import type { Favorite, SearchHit } from '@erxes/core-contract';
+import type { SearchHit } from '@erxes/core-contract';
 import { type PluginSearchHit, SearchType } from '@erxes/core-contract/values';
-import { messageOf } from '@erxes/core-contract/client';
-import {
-  IconBuilding,
-  IconHierarchy2,
-  IconPackage,
-  IconPuzzle,
-  IconStar,
-  IconUser,
-  IconUserCircle,
-} from '@tabler/icons-react';
+import { IconPuzzle } from '@tabler/icons-react';
 import { Command, Spinner } from 'erxes-ui';
-import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { AskAssistantGroup } from '~/modules/assistant/AskAssistantGroup';
-import { useFavorites } from '~/modules/favorites/useFavorites';
+import { useFavorites, useWorkspaceFavorites } from '~/modules/favorites/useFavorites';
 import type { NavApp } from '~/modules/navigation/apps';
 import { useSidePanel } from '~/modules/side-panel/useSidePanel';
-import { useGlobalSearch } from './useGlobalSearch';
-
-type Icon = ComponentType<{ className?: string }>;
-
-/** How each core type is named and drawn, and where its records open. */
-const CORE_TYPES: Record<SearchType, { label: string; icon: Icon; contentType?: string }> = {
-  customer: { label: 'People', icon: IconUser, contentType: 'core:customer' },
-  company: { label: 'Companies', icon: IconBuilding, contentType: 'core:company' },
-  product: { label: 'Products', icon: IconPackage, contentType: 'core:product' },
-  member: { label: 'Team members', icon: IconUserCircle, contentType: 'core:user' },
-  unit: { label: 'Branches and departments', icon: IconHierarchy2 },
-};
-
-const HitItem = ({
-  value,
-  icon: ItemIcon,
-  title,
-  subtitle,
-  onSelect,
-}: {
-  value: string;
-  icon: Icon;
-  title: string;
-  subtitle?: string | null;
-  onSelect: () => void;
-}) => {
-  const { t } = useTranslation('common', { keyPrefix: 'search' });
-
-  return (
-    <Command.Item value={value} onSelect={onSelect}>
-      <ItemIcon className="text-muted-foreground" />
-      <span className="truncate">{title || t('untitled', 'Untitled')}</span>
-      {subtitle && (
-        <span className="ml-auto truncate text-xs text-muted-foreground">{subtitle}</span>
-      )}
-    </Command.Item>
-  );
-};
-
-const GroupFailed = ({ error }: { error: Error }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'search' });
-
-  return (
-    <p className="px-2 py-1.5 text-xs text-destructive-text">
-      {t('failed', 'Could not search here')}: {messageOf(error)}
-    </p>
-  );
-};
+import {
+  ALL_WORKSPACES,
+  targetsInScope,
+  type WorkspaceScope,
+  type WorkspaceTarget,
+} from '~/modules/workspaces/crossWorkspace';
+import { CORE_TYPES, GroupFailed, HitItem } from './searchHits';
+import { useGlobalSearch, useWorkspaceSearch } from './useGlobalSearch';
+import { FavoriteGroup, WorkspaceGroups } from './WorkspaceSearchGroups';
 
 export interface SearchBodyProps {
   text: string;
@@ -74,6 +25,10 @@ export interface SearchBodyProps {
   appLabel: (app: NavApp) => string;
   onOpenApp: (app: NavApp) => void;
   onDone: () => void;
+  /** The organisations search reaches, this tab's first; null for this tab's alone. */
+  targets?: WorkspaceTarget[] | null;
+  /** Every organisation in `targets`, or one. */
+  scope?: WorkspaceScope;
 }
 
 /** Core's matches, one group per type, each opening in the side panel. */
@@ -150,45 +105,56 @@ const PluginGroup = ({
   );
 };
 
-/** The member's favorites whose name has the text; all of them before anything is typed. */
-const FavoriteGroup = ({ favorites, onDone }: { favorites: Favorite[]; onDone: () => void }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'favorites' });
-  const navigate = useNavigate();
+/**
+ * What search reaches: this tab's organisation (apps, plugins and the assistant answer only
+ * here) and the other organisations in scope, with the favorites of all of them.
+ */
+const useSearchReach = (targets: WorkspaceTarget[] | null, scope: WorkspaceScope) => {
+  const inScope = targets ? targetsInScope(targets, scope) : null;
+  const here = inScope ? inScope.some(({ current }) => current) : true;
+  const own = useFavorites().favorites;
+  const everywhere = useWorkspaceFavorites(inScope);
 
-  return favorites.length ? (
-    <Command.Group heading={t('title', 'Favorites')}>
-      {favorites.map((favorite) => (
-        <HitItem
-          key={favorite.id}
-          value={`favorite:${favorite.id}`}
-          icon={IconStar}
-          title={favorite.label}
-          onSelect={() => {
-            void navigate(favorite.path);
-            onDone();
-          }}
-        />
-      ))}
-    </Command.Group>
-  ) : null;
+  return {
+    here,
+    others: inScope?.filter(({ current }) => !current) ?? [],
+    favorites: inScope ? everywhere : own.map((favorite) => ({ favorite, target: undefined })),
+  };
 };
 
 /**
  * The search box's results: favorites and apps by name, then core's groups, then each
- * plugin's. Loaded when the box first opens, since the top bar is in every page's shell.
+ * plugin's, then each other organisation's. Loaded when the box first opens, since the top
+ * bar is in every page's shell.
  */
-export const SearchResults = ({ text, apps, appLabel, onOpenApp, onDone }: SearchBodyProps) => {
+export const SearchResults = ({
+  text,
+  apps,
+  appLabel,
+  onOpenApp,
+  onDone,
+  targets = null,
+  scope = ALL_WORKSPACES,
+}: SearchBodyProps) => {
   const { t } = useTranslation('common', { keyPrefix: 'search' });
-  const { q, typing, core, plugins } = useGlobalSearch(text);
+  const reach = useSearchReach(targets, scope);
+  const { q, typing, core, plugins } = useGlobalSearch(text, reach.here);
+  const elsewhere = useWorkspaceSearch(q, reach.others);
   const needle = text.trim().toLowerCase();
-  const matchingApps = apps.filter((app) => appLabel(app).toLowerCase().includes(needle));
-  const { favorites } = useFavorites();
-  const matchingFavorites = favorites.filter(({ label }) => label.toLowerCase().includes(needle));
-  const hits = core.data?.data ?? [];
-  const loading = typing || core.isFetching || plugins.some(({ query }) => query.isFetching);
 
-  const found =
-    hits.length + plugins.reduce((sum, { query }) => sum + (query.data?.data.length ?? 0), 0);
+  const matchingApps = reach.here
+    ? apps.filter((app) => appLabel(app).toLowerCase().includes(needle))
+    : [];
+
+  const matchingFavorites = reach.favorites.filter(({ favorite }) =>
+    favorite.label.toLowerCase().includes(needle),
+  );
+
+  const hits = reach.here ? (core.data?.data ?? []) : [];
+  const ownPlugins = reach.here ? plugins : [];
+  const queries = [...ownPlugins, ...elsewhere].map(({ query }) => query);
+  const loading = typing || (reach.here && core.isFetching) || queries.some((x) => x.isFetching);
+  const found = hits.length + queries.reduce((sum, x) => sum + (x.data?.data.length ?? 0), 0);
 
   return (
     <Command.List>
@@ -209,12 +175,13 @@ export const SearchResults = ({ text, apps, appLabel, onOpenApp, onDone }: Searc
           ))}
         </Command.Group>
       )}
-      {core.error && <GroupFailed error={core.error} />}
+      {reach.here && core.error && <GroupFailed error={core.error} />}
       <CoreGroups hits={hits} onDone={onDone} />
-      {plugins.map((source) => (
+      {ownPlugins.map((source) => (
         <PluginGroup key={`${source.plugin}${source.path}`} source={source} onDone={onDone} />
       ))}
-      <AskAssistantGroup text={text} onDone={onDone} />
+      <WorkspaceGroups results={elsewhere} onDone={onDone} />
+      {reach.here && <AskAssistantGroup text={text} onDone={onDone} />}
       {loading && <Spinner size="sm" className="my-3" />}
       {!loading && q && found + matchingApps.length + matchingFavorites.length === 0 && (
         <Command.Empty>{t('none', 'Nothing matches “{{q}}”', { q })}</Command.Empty>

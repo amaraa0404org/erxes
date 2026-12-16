@@ -29,6 +29,12 @@ export const useSignIn = ({
   const submit = (variables: Parameters<typeof signIn.mutate>[0]) =>
     signIn.mutate(variables, {
       onSuccess: (result) => {
+        if ('personal' in result) {
+          window.location.reload();
+
+          return;
+        }
+
         if ('challenge' in result) {
           onChallenge(result.challenge);
 

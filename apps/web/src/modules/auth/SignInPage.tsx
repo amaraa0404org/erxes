@@ -193,7 +193,7 @@ const SignInForm = ({
  * The step the member is on: email and password (or a sign-in provider's form), the organisation
  * when the password opens several, then two-step sign-in's code.
  */
-const SignInSteps = () => {
+export const SignInSteps = () => {
   const [challenge, setChallenge] = useState<string | null>(null);
   const [provider, setProvider] = useState<Provider | null>(null);
   const [choice, setChoice] = useState<OrganizationChoice | null>(null);
@@ -230,12 +230,33 @@ const SignInSteps = () => {
 };
 
 /** Sign-in beside the banner. */
-export const SignInPage = () => {
+export const SignInPage = ({
+  registration = false,
+  multiOrg = false,
+}: {
+  registration?: boolean;
+  multiOrg?: boolean;
+}) => {
   const { t } = useTranslation('common', { keyPrefix: 'auth' });
 
   return (
-    <AuthShell title={t('welcome')} subtitle={t('sign-in-to-continue')}>
+    <AuthShell
+      title={multiOrg ? t('account-title', 'Sign in to erxes') : t('welcome')}
+      subtitle={
+        multiOrg
+          ? t('account-subtitle', 'One account for all your workspaces.')
+          : t('sign-in-to-continue')
+      }
+    >
       <SignInSteps />
+      {registration && (
+        <div className="border-t pt-5 text-center text-sm text-muted-foreground">
+          {t('no-account', 'New to erxes?')}{' '}
+          <Link to={paths.register} className="font-medium text-primary-text hover:underline">
+            {t('register', 'Create account')}
+          </Link>
+        </div>
+      )}
     </AuthShell>
   );
 };

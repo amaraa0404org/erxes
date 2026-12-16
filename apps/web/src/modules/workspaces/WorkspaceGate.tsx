@@ -1,9 +1,12 @@
-import { workspaceOrgId } from '@erxes/core-contract/client';
+import { paths } from '~/lib/paths';
+import { useQuery } from '@tanstack/react-query';
+import { orpc, workspaceOrgId } from '@erxes/core-contract/client';
 import { Spinner } from 'erxes-ui';
 import { useSetAtom } from 'jotai';
 import { type ReactNode, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
+import { SessionProvider, useSession } from '~/modules/auth/session';
 import { WorkspaceChooser } from './WorkspaceChooser';
 import {
   lastWorkspaceState,
@@ -35,6 +38,21 @@ const RememberWorkspace = ({ orgId }: { orgId: string }) => {
   return null;
 };
 
+const PersonalDefaults = ({ children }: { children: ReactNode }) => {
+  const session = useSession();
+  const { i18n } = useTranslation();
+  const profile = useQuery(orpc.personal.get.queryOptions({ retry: false, staleTime: 60000 }));
+  const language = profile.data?.language;
+  useEffect(() => {
+    if (language && language !== i18n.language) void i18n.changeLanguage(language);
+  }, [language, i18n]);
+
+  if (profile.isError || !profile.data) return children;
+  const appearance = { ...profile.data.appearance, startPage: session.appearance.startPage };
+
+  return <SessionProvider session={{ ...session, appearance }}>{children}</SessionProvider>;
+};
+
 const Scoped = ({
   workspaces,
   orgId,
@@ -60,7 +78,7 @@ const Scoped = ({
   return (
     <WorkspacesContext value={{ ...workspaces, current }}>
       <RememberWorkspace orgId={orgId} />
-      {children}
+      <PersonalDefaults>{children}</PersonalDefaults>
     </WorkspacesContext>
   );
 };
@@ -94,6 +112,20 @@ export const WorkspaceGate = ({ children }: { children: ReactNode }) => {
       </WorkspacesContext>
     );
   }
+
+  const personal = new Map<string, string>([
+    [paths.settings.profile, paths.personal.root],
+    [paths.settings.security, paths.personal.security],
+    [paths.settings.notifications, paths.personal.preferences],
+    [paths.settings.appearance, paths.personal.preferences],
+    [paths.settings.assistantLook, paths.personal.assistant],
+    [paths.settings.assistantMemory, paths.personal.notes],
+  ]);
+
+  if (!location.search) personal.set(paths.assistant, paths.personal.assistant);
+  const destination = personal.get(location.pathname);
+
+  if (destination) return <LoadPage href={destination} />;
 
   if (workspaceOrgId) {
     return (

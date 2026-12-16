@@ -13,6 +13,16 @@ const productSettings = '/products/settings';
 
 export const paths = {
   home: '/',
+  register: '/sign-up',
+  personal: {
+    root: '/profile',
+    workspaces: '/profile/workspaces',
+    preferences: '/profile/preferences',
+    security: '/profile/security',
+    integrations: '/profile/integrations',
+    assistant: '/profile/assistant',
+    notes: '/profile/memory',
+  },
   welcome: '/welcome',
   forgotPassword: '/forgot-password',
   resetPassword: '/reset-password',

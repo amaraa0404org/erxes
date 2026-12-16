@@ -1,12 +1,19 @@
 import { paths } from '~/lib/paths';
-import { IconBell, IconChecks, IconInbox } from '@tabler/icons-react';
-import { Button, cn, Popover, ScrollArea, Select, buttonVariants } from 'erxes-ui';
-import { useEffect, useState } from 'react';
+import { IconBell, IconInbox } from '@tabler/icons-react';
+import { Button, Popover, ScrollArea, Select } from 'erxes-ui';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { useLiveMode } from '~/lib/live';
 import { useCoreTabSide } from '~/modules/navigation/coreTabSide';
 import { CoreTabTooltip } from '~/modules/navigation/CoreTabTooltip';
+import {
+  ALL_WORKSPACES,
+  targetsInScope,
+  type WorkspaceScope,
+} from '~/modules/workspaces/crossWorkspace';
+import { useWorkspaceTargets } from '~/modules/workspaces/useWorkspaceTargets';
+import { WorkspaceScopePicker } from '~/modules/workspaces/crossWorkspaceScope';
+import { BellHeader, shownCount } from './BellHeader';
 import { NotificationList } from './NotificationList';
 import { type NotificationTab, NotificationTabs } from './NotificationTabs';
 import {
@@ -14,13 +21,11 @@ import {
   useInboxes,
   useNotificationActions,
   useNotificationList,
-  useUnreadCounts,
 } from './useNotifications';
+import { useWorkspaceUnreadCounts } from './workspaceNotifications';
+import { WorkspacesBellPanel } from './WorkspacesBellPanel';
 
 /** "(3) erxes": the unread count in the browser tab, as Slack and Gmail do. */
-/** An unread count as the bell and the tab title show it. */
-const shownCount = (count: number) => (count > 99 ? '99+' : String(count));
-
 const useUnreadTitle = (count: number) => {
   useEffect(() => {
     const base = document.title.replace(/^\(\d+\+?\) /, '');
@@ -50,45 +55,6 @@ const BellIndicators = ({ count }: { count: number }) => {
         </span>
       )}
     </>
-  );
-};
-
-/** Mark the shown inbox read, and open it in full. */
-const BellHeader = ({
-  source,
-  unread,
-  onLeave,
-}: {
-  source?: string;
-  unread: number;
-  onLeave: () => void;
-}) => {
-  const { t } = useTranslation('common', { keyPrefix: 'notifications' });
-  const { markRead } = useNotificationActions();
-
-  return (
-    <div className="flex items-center justify-between border-b px-3 py-2">
-      <span className="text-sm font-semibold">{t('title', 'Notifications')}</span>
-      <div className="flex items-center gap-1">
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={!unread || markRead.isPending}
-          onClick={() => markRead.mutate({ source })}
-        >
-          <IconChecks className="size-4" />
-          {t('mark-all-read', 'Mark all read')}
-        </Button>
-        <Link
-          to={source ? paths.notificationSource(source) : paths.notifications}
-          onClick={onLeave}
-          aria-label={t('open-inbox', 'Open inbox')}
-          className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'size-7')}
-        >
-          <IconInbox className="size-4" />
-        </Link>
-      </div>
-    </div>
   );
 };
 
@@ -167,24 +133,114 @@ const InboxPicker = ({
   );
 };
 
+/** This tab's organisation's inbox: one inbox (erxes, HR, …) or all of them. */
+const HerePanel = ({
+  count,
+  bySource,
+  tab,
+  onTab,
+  picked,
+  onPick,
+  picker,
+  onLeave,
+}: {
+  count: number;
+  bySource: Record<string, number>;
+  tab: NotificationTab;
+  onTab: (tab: NotificationTab) => void;
+  /** The inbox picked, kept while the panel is closed. */
+  picked?: string;
+  onPick: (source: string | undefined) => void;
+  picker?: ReactNode;
+  onLeave: () => void;
+}) => {
+  const inboxes = useInboxes();
+  // An inbox that left the list (its plugin removed, its last notification gone) is all of them.
+  const source = inboxes.some((inbox) => inbox.source === picked) ? picked : undefined;
+  const list = useNotificationList({ source, unread: tab === 'unread' });
+  const unreadHere = source ? (bySource[source] ?? 0) : count;
+  const { markRead } = useNotificationActions();
+
+  return (
+    <>
+      <BellHeader
+        unread={unreadHere}
+        marking={markRead.isPending}
+        onMarkAll={() => markRead.mutate({ source })}
+        inboxPath={source ? paths.notificationSource(source) : paths.notifications}
+        onLeave={onLeave}
+      />
+      <div className="flex items-stretch justify-between gap-2 border-b px-2">
+        <NotificationTabs value={tab} onChange={onTab} unread={unreadHere} />
+        <div className="flex min-w-0 items-center gap-1">
+          {inboxes.length > 1 && (
+            <InboxPicker
+              inboxes={inboxes}
+              source={source}
+              count={count}
+              bySource={bySource}
+              onChange={onPick}
+            />
+          )}
+          {picker}
+        </div>
+      </div>
+      <ScrollArea className="max-h-112">
+        <NotificationList
+          {...list}
+          inboxes={inboxes}
+          unreadOnly={tab === 'unread'}
+          onOpen={onLeave}
+          compact
+        />
+      </ScrollArea>
+    </>
+  );
+};
+
+/** The bell's button: the count as the badge shows it, so a member can say what they see. */
+const useBellLabel = (count: number) => {
+  const { t } = useTranslation('common', { keyPrefix: 'notifications' });
+
+  return count
+    ? t('title-unread', {
+        count,
+        shown: shownCount(count),
+        defaultValue: 'Notifications, {{shown}} unread',
+      })
+    : t('title', 'Notifications');
+};
+
 /**
  * The top bar's inbox: unread count, the latest notifications from every
- * inbox (or one: erxes, HR, …), mark read, and the way to the full inbox.
+ * inbox (or one: erxes, HR, …), mark read, and the way to the full inbox. With linked
+ * organisations it counts and lists all of them, or the one picked.
  */
 export const NotificationsBell = () => {
   const { t } = useTranslation('common', { keyPrefix: 'notifications' });
   const [open, setOpen] = useState(false);
   const side = useCoreTabSide();
   const [tab, setTab] = useState<NotificationTab>('all');
-  const [picked, setSource] = useState<string | undefined>();
-  const { count, bySource } = useUnreadCounts();
-  const inboxes = useInboxes();
-  // An inbox that left the list (its plugin removed, its last notification gone) is all of them.
-  const source = inboxes.some((inbox) => inbox.source === picked) ? picked : undefined;
-  const list = useNotificationList({ source, unread: tab === 'unread', enabled: open });
-  const unreadHere = source ? (bySource[source] ?? 0) : count;
+  const [scope, setScope] = useState<WorkspaceScope>(ALL_WORKSPACES);
+  const [source, setSource] = useState<string | undefined>();
+  const targets = useWorkspaceTargets();
+  const counts = useWorkspaceUnreadCounts(targets);
+  const inScope = targets ? targetsInScope(targets, scope) : [];
+  const hereOnly = inScope.length === 0 || (inScope.length === 1 && inScope[0]?.current === true);
+  const unreadInScope = inScope.reduce((sum, { orgId }) => sum + (counts.byOrg[orgId] ?? 0), 0);
+  const leave = () => setOpen(false);
+  const bellLabel = useBellLabel(counts.total);
 
-  useUnreadTitle(count);
+  useUnreadTitle(counts.total);
+
+  const picker = targets && (
+    <WorkspaceScopePicker
+      targets={targets}
+      value={scope}
+      onChange={setScope}
+      counts={counts.byOrg}
+    />
+  );
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -195,49 +251,38 @@ export const NotificationsBell = () => {
               type="button"
               size="icon"
               variant="nav"
-              // The count as the badge shows it, so a member can say what they see.
-              aria-label={
-                count
-                  ? t('title-unread', {
-                      count,
-                      shown: shownCount(count),
-                      defaultValue: 'Notifications, {{shown}} unread',
-                    })
-                  : t('title', 'Notifications')
-              }
+              aria-label={bellLabel}
               className="relative shrink-0"
             />
           }
         >
           <IconBell className="size-4" />
-          <BellIndicators count={count} />
+          <BellIndicators count={counts.total} />
         </Popover.Trigger>
       </CoreTabTooltip>
       <Popover.Content align="end" side={side} variant="flush" className="w-104">
-        <BellHeader source={source} unread={unreadHere} onLeave={() => setOpen(false)} />
-        <div className="flex items-stretch justify-between gap-2 border-b px-2">
-          <NotificationTabs value={tab} onChange={setTab} unread={unreadHere} />
-          {inboxes.length > 1 && (
-            <div className="flex min-w-0 items-center">
-              <InboxPicker
-                inboxes={inboxes}
-                source={source}
-                count={count}
-                bySource={bySource}
-                onChange={setSource}
-              />
-            </div>
-          )}
-        </div>
-        <ScrollArea className="max-h-112">
-          <NotificationList
-            {...list}
-            inboxes={inboxes}
-            unreadOnly={tab === 'unread'}
-            onOpen={() => setOpen(false)}
-            compact
+        {open && hereOnly && (
+          <HerePanel
+            count={counts.count}
+            bySource={counts.bySource}
+            tab={tab}
+            onTab={setTab}
+            picked={source}
+            onPick={setSource}
+            picker={picker}
+            onLeave={leave}
           />
-        </ScrollArea>
+        )}
+        {open && !hereOnly && (
+          <WorkspacesBellPanel
+            targets={inScope}
+            unread={unreadInScope}
+            tab={tab}
+            onTab={setTab}
+            picker={picker}
+            onLeave={leave}
+          />
+        )}
       </Popover.Content>
     </Popover>
   );

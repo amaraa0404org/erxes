@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { useCan } from '~/modules/auth/session';
 import { ConnectorRow } from './ConnectorRow';
 import { AddConnectorSheet, EditConnectorSheet } from './ConnectorSheet';
@@ -89,7 +90,10 @@ export const ConnectorsPage = () => {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<McpServer | null>(null);
 
-  if (!can('assistant.chat')) return <Navigate to={paths.settings.root} replace />;
+  const orgOnly = useWorkspaces()?.enabled;
+
+  if (!can('assistant.chat') || (orgOnly && !can('assistant.manage')))
+    return <Navigate to={paths.settings.root} replace />;
 
   return (
     <PageContainer>

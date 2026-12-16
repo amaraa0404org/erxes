@@ -1,3 +1,4 @@
+import { paths } from '~/lib/paths';
 import { IconChevronRight, IconSearch } from '@tabler/icons-react';
 import { Badge, Button, InputGroup } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
@@ -90,11 +91,7 @@ export const WorkspaceChooser = ({
                     {t('last-used', 'Last used')}
                   </Badge>
                 )}
-                {workspace.orgId === workspaces.homeOrgId && (
-                  <Badge variant="secondary" size="sm">
-                    {t('home', 'Home')}
-                  </Badge>
-                )}
+
                 <IconChevronRight className="size-4 text-muted-foreground" aria-hidden />
               </a>
             </li>
@@ -105,6 +102,12 @@ export const WorkspaceChooser = ({
             </li>
           )}
         </ul>
+        <a
+          className="text-center text-sm font-medium text-primary-text hover:underline"
+          href={paths.personal.root}
+        >
+          {t('open-profile', 'Open my profile')}
+        </a>
         <Button variant="ghost" disabled={signOut.isPending} onClick={() => signOut.mutate()}>
           {t('sign-out', 'Sign out')}
         </Button>

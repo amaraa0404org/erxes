@@ -4,6 +4,8 @@ import { caller, requestOrgId, users, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { Router, type Request } from 'express';
 import { config } from '~/config';
+import { accountCookie, accessible } from '../personal/session';
+import { readCookies, SESSION_COOKIE } from '~/http/cookies';
 import { sessionClaims } from '~/http/auth';
 import { fail } from '~/http/errors';
 import { linkedMemberOf } from '~/http/linkedOrg';
@@ -79,7 +81,18 @@ const signalBatcher = (actor: Listener, send: Send) => {
  * now and core checks that one.
  */
 const endReason = async (req: Request, actor: Listener) => {
-  const session = req.headers.authorization ? undefined : await sessionClaims(req);
+  if (req.personal) {
+    const token = readCookies(req.headers.cookie)[SESSION_COOKIE];
+    const account = token && (await accountCookie(token).catch(() => null));
+
+    if (!account || account.accountId !== req.personal.accountId) return 'session-ended';
+    const current = await accessible(account);
+
+    if (!current.some((row) => row.orgId === actor.orgId && row.userId === actor.userId))
+      return 'session-ended';
+  }
+
+  const session = req.headers.authorization || req.personal ? undefined : await sessionClaims(req);
 
   if (session === null) return 'reconnect';
 

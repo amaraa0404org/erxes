@@ -23,6 +23,8 @@ import { requestedScopes } from '~/modules/plugins/requestedScopes';
 import { livePortal } from '~/modules/customerAuth/customerPortals';
 import { portalClaimsOfCall } from '~/modules/customerAuth/portalCalls';
 import { customerOfToken } from '~/modules/customerAuth/customerSessions';
+import { config } from '~/config';
+import { accountCookie, accountMember, legacyPerson } from '~/modules/personal/session';
 import { memberOf } from '~/http/member';
 import { linkedMemberOf, requestedOrg, workspaceUnavailable } from '~/http/linkedOrg';
 
@@ -222,6 +224,13 @@ const resolveMember = async (
   }
 
   const claims = await accessClaimsOf(token);
+
+  if (!claims && cookie) {
+    const person = await accountCookie(cookie);
+
+    if (person) return accountMember(req, person, target);
+  }
+
   const member = claims && (await memberOf(claims.org, claims.sub, claims.sv));
 
   if (!claims || !member) throw unauthorized();
@@ -229,7 +238,8 @@ const resolveMember = async (
   if (cookie) await renewSession(req, res, claims);
 
   // Only the browser session works in linked organisations (X-Erxes-Org).
-  if (cookie) req.homeSession = { orgId: claims.org, userId: claims.sub };
+  if (cookie)
+    req.homeSession = { orgId: claims.org, userId: claims.sub, sessionVersion: claims.sv };
 
   if (cookie && target && target !== claims.org) {
     const linked = await linkedMemberOf({ orgId: claims.org, userId: claims.sub }, target);
@@ -340,6 +350,31 @@ const resolvePlugin = async (req: Request, token: string): Promise<Resolved> => 
  * in scope (`caller()`, `scopedOrgId()` from `@erxes/core-db`).
  */
 export const authenticate = async (req: Request, res: Response, next: NextFunction) => {
+  if (
+    req.path.startsWith('/personal/') ||
+    req.path === '/auth/sign-in' ||
+    req.path === '/auth/sign-in/2fa'
+  ) {
+    if (isCrossSiteWrite(req)) throw fail('CROSS_SITE', 'Cross-site request blocked');
+  }
+
+  if (req.path.startsWith('/personal/') && !PUBLIC_PATHS.has(req.path)) {
+    if (!config.auth.multiOrg) throw fail('NOT_ENABLED', 'Personal accounts are disabled');
+    const token = readCookies(req.headers.cookie)[SESSION_COOKIE];
+
+    if (!token || req.headers.authorization) throw unauthorized();
+    const claims = await accessClaimsOf(token);
+
+    const person = claims
+      ? await legacyPerson({ orgId: claims.org, userId: claims.sub, sessionVersion: claims.sv })
+      : await accountCookie(token);
+
+    if (!person) throw unauthorized();
+    req.personal = person;
+
+    return next();
+  }
+
   if (PUBLIC_PATHS.has(req.path) || isSignedFilePath(req.path)) {
     return next();
   }
@@ -359,6 +394,16 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
         : bearer && isApiKey(bearer)
           ? await resolveApiKey(req, bearer)
           : await resolveMember(req, res, bearer, target);
+
+  // A membership can have no password. A personal session must never turn it into a
+  // separate login, change the member's second factor or revoke its own grant.
+  if (
+    req.personal &&
+    (req.path === '/auth/password' ||
+      req.path === '/auth/sign-out-everywhere' ||
+      req.path.startsWith('/auth/2fa/'))
+  )
+    throw fail('NOT_ALLOWED', 'Manage account security in Profile');
 
   // Every caller acts in the organisation the request names, or the request fails.
   if (target && resolved.orgId !== target) throw workspaceUnavailable();

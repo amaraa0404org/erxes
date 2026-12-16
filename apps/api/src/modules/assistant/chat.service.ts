@@ -5,6 +5,7 @@ import type { AssistantEntriesQuery } from '@erxes/core-contract/assistantEntrie
 import { assistantThreads, caller, type Db, requestOrgId, withOrg } from '@erxes/core-db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { logger } from '~/logger';
 import { startRun } from '~/modules/agents/agentRun';
@@ -144,6 +145,9 @@ export const sendMessage = async (request: AssistantSendRequest) => {
   const { thread, usedBy, picked, parts } = await withOrg(orgId, async (tx) => {
     const row = threadId ? await findThread(tx, threadId) : await createThread(tx, request);
     const ran = threadUsedBy(row, employee ? employee.id : undefined);
+
+    if (config.auth.multiOrg && ran.source === 'assistant')
+      throw fail('NOT_ALLOWED', 'Open your personal assistant in Profile');
 
     const usable = await pickedModelKey(tx, {
       provider: request.provider,

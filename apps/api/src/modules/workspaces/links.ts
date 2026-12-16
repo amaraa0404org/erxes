@@ -1,5 +1,13 @@
-import { accountLinks, organizations, roles, users, withOrg, withSystem } from '@erxes/core-db';
-import { and, asc, eq, isNull, ne } from 'drizzle-orm';
+import {
+  accountLinks,
+  type Db,
+  organizations,
+  roles,
+  users,
+  withOrg,
+  withSystem,
+} from '@erxes/core-db';
+import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { config } from '~/config';
 
@@ -8,6 +16,13 @@ export interface HomeSession {
   orgId: string;
   userId: string;
 }
+
+/**
+ * One change to links or profile shares at a time, across replicas: an account's rows are read,
+ * then written, and a share must not land after the link it relies on is gone.
+ */
+export const lockLinks = (tx: Db) =>
+  tx.execute(sql`select pg_advisory_xact_lock(hashtext('core_account_links'))`);
 
 /** A reset invalidates the proof even if this member signs in again as the home member. */
 export const accountIdOf = async (home: HomeSession) => {

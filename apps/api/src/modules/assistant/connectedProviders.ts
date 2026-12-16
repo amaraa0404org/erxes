@@ -34,6 +34,11 @@ export interface ConnectedProvider {
   key: ProviderKey | null;
 }
 
+/**
+ * The active provider connections a run may use (`pickable`). CORE_MULTI_ORG: the
+ * organisation's only, so its AI employees, automations and chats never run on, or charge, a
+ * member's own key.
+ */
 const activeRows = (client: Db, keyed: BuiltinAssistantProvider[]) =>
   wholeList((limit) =>
     connectionsWithSecret(

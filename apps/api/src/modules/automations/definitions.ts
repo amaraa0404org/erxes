@@ -27,6 +27,7 @@ import { dateFieldOf, dateKeyOf } from './dateFields';
 import { decisionProblems } from './decide';
 import { inputPlaceholders } from './stepInput';
 import { triggerFields } from './hooks';
+import { personalConnectionProblems } from './personalConnections';
 import { MAX_HOURS, MIN_MINUTES } from './schedule';
 
 type Catalog = Awaited<ReturnType<typeof automationCatalog>>;
@@ -369,7 +370,12 @@ const conditionProblems = async (
 export const definitionProblems = async (client: Db, definition: AutomationDefinition) => {
   const catalog = await automationCatalog(client);
   const subject = subjectOfTrigger(definition.trigger, catalog.triggers);
-  const problems = await triggerProblems(client, definition, catalog);
+
+  const problems = [
+    ...(await personalConnectionProblems(client, definition)),
+    ...(await triggerProblems(client, definition, catalog)),
+  ];
+
   const ids = new Set<string>();
 
   eachStep(definition.steps, (step) => {

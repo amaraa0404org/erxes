@@ -26,6 +26,8 @@ const SIGN_IN_GROUPS = new Set([
   'customerAccount',
   'oauthConsent',
   'workspaces',
+  'profile',
+  'personal',
 ]);
 
 /** Where people act themselves when nobody approves an agent's writes (`needsPerson`). */

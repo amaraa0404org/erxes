@@ -4,6 +4,7 @@ import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { orpc } from '@erxes/core-contract/client';
 import { AuthField, AuthForm, ErrorLine } from './components/AuthParts';
+import { paths } from '~/lib/paths';
 import { useSignedIn } from './session';
 
 /** The sign-in's second step: the app's 6-digit code, or a recovery code. */
@@ -13,7 +14,19 @@ export const TwoFactorStep = ({ challenge, onBack }: { challenge: string; onBack
   const [recovery, setRecovery] = useState(false);
   const [code, setCode] = useState('');
   const [submitted, setSubmitted] = useState(false);
-  const verify = useMutation(orpc.auth.signInTwoFactor.mutationOptions({ onSuccess: signedIn }));
+
+  const verify = useMutation(
+    orpc.auth.signInTwoFactor.mutationOptions({
+      onSuccess: (answer) => {
+        if ('personal' in answer) {
+          if (window.location.pathname.endsWith(paths.resetPassword))
+            window.location.assign(paths.personal.root);
+          else window.location.reload();
+        } else signedIn(answer);
+      },
+    }),
+  );
+
   const incomplete = recovery ? code.trim().length < 8 : code.length !== 6;
 
   const submit = (event: SubmitEvent) => {

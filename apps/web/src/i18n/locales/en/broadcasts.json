@@ -1,4 +1,5 @@
 {
+  "personal-draft": "Help me write a {{channel}} broadcast. Ask me about the audience and the message.",
   "add-suppressions": "Add addresses",
   "add-suppressions-description": "No broadcast goes to these addresses.",
   "add-suppressions-submit": "Suppress",

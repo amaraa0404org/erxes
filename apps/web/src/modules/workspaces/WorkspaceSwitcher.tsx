@@ -1,11 +1,11 @@
-import { IconCheck, IconChevronDown, IconLink, IconList } from '@tabler/icons-react';
+import { paths } from '~/lib/paths';
+import { IconSettings, IconCheck, IconChevronDown, IconLink, IconList } from '@tabler/icons-react';
 import { Badge, Button, buttonVariants, Command, Popover } from 'erxes-ui';
 import { type MouseEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { useCoreTabSide } from '~/modules/navigation/coreTabSide';
 import { CoreTabTooltip } from '~/modules/navigation/CoreTabTooltip';
-import { ManageWorkspacesDialog } from './ManageWorkspacesDialog';
 import { WorkspaceBadge } from './WorkspaceBadge';
 import {
   openWorkspace,
@@ -65,11 +65,7 @@ const OtherWorkspaces = ({ state, target }: { state: WorkspaceState; target: str
           >
             <WorkspaceBadge name={workspace.name} />
             <span className="min-w-0 flex-1 truncate">{workspace.name}</span>
-            {workspace.orgId === state.homeOrgId && (
-              <Badge variant="secondary" size="sm">
-                {t('home', 'Home')}
-              </Badge>
-            )}
+
             <span className="text-xs text-muted-foreground">{workspace.role}</span>
           </a>
         </Command.Item>
@@ -110,12 +106,10 @@ export const WorkspaceSwitcher = ({ compact = false }: { compact?: boolean }) =>
   const state = useWorkspaces();
   const side = useCoreTabSide();
   const [open, setOpen] = useState(false);
-  const [managing, setManaging] = useState(false);
 
   if (!state?.enabled || !state.current) return null;
 
   const { current } = state;
-  const atHome = current.orgId === state.homeOrgId;
 
   const label = t('trigger', '{{initials}} {{name}}, {{role}}. Switch workspace', {
     ...current,
@@ -123,65 +117,67 @@ export const WorkspaceSwitcher = ({ compact = false }: { compact?: boolean }) =>
   });
 
   return (
-    <>
-      <Popover open={open} onOpenChange={setOpen}>
-        <CoreTabTooltip label={t('switch', 'Switch workspace')}>
-          <Popover.Trigger
-            render={
-              <Button
-                type="button"
-                variant="nav"
-                size={compact ? 'icon' : 'default'}
-                aria-label={label}
-                className="min-w-0 shrink"
-              />
-            }
-          >
-            <WorkspaceBadge name={current.name} />{' '}
-            {!compact && (
-              <>
-                <span className="hidden max-w-40 truncate sm:inline">{current.name}</span>
-                <IconChevronDown className="hidden size-3.5 text-muted-foreground sm:block" />
-              </>
-            )}
-          </Popover.Trigger>
-        </CoreTabTooltip>
-        <Popover.Content
-          aria-label={t('switch', 'Switch workspace')}
-          align="start"
-          side={side}
-          sideOffset={8}
-          variant="flush"
-          className="w-80"
-        >
-          <CurrentWorkspace workspace={current} />
-          <WorkspaceSearch state={state} />
-          <div className="flex items-center justify-between gap-2 border-t p-1">
+    <Popover open={open} onOpenChange={setOpen}>
+      <CoreTabTooltip label={t('switch', 'Switch workspace')}>
+        <Popover.Trigger
+          render={
             <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setOpen(false);
-                setManaging(true);
-              }}
-            >
-              <IconLink />
-              {t('manage', 'Link or unlink')}
-            </Button>
-            {/* The unscoped home asks which organisation, as after sign-in. */}
-            <a href="/" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-              <IconList />
-              {t('all', 'All workspaces')}
-            </a>
-          </div>
-        </Popover.Content>
-      </Popover>
-      <ManageWorkspacesDialog
-        open={managing}
-        onOpenChange={setManaging}
-        state={state}
-        atHome={atHome}
-      />
-    </>
+              type="button"
+              variant="nav"
+              size={compact ? 'icon' : 'default'}
+              aria-label={label}
+              className="min-w-0 shrink"
+            />
+          }
+        >
+          <WorkspaceBadge name={current.name} />{' '}
+          {!compact && (
+            <>
+              <span className="hidden max-w-40 truncate sm:inline">{current.name}</span>
+              <IconChevronDown className="hidden size-3.5 text-muted-foreground sm:block" />
+            </>
+          )}
+        </Popover.Trigger>
+      </CoreTabTooltip>
+      <Popover.Content
+        aria-label={t('switch', 'Switch workspace')}
+        align="start"
+        side={side}
+        sideOffset={8}
+        variant="flush"
+        className="w-80"
+      >
+        <CurrentWorkspace workspace={current} />
+        <a
+          className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-accent"
+          href={workspaceAddress(current.orgId, paths.settings.general)}
+        >
+          <IconSettings className="size-4" />
+          {t('organization-settings', 'Organization settings')}
+        </a>
+        <WorkspaceSearch state={state} />
+        <div className="flex items-center justify-between gap-2 border-t p-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setOpen(false);
+              window.location.assign(paths.personal.workspaces);
+            }}
+          >
+            <IconLink />
+            {t('manage', 'Link or unlink')}
+          </Button>
+          {/* The unscoped home asks which organisation, as after sign-in. */}
+          <a
+            href={paths.personal.root}
+            className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+          >
+            <IconList />
+            {t('open-profile', 'My profile')}
+          </a>
+        </div>
+      </Popover.Content>
+    </Popover>
   );
 };

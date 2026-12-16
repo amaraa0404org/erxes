@@ -41,6 +41,20 @@ export const scopeCoreAddress = (address: string, orgId: string | null = workspa
   return `${queryAt < 0 ? path : path.slice(0, queryAt)}?${params.toString()}${hash}`;
 };
 
+/** A core client for organisation `orgId`, or the session's own when null. */
+const coreClient = (orgId: string | null): ContractRouterClient<typeof coreContract> =>
+  createORPCClient(
+    new OpenAPILink(coreRoutes, {
+      // Always this page's own origin: an organisation id only ever goes into the header.
+      url: () => `${window.location.origin}${CORE_API_PREFIX}`,
+      fetch: (request, init) => {
+        if (orgId) request.headers.set(ORG_HEADER, orgId);
+
+        return globalThis.fetch(request, { ...init, credentials: 'same-origin' });
+      },
+    }),
+  );
+
 /**
  * The browser's typed client for /core/v1, from the contract the server implements. web and
  * plugin UIs both import it. They are served from web's origin, so the HttpOnly session cookie
@@ -48,16 +62,10 @@ export const scopeCoreAddress = (address: string, orgId: string | null = workspa
  * in `X-Erxes-Org`. Calls return the result or throw an `ORPCError` (`code`, `status`,
  * `data`). It imports no table: the routes come from `routes.json` and the types stay types.
  */
-const client: ContractRouterClient<typeof coreContract> = createORPCClient(
-  new OpenAPILink(coreRoutes, {
-    url: () => `${window.location.origin}${CORE_API_PREFIX}`,
-    fetch: (request, init) => {
-      if (workspaceOrgId) request.headers.set(ORG_HEADER, workspaceOrgId);
+const client: ContractRouterClient<typeof coreContract> = coreClient(workspaceOrgId);
 
-      return globalThis.fetch(request, { ...init, credentials: 'same-origin' });
-    },
-  }),
-);
+/** The React Query helpers for core's procedures, as `orpc` and `workspaceOrpc` give them. */
+export type CoreQueryUtils = RouterUtils<typeof client>;
 
 /**
  * Every core call: `orpc.users.list.queryOptions({ input })`,
@@ -68,26 +76,59 @@ const client: ContractRouterClient<typeof coreContract> = createORPCClient(
  * reaches every users query. Never write a query key by hand. Its type is named, since the
  * declaration build won't write out one this large.
  */
-export const orpc: RouterUtils<typeof client> = createTanstackQueryUtils(client);
+export const orpc: CoreQueryUtils = createTanstackQueryUtils(client);
+
+/** The first part of every query key `workspaceOrpc` makes: `[WORKSPACE_KEY, orgId, memberId, …]`. */
+export const WORKSPACE_KEY = 'workspace';
+
+const workspaceUtils = new Map<string, CoreQueryUtils>();
+
+/**
+ * Core calls for another organisation this session works in, as member `memberId` there:
+ * `X-Erxes-Org: orgId` on this page's own origin, so core checks the link on every call. Its
+ * query keys start with `[WORKSPACE_KEY, orgId, memberId]`, apart from `orpc`'s, so one
+ * person's cache in one organisation never answers for another, and
+ * `removeQueries({ queryKey: [[WORKSPACE_KEY, orgId]] })` drops all of it when access ends.
+ * Pass only an organisation `workspaces.list` returned.
+ */
+export const workspaceOrpc = (orgId: string, memberId: string): CoreQueryUtils => {
+  if (!orgId.trim() || !memberId.trim()) throw new Error('An organisation and member are required');
+
+  const scope = JSON.stringify([orgId, memberId]);
+  const known = workspaceUtils.get(scope);
+
+  if (known) return known;
+
+  const utils: CoreQueryUtils = createTanstackQueryUtils(coreClient(orgId), {
+    path: [WORKSPACE_KEY, orgId, memberId],
+  });
+
+  workspaceUtils.set(scope, utils);
+
+  return utils;
+};
+
+/** Member lookups through `api`: `orpc`'s for this page, `workspaceOrpc`'s for another organisation. */
+export const memberQueriesOf = (api: CoreQueryUtils) => ({
+  team: api.users.list.queryOptions({
+    input: { limit: 100, status: 'active' },
+    staleTime: 60_000,
+  }),
+  byIds: (ids: string[]) =>
+    api.users.list.queryOptions({
+      input: { ids: ids.join(','), limit: 100 },
+      staleTime: 5 * 60_000,
+    }),
+  /** Web's session query (same key), so the pickers' "me first" costs no request. */
+  me: api.auth.me.queryOptions({ staleTime: 60_000, retry: false }),
+});
 
 /**
  * Where erxes-ui's member pickers and `useMembersById` read members:
  * `<SelectMember.Field members={memberQueries} … />`. The active team is one
  * request and cache entry for every picker and name in web and its plugins.
  */
-export const memberQueries = {
-  team: orpc.users.list.queryOptions({
-    input: { limit: 100, status: 'active' },
-    staleTime: 60_000,
-  }),
-  byIds: (ids: string[]) =>
-    orpc.users.list.queryOptions({
-      input: { ids: ids.join(','), limit: 100 },
-      staleTime: 5 * 60_000,
-    }),
-  /** Web's session query (same key), so the pickers' "me first" costs no request. */
-  me: orpc.auth.me.queryOptions({ staleTime: 60_000, retry: false }),
-};
+export const memberQueries = memberQueriesOf(orpc);
 
 /**
  * Reads records by id with one list request for all the ids asked for in the same task, up to

@@ -25,6 +25,8 @@ const METHODS = ['get', 'put', 'post', 'delete', 'patch'] as const;
 const audienceOf = (procedure: string, policy: Policy): ApiAudience | undefined => {
   if ('customer' in policy) return 'portal';
 
+  if ('personal' in policy) return undefined;
+
   if ('public' in policy) {
     if (takesPortalToken(procedure) || procedure.startsWith('portalAuth.')) {
       return 'portal';

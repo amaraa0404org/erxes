@@ -103,6 +103,9 @@ const GROUP_RULES: Record<Group, GroupRule> = {
   webhooks: 'webhooks',
   // The browser session's organisations and billing: signed-in members only.
   workspaces: null,
+  // The person's own profile: the browser's sign-in only, never a key.
+  profile: null,
+  personal: null,
   // Portals hold sign-in settings and portal keys: members set them up in erxes only.
   portals: null,
   portalAuth: null,

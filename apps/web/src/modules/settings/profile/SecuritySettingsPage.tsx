@@ -263,6 +263,17 @@ const SignOutEverywhere = () => {
 };
 
 /** Settings › Password & security: the member's password, two-step sign-in and where they are signed in. */
+export const SecurityControls = () => (
+  <div className="grid gap-4">
+    {' '}
+    <PasswordForm />
+    <section className="rounded-lg border bg-background p-5">
+      <TwoFactorSection />
+    </section>
+    <SignIns />
+  </div>
+);
+
 export const SecuritySettingsPage = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'profile' });
 
@@ -283,11 +294,7 @@ export const SecuritySettingsPage = () => {
       </PageHeader>
       <ScrollArea className="flex-1">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
-          <PasswordForm />
-          <section className="rounded-lg border bg-background p-5">
-            <TwoFactorSection />
-          </section>
-          <SignIns />
+          <SecurityControls />
         </div>
       </ScrollArea>
     </PageContainer>

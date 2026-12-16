@@ -6,22 +6,43 @@ import { NotFoundPage } from '~/modules/app/NotFoundPage';
 import { usePlan } from '~/modules/saas/usePlan';
 import { useBillingEnabled } from '~/modules/workspaces/workspaces';
 import { RecordPage } from '~/modules/side-panel/RecordPage';
-import { AppearanceSettingsPage } from './appearance/AppearanceSettingsPage';
 import { AuditLogPage } from './audit-log/AuditLogPage';
 import { EventDeliveryPage } from './event-delivery/EventDeliveryPage';
 import { FileUploadSettingsPage } from './file-upload/FileUploadSettingsPage';
 import { GeneralSettingsPage } from './general/GeneralSettingsPage';
-import { NotificationSettingsPage } from './notifications/NotificationSettingsPage';
 import { PluginsSettingsPage } from './plugins/PluginsSettingsPage';
 import { RolesSettingsPage } from './roles/RolesSettingsPage';
 import { WebhooksSettingsPage } from './webhooks/WebhooksSettingsPage';
 import { LicensePage } from './license/LicensePage';
 import { PlanPage } from './plan/PlanPage';
 import { RecycleBinPage } from './recycle-bin/RecycleBinPage';
-import { ProfileSettingsPage } from './profile/ProfileSettingsPage';
-import { SecuritySettingsPage } from './profile/SecuritySettingsPage';
 import { SettingsLayout } from './SettingsLayout';
-import { TeamMemberSettingsRoutes } from './team-members/TeamMemberSettingsRoutes';
+
+// Personal settings move to Profile in multi-workspace mode. Load legacy screens only on demand.
+const AppearanceSettingsPage = lazyNamed(
+  () => import('./appearance/AppearanceSettingsPage'),
+  'AppearanceSettingsPage',
+);
+
+const NotificationSettingsPage = lazyNamed(
+  () => import('./notifications/NotificationSettingsPage'),
+  'NotificationSettingsPage',
+);
+
+const ProfileSettingsPage = lazyNamed(
+  () => import('./profile/ProfileSettingsPage'),
+  'ProfileSettingsPage',
+);
+
+const SecuritySettingsPage = lazyNamed(
+  () => import('./profile/SecuritySettingsPage'),
+  'SecuritySettingsPage',
+);
+
+const TeamMemberSettingsRoutes = lazyNamed(
+  () => import('./team-members/TeamMemberSettingsRoutes'),
+  'TeamMemberSettingsRoutes',
+);
 
 const DataModelRoutes = lazyNamed(
   () => import('~/modules/dataExtensions/settings/DataModelRoutes'),
@@ -50,7 +71,9 @@ const AssistantAppearancePage = lazyNamed(
 
 // Fetched on first visit: few members open these, so they stay out of settings' chunk.
 const AgentsPage = lazyNamed(() => import('./agents/AgentsPage'), 'AgentsPage');
+
 const NewAgentPage = lazyNamed(() => import('./agents/NewAgentPage'), 'NewAgentPage');
+
 const AgentPage = lazyNamed(() => import('./agents/AgentPage'), 'AgentPage');
 
 const StructurePage = lazyNamed(() => import('./structure/StructurePage'), 'StructurePage');
@@ -71,7 +94,9 @@ const ApiReferencePage = lazyNamed(
 );
 
 const ApiKeysPage = lazyNamed(() => import('./developer/ApiKeysPage'), 'ApiKeysPage');
+
 const McpPage = lazyNamed(() => import('./developer/McpPage'), 'McpPage');
+
 const KeyEditorPage = lazyNamed(() => import('./developer/keys/KeyEditorPage'), 'KeyEditorPage');
 
 const PaymentsSettingsPage = lazyNamed(

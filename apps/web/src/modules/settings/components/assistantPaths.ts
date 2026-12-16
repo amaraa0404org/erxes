@@ -1,6 +1,7 @@
 import { type Icon, IconBrain, IconPlug, IconRobot, IconSparkles } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '~/lib/paths';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { useCan } from '~/modules/auth/session';
 import { usePlan } from '~/modules/saas/usePlan';
 import { useMayOpenIntegrations } from '../integrations/catalog';
@@ -10,6 +11,8 @@ export const useSettingsAssistantPaths = (): { name: string; to: string; icon: I
   const can = useCan();
   const mayOpenIntegrations = useMayOpenIntegrations();
   const plan = usePlan().data;
+
+  const personal = useWorkspaces()?.enabled;
 
   return [
     ...(can('assistant.manage')
@@ -45,5 +48,10 @@ export const useSettingsAssistantPaths = (): { name: string; to: string; icon: I
           },
         ]
       : []),
-  ];
+  ].filter(
+    (item) =>
+      !personal ||
+      (item.to !== paths.settings.assistantMemory &&
+        (item.to !== paths.settings.assistantConnectors || can('assistant.manage'))),
+  );
 };

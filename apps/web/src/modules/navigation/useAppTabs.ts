@@ -1,26 +1,19 @@
-import { useAtom } from 'jotai';
-import { stored, useConfirm } from 'erxes-ui';
+import { IconApps } from '@tabler/icons-react';
+import { useConfirm } from 'erxes-ui';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hasUnsavedChanges } from '~/lib/useLeaveWarning';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { z } from 'zod';
 import { paths } from '~/lib/paths';
+import { openWorkspace, useWorkspaces, type WorkspaceState } from '~/modules/workspaces/workspaces';
 import { appOfPath, type NavApp, SETTINGS_APP } from './apps';
+import { type PersonalTabs, tabIdOf, type TabEntry, usePersonalTabs } from './useAppTabsState';
 
-/** App ids open as tabs, in order. */
-const openTabsState = stored({
-  key: 'erxes:tabs:open',
-  schema: z.array(z.string()),
-  initial: [],
-});
-
-/** Where each app was last, so switching back returns there. */
-const lastLocationState = stored({
-  key: 'erxes:tabs:last',
-  schema: z.record(z.string(), z.string()),
-  initial: {},
-});
+/** A tab in the bar: an app here, or (with `workspace`) one open in another organisation. */
+export interface AppTab extends NavApp {
+  /** The organisation the tab was opened in, when it is not this page's. It opens there. */
+  workspace?: { orgId: string; name: string; appId: string };
+}
 
 /** Closing the open page's tab (`leaving`) with unsaved changes on it asks first. */
 const useLeaveConfirm = () => {
@@ -41,74 +34,139 @@ const useLeaveConfirm = () => {
 };
 
 /**
- * Browser-like app tabs: opening an app adds a tab, a tab
- * remembers where it was, closing the active tab moves to its neighbour.
+ * The bar's tabs: this organisation's apps that are loaded (a plugin's tab waits while it
+ * loads, and stays if it is gone), then the tabs of other organisations the session still
+ * works in, named by their organisation.
+ */
+const tabsOf = (entries: TabEntry[], here: string, apps: NavApp[], state: WorkspaceState | null) =>
+  entries.flatMap((entry): AppTab[] => {
+    const app = apps.find(({ id }) => id === entry.appId);
+
+    if (entry.orgId === here) return app ? [app] : [];
+
+    const org = state?.organizations.find(({ orgId }) => orgId === entry.orgId);
+
+    if (!state?.enabled || !org) return [];
+
+    return [
+      {
+        id: tabIdOf(entry, here),
+        label: entry.label,
+        icon: app?.icon ?? IconApps,
+        path: entry.appPath,
+        kind: app?.kind ?? 'plugin',
+        workspace: { orgId: org.orgId, name: org.name, appId: entry.appId },
+      },
+    ];
+  });
+
+/** Where the page at `location` puts the tabs: its app's last page, and its tab open. */
+const visit = (
+  previous: PersonalTabs,
+  { here, app, location }: { here: string; app: NavApp; location: string },
+) => {
+  const lastHere = previous.last[here] ?? {};
+  // A print page (`/<app>/print/...`) opens in its own browser tab, so the app tab never
+  // returns to it.
+  const remember = !location.startsWith(`/${app.path}/print/`) && lastHere[app.id] !== location;
+
+  const opens =
+    app.id !== SETTINGS_APP.id &&
+    !previous.tabs.some((tab) => tab.orgId === here && tab.appId === app.id);
+
+  if (!remember && !opens) return previous;
+
+  return {
+    ...previous,
+    last: remember
+      ? { ...previous.last, [here]: { ...lastHere, [app.id]: location } }
+      : previous.last,
+    tabs: opens
+      ? [
+          ...previous.tabs,
+          { orgId: here, appId: app.id, label: app.label.slice(0, 120), appPath: app.path },
+        ]
+      : previous.tabs,
+  };
+};
+
+/**
+ * Browser-like app tabs: opening an app adds a tab, a tab remembers where it was, closing the
+ * active tab moves to its neighbour. Tabs are the person's: they stay open when the workspace
+ * changes, each in the organisation it was opened in, and each organisation's apps return to
+ * where they were in that organisation.
  */
 export const useAppTabs = (apps: NavApp[]) => {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const confirmLeave = useLeaveConfirm();
-  const [openIds, setOpenIds] = useAtom(openTabsState);
-  const [lastLocation, setLastLocation] = useAtom(lastLocationState);
+  const state = useWorkspaces();
+  const { value, here, update } = usePersonalTabs(state);
   const routeApp = appOfPath([...apps, SETTINGS_APP], pathname);
+  const ids = value.tabs.map((entry) => tabIdOf(entry, here));
 
   useEffect(() => {
     if (!routeApp) return;
 
-    // A print page (`/<app>/print/...`) opens in its own browser tab, so the app tab never
-    // returns to it.
-    if (!pathname.startsWith(`/${routeApp.path}/print/`)) {
-      setLastLocation((previous) =>
-        previous[routeApp.id] === pathname + search
-          ? previous
-          : { ...previous, [routeApp.id]: pathname + search },
-      );
-    }
+    const page = { here, app: routeApp, location: pathname + search };
 
-    if (routeApp.id !== SETTINGS_APP.id) {
-      setOpenIds((previous) =>
-        previous.includes(routeApp.id) ? previous : [...previous, routeApp.id],
-      );
-    }
-  }, [routeApp, pathname, search, setLastLocation, setOpenIds]);
+    // Written only when the page changes something, not on every render.
+    if (visit(value, page) !== value) update((previous) => visit(previous, page));
+  }, [routeApp, pathname, search, here, value, update]);
 
   const go = (path: string) => {
     void navigate(path);
   };
 
-  const open = (app: NavApp) => go(lastLocation[app.id] ?? paths.app(app.path));
+  const open = (app: AppTab) => {
+    const { workspace } = app;
+
+    if (workspace) {
+      openWorkspace(
+        workspace.orgId,
+        value.last[workspace.orgId]?.[workspace.appId] ?? paths.app(app.path),
+      );
+    } else go(value.last[here]?.[app.id] ?? paths.app(app.path));
+  };
+
+  /** Keeps the tabs whose ids are `rest`, in that order. */
+  const setIds = (rest: string[]) =>
+    update((previous) => ({
+      ...previous,
+      tabs: rest.flatMap((id) => previous.tabs.filter((entry) => tabIdOf(entry, here) === id)),
+    }));
 
   const leave = (rest: string[], then: () => void) =>
     confirmLeave(Boolean(routeApp) && !rest.includes(routeApp?.id ?? ''), then);
 
+  /** Opens this organisation's app `id`, or the home page when it isn't one. */
+  const openHere = (id: string | undefined) => {
+    const next = apps.find((app) => app.id === id);
+
+    if (next) open(next);
+    else go(paths.home);
+  };
+
   const close = (id: string) => {
-    const index = openIds.indexOf(id);
-    const rest = openIds.filter((openId) => openId !== id);
+    const index = ids.indexOf(id);
+    const rest = ids.filter((openId) => openId !== id);
 
     leave(rest, () => {
-      setOpenIds(rest);
+      setIds(rest);
 
-      if (routeApp?.id !== id) return;
-
-      const neighbour = apps.find((app) => app.id === (rest[index] ?? rest[index - 1]));
-
-      if (neighbour) open(neighbour);
-      else go(paths.home);
+      if (routeApp?.id === id) openHere(rest[index] ?? rest[index - 1]);
     });
   };
 
   /** Closes tabs and, if the active one went, moves to the first that is left. */
   const keepOnly = (keep: (id: string, index: number) => boolean) => {
-    const rest = openIds.filter(keep);
+    const rest = ids.filter(keep);
 
     leave(rest, () => {
-      setOpenIds(rest);
+      setIds(rest);
 
       if (routeApp && !rest.includes(routeApp.id) && routeApp.id !== SETTINGS_APP.id) {
-        const next = apps.find((app) => app.id === rest[0]);
-
-        if (next) open(next);
-        else go(paths.home);
+        openHere(rest[0]);
       }
     });
   };
@@ -116,29 +174,27 @@ export const useAppTabs = (apps: NavApp[]) => {
   const closeOthers = (id: string) => keepOnly((openId) => openId === id);
 
   const closeToRight = (id: string) => {
-    const index = openIds.indexOf(id);
+    const index = ids.indexOf(id);
 
     keepOnly((_openId, i) => i <= index);
   };
 
   /** Drag and drop: puts `fromId` where `toId` is. */
-  const move = (fromId: string, toId: string) =>
-    setOpenIds((previous) => {
-      const from = previous.indexOf(fromId);
-      const to = previous.indexOf(toId);
+  const move = (fromId: string, toId: string) => {
+    const from = ids.indexOf(fromId);
+    const to = ids.indexOf(toId);
 
-      if (from < 0 || to < 0) return previous;
+    if (from < 0 || to < 0) return;
 
-      const next = [...previous];
-      next.splice(to, 0, ...next.splice(from, 1));
-
-      return next;
-    });
+    const next = [...ids];
+    next.splice(to, 0, ...next.splice(from, 1));
+    setIds(next);
+  };
 
   return {
     routeApp,
     // Tabs of plugins that are still loading (or gone) are kept but not drawn.
-    tabs: openIds.flatMap((id) => apps.filter((app) => app.id === id)),
+    tabs: tabsOf(value.tabs, here, apps, state),
     open,
     close,
     closeOthers,

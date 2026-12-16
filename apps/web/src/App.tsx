@@ -1,4 +1,4 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { useQuery, QueryClientProvider } from '@tanstack/react-query';
 import { Button, Spinner, Toaster } from 'erxes-ui';
 import { useQueryState } from 'nuqs';
 import { NuqsAdapter } from 'nuqs/adapters/react-router/v7';
@@ -6,7 +6,7 @@ import { Suspense } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { CrashBoundary } from '~/components/CrashBoundary';
-import { isApiError, messageOf } from '@erxes/core-contract/client';
+import { orpc, workspaceOrgId, isApiError, messageOf } from '@erxes/core-contract/client';
 import { paths } from '~/lib/paths';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { queryClient } from '~/lib/queryClient';
@@ -31,6 +31,8 @@ const loadAppRoutes = () => import('~/modules/app/AppRoutes');
 loadAppRoutes().catch(() => undefined);
 
 const AppRoutes = lazyNamed(loadAppRoutes, 'AppRoutes');
+const RegisterPage = lazyNamed(() => import('~/modules/auth/RegisterPage'), 'RegisterPage');
+const ProfilePage = lazyNamed(() => import('~/modules/personal/ProfilePage'), 'ProfilePage');
 const SetupPage = lazyNamed(() => import('~/modules/auth/SetupPage'), 'SetupPage');
 
 const ForgotPasswordPage = lazyNamed(
@@ -44,7 +46,7 @@ const ResetPasswordPage = lazyNamed(
 );
 
 const AcceptInvitationPage = lazyNamed(
-  () => import('~/modules/auth/AccountLinkPages'),
+  () => import('~/modules/auth/AcceptInvitationPage'),
   'AcceptInvitationPage',
 );
 
@@ -100,13 +102,48 @@ const SignedOut = () => {
   return (
     <Routes>
       <Route path={paths.forgotPassword} element={<ForgotPasswordPage />} />
-      <Route path="*" element={<SignInPage />} />
+      {setup.data.registration && <Route path={paths.register} element={<RegisterPage />} />}
+      <Route
+        path="*"
+        element={
+          <SignInPage registration={setup.data.registration} multiOrg={setup.data.multiOrg} />
+        }
+      />
     </Routes>
   );
 };
 
 /** Signed in → the app; signed out → sign-in. */
+const PersonalScreen = () => {
+  const query = useQuery(
+    orpc.personal.get.queryOptions({ retry: false, refetchOnWindowFocus: 'always' }),
+  );
+
+  if (query.isPending) return <FullScreenSpinner />;
+
+  if (isSignedOut(query.error)) return <SignedOut />;
+
+  if (isApiError(query.error, 'NOT_ENABLED')) return <a href={paths.home}>Open erxes</a>;
+
+  if (query.isError)
+    return <FullScreenError error={query.error} onRetry={() => void query.refetch()} />;
+
+  return <ProfilePage person={query.data} />;
+};
+
 const Screen = () => {
+  const { pathname } = useLocation();
+
+  if (
+    !workspaceOrgId &&
+    (pathname === paths.personal.root || pathname.startsWith(paths.personal.root + '/'))
+  )
+    return <PersonalScreen />;
+
+  return <WorkspaceScreen />;
+};
+
+const WorkspaceScreen = () => {
   const { pathname } = useLocation();
   const session = useSessionQuery();
   const [next] = useQueryState('next');
@@ -117,7 +154,8 @@ const Screen = () => {
 
   if (isSignedOut(session.error)) return <SignedOut />;
 
-  if (isApiError(session.error, 'WORKSPACE_UNAVAILABLE')) return <WorkspaceUnavailable />;
+  if (isApiError(session.error, 'WORKSPACE_UNAVAILABLE'))
+    return workspaceOrgId ? <WorkspaceUnavailable /> : <PersonalScreen />;
 
   if (session.isError) {
     return <FullScreenError error={session.error} onRetry={() => void session.refetch()} />;

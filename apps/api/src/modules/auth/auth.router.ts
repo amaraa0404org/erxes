@@ -27,6 +27,11 @@ import { runSetup, setupRequired } from '~/modules/setup/setup.service';
 import { httpOf, scoped, unscoped, type CoreContext } from '~/orpc';
 import { isLinkedRequest } from '~/http/linkedOrg';
 import { keepLink } from '~/modules/workspaces/link.service';
+import { config } from '~/config';
+import { challengeFor, verifyAccountFactor } from '../personal/security';
+import { personalLogin } from '../personal/login';
+import { issueAccount, registrationOpen } from '../personal/session';
+import { keepAccount } from '~/modules/profile/accountMembers';
 
 /** Signs the member in on this browser (HttpOnly session cookie). */
 const startSession = async (context: CoreContext, userId: string, orgId: string) => {
@@ -55,14 +60,27 @@ const finishSignIn = async <T extends SignInAnswer>(context: CoreContext, result
 };
 
 /**
+ * A change the member made from one of their own sessions (not a key or an app) keeps their
+ * personal account: its bindings follow to the new session version. A reset, disable or enable
+ * by someone else ends them.
+ */
+const keepOwnAccount = async (context: CoreContext) => {
+  const { sessionVersion } = httpOf(context).req;
+
+  if (sessionVersion !== undefined) await keepAccount(caller('user').userId, sessionVersion);
+};
+
+/**
  * After a change that ends the member's other sessions, this browser stays signed in: its cookie
  * is renewed and the member's link follows. In a linked organisation the cookie is the home
  * member's, so it stays as it is. Bearer callers get a fresh token at their next sign-in.
  */
 const keepThisBrowser = async (context: CoreContext) => {
+  await keepOwnAccount(context);
+
   const { req } = httpOf(context);
 
-  if (req.headers.authorization || req.sessionVersion === undefined) return;
+  if (req.personal || req.headers.authorization || req.sessionVersion === undefined) return;
 
   const { userId } = caller('user');
   const orgId = requestOrgId();
@@ -80,6 +98,7 @@ const endSession = (context: CoreContext) => {
 
 export const authRouter = {
   setupStatus: unscoped.auth.setupStatus.handler(async () => ({
+    ...(config.auth.multiOrg ? { multiOrg: true, registration: registrationOpen() } : {}),
     required: await withSystem('setup status', (tx) => setupRequired(tx)),
   })),
   setup: unscoped.auth.setup.handler(async ({ input, context }) => {
@@ -89,9 +108,20 @@ export const authRouter = {
 
     return getSession(organization.id, owner.id);
   }),
-  signIn: unscoped.auth.signIn.handler(async ({ input, context }) =>
-    finishSignIn(context, await signIn(input, httpOf(context).req.get('host'))),
-  ),
+  signIn: unscoped.auth.signIn.handler(async ({ input, context }) => {
+    const login = await personalLogin(input);
+
+    if (login) {
+      const challenge = await challengeFor(login);
+
+      if (challenge) return challenge;
+      await issueAccount(context, login.accountId, login.sessionVersion);
+
+      return { personal: true as const };
+    }
+
+    return finishSignIn(context, await signIn(input, httpOf(context).req.get('host')));
+  }),
   signInProviders: unscoped.auth.signInProviders.handler(({ input, context }) =>
     listSignInProviders(input, httpOf(context).req.get('host')),
   ),
@@ -102,6 +132,14 @@ export const authRouter = {
     finishSignIn(context, await signInWithProvider(input, httpOf(context).req.get('host'))),
   ),
   signInTwoFactor: unscoped.auth.signInTwoFactor.handler(async ({ input, context }) => {
+    const account = await verifyAccountFactor(input);
+
+    if (account) {
+      await issueAccount(context, account.accountId, account.version);
+
+      return { personal: true as const };
+    }
+
     const { orgId, userId } = await completeTwoFactor(input);
     const session = await getSession(orgId, userId);
 
@@ -177,6 +215,9 @@ export const authRouter = {
   }),
   signOutEverywhere: scoped.auth.signOutEverywhere.handler(async ({ context }) => {
     const result = await signOutEverywhere();
+
+    // Signing out everywhere ends sessions and links, not the person's own profile.
+    await keepOwnAccount(context);
 
     // In a linked organisation that member's sessions and link end; the home sign-in stays.
     if (!isLinkedRequest(httpOf(context).req, requestOrgId())) endSession(context);

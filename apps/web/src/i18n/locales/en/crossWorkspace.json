@@ -1,0 +1,7 @@
+{
+  "all": "All workspaces",
+  "in": "In {{name}}",
+  "mark-failed": "Some workspaces were not marked read",
+  "scope": "Workspace",
+  "tab-in": "{{page}} in {{name}}"
+}

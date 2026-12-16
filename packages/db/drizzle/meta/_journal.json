@@ -1366,6 +1366,34 @@
       "when": 1797325436483,
       "tag": "0194_account_links",
       "breakpoints": true
+    },
+    {
+      "idx": 195,
+      "version": "7",
+      "when": 1797380644330,
+      "tag": "0195_personal_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1797380915308,
+      "tag": "0196_profile_services",
+      "breakpoints": true
+    },
+    {
+      "idx": 197,
+      "version": "7",
+      "when": 1797381136838,
+      "tag": "0197_account_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 198,
+      "version": "7",
+      "when": 1797382881351,
+      "tag": "0198_account_security",
+      "breakpoints": true
     }
   ]
 }

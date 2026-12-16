@@ -58,6 +58,15 @@ export const Appearance = z.object({
 
 export type Appearance = z.infer<typeof Appearance>;
 
+/** A change to an appearance: fields left out stay. */
+export const AppearanceChange = z.object({
+  layout: AppearanceLayout.optional(),
+  navPosition: AppearanceNavPosition.optional(),
+  frameColor: AppearanceFrameColor.optional(),
+  animate: z.boolean().optional(),
+  startPage: StartPage.nullable().optional(),
+});
+
 /** The signed-in member's own appearance choices, kept on the account. */
 export const appearanceContract = {
   updateAppearance: base
@@ -68,14 +77,6 @@ export const appearanceContract = {
       description:
         'Change where the app tabs sit, the frame around the app and the app erxes opens on (startPage, null for Home); fields left out stay',
     })
-    .input(
-      z.object({
-        layout: AppearanceLayout.optional(),
-        navPosition: AppearanceNavPosition.optional(),
-        frameColor: AppearanceFrameColor.optional(),
-        animate: z.boolean().optional(),
-        startPage: StartPage.nullable().optional(),
-      }),
-    )
+    .input(AppearanceChange)
     .output(Appearance),
 };

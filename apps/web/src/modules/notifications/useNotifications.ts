@@ -15,6 +15,11 @@ import { pluginLabel } from '~/lib/members';
 import { savedOrderState, useSavedOrder } from '~/lib/savedOrder';
 import { OrgLogoIcon } from '~/modules/auth/components/Logo';
 import { usePlugins } from '~/modules/plugins/usePlugins';
+import {
+  CROSS_KEY,
+  forgetRefusedWorkspace,
+  type WorkspaceTarget,
+} from '~/modules/workspaces/crossWorkspace';
 
 /** `core` is erxes' own inbox; every plugin has one under its name. */
 export const CORE_INBOX = 'core';
@@ -79,23 +84,34 @@ export const useNotificationList = ({
   };
 };
 
-export const useNotificationActions = () => {
+/**
+ * Mark read or unread, and remove: in this tab's organisation, or in `target`'s, where the
+ * notification came from. Its lists and counts there, and every merged inbox, refresh.
+ */
+export const useNotificationActions = (target?: WorkspaceTarget) => {
   const client = useQueryClient();
   const { toast } = useToast();
+  const api = target?.api ?? orpc;
 
   const handlers = {
-    onSuccess: () => client.invalidateQueries({ queryKey: orpc.notifications.key() }),
-    onError: (error: Error) =>
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: api.notifications.key() });
+      await client.invalidateQueries({ queryKey: [[CROSS_KEY, 'inbox']] });
+    },
+    onError: (error: Error) => {
+      if (target && forgetRefusedWorkspace(client, target.orgId, error)) return;
+
       toast({
         variant: 'destructive',
         title: 'Could not update notifications',
         description: messageOf(error),
-      }),
+      });
+    },
   };
 
   return {
-    markRead: useMutation(orpc.notifications.markRead.mutationOptions(handlers)),
-    remove: useMutation(orpc.notifications.remove.mutationOptions(handlers)),
+    markRead: useMutation(api.notifications.markRead.mutationOptions(handlers)),
+    remove: useMutation(api.notifications.remove.mutationOptions(handlers)),
   };
 };
 

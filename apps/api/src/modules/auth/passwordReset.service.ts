@@ -9,13 +9,14 @@ import {
   withOrg,
   withSystem,
 } from '@erxes/core-db';
-import { and, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { atSubdomain, notDeleted } from '~/modules/organizations/live';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { appPageLink, sendEmail } from '~/modules/email/email';
 import { hashPassword } from '~/lib/crypto';
+import { recoverAccount } from '../personal/login';
 import { asMember } from './account.service';
 import { invalidLink, issue, redeem, RESET_MINUTES } from './tokens.service';
 
@@ -34,6 +35,9 @@ export const requestPasswordReset = async (input: ResetRequest) => {
     throw fail('NOT_ENABLED', 'Naming the organisation by id needs CORE_MULTI_ORG');
   }
 
+  if (config.auth.multiOrg && !input.subdomain && !organizationId && (await recoverAccount(email)))
+    return { ok: true as const };
+
   const lookup = (tx: Transaction) =>
     tx
       .select({
@@ -50,6 +54,7 @@ export const requestPasswordReset = async (input: ResetRequest) => {
           sql`lower(${users.email}) = ${email}`,
           eq(users.status, 'active'),
           eq(users.canSignIn, true),
+          config.auth.multiOrg ? isNotNull(users.passwordHash) : undefined,
           // erxes support has no password: it comes in only through erxes.io's link.
           eq(users.isSupport, false),
           input.subdomain ? atSubdomain(input.subdomain) : notDeleted,

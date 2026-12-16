@@ -9,7 +9,7 @@ import type { Keys } from '@erxes/plugin-sdk/integrations';
 import { type ClientOptions, type KeyedIntegration, sealedValues, splitValues } from './define';
 import { freshKeys } from './oauth';
 import { keyedOf } from './registry';
-import { withinReach } from './scopes';
+import { ensureOrganizationRow, withinReach } from './scopes';
 
 export type ConnectionRow = WithSecret<typeof integrationConnections.$inferSelect>;
 
@@ -79,6 +79,8 @@ export const clientOf = async <C>(
   integration: KeyedIntegration<Keys, C>,
   row: ConnectionRow,
 ) => {
+  ensureOrganizationRow(row);
+
   const keys =
     integration.oauth || row.auth === 'app'
       ? await freshKeys(tx, integration, row)

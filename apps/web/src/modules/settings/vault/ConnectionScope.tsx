@@ -3,6 +3,7 @@ import { IconBuilding, IconUser } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Segmented } from '~/components/Segmented';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { useCan } from '~/modules/auth/session';
 import type { Integration } from '../integrations/catalog';
 
@@ -31,6 +32,15 @@ export const ConnectionScopePicker = ({
   onChange: (scope: IntegrationScope) => void;
 }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations.connection' });
+
+  const state = useWorkspaces();
+
+  if (state?.enabled)
+    return (
+      <p className="text-sm text-muted-foreground">
+        {t('owned-by', 'Connected for {{name}}', { name: state.current?.name })}
+      </p>
+    );
 
   if (open.length < 2) return null;
 

@@ -139,6 +139,7 @@ const Env = z
     CORE_ACCESS_TOKEN_TTL_SECONDS: positive(3600),
     CORE_SESSION_HOURS: positive(12),
     CORE_MULTI_ORG: flag,
+    CORE_ACCOUNT_REGISTRATION: flag,
     DEFAULT_SUBDOMAIN: optional(z.string().toLowerCase()),
     FAILED_SIGN_IN_ALERT: positive(10),
     CORE_SIGNING_KEY: text,

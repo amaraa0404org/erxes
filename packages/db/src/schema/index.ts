@@ -101,3 +101,7 @@ export * from './loyalty';
 export * from './publishedArtifacts';
 
 export * from './accountLinks';
+
+export * from './accounts';
+
+export * from './personal';

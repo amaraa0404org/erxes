@@ -1,13 +1,4 @@
-import {
-  accountLinks,
-  db,
-  type Db,
-  newId,
-  runAs,
-  users,
-  withOrg,
-  withSystem,
-} from '@erxes/core-db';
+import { accountLinks, db, newId, runAs, users, withOrg, withSystem } from '@erxes/core-db';
 import type { coreContract } from '@erxes/core-contract';
 import type { ACCOUNT_LINK_PROOFS } from '@erxes/core-db/enums';
 import type { InferContractRouterInputs } from '@orpc/contract';
@@ -17,12 +8,9 @@ import { fail } from '~/http/errors';
 import { inOrder } from '~/lib/sequence';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { asMember } from '~/modules/auth/account.service';
-import { accountIdOf, type HomeSession } from './links';
+import { releaseMember } from '~/modules/profile/accountMembers';
+import { accountIdOf, type HomeSession, lockLinks } from './links';
 import { proveHome, type ProvedMember, proveOther } from './proof';
-
-/** One link change at a time, across replicas: an account's rows are read, then written. */
-const lockLinks = (tx: Db) =>
-  tx.execute(sql`select pg_advisory_xact_lock(hashtext('core_account_links'))`);
 
 const assertEnabled = () => {
   if (!config.auth.multiOrg) {
@@ -65,7 +53,7 @@ const linkRow = (
  * member already in another account is refused: proving it doesn't prove the members linked to
  * it. An account keeps one member per organisation.
  */
-const saveLink = (
+export const saveLink = (
   home: ProvedMember,
   other: ProvedMember,
   proof: (typeof ACCOUNT_LINK_PROOFS)[number],
@@ -115,6 +103,8 @@ export const linkWorkspace = async (home: HomeSession, input: LinkInput) => {
   const other = await proveOther(home, input);
 
   await saveLink(member, other.member, other.proof);
+
+  return other.member;
 };
 
 /** A member as their audit entry names them. */
@@ -134,6 +124,23 @@ const auditedMember = async (orgId: string, userId: string) => {
   );
 
   return member;
+};
+
+/** A new workspace owner has no separate password to sign back in with. */
+export const ensureRemovable = async (orgId: string, userId: string) => {
+  const [member] = await withOrg(orgId, (tx) =>
+    tx
+      .select({
+        role: users.role,
+        hasPassword: sql<boolean>`${users.passwordHash} is not null`,
+      })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1),
+  );
+
+  if (member?.role === 'owner' && !member.hasPassword)
+    throw fail('NOT_ALLOWED', 'Transfer ownership before removing this workspace.');
 };
 
 /** The account's member in `orgId` (not the home organisation). */
@@ -168,9 +175,13 @@ export const unlinkWorkspace = async (home: HomeSession, organizationId: string)
 
     if (!accountId || !link) throw fail('NOT_FOUND', 'This organisation is not linked');
 
+    await ensureRemovable(organizationId, link.userId);
     await withOrg(organizationId, (orgTx) =>
       orgTx.delete(accountLinks).where(eq(accountLinks.userId, link.userId)),
     );
+
+    // Personal profiles shared across the link stop at once; each keeps its own data.
+    await releaseMember(tx, { orgId: organizationId, userId: link.userId }, home);
 
     const [left] = await tx
       .select({ count: sql<number>`count(*)::int` })

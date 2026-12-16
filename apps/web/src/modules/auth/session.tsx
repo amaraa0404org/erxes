@@ -1,3 +1,4 @@
+import { paths } from '~/lib/paths';
 import type { Session } from '@erxes/core-contract';
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HostSessionProvider, useToast } from 'erxes-ui';
@@ -30,9 +31,12 @@ export const useSignedIn = () => {
   const client = useQueryClient();
 
   return (session: Session) =>
-    workspaceOrgId && workspaceOrgId !== session.organization.id
-      ? void client.resetQueries({ queryKey: orpc.auth.me.queryKey(), exact: true })
-      : client.setQueryData(orpc.auth.me.queryKey(), session);
+    window.location.pathname.startsWith(paths.personal.root) ||
+    window.location.pathname.endsWith(paths.acceptInvitation)
+      ? window.location.reload()
+      : workspaceOrgId && workspaceOrgId !== session.organization.id
+        ? void client.resetQueries({ queryKey: orpc.auth.me.queryKey(), exact: true })
+        : client.setQueryData(orpc.auth.me.queryKey(), session);
 };
 
 const SessionContext = createContext<Session | null>(null);

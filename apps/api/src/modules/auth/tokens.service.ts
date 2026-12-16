@@ -187,9 +187,10 @@ export const invitationInfo = async (token: string) => {
 /** Joins: sets the password (and name), the member becomes active, the link is used up. */
 export const acceptInvitation = async (
   input: InferContractRouterInputs<typeof coreContract>['auth']['acceptInvitation'],
+  invitedEmail?: string,
 ) => {
   const row = await redeem(input.token, 'invite');
-  const passwordHash = await hashPassword(input.password);
+  const passwordHash = invitedEmail ? null : await hashPassword(input.password);
 
   await withOrg(row.orgId, async (tx) => {
     const [used] = await tx
@@ -216,7 +217,8 @@ export const acceptInvitation = async (
       .where(and(eq(users.id, row.userId), eq(users.status, 'invited')))
       .returning({ id: users.id, role: users.role, email: users.email });
 
-    if (!user) throw invalidLink();
+    if (!user || (invitedEmail && user.email?.toLowerCase() !== invitedEmail.toLowerCase()))
+      throw invalidLink();
 
     await runAs(asMember(user), () =>
       recordAudit(tx, {

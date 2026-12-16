@@ -212,6 +212,10 @@ export * from './webhooks';
 
 export * from './workspaces';
 
+export * from './profile';
+
+export * from './personal';
+
 export * from './workspacePaths';
 
 export * from './portalKeys';

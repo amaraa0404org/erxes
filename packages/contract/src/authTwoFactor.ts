@@ -2,11 +2,11 @@ import { z } from 'zod';
 import { base } from './authBase';
 
 /** Turning two-factor sign-in on and off for the signed-in member. */
-export const twoFactorContract = {
+export const factorsFor = (group: 'auth' | 'personal') => ({
   twoFactorSetup: base
     .route({
       method: 'POST',
-      path: '/auth/2fa/setup',
+      path: `/${group}/2fa/setup` as const,
       summary: 'Start two-factor setup',
       description: 'Start turning on two-factor sign-in: a new secret for an authenticator app',
     })
@@ -14,7 +14,7 @@ export const twoFactorContract = {
   twoFactorEnable: base
     .route({
       method: 'POST',
-      path: '/auth/2fa/enable',
+      path: `/${group}/2fa/enable` as const,
       summary: 'Turn on two-factor sign-in',
       description: 'Confirm with a code from the app; returns recovery codes (shown once)',
     })
@@ -30,7 +30,7 @@ export const twoFactorContract = {
   twoFactorDisable: base
     .route({
       method: 'POST',
-      path: '/auth/2fa/disable',
+      path: `/${group}/2fa/disable` as const,
       summary: 'Turn off two-factor sign-in',
       description: 'Turn two-factor sign-in off (needs the password)',
     })
@@ -39,10 +39,12 @@ export const twoFactorContract = {
   twoFactorRecoveryCodes: base
     .route({
       method: 'POST',
-      path: '/auth/2fa/recovery-codes',
+      path: `/${group}/2fa/recovery-codes` as const,
       summary: 'New recovery codes',
       description: 'New recovery codes (the old ones stop working; needs the password)',
     })
     .input(z.object({ password: z.string().min(1).max(200) }))
     .output(z.object({ recoveryCodes: z.array(z.string()) })),
-};
+});
+
+export const twoFactorContract = factorsFor('auth');

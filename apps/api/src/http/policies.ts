@@ -325,6 +325,10 @@ export const ACCESS = {
   'workspaces.unlink': MEMBER,
   // Billing decides by the member's role and the organisation's seats, which core vouches for.
   'workspaces.billing': MEMBER,
+  'profile.get': MEMBER,
+  'profile.update': MEMBER,
+  'profile.share': MEMBER,
+  'profile.unshare': MEMBER,
   'webhooks.redeliver': needs('webhooks.manage'),
 
   'roles.list': MEMBER,

@@ -55,6 +55,15 @@ export const roles = pgTable(
   ],
 );
 
+/** A person's layout around the app: a member's (`users.appearance`) or an account's. */
+export interface AppearanceChoices {
+  layout?: (typeof APPEARANCE_LAYOUTS)[number];
+  navPosition?: (typeof APPEARANCE_NAV_POSITIONS)[number];
+  frameColor?: (typeof APPEARANCE_FRAME_COLORS)[number];
+  animate?: boolean;
+  startPage?: string | null;
+}
+
 /** Team members of an organisation. */
 export const users = pgTable(
   'users',
@@ -123,16 +132,7 @@ export const users = pgTable(
       .default({})
       .notNull(),
     /** The member's layout around the app, kept on the account so every device shows it. */
-    appearance: jsonb()
-      .$type<{
-        layout?: (typeof APPEARANCE_LAYOUTS)[number];
-        navPosition?: (typeof APPEARANCE_NAV_POSITIONS)[number];
-        frameColor?: (typeof APPEARANCE_FRAME_COLORS)[number];
-        animate?: boolean;
-        startPage?: string | null;
-      }>()
-      .default({})
-      .notNull(),
+    appearance: jsonb().$type<AppearanceChoices>().default({}).notNull(),
     /** Finished the welcome steps (any browser); null shows them at the next sign-in. */
     onboardedAt: timestamp({ withTimezone: true, mode: 'date' }),
     createdAt: timestamp({ withTimezone: true, mode: 'date' }).defaultNow().notNull(),

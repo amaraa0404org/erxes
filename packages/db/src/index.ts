@@ -41,7 +41,14 @@ export {
   broadcastSchedules,
   broadcasts,
   suppressions,
+  accountEvents,
   accountLinks,
+  accountMembers,
+  accounts,
+  accountLogins,
+  personalConnections,
+  personalThreads,
+  personalNotes,
   auditCheckpoints,
   authTokens,
   auditLogs,
@@ -134,6 +141,7 @@ export {
 
 export type {
   ActorType,
+  AppearanceChoices,
   BroadcastChannel,
   BroadcastRecipientStatus,
   BroadcastStatus,

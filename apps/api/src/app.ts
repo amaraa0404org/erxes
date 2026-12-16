@@ -129,6 +129,22 @@ const registerAgents = () => {
   registerPluginAgents(pluginAgent);
 };
 
+const SIGN_IN_PATHS = [
+  '/core/v1/personal/register',
+  '/core/v1/personal/2fa',
+  '/core/v1/personal/reset',
+  '/core/v1/personal/link',
+  '/core/v1/personal/password',
+  '/core/v1/personal/workspace',
+  '/core/v1/auth/sign-in',
+  '/core/v1/auth/sign-in/2fa',
+  '/core/v1/setup',
+  '/core/v1/auth/password-reset',
+  '/core/v1/auth/invitation',
+  '/core/v1/workspaces/link',
+  '/core/v1/email/reply-tos/confirm',
+];
+
 export const createApp = (log: Logger = logger): Express => {
   const app = express();
   const limit = createRateLimits();
@@ -148,18 +164,7 @@ export const createApp = (log: Logger = logger): Express => {
   app.use(['/core/v1/portal', '/core/v1/portal-auth'], customerCors);
 
   // Guessing passwords and secrets: limited per address before anything else.
-  app.use(
-    [
-      '/core/v1/auth/sign-in',
-      '/core/v1/auth/sign-in/2fa',
-      '/core/v1/setup',
-      '/core/v1/auth/password-reset',
-      '/core/v1/auth/invitation',
-      '/core/v1/workspaces/link',
-      '/core/v1/email/reply-tos/confirm',
-    ],
-    limit.signIn,
-  );
+  app.use(SIGN_IN_PATHS, limit.signIn);
   app.use(TOKEN_PATHS, limit.token);
   app.use(CUSTOMER_CODE_PATHS, limit.customerCode);
   app.use('/core/v1/portal/contact', limit.portalContact);

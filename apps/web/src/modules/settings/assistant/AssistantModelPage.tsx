@@ -22,6 +22,7 @@ import {
   useManagedAi,
 } from '~/modules/assistant/providers';
 import { InfoTip } from '~/modules/automations/builder/Field';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { OrgSettingsPage } from './OrgSettingsPage';
 
 type Chosen = { provider: AssistantProvider; model: string } | null;
@@ -48,6 +49,8 @@ const ErxesAiUnavailable = () => {
 const NoProvider = () => {
   const { t } = useTranslation('assistant', { keyPrefix: 'settings' });
 
+  const orgOnly = useWorkspaces()?.enabled;
+
   if (useManagedAi()) return <ErxesAiUnavailable />;
 
   return (
@@ -58,10 +61,15 @@ const NoProvider = () => {
         </Empty.Media>
         <Empty.Title>{t('no-provider', 'No AI provider is connected')}</Empty.Title>
         <Empty.Description>
-          {t(
-            'no-provider-description',
-            'Connect OpenAI, Anthropic or another AI provider in Integrations. The assistant and AI employees run on it.',
-          )}
+          {orgOnly
+            ? t(
+                'workspace-provider',
+                'Connect a provider in this organization’s Integrations for AI employees and automations.',
+              )
+            : t(
+                'no-provider-description',
+                'Connect OpenAI, Anthropic or another AI provider in Integrations. The assistant and AI employees run on it.',
+              )}
         </Empty.Description>
       </Empty.Header>
       <Empty.Content>
@@ -98,6 +106,7 @@ const DefaultModelPicker = ({ chosen, listed }: { chosen: Chosen; listed: Listed
   const [open, setOpen] = useState(false);
   const labelId = useId();
   const valueId = useId();
+  const orgOnly = useWorkspaces()?.enabled;
   const catalog = useQuery(orpc.assistant.models.queryOptions());
   const save = useSaveDefault();
 
@@ -131,12 +140,7 @@ const DefaultModelPicker = ({ chosen, listed }: { chosen: Chosen; listed: Listed
         <h2 id={labelId} className="text-sm font-medium">
           {t('model-label', 'Default model')}
         </h2>
-        <InfoTip
-          text={t(
-            'model-help',
-            'New chats and AI employees start on it. Members can switch in a chat.',
-          )}
-        />
+        <InfoTip text={orgOnly ? t('workspace-model') : t('model-help')} />
       </div>
       <Popover open={open} onOpenChange={setOpen}>
         <Popover.Trigger

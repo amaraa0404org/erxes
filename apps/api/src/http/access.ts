@@ -196,7 +196,7 @@ export const enforceKeyAccess = async (path: ProcedurePath) => {
 };
 
 /** Checks the request's caller against the procedure's policy (oRPC middleware, every call). */
-export const enforceAccess = async (path: string) => {
+export const enforceAccess = async (path: string, personal = false) => {
   const policy = POLICIES.get(path);
 
   if (!policy) {
@@ -205,6 +205,12 @@ export const enforceAccess = async (path: string) => {
   }
 
   if ('public' in policy) return;
+
+  if ('personal' in policy) {
+    if (!personal) throw unauthorized();
+
+    return;
+  }
 
   const who = caller();
 

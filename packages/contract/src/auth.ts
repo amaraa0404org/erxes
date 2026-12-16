@@ -47,7 +47,13 @@ export const authContract = {
       summary: 'Check whether setup is needed',
       description: 'Whether this installation still needs its first organisation and owner',
     })
-    .output(z.object({ required: z.boolean() })),
+    .output(
+      z.object({
+        required: z.boolean(),
+        registration: z.boolean().optional(),
+        multiOrg: z.boolean().optional(),
+      }),
+    ),
   setup: base
     .route({
       method: 'POST',
@@ -91,7 +97,7 @@ export const authContract = {
         organizationId: OrganizationId,
       }),
     )
-    .output(z.union([SignedIn, OrganizationChoice])),
+    .output(z.union([SignedIn, OrganizationChoice, z.object({ personal: z.literal(true) })])),
   signInProviders: base
     .route({
       method: 'GET',
@@ -194,7 +200,7 @@ export const authContract = {
         })
         .refine((value) => Boolean(value.code || value.recoveryCode), 'a code or a recovery code'),
     )
-    .output(Session),
+    .output(z.union([Session, z.object({ personal: z.literal(true) })])),
   ...twoFactorContract,
   ...workspaceContract,
   ...appearanceContract,

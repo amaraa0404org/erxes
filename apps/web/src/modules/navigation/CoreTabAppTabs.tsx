@@ -15,7 +15,8 @@ import { cn, ContextMenu, TabButton, useSortList, useSortRoleDescription } from 
 import { type KeyboardEvent, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePointerSortSensors } from '~/lib/sortSensors';
-import type { NavApp } from './apps';
+import { WorkspaceMark } from '~/modules/workspaces/crossWorkspaceScope';
+import type { AppTab } from './useAppTabs';
 import {
   focusTabByKey,
   handleTabKey,
@@ -37,7 +38,7 @@ const CoreTabAppTab = ({
   onKeyDown,
   ...menu
 }: TabMenuActions & {
-  app: NavApp;
+  app: AppTab;
   active: boolean;
   /** The one tab Tab stops on: the active one, else the first (Settings has no app tab). */
   tabbable: boolean;
@@ -46,6 +47,7 @@ const CoreTabAppTab = ({
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
+  const { t: tw } = useTranslation('crossWorkspace');
   const vertical = useCoreTabVertical();
 
   const { attributes, isDragging, listeners, setNodeRef, transform, transition } = useSortable({
@@ -54,7 +56,13 @@ const CoreTabAppTab = ({
   });
 
   const ref = useRef<HTMLDivElement | null>(null);
-  const closeLabel = t('close-tab', { page: app.label, defaultValue: `Close ${app.label}` });
+
+  // Another organisation's tab says where it opens.
+  const label = app.workspace
+    ? tw('tab-in', '{{page}} in {{name}}', { page: app.label, name: app.workspace.name })
+    : app.label;
+
+  const closeLabel = t('close-tab', { page: label, defaultValue: `Close ${label}` });
 
   useEffect(() => {
     if (active) ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -79,8 +87,8 @@ const CoreTabAppTab = ({
           role="tab"
           aria-selected={active}
           tabIndex={tabbable ? 0 : -1}
-          title={vertical ? undefined : app.label}
-          aria-label={vertical ? app.label : undefined}
+          title={vertical ? undefined : label}
+          aria-label={vertical || app.workspace ? label : undefined}
           data-active={active}
           render={
             // A rail has room for the icon only: a square pill, its label in a tooltip.
@@ -98,6 +106,7 @@ const CoreTabAppTab = ({
           <TabIcon icon={app.icon} active={active} dragging={isDragging} />
           {!vertical && (
             <>
+              {app.workspace && <WorkspaceMark name={app.workspace.name} />}
               <span className="min-w-0 flex-1 truncate">{app.label}</span>
               <TabCloseButton label={closeLabel} active={active} onClose={onClose} />
             </>
@@ -108,7 +117,7 @@ const CoreTabAppTab = ({
     </div>
   );
 
-  return vertical ? <CoreTabTooltip label={app.label}>{tab}</CoreTabTooltip> : tab;
+  return vertical ? <CoreTabTooltip label={label}>{tab}</CoreTabTooltip> : tab;
 };
 
 /** Browser-like app tabs: click to switch, × or middle click to close, drag to reorder. */
@@ -121,9 +130,9 @@ export const CoreTabAppTabs = ({
   onCloseToRight,
   onMove,
 }: {
-  tabs: NavApp[];
+  tabs: AppTab[];
   activeId?: string;
-  onSelect: (app: NavApp) => void;
+  onSelect: (app: AppTab) => void;
   onClose: (id: string) => void;
   onCloseOthers: (id: string) => void;
   onCloseToRight: (id: string) => void;

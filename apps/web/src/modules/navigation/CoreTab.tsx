@@ -8,6 +8,7 @@ import { FavoriteStar } from '~/modules/favorites/FavoriteStar';
 import { NotificationsBell } from '~/modules/notifications/NotificationsBell';
 import { GlobalSearch } from '~/modules/search/GlobalSearch';
 import { useSession } from '~/modules/auth/session';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { WorkspaceSwitcher } from '~/modules/workspaces/WorkspaceSwitcher';
 import { SETTINGS_APP, useCoreAppLabel, useNavApps } from './apps';
 import { CoreTabAppSwitcher } from './CoreTabAppSwitcher';
@@ -39,7 +40,8 @@ export const CoreTab = ({
   const { organization } = useSession();
   const apps = useNavApps();
   const appLabel = useCoreAppLabel();
-  const settingsLabel = appLabel(SETTINGS_APP);
+  const personal = useWorkspaces()?.enabled;
+  const settingsLabel = personal ? 'Profile settings' : appLabel(SETTINGS_APP);
   const { routeApp, tabs, open, close, closeOthers, closeToRight, move } = useAppTabs(apps);
   const Bar = vertical ? 'nav' : 'header';
 
@@ -89,7 +91,9 @@ export const CoreTab = ({
                 aria-label={settingsLabel}
                 aria-current={routeApp?.id === SETTINGS_APP.id ? 'page' : undefined}
                 className="relative shrink-0"
-                onClick={() => open(SETTINGS_APP)}
+                onClick={() =>
+                  personal ? window.location.assign(paths.personal.root) : open(SETTINGS_APP)
+                }
               >
                 <IconSettings className="size-4" />
               </Button>

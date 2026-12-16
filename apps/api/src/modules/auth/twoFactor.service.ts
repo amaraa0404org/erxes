@@ -15,9 +15,9 @@ const CHALLENGE_TYP = 'erxes-2fa-challenge+jwt';
 
 const ChallengeClaims = z.object({ org: z.string(), sub: z.string() });
 
-const hashCode = (code: string) => sha256(code.replace(/[\s-]/g, '').toLowerCase());
+export const hashCode = (code: string) => sha256(code.replace(/[\s-]/g, '').toLowerCase());
 
-const newRecoveryCodes = () =>
+export const newRecoveryCodes = () =>
   Array.from({ length: 10 }, () => {
     const raw = randomToken(5, 'hex');
 

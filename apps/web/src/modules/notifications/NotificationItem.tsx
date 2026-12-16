@@ -8,7 +8,10 @@ import { z } from 'zod';
 import { ChangeList, useChangeLookups } from '~/components/ChangeList';
 import { UserAvatar } from '~/components/UserAvatar';
 import { useNotificationText } from './notificationText';
+import { WorkspaceTag } from '~/modules/workspaces/crossWorkspaceScope';
+import { openWorkspace } from '~/modules/workspaces/workspaces';
 import { type Inbox, useNotificationActions } from './useNotifications';
+import type { ListedNotification } from './workspaceNotifications';
 
 /** Core's `*.updated` kinds carry `{ changes: { field: [before, after] } }`. */
 const Changes = z.record(z.string(), z.tuple([z.unknown(), z.unknown()]));
@@ -44,7 +47,7 @@ const NotificationMeta = ({
   expanded,
   onToggle,
 }: {
-  notification: Notification;
+  notification: ListedNotification;
   sender: string;
   inbox?: Inbox;
   /** Shown as a toggle when the notification lists changes. */
@@ -70,6 +73,7 @@ const NotificationMeta = ({
           {inbox.label}
         </Badge>
       )}
+      {notification.workspace && <WorkspaceTag name={notification.workspace.name} />}
       {notification.priority === 'high' && (
         <Badge variant="destructive" size="sm">
           {t('important', 'Important')}
@@ -96,12 +100,12 @@ const NotificationActions = ({
   notification,
   onOpen,
 }: {
-  notification: Notification;
+  notification: ListedNotification;
   /** Omitted when the notification has nowhere to open. */
   onOpen?: () => void;
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'notifications' });
-  const { markRead, remove } = useNotificationActions();
+  const { markRead, remove } = useNotificationActions(notification.workspace);
 
   return (
     <div className="absolute top-2 right-2 hidden gap-0.5 rounded-md bg-accent group-hover:flex">
@@ -211,6 +215,41 @@ const NotificationTitle = ({
   );
 };
 
+/**
+ * Opening a notification: marks it read where it came from, then opens its link, here or (from
+ * another organisation) there. Without a link it does `onNoLink`.
+ */
+const useOpenNotification = (
+  notification: ListedNotification,
+  { onOpen, onNoLink }: { onOpen?: () => void; onNoLink?: () => void },
+) => {
+  const navigate = useNavigate();
+  const { markRead } = useNotificationActions(notification.workspace);
+
+  return () => {
+    const { link, workspace } = notification;
+    const unread = notification.readAt === null;
+
+    // Another organisation's page loads in place of this one, which would cut the read short.
+    if (link && workspace && !workspace.current) {
+      const go = () => openWorkspace(workspace.orgId, link);
+
+      if (unread) void markRead.mutateAsync({ ids: [notification.id] }).then(go, go);
+      else go();
+      onOpen?.();
+
+      return;
+    }
+
+    if (unread) markRead.mutate({ ids: [notification.id] });
+
+    if (link) {
+      void navigate(link);
+      onOpen?.();
+    } else onNoLink?.();
+  };
+};
+
 export const NotificationItem = ({
   notification,
   sender,
@@ -219,31 +258,23 @@ export const NotificationItem = ({
   onOpen,
   compact,
 }: {
-  notification: Notification;
+  notification: ListedNotification;
   sender: string;
   senderAvatar?: string | null;
   inbox?: Inbox;
   onOpen?: () => void;
   compact?: boolean;
 }) => {
-  const navigate = useNavigate();
-  const { markRead } = useNotificationActions();
   const { body } = useNotificationText()(notification);
   const [expanded, setExpanded] = useState(false);
   const listedChanges = changesOf(notification);
   // A compact list has no room for changes.
   const changes = compact ? null : listedChanges;
 
-  const open = () => {
-    if (notification.readAt === null) markRead.mutate({ ids: [notification.id] });
-
-    if (notification.link) {
-      void navigate(notification.link);
-      onOpen?.();
-    } else if (changes) {
-      setExpanded((value) => !value);
-    }
-  };
+  const open = useOpenNotification(notification, {
+    onOpen,
+    onNoLink: changes ? () => setExpanded((value) => !value) : undefined,
+  });
 
   return (
     <li

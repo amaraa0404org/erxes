@@ -1,3 +1,4 @@
+import { paths } from '~/lib/paths';
 import { workspaceOrgId } from '@erxes/core-contract/client';
 import { buttonVariants, forgetWorkspaceStorage } from 'erxes-ui';
 import { useEffect } from 'react';
@@ -23,7 +24,7 @@ export const WorkspaceUnavailable = () => {
         'Your access there ended or its link was removed. Your other workspaces still work.',
       )}
     >
-      <a href="/" className={buttonVariants()}>
+      <a href={paths.personal.workspaces} className={buttonVariants()}>
         {t('open-yours', 'Open your workspaces')}
       </a>
     </AuthShell>

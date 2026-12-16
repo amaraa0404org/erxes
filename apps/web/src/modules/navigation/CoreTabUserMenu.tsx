@@ -1,3 +1,6 @@
+import { orpc } from '@erxes/core-contract/client';
+import { useQuery } from '@tanstack/react-query';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { paths } from '~/lib/paths';
 import {
   IconChevronRight,
@@ -31,13 +34,21 @@ import { CoreTabTooltip } from './CoreTabTooltip';
 
 /** Name and email at the top of the menu. */
 const UserIdentity = () => {
+  const profile = useQuery(
+    orpc.personal.get.queryOptions({ enabled: useWorkspaces()?.enabled === true }),
+  );
+
   const { user } = useSession();
 
   return (
     <div className="flex min-w-0 flex-1 items-center py-2">
       <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
-        <span className="truncate font-semibold">{user.fullName || user.email}</span>
-        <span className="truncate text-xs font-medium text-accent-foreground">{user.email}</span>
+        <span className="truncate font-semibold">
+          {profile.data?.fullName || user.fullName || user.email}
+        </span>
+        <span className="truncate text-xs font-medium text-accent-foreground">
+          {profile.data?.email ?? user.email}
+        </span>
       </div>
     </div>
   );
@@ -156,6 +167,7 @@ export const CoreTabUserMenu = () => {
   const { t: sidebarT } = useTranslation('common', { keyPrefix: 'sidebar' });
   const userName = user.fullName || sidebarT('profile');
   const side = useCoreTabSide();
+  const personal = useWorkspaces()?.enabled;
 
   return (
     <DropdownMenu>
@@ -177,14 +189,22 @@ export const CoreTabUserMenu = () => {
         </DropdownMenu.Trigger>
       </CoreTabTooltip>
       <DropdownMenu.Content align="end" className="w-56 min-w-56!" side={side} sideOffset={8}>
-        <DropdownMenu.LinkItem render={<Link to={paths.settings.profile} />}>
+        <DropdownMenu.LinkItem
+          render={
+            personal ? (
+              <a aria-label={sidebarT('profile')} href={paths.personal.root} />
+            ) : (
+              <Link to={paths.settings.profile} />
+            )
+          }
+        >
           <UserIdentity />
           <IconChevronRight className="text-muted-foreground" />
         </DropdownMenu.LinkItem>
         <DropdownMenu.Separator />
         <ThemeSelector />
         <RecordOpenModeSelector />
-        <SelectLanguages />
+        {!personal && <SelectLanguages />}
         <DropdownMenu.Separator />
         <DropdownMenu.Item
           className="h-7"

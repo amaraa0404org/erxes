@@ -93,8 +93,8 @@ const signsInAs = (email: string) =>
  * The member with this email in another organisation: the one named, else the only one. Before
  * the organisation is known, a narrow lookup by email across organisations.
  */
-const findOther = async (home: HomeSession, email: string, organizationId?: string) => {
-  if (organizationId === home.orgId) return undefined;
+const findOther = async (home: HomeSession | null, email: string, organizationId?: string) => {
+  if (home && organizationId === home.orgId) return undefined;
 
   const lookup = (tx: Transaction) =>
     tx
@@ -108,7 +108,7 @@ const findOther = async (home: HomeSession, email: string, organizationId?: stri
     ? await withOrg(organizationId, lookup)
     : await withSystem('workspace link discovery', lookup);
 
-  const others = rows.filter((row) => row.orgId !== home.orgId);
+  const others = rows.filter((row) => row.orgId !== home?.orgId);
 
   if (others.length > 1) {
     throw fail(
@@ -131,7 +131,7 @@ interface OtherProof {
  * The other member, proved as a sign-in would: their password, then their authenticator code
  * when they have two-factor sign-in. Every failure but the code's answers the same.
  */
-export const proveOther = async (home: HomeSession, proof: OtherProof) => {
+export const proveOther = async (home: HomeSession | null, proof: OtherProof) => {
   const other = await findOther(home, proof.email.trim().toLowerCase(), proof.organizationId);
 
   if (other) await assertNotLockedOut(other.orgId, other.id);

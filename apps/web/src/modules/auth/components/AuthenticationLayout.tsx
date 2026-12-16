@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSetupStatus } from '../session';
 import { Logo } from './Logo';
 import { Polygons } from './Polygons';
 
@@ -7,20 +8,27 @@ import { Polygons } from './Polygons';
 export const AuthBanner = () => {
   const { t } = useTranslation('common', { keyPrefix: 'auth' });
 
+  const multiOrg = useSetupStatus(true).data?.multiOrg;
+
   return (
     // Dark in both themes: the foreground colour in light, the background in dark.
-    <div className="relative z-10 hidden h-dvh overflow-hidden bg-foreground lg:block lg:w-1/2 dark:bg-background">
+    <div className="relative z-10 hidden h-dvh overflow-hidden bg-foreground lg:block lg:w-5/12 dark:bg-sidebar">
       <Polygons />
       <div className="flex h-full w-full flex-col items-center justify-center text-primary-foreground">
         <div className="absolute top-7">
           <Logo />
         </div>
-        <div className="flex max-w-125 flex-col justify-center gap-2">
-          <h1 className="text-2xl font-semibold leading-7 text-background dark:text-foreground">
-            {t('banner-title')}
+        <div className="flex max-w-125 flex-col justify-center gap-4 px-10">
+          <h1 className="text-2xl font-semibold tracking-tight leading-tight text-background dark:text-foreground">
+            {multiOrg ? t('workspace-title', 'One account. Every workspace.') : t('banner-title')}
           </h1>
           <p className="text-lg font-medium leading-6 text-background/70 dark:text-muted-foreground">
-            {t('banner-description')}
+            {multiOrg
+              ? t(
+                  'workspace-description',
+                  'Switch teams without signing in again. Your assistant, preferences and personal connections stay with you.',
+                )
+              : t('banner-description')}
           </p>
         </div>
       </div>
@@ -33,16 +41,16 @@ export const AuthenticationLayout = ({ children }: { children: ReactNode }) => {
   const { t } = useTranslation('common', { keyPrefix: 'auth' });
 
   return (
-    <div className="relative flex h-dvh flex-1 flex-col overflow-y-auto overflow-x-hidden auth-backdrop py-8 sm:pt-28 lg:w-1/2 lg:flex-none">
-      <div className="relative mx-auto flex w-full max-w-md flex-col gap-8 px-1 sm:px-6">
+    <div className="relative flex h-dvh flex-1 flex-col overflow-y-auto overflow-x-hidden auth-backdrop py-8 lg:w-7/12 lg:flex-none">
+      <div className="relative m-auto flex w-full max-w-md flex-col gap-8 px-1 sm:px-6">
         <div className="absolute inset-0 hidden sm:block">
           <Polygons
             variant="light"
             className="absolute -top-37/200 left-1/2 w-17/10 -translate-x-1/2"
           />
         </div>
-        <Logo className="relative mx-auto hidden h-10 text-primary-text sm:block" />
-        <div className="relative sm:min-h-144">
+        <Logo className="relative mx-auto h-10 text-primary-text lg:hidden" />
+        <div className="relative">
           <div className="overflow-hidden rounded-xl bg-sidebar shadow-xl">
             <div className="-mx-px h-full w-auto space-y-6 rounded-b-xl border border-t-0 bg-background p-6 pt-8">
               {children}
