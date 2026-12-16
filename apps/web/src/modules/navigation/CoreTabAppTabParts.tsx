@@ -6,10 +6,53 @@ import {
   IconX,
 } from '@tabler/icons-react';
 import { cn, ContextMenu } from 'erxes-ui';
-import type { KeyboardEvent, MouseEvent, RefObject } from 'react';
+import type { ComponentProps, KeyboardEvent, MouseEvent, RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { NavApp } from './apps';
 import { useCoreTabVertical } from './coreTabSide';
+
+/** What every tab is: as tall as the bar's other controls, dragged half see-through. */
+const TAB =
+  'group/tab flex shrink-0 cursor-default items-center gap-1.5 rounded-lg border text-sm font-medium transition outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/50';
+
+/** A rail's tab: a square, its label in a tooltip. A bar's: its label truncated past 12rem. */
+const RAIL_TAB = 'size-8 justify-center';
+
+const BAR_TAB = 'h-8 max-w-48 min-w-26 pr-1.5 pl-2.5';
+
+/** The open tab: lifted onto the page's colour, underlined in primary. */
+const ACTIVE_TAB =
+  'relative border-border/80 bg-background text-foreground shadow-xs after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary';
+
+/** The others: quiet until hovered; on a frame's ground, the bar's own colour for contrast. */
+const IDLE_TAB =
+  'border-transparent text-muted-foreground hover:bg-accent/70 hover:text-foreground group-data-[framed=true]/layout:text-current/85 group-data-[framed=true]/layout:hover:bg-background/60';
+
+/**
+ * The element a tab draws on, which the context menu's trigger renders: a plain one, as the
+ * bar's tabs have their own height and accent, which erxes-ui's TabButton variants don't draw.
+ */
+export const TabSurface = ({
+  active,
+  dragging,
+  className,
+  ...props
+}: ComponentProps<'div'> & { active: boolean; dragging: boolean }) => {
+  const vertical = useCoreTabVertical();
+
+  return (
+    <div
+      {...props}
+      className={cn(
+        TAB,
+        vertical ? RAIL_TAB : BAR_TAB,
+        active ? ACTIVE_TAB : IDLE_TAB,
+        dragging && 'z-10 opacity-60',
+        className,
+      )}
+    />
+  );
+};
 
 /** The app's icon; on hover it turns into a grip, as tabs can be dragged. */
 export const TabIcon = ({

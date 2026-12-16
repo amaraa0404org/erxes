@@ -2,14 +2,18 @@ import { IconBuildingSkyscraper } from '@tabler/icons-react';
 import { cn, Select } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ALL_WORKSPACES, type WorkspaceScope, type WorkspaceTarget } from './crossWorkspace';
-import { workspaceInitials } from './workspaces';
+import { workspaceInitials, workspaceTone } from './workspaces';
 
-/** An organisation's initials in a small square: the mark beside a result from it. */
+/**
+ * An organisation's initials in a small square, tinted as its badge is: the mark beside a
+ * result, a tab or a notification from it.
+ */
 export const WorkspaceMark = ({ name, className }: { name: string; className?: string }) => (
   <span
     aria-hidden
     className={cn(
-      'inline-flex size-4 shrink-0 items-center justify-center rounded-sm bg-muted text-3xs font-semibold text-muted-foreground',
+      'inline-flex size-4 shrink-0 items-center justify-center rounded-sm text-3xs font-semibold',
+      workspaceTone(name),
       className,
     )}
   >

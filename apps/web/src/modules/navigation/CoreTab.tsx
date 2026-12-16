@@ -1,10 +1,12 @@
+import { IconSettings } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '~/lib/paths';
 import { AssistantButton } from '~/modules/assistant/AssistantButton';
+import { useSession } from '~/modules/auth/session';
 import { FavoriteStar } from '~/modules/favorites/FavoriteStar';
 import { NotificationsBell } from '~/modules/notifications/NotificationsBell';
 import { GlobalSearch } from '~/modules/search/GlobalSearch';
-import { useSession } from '~/modules/auth/session';
+import { WorkspaceBadge } from '~/modules/workspaces/WorkspaceBadge';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { WorkspaceSwitcher } from '~/modules/workspaces/WorkspaceSwitcher';
 import { SETTINGS_APP, useCoreAppLabel, useNavApps } from './apps';
@@ -14,18 +16,62 @@ import {
   CoreTabActions,
   CoreTabBar,
   CoreTabBrand,
+  CoreTabCapsule,
+  CoreTabCapsuleDivider,
   CoreTabDivider,
   CoreTabSettingsButton,
+  CoreTabSlash,
 } from './CoreTabBar';
+import { useCoreTabVertical } from './coreTabSide';
+import { CapsuleSegment } from './CoreTabControls';
+import { CoreTabTooltip } from './CoreTabTooltip';
 import { CoreTabUserMenu } from './CoreTabUserMenu';
 import { useAppTabs } from './useAppTabs';
 
 /**
- * The only navigation core draws: brand, app switcher, open
- * app tabs, settings and the user menu, as a bar or (sidebar layout) a rail of icons.
- * Each app draws its own sidebar. With linked organisations the workspace's settings have a gear
- * beside the workspace switcher, and the gear at the end opens the person's Profile, outside
- * every organisation.
+ * With linked organisations: the workspace and its settings joined in one capsule. The gear is
+ * the bar's only one, and the current page on the workspace's settings.
+ */
+const WorkspaceCapsule = ({ active, onSettings }: { active: boolean; onSettings: () => void }) => {
+  const { t } = useTranslation('common', { keyPrefix: 'navigation' });
+  const vertical = useCoreTabVertical();
+  const label = t('workspace-settings', 'Workspace settings');
+
+  return (
+    <CoreTabCapsule>
+      <WorkspaceSwitcher compact={vertical} />
+      <CoreTabCapsuleDivider />
+      <CoreTabTooltip label={label}>
+        <CapsuleSegment
+          width="icon"
+          aria-label={label}
+          aria-current={active ? 'page' : undefined}
+          onClick={onSettings}
+        >
+          <IconSettings className="size-4" />
+        </CapsuleSegment>
+      </CoreTabTooltip>
+    </CoreTabCapsule>
+  );
+};
+
+/** One organisation alone: its badge and name, quietly, beside the mark. */
+const OrganizationChip = ({ name }: { name: string }) => {
+  const vertical = useCoreTabVertical();
+
+  return vertical ? null : (
+    <span className="hidden min-w-0 shrink items-center gap-2 px-1 text-sm font-medium sm:inline-flex">
+      <WorkspaceBadge name={name} size="sm" />
+      <span className="max-w-36 truncate md:max-w-44">{name}</span>
+    </span>
+  );
+};
+
+/**
+ * The only navigation core draws: brand, the workspace, the app launcher and open app tabs,
+ * then search, assistant, notifications and the person, as a bar or (sidebar layout) a rail of
+ * icons. Each app draws its own sidebar. With linked organisations the workspace's settings sit
+ * in its capsule and the person's in theirs; alone, the organisation's gear sits at the end.
  */
 export const CoreTab = ({
   vertical = false,
@@ -34,28 +80,28 @@ export const CoreTab = ({
   vertical?: boolean;
   atEnd?: boolean;
 }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'navigation' });
   const { organization } = useSession();
   const apps = useNavApps();
   const appLabel = useCoreAppLabel();
   const personal = useWorkspaces()?.enabled === true;
   const { routeApp, tabs, open, close, closeOthers, closeToRight, move } = useAppTabs(apps);
+  const onSettings = routeApp?.id === SETTINGS_APP.id;
 
   return (
     <CoreTabBar vertical={vertical} atEnd={atEnd}>
       <CoreTabBrand label={organization.name} to={paths.home} />
-      <WorkspaceSwitcher compact={vertical} />
-      {personal && (
-        <>
-          <CoreTabSettingsButton
-            label={t('workspace-settings', 'Workspace settings')}
-            active={routeApp?.id === SETTINGS_APP.id}
-            onClick={() => open(SETTINGS_APP)}
-          />
-          <CoreTabDivider />
-        </>
+      <CoreTabSlash />
+      {personal ? (
+        <WorkspaceCapsule active={onSettings} onSettings={() => open(SETTINGS_APP)} />
+      ) : (
+        <OrganizationChip name={organization.name} />
       )}
-      <CoreTabAppSwitcher apps={apps} activeId={routeApp?.id} onSelect={open} />
+      <CoreTabAppSwitcher
+        apps={apps}
+        activeId={routeApp?.id}
+        showLabel={tabs.length === 0}
+        onSelect={open}
+      />
       <CoreTabAppTabs
         tabs={tabs}
         activeId={routeApp?.id}
@@ -70,21 +116,15 @@ export const CoreTab = ({
         <GlobalSearch apps={[...apps, SETTINGS_APP]} appLabel={appLabel} onOpenApp={open} />
         <AssistantButton />
         <NotificationsBell />
-        {personal ? (
-          // Profile lives outside every organisation, so it loads as its own page.
-          <CoreTabSettingsButton
-            label={t('profile-settings', 'Profile settings')}
-            active={false}
-            onClick={() => window.location.assign(paths.personal.root)}
-          />
-        ) : (
+        <CoreTabDivider />
+        {!personal && (
           <CoreTabSettingsButton
             label={appLabel(SETTINGS_APP)}
-            active={routeApp?.id === SETTINGS_APP.id}
+            active={onSettings}
             onClick={() => open(SETTINGS_APP)}
           />
         )}
-        <CoreTabUserMenu />
+        <CoreTabUserMenu profileActive={false} />
       </CoreTabActions>
     </CoreTabBar>
   );

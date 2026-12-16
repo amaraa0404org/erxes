@@ -2,15 +2,16 @@ import { paths } from '~/lib/paths';
 import {
   IconBuilding,
   IconCheck,
-  IconChevronDown,
+  IconSelector,
   IconSettings,
   IconSettings2,
 } from '@tabler/icons-react';
-import { Badge, Button, buttonVariants, cn, Command, IconTip, Popover } from 'erxes-ui';
+import { Badge, buttonVariants, cn, Command, IconTip, Popover } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
 import { type ComponentProps, type MouseEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
+import { CapsuleSegment } from '~/modules/navigation/CoreTabControls';
 import { useCoreTabSide } from '~/modules/navigation/coreTabSide';
 import { CoreTabTooltip } from '~/modules/navigation/CoreTabTooltip';
 import { PersonalPageLink } from '~/modules/personal/personalLinks';
@@ -50,9 +51,9 @@ const CurrentWorkspace = ({
   const { t } = useTranslation('crossWorkspace');
 
   return (
-    <div className="flex items-center gap-3 border-b bg-muted/20 p-3">
+    <div className="m-1.5 mb-0 flex items-center gap-3 rounded-lg border border-border/70 bg-muted/30 p-2.5">
       <WorkspaceBadge name={workspace.name} size="xl" />
-      <div className="grid min-w-0 flex-1 gap-1">
+      <div className="grid min-w-0 flex-1 gap-0.5">
         <span className="truncate text-sm font-semibold">{workspace.name}</span>
         <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
           <span className="truncate">{workspace.role}</span>
@@ -65,7 +66,7 @@ const CurrentWorkspace = ({
       <Link
         to={paths.settings.general}
         onClick={onLeave}
-        className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'shrink-0')}
+        className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'shrink-0 rounded-md')}
       >
         <IconSettings />
         {t('settings', 'Settings')}
@@ -114,7 +115,7 @@ const WorkspaceRow = ({
         orgId={workspace.orgId}
         path={target}
         value={workspace.orgId}
-        className="flex h-9 min-w-0 flex-1 items-center gap-2.5 px-2"
+        className="flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-md px-2"
       >
         <WorkspaceBadge name={workspace.name} />
         <span className="min-w-0 flex-1 truncate">{workspace.name}</span>
@@ -131,7 +132,7 @@ const WorkspaceRow = ({
           path={paths.settings.general}
           value={`${workspace.orgId}/settings`}
           aria-label={settingsLabel}
-          className="flex size-9 shrink-0 items-center justify-center text-muted-foreground"
+          className="flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
         >
           <IconSettings />
         </WorkspaceItem>
@@ -205,7 +206,10 @@ const SwitcherFooter = ({ onLeave }: { onLeave: () => void }) => {
       <PersonalPageLink
         to={paths.personal.workspaces}
         onClick={onLeave}
-        className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'w-full justify-start')}
+        className={cn(
+          buttonVariants({ variant: 'ghost', size: 'sm' }),
+          'h-8 w-full justify-start rounded-md text-muted-foreground hover:text-foreground',
+        )}
       >
         <IconSettings2 />
         {t('manage-workspaces', 'Manage workspaces')}
@@ -214,23 +218,26 @@ const SwitcherFooter = ({ onLeave }: { onLeave: () => void }) => {
   );
 };
 
-/** What the trigger shows: this tab's organisation, or all of them on Profile. */
+/**
+ * What the trigger shows: this tab's organisation as its tinted badge and name, or all of them
+ * on Profile. A rail or a phone shows the badge alone.
+ */
 const TriggerFace = ({ current, compact }: { current: Workspace | null; compact: boolean }) => {
   const { t } = useTranslation('crossWorkspace');
 
   return (
     <>
       {current ? (
-        <WorkspaceBadge name={current.name} />
+        <WorkspaceBadge name={current.name} size="sm" />
       ) : (
-        <IconBuilding className="size-4 text-muted-foreground" />
+        <IconBuilding className="size-4" />
       )}{' '}
       {!compact && (
         <>
-          <span className="hidden max-w-40 truncate sm:inline">
+          <span className="hidden max-w-36 truncate text-sm font-medium sm:inline md:max-w-44">
             {current ? current.name : t('workspaces', 'Workspaces')}
           </span>
-          <IconChevronDown className="hidden size-3.5 text-muted-foreground sm:block" />
+          <IconSelector className="hidden size-3.5 text-muted-foreground sm:block" />
         </>
       )}
     </>
@@ -272,13 +279,10 @@ export const WorkspaceSwitcher = ({
       <CoreTabTooltip label={t('switch', 'Switch workspace')}>
         <Popover.Trigger
           render={
-            <Button
-              type="button"
-              variant="nav"
-              size={compact ? 'icon' : 'default'}
+            <CapsuleSegment
+              width={compact ? 'icon' : 'label'}
               aria-label={label}
               aria-current={active ? 'page' : undefined}
-              className="min-w-0 shrink"
             />
           }
         >

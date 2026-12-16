@@ -103,3 +103,29 @@ export const workspaceInitials = (name: string) =>
     .map((word) => word.charAt(0))
     .join('')
     .toUpperCase() || '?';
+
+/**
+ * The tints an organisation's badge takes: each semantic colour at 15% under its own text
+ * shade, which reads at AA in both themes.
+ */
+export const WORKSPACE_TONES = [
+  'bg-primary/15 text-primary-text',
+  'bg-info/15 text-info-text',
+  'bg-success/15 text-success-text',
+  'bg-warning/15 text-warning-text',
+  'bg-destructive/15 text-destructive-text',
+] as const;
+
+/**
+ * An organisation's tint, picked by its name: the same name gets the same colour in every tab,
+ * so the switcher, tabs, search and the bell tell organisations apart at a glance.
+ */
+export const workspaceTone = (name: string) => {
+  let hash = 0;
+
+  for (const char of name.trim().toLocaleLowerCase()) {
+    hash = Math.imul(hash, 31) + (char.codePointAt(0) ?? 0);
+  }
+
+  return WORKSPACE_TONES[(hash >>> 0) % WORKSPACE_TONES.length] ?? WORKSPACE_TONES[0];
+};

@@ -1,10 +1,11 @@
-import { IconGridDots } from '@tabler/icons-react';
-import { Button, Popover } from 'erxes-ui';
+import { IconLayoutGrid } from '@tabler/icons-react';
+import { Button, cn, Popover } from 'erxes-ui';
 import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { lazyNamed } from '~/lib/lazyNamed';
 import type { NavApp } from './apps';
-import { useCoreTabSide } from './coreTabSide';
+import { useCoreTabSide, useCoreTabVertical } from './coreTabSide';
+import { LauncherButton } from './CoreTabControls';
 import { CoreTabTooltip } from './CoreTabTooltip';
 
 // Loaded when the switcher first opens: the top bar is in every page's shell.
@@ -22,11 +23,11 @@ const AppGroup = ({
   onSelect: (app: NavApp) => void;
 }) =>
   apps.length ? (
-    <section className="py-1 first:pt-0">
-      <h2 className="flex h-7 items-center px-2 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
+    <section className="pt-1.5 first:pt-0">
+      <h2 className="flex h-7 items-center px-2 text-3xs font-semibold tracking-wider text-muted-foreground uppercase">
         {label}
       </h2>
-      <div className="grid grid-cols-2 gap-0.5">
+      <div className="grid grid-cols-2 gap-1">
         {apps.map((app) => {
           const Icon = app.icon;
           const active = app.id === activeId;
@@ -37,10 +38,17 @@ const AppGroup = ({
               type="button"
               variant="nav"
               aria-current={active ? 'page' : undefined}
-              className="h-8 min-w-0 justify-start"
+              className="group/app h-10 min-w-0 justify-start"
               onClick={() => onSelect(app)}
             >
-              <Icon className="size-4 shrink-0" />
+              <span
+                className={cn(
+                  'flex size-7 shrink-0 items-center justify-center rounded-md bg-muted/70 text-muted-foreground transition-colors group-hover/app:text-foreground',
+                  active && 'bg-primary/15 text-primary-text group-hover/app:text-primary-text',
+                )}
+              >
+                <Icon className="size-4" />
+              </span>
               <span className="truncate">{app.label}</span>
             </Button>
           );
@@ -49,19 +57,26 @@ const AppGroup = ({
     </section>
   ) : null;
 
-/** The grid button: the member's favorites, then every app and plugin, grouped. */
+/**
+ * The app launcher: the member's favorites, then every app and plugin, grouped. With no tab
+ * open (`showLabel`) a wide bar names it, so the empty bar says where to start.
+ */
 export const CoreTabAppSwitcher = ({
   apps,
   activeId,
+  showLabel = false,
   onSelect,
 }: {
   apps: NavApp[];
   activeId?: string;
+  showLabel?: boolean;
   onSelect: (app: NavApp) => void;
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
   const [open, setOpen] = useState(false);
   const side = useCoreTabSide();
+  const vertical = useCoreTabVertical();
+  const labelled = showLabel && !vertical;
 
   const select = (app: NavApp) => {
     setOpen(false);
@@ -72,20 +87,17 @@ export const CoreTabAppSwitcher = ({
     <Popover open={open} onOpenChange={setOpen}>
       <CoreTabTooltip label={t('open-app', 'Open app')}>
         <Popover.Trigger
-          render={
-            <Button
-              type="button"
-              size="icon"
-              variant="nav"
-              aria-label={t('open-app', 'Open app')}
-              className="relative shrink-0"
-            />
-          }
+          render={<LauncherButton labelled={labelled} aria-label={t('open-app', 'Open app')} />}
         >
-          <IconGridDots className="size-4" />
+          <IconLayoutGrid className="size-4" />
+          {labelled && (
+            <span aria-hidden className="hidden sm:inline">
+              {t('open-app', 'Open app')}
+            </span>
+          )}
         </Popover.Trigger>
       </CoreTabTooltip>
-      <Popover.Content align="start" side={side} sideOffset={8} variant="compact" className="w-80">
+      <Popover.Content align="start" side={side} sideOffset={8} variant="compact" className="w-84">
         <Suspense fallback={null}>
           <FavoritesList onOpen={() => setOpen(false)} />
         </Suspense>

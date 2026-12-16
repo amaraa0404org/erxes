@@ -72,6 +72,8 @@
     "assistant": "Assistant",
     "assistant-shortcut": "Assistant ({{shortcut}})",
     "assistant-unread": "New reply",
+    "account-menu": "Account menu",
+    "open-app": "Open app",
     "back": "Back"
   },
   "core-modules": {
@@ -595,6 +597,7 @@
     "hint": "Type at least 2 characters",
     "none": "Nothing matches “{{q}}”",
     "placeholder": "Search people, companies, products and more",
+    "placeholder-short": "Search…",
     "title": "Search",
     "types": {
       "company": "Companies",

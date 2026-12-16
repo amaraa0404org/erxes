@@ -72,6 +72,7 @@
     "assistant": "Туслах",
     "assistant-shortcut": "Туслах ({{shortcut}})",
     "assistant-unread": "Шинэ хариулт",
+    "account-menu": "Бүртгэлийн цэс",
     "back": "Буцах",
     "open-app": "Апп нээх",
     "apps": {
@@ -606,6 +607,7 @@
     "hint": "Дор хаяж 2 тэмдэгт бичнэ үү",
     "none": "“{{q}}”-д тохирох зүйл алга",
     "placeholder": "Хүн, байгууллага, бүтээгдэхүүн гэх мэтийг хайх",
+    "placeholder-short": "Хайх…",
     "title": "Хайх",
     "types": {
       "company": "Байгууллагууд",

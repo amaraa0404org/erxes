@@ -80,7 +80,7 @@
   "fresh": "New chat",
   "recent": "Recent chats",
   "welcome": "Welcome to {{name}}",
-  "welcomeHelp": "Switch workspaces from the top bar. Open the gear to manage your personal account.",
+  "welcomeHelp": "Switch workspaces from the top bar. Open your profile in the top right to manage your personal account.",
   "enter": "Open workspace",
   "googleConfirm": "Give this profile access to spreadsheet names from the Google account you selected?",
   "google": "Connect Google Sheets",

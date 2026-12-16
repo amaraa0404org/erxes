@@ -1,38 +1,22 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
+import { IconChevronDown, IconChevronRight, IconLogout } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { PersonalPageLink, usePersonalPages } from '~/modules/personal/personalLinks';
-import { useChangeLanguage } from '~/modules/personal/personalSave';
-import { useWorkspaces } from '~/modules/workspaces/workspaces';
-import { paths } from '~/lib/paths';
-import {
-  IconChevronRight,
-  IconDeviceLaptop,
-  IconLayoutSidebarRight,
-  IconMaximize,
-  IconMoon,
-  IconSun,
-} from '@tabler/icons-react';
-import {
-  Avatar,
-  Button,
-  DropdownMenu,
-  ThemeOption,
-  themeState,
-  ToggleGroup,
-  Tooltip,
-  LANGUAGES,
-} from 'erxes-ui';
-import { useAtom } from 'jotai';
+import { Avatar, Badge, Button, cn, DropdownMenu } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { paths } from '~/lib/paths';
 import { useSession, useSignOut } from '~/modules/auth/session';
 import {
-  RecordOpenMode,
-  recordOpenModeState,
-  type TRecordOpenMode,
-} from '~/modules/side-panel/useSidePanel';
+  openPersonalPage,
+  PersonalPageLink,
+  usePersonalPages,
+} from '~/modules/personal/personalLinks';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
+import { AccountMenuSettings } from './AccountMenuSettings';
+import { CoreTabCapsule, CoreTabCapsuleDivider } from './CoreTabBar';
 import { useCoreTabSide } from './coreTabSide';
+import { CapsuleSegment } from './CoreTabControls';
 import { CoreTabTooltip } from './CoreTabTooltip';
 
 /** Who the menu is for: the person's own name with linked organisations, else the member's. */
@@ -45,116 +29,67 @@ interface Identity {
   avatarUrl?: string | null;
 }
 
-/** Name and email at the top of the menu. */
-const UserIdentity = ({ identity }: { identity: Identity }) => (
-  <div className="flex min-w-0 flex-1 items-center py-2">
-    <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
-      <span className="truncate font-semibold">{identity.name}</span>
-      <span className="truncate text-xs font-medium text-accent-foreground">{identity.email}</span>
-    </div>
-  </div>
+/** In the person's capsule, on the member's lone button, and at the head of the menu. */
+const AVATAR_SIZES = {
+  bar: 'size-5 text-3xs',
+  member: 'size-6 text-xs',
+  menu: 'size-9 text-sm',
+} as const;
+
+/**
+ * A person, round: their picture, or their initial on a primary tint until it loads.
+ * Organisations are square, so the two never read alike. Decorative: the button it sits on
+ * is named, and in the menu their name is beside it.
+ */
+const PersonAvatar = ({
+  identity,
+  size,
+}: {
+  identity: Identity;
+  size: keyof typeof AVATAR_SIZES;
+}) => (
+  <span
+    aria-hidden
+    className={cn(
+      'group/avatar relative flex shrink-0 overflow-hidden rounded-full',
+      AVATAR_SIZES[size],
+    )}
+  >
+    {identity.avatarUrl && <Avatar.Image src={identity.avatarUrl} />}
+    <span className="flex size-full items-center justify-center bg-primary/15 font-semibold text-primary-text uppercase group-has-data-loaded/avatar:hidden">
+      {identity.label.charAt(0)}
+    </span>
+  </span>
 );
 
-/** Light / dark / system as a three-icon toggle. */
-const ThemeSelector = () => {
-  const [theme, setTheme] = useAtom(themeState);
-  const { t } = useTranslation('organization');
-
-  const options: { value: ThemeOption; label: string; icon: typeof IconSun }[] = [
-    { value: 'light', label: t('light'), icon: IconSun },
-    { value: 'dark', label: t('dark'), icon: IconMoon },
-    { value: 'system', label: t('system'), icon: IconDeviceLaptop },
-  ];
+/** The menu's head: who is signed in, opening their profile. */
+const IdentityCard = ({ identity, personal }: { identity: Identity; personal: boolean }) => {
+  const { t } = useTranslation('common', { keyPrefix: 'navigation' });
 
   return (
-    <div className="flex h-7 items-center gap-2 px-2 text-sm font-medium">
-      {t('theme')}
-      <Tooltip.Provider delay={100}>
-        <ToggleGroup
-          variant="outline"
-          className="ml-auto"
-          onValueChange={([next]) => {
-            const option = ThemeOption.safeParse(next);
-
-            if (option.success) setTheme(option.data);
-          }}
-          size="icon-sm"
-          value={[theme]}
-        >
-          {options.map(({ value, label, icon: Icon }) => (
-            <Tooltip key={value}>
-              <ToggleGroup.Item render={<Tooltip.Trigger />} value={value}>
-                <Icon />
-              </ToggleGroup.Item>
-              <Tooltip.Content alignOffset={4}>{label}</Tooltip.Content>
-            </Tooltip>
-          ))}
-        </ToggleGroup>
-      </Tooltip.Provider>
-    </div>
-  );
-};
-
-/** Whether records open in the side panel or full screen, on their own page. */
-const RecordOpenModeSelector = () => {
-  const [mode, setMode] = useAtom(recordOpenModeState);
-  const { t } = useTranslation('organization');
-
-  const options: { value: TRecordOpenMode; label: string; icon: typeof IconSun }[] = [
-    { value: 'panel', label: t('open-in-side-panel'), icon: IconLayoutSidebarRight },
-    { value: 'page', label: t('open-full-screen'), icon: IconMaximize },
-  ];
-
-  return (
-    <div className="flex h-7 items-center gap-2 px-2 text-sm font-medium">
-      {t('open-records')}
-      <Tooltip.Provider delay={100}>
-        <ToggleGroup
-          variant="outline"
-          className="ml-auto"
-          onValueChange={([next]) => {
-            const option = RecordOpenMode.safeParse(next);
-
-            if (option.success) setMode(option.data);
-          }}
-          size="icon-sm"
-          value={[mode]}
-        >
-          {options.map(({ value, label, icon: Icon }) => (
-            <Tooltip key={value}>
-              <ToggleGroup.Item render={<Tooltip.Trigger />} value={value} aria-label={label}>
-                <Icon />
-              </ToggleGroup.Item>
-              <Tooltip.Content alignOffset={4}>{label}</Tooltip.Content>
-            </Tooltip>
-          ))}
-        </ToggleGroup>
-      </Tooltip.Provider>
-    </div>
-  );
-};
-
-/** Language submenu: the person's language with linked organisations, this browser's alone. */
-const SelectLanguages = () => {
-  const { t, i18n } = useTranslation('organization');
-  const changeLanguage = useChangeLanguage();
-
-  return (
-    <DropdownMenu.Sub>
-      <DropdownMenu.SubTrigger className="h-7">
-        {t('language')}
-        <IconChevronRight className="ml-auto" />
-      </DropdownMenu.SubTrigger>
-      <DropdownMenu.SubContent className="min-w-56" sideOffset={8}>
-        <DropdownMenu.RadioGroup value={i18n.language} onValueChange={changeLanguage}>
-          {LANGUAGES.map((language) => (
-            <DropdownMenu.RadioItem key={language.code} value={language.code}>
-              {language.label}
-            </DropdownMenu.RadioItem>
-          ))}
-        </DropdownMenu.RadioGroup>
-      </DropdownMenu.SubContent>
-    </DropdownMenu.Sub>
+    <DropdownMenu.LinkItem
+      render={
+        personal ? (
+          <PersonalPageLink to={paths.personal.root} />
+        ) : (
+          <Link to={paths.settings.profile} />
+        )
+      }
+    >
+      <span className="flex min-w-0 flex-1 items-center gap-3 py-1.5">
+        <PersonAvatar identity={identity} size="menu" />
+        <span className="grid min-w-0 flex-1 gap-0.5 text-left leading-tight">
+          <span className="truncate text-sm font-semibold">{identity.name}</span>
+          <span className="truncate text-xs text-muted-foreground">{identity.email}</span>
+          {personal && (
+            <Badge variant="secondary" size="sm" className="mt-0.5 w-fit">
+              {t('personal-account', 'Personal account')}
+            </Badge>
+          )}
+        </span>
+      </span>
+      <IconChevronRight />
+    </DropdownMenu.LinkItem>
   );
 };
 
@@ -166,7 +101,7 @@ const PersonalItems = () => {
     <>
       <DropdownMenu.Separator />
       {pages.map(({ to, label, icon: Icon }) => (
-        <DropdownMenu.LinkItem key={to} className="h-7" render={<PersonalPageLink to={to} />}>
+        <DropdownMenu.LinkItem key={to} render={<PersonalPageLink to={to} />}>
           <Icon />
           {label}
         </DropdownMenu.LinkItem>
@@ -176,14 +111,36 @@ const PersonalItems = () => {
 };
 
 /**
- * The avatar at the end of the top bar. With linked organisations (`personal`) it is the
- * person's: their own name, their pages and their language, saved to their account.
+ * What the account menu holds: who is signed in, the person's pages (with linked
+ * organisations), theme, how records open, language, and sign out.
  */
-const UserMenu = ({ identity, personal }: { identity: Identity; personal: boolean }) => {
+const AccountMenuContent = ({ identity, personal }: { identity: Identity; personal: boolean }) => {
   const signOut = useSignOut();
   const { t } = useTranslation('organization');
-  const { t: sidebarT } = useTranslation('common', { keyPrefix: 'sidebar' });
   const side = useCoreTabSide();
+
+  return (
+    <DropdownMenu.Content align="end" className="w-64 min-w-64!" side={side} sideOffset={8}>
+      <IdentityCard identity={identity} personal={personal} />
+      {personal && <PersonalItems />}
+      <DropdownMenu.Separator />
+      <AccountMenuSettings />
+      <DropdownMenu.Separator />
+      <DropdownMenu.Item
+        variant="destructive"
+        disabled={signOut.isPending}
+        onClick={() => signOut.mutate()}
+      >
+        <IconLogout />
+        {t('logout')}
+      </DropdownMenu.Item>
+    </DropdownMenu.Content>
+  );
+};
+
+/** One organisation alone: the member's avatar opens the account menu. */
+const MemberMenu = ({ identity }: { identity: Identity }) => {
+  const { t: sidebarT } = useTranslation('common', { keyPrefix: 'sidebar' });
 
   return (
     <DropdownMenu>
@@ -193,51 +150,64 @@ const UserMenu = ({ identity, personal }: { identity: Identity; personal: boolea
             <Button
               aria-label={sidebarT('profile')}
               className="relative shrink-0"
-              size="icon"
+              size="icon-lg"
               variant="nav"
             />
           }
         >
-          <Avatar corners="square" className="size-6">
-            {identity.avatarUrl && <Avatar.Image src={identity.avatarUrl} alt={identity.label} />}
-            <Avatar.Fallback>{identity.label.charAt(0)}</Avatar.Fallback>
-          </Avatar>
+          <PersonAvatar identity={identity} size="member" />
         </DropdownMenu.Trigger>
       </CoreTabTooltip>
-      <DropdownMenu.Content align="end" className="w-56 min-w-56!" side={side} sideOffset={8}>
-        <DropdownMenu.LinkItem
-          aria-label={personal ? sidebarT('profile') : undefined}
-          render={
-            personal ? (
-              <PersonalPageLink to={paths.personal.root} />
-            ) : (
-              <Link to={paths.settings.profile} />
-            )
-          }
-        >
-          <UserIdentity identity={identity} />
-          <IconChevronRight className="text-muted-foreground" />
-        </DropdownMenu.LinkItem>
-        {personal && <PersonalItems />}
-        <DropdownMenu.Separator />
-        <ThemeSelector />
-        <RecordOpenModeSelector />
-        <SelectLanguages />
-        <DropdownMenu.Separator />
-        <DropdownMenu.Item
-          className="h-7"
-          disabled={signOut.isPending}
-          onClick={() => signOut.mutate()}
-        >
-          {t('logout')}
-        </DropdownMenu.Item>
-      </DropdownMenu.Content>
+      <AccountMenuContent identity={identity} personal={false} />
     </DropdownMenu>
   );
 };
 
+/**
+ * With linked organisations: the person's capsule. Its first half, their avatar, opens their
+ * profile (and is the current page on it); its second the account menu, which names them. It
+ * replaces a separate gear. The avatar shows no name beside it, as the button is named
+ * "Profile settings" and a label must hold what it shows.
+ */
+const PersonalAccountCapsule = ({
+  identity,
+  profileActive,
+}: {
+  identity: Identity;
+  profileActive: boolean;
+}) => {
+  const { t } = useTranslation('common', { keyPrefix: 'navigation' });
+  const navigate = useNavigate();
+  const profileLabel = t('profile-settings', 'Profile settings');
+  const menuLabel = t('account-menu', 'Account menu');
+
+  return (
+    <CoreTabCapsule>
+      <CoreTabTooltip label={profileLabel}>
+        <CapsuleSegment
+          width="icon"
+          aria-label={profileLabel}
+          aria-current={profileActive ? 'page' : undefined}
+          onClick={() => openPersonalPage(paths.personal.root, (path) => void navigate(path))}
+        >
+          <PersonAvatar identity={identity} size="bar" />
+        </CapsuleSegment>
+      </CoreTabTooltip>
+      <CoreTabCapsuleDivider />
+      <DropdownMenu>
+        <CoreTabTooltip label={menuLabel}>
+          <DropdownMenu.Trigger render={<CapsuleSegment width="chevron" aria-label={menuLabel} />}>
+            <IconChevronDown className="size-3.5 text-muted-foreground" />
+          </DropdownMenu.Trigger>
+        </CoreTabTooltip>
+        <AccountMenuContent identity={identity} personal />
+      </DropdownMenu>
+    </CoreTabCapsule>
+  );
+};
+
 /** In a workspace: the member's session, named by the person's own profile when organisations link. */
-const SessionUserMenu = () => {
+const SessionUserMenu = ({ profileActive }: { profileActive: boolean }) => {
   const { user } = useSession();
   const { t } = useTranslation('common', { keyPrefix: 'sidebar' });
   const personal = useWorkspaces()?.enabled === true;
@@ -251,14 +221,32 @@ const SessionUserMenu = () => {
     avatarUrl: user.avatarUrl,
   };
 
-  return <UserMenu identity={identity} personal={personal} />;
+  return personal ? (
+    <PersonalAccountCapsule identity={identity} profileActive={profileActive} />
+  ) : (
+    <MemberMenu identity={identity} />
+  );
 };
 
-/** The avatar at the end of the top bar: in a workspace, or on Profile for `person`. */
-export const CoreTabUserMenu = ({ person }: { person?: PersonalIdentity }) => {
-  if (!person) return <SessionUserMenu />;
+/**
+ * The person at the end of the top bar: in a workspace, or on Profile for `person`.
+ * `profileActive` marks their profile as the page shown, on Profile's own pages.
+ */
+export const CoreTabUserMenu = ({
+  person,
+  profileActive = false,
+}: {
+  person?: PersonalIdentity;
+  profileActive?: boolean;
+}) => {
+  if (!person) return <SessionUserMenu profileActive={profileActive} />;
 
   const name = person.fullName || person.email;
 
-  return <UserMenu identity={{ name, label: name, email: person.email }} personal />;
+  return (
+    <PersonalAccountCapsule
+      identity={{ name, label: name, email: person.email }}
+      profileActive={profileActive}
+    />
+  );
 };

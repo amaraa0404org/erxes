@@ -43,14 +43,20 @@ const PersonalDefaults = ({ children }: { children: ReactNode }) => {
   const { i18n } = useTranslation();
   const profile = useQuery(orpc.personal.get.queryOptions({ retry: false, staleTime: 60000 }));
   const language = profile.data?.language;
+
   useEffect(() => {
     if (language && language !== i18n.language) void i18n.changeLanguage(language);
   }, [language, i18n]);
 
-  if (profile.isError || !profile.data) return children;
-  const appearance = { ...profile.data.appearance, startPage: session.appearance.startPage };
+  const merged =
+    !profile.isError && profile.data
+      ? {
+          ...session,
+          appearance: { ...profile.data.appearance, startPage: session.appearance.startPage },
+        }
+      : session;
 
-  return <SessionProvider session={{ ...session, appearance }}>{children}</SessionProvider>;
+  return <SessionProvider session={merged}>{children}</SessionProvider>;
 };
 
 const Scoped = ({

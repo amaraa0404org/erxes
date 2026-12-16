@@ -11,7 +11,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { cn, ContextMenu, TabButton, useSortList, useSortRoleDescription } from 'erxes-ui';
+import { cn, ContextMenu, useSortList, useSortRoleDescription } from 'erxes-ui';
 import { type KeyboardEvent, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePointerSortSensors } from '~/lib/sortSensors';
@@ -24,6 +24,7 @@ import {
   TabCloseButton,
   TabIcon,
   TabMenu,
+  TabSurface,
   type TabMenuActions,
 } from './CoreTabAppTabParts';
 import { CoreTabTooltip } from './CoreTabTooltip';
@@ -107,16 +108,7 @@ const CoreTabAppTab = ({
           title={vertical ? undefined : label}
           aria-label={vertical ? label : undefined}
           data-active={active}
-          render={
-            // A rail has room for the icon only: a square pill, its label in a tooltip.
-            <TabButton
-              render={<div />}
-              variant={vertical ? 'pill' : 'raised'}
-              active={active}
-              dragging={isDragging}
-              className={cn('group/tab', vertical ? 'size-8 justify-center' : 'min-w-24 max-w-48')}
-            />
-          }
+          render={<TabSurface active={active} dragging={isDragging} />}
           onClick={onSelect}
           onKeyDown={(event) => handleTabKey(event, { onSelect, onClose, onKeyDown })}
         >
@@ -188,8 +180,10 @@ export const CoreTabAppTabs = ({
         aria-label={t('plugins', 'Apps')}
         aria-orientation={vertical ? 'vertical' : 'horizontal'}
         className={cn(
-          'hide-scroll flex flex-1 items-center gap-1',
-          vertical ? 'min-h-0 flex-col overflow-y-auto' : 'min-w-0 overflow-x-auto',
+          'hide-scroll flex-1 items-center gap-1',
+          vertical
+            ? 'flex min-h-0 flex-col overflow-y-auto'
+            : 'hidden min-w-0 overflow-x-auto sm:flex',
         )}
       >
         <SortableContext
