@@ -10,13 +10,16 @@ import {
   withSystem,
 } from '@erxes/core-db';
 import type { InferContractRouterInputs } from '@orpc/contract';
-import { and, eq, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
+import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { randomToken } from '~/lib/crypto';
 import { recordAudit } from '../audit/audit.service';
 import { asMember } from '../auth/account.service';
 import { acceptInvitation } from '../auth/tokens.service';
 import { insertOrganization } from '../organizations/organizations.service';
+import { recordAccountEvent } from '../profile/personalAccount';
+import { applyAccountChange, updateProfile } from '../profile/profile.service';
 import {
   ensureRemovable,
   linkWorkspace,
@@ -24,9 +27,9 @@ import {
   unlinkWorkspace,
 } from '../workspaces/link.service';
 import { type ProvedMember, proveOther } from '../workspaces/proof';
-import { updateProfile } from '../profile/profile.service';
 import { proveLogin } from './login';
-import { accessible, type personOf, registrationOpen, readLogin } from './session';
+import { accessible, type personOf, readLogin, registrationOpen } from './session';
+import { applyDeliveryToMember, applyPatchToMember, syncWorkspaces } from './syncProfile';
 
 type Person = ReturnType<typeof personOf>;
 
@@ -48,53 +51,31 @@ export const identity = async (person: Person) => {
     twoFactor:
       !person.home && (await readLogin(person.accountId, person.version)).factor?.lastStep != null,
     canCreate: registrationOpen(),
+    billingEnabled: Boolean(config.billing.url && config.billing.secret),
     organizations,
   };
 };
 
-const applyDelivery = (
-  orgId: string,
-  userId: string,
-  input: Pick<ProfileChange, 'notifyByEmail' | 'notifyInBrowser'>,
-) => {
-  const delivery = JSON.stringify({ email: input.notifyByEmail, browser: input.notifyInBrowser });
-
-  return withOrg(orgId, (tx) =>
-    tx
-      .update(users)
-      .set({
-        notificationSettings: sql`coalesce(${users.notificationSettings},'{}'::jsonb) || ${delivery}::jsonb`,
-      })
-      .where(and(eq(users.id, userId), eq(users.status, 'active'))),
-  );
-};
-
-const syncDelivery = async (person: Person, input: ProfileChange) => {
-  if (input.notifyByEmail === undefined && input.notifyInBrowser === undefined) return;
-  const spaces = await accessible(person);
-  await Promise.all(spaces.map((space) => applyDelivery(space.orgId, space.userId, input)));
-};
-
 export const updateIdentity = async (person: Person, input: ProfileChange) => {
-  await syncDelivery(person, input);
+  if (input.notificationGroups && 'security' in input.notificationGroups) {
+    throw fail('NOT_ALLOWED', 'Security notifications are always on');
+  }
 
-  if (person.home) return updateProfile(person.home, input);
-  const { appearance, ...fields } = input;
+  if (person.home) {
+    await updateProfile(person.home, input);
+  } else {
+    await withAccount(person.accountId, async (tx) => {
+      await applyAccountChange(tx, person.accountId, input);
+      await recordAccountEvent(tx, person.accountId, 'account.updated', null, {
+        fields: Object.keys(input).toSorted(),
+      });
+    });
+  }
 
-  return withAccount(person.accountId, (tx) =>
-    tx
-      .update(accounts)
-      .set({
-        ...fields,
-        appearance:
-          appearance && sql`${accounts.appearance} || ${JSON.stringify(appearance)}::jsonb`,
-        updatedAt: sql`now()`,
-      })
-      .where(eq(accounts.id, person.accountId)),
-  );
+  await syncWorkspaces(person, input);
 };
 
-const changeGrant = async (person: Person, orgId: string, member?: ProvedMember) =>
+export const changeGrant = async (person: Person, orgId: string, member?: ProvedMember) =>
   withAccount(person.accountId, async (tx) => {
     const [login] = await tx
       .select()
@@ -141,7 +122,7 @@ const readMember = async (orgId: string, userId: string) => {
   return row;
 };
 
-const attach = async (person: Person, member: ProvedMember) => {
+export const attach = async (person: Person, member: ProvedMember) => {
   if (!person.home) return changeGrant(person, member.orgId, member);
   const mine = await readMember(person.home.orgId, person.home.userId);
 
@@ -149,6 +130,24 @@ const attach = async (person: Person, member: ProvedMember) => {
 
   return saveLink(mine, member, 'password');
 };
+
+export const seedNewMember = (
+  orgId: string,
+  userId: string,
+  profile: Awaited<ReturnType<typeof identity>>,
+) =>
+  applyPatchToMember(orgId, userId, {
+    fullName: profile.fullName,
+    firstName: profile.firstName,
+    lastName: profile.lastName,
+    avatarUrl: profile.avatarUrl,
+    phone: profile.phone,
+    description: profile.description,
+    links: profile.links,
+    notifyByEmail: profile.notifyByEmail,
+    notifyInBrowser: profile.notifyInBrowser,
+    notificationGroups: profile.notificationGroups,
+  });
 
 export const createSpace = async (person: Person, name: string) => {
   if (!registrationOpen()) throw fail('NOT_ENABLED', 'Workspace creation is disabled');
@@ -162,7 +161,7 @@ export const createSpace = async (person: Person, name: string) => {
     });
 
     await attach(person, owner);
-    await applyDelivery(owner.orgId, owner.id, profile);
+    await seedNewMember(owner.orgId, owner.id, profile);
     await withOrg(organization.id, (own) =>
       runAs(asMember(owner), () =>
         recordAudit(own, {
@@ -183,7 +182,7 @@ export const joinInvitation = (person: Person, token: string) =>
     const profile = await identity(person);
     const joined = await acceptInvitation({ token, password: randomToken(32) }, person.email);
     await attach(person, await readMember(joined.orgId, joined.userId));
-    await applyDelivery(joined.orgId, joined.userId, profile);
+    await seedNewMember(joined.orgId, joined.userId, profile);
 
     return { orgId: joined.orgId };
   });
@@ -193,7 +192,7 @@ export const connectMembership = async (person: Person, input: Inputs['link']) =
 
   if (person.home) {
     const linked = await linkWorkspace(person.home, input);
-    await applyDelivery(linked.orgId, linked.id, profile);
+    await applyDeliveryToMember(linked.orgId, linked.id, profile);
 
     return;
   }
@@ -201,7 +200,7 @@ export const connectMembership = async (person: Person, input: Inputs['link']) =
   await proveLogin(person, input.currentPassword);
   const { member } = await proveOther(null, input);
   await attach(person, member);
-  await applyDelivery(member.orgId, member.id, profile);
+  await applyDeliveryToMember(member.orgId, member.id, profile);
 };
 
 export const removeMembership = async (person: Person, orgId: string) => {

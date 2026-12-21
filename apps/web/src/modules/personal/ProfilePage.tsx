@@ -17,6 +17,7 @@ import { WorkspacesPage } from './Spaces';
 // The heavier pages load on their first visit: the assistant draws its avatar and chat, the
 // preferences preview every layout, integrations list every provider.
 const AssistantPage = lazyNamed(() => import('./Chat'), 'AssistantPage');
+const NotificationsPage = lazyNamed(() => import('./Notifications'), 'NotificationsPage');
 const PreferencesPage = lazyNamed(() => import('./Preferences'), 'PreferencesPage');
 const IntegrationsPage = lazyNamed(() => import('./Connections'), 'IntegrationsPage');
 const MemoryPage = lazyNamed(() => import('./Memory'), 'MemoryPage');
@@ -29,7 +30,7 @@ const p = paths.personal;
  */
 const workspacesOf = (person: PersonalIdentity): WorkspaceState => ({
   enabled: true,
-  billingEnabled: false,
+  billingEnabled: person.billingEnabled,
   // As `workspaces.list` names it for a person: their first workspace, so tabs stay theirs.
   homeOrgId: person.organizations[0]?.orgId ?? '',
   organizations: person.organizations,
@@ -48,6 +49,7 @@ const usePersonLanguage = (language: string | null) => {
 const ProfileRoutes = ({ person }: { person: PersonalIdentity }) => (
   <Routes>
     <Route path={p.root} element={<AccountPage person={person} />} />
+    <Route path={p.notifications} element={<NotificationsPage />} />
     <Route path={p.security} element={<SecurityPage person={person} />} />
     <Route path={p.preferences} element={<PreferencesPage person={person} />} />
     <Route path={p.integrations} element={<IntegrationsPage person={person} />} />

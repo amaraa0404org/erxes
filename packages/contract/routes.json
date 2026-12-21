@@ -5314,6 +5314,106 @@
         }
       }
     },
+    "avatarUpload": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/avatar/upload"
+        }
+      }
+    },
+    "avatarComplete": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/avatar/complete"
+        }
+      }
+    },
+    "avatarRemove": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/avatar/remove"
+        }
+      }
+    },
+    "invitations": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/personal/invitations"
+        }
+      }
+    },
+    "acceptInvitation": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/invitations/accept"
+        }
+      }
+    },
+    "declineInvitation": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/invitations/decline"
+        }
+      }
+    },
+    "leave": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/leave"
+        }
+      }
+    },
+    "activity": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/personal/activity"
+        }
+      }
+    },
+    "authorizedApps": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/personal/authorized-apps"
+        }
+      }
+    },
+    "revokeApp": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/authorized-apps/revoke"
+        }
+      }
+    },
     "register": {
       "~orpc": {
         "errorMap": {},

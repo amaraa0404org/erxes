@@ -16,6 +16,8 @@ import { ErrorLine } from '~/modules/auth/components/AuthParts';
 import { SessionProvider, useSessionQuery } from '~/modules/auth/session';
 import { SecurityControls } from '~/modules/settings/profile/SecuritySettingsPage';
 import { FactorControls } from '~/modules/settings/profile/TwoFactorSection';
+import { AccountActivityCard } from './AccountActivityCard';
+import { AuthorizedAppsCard } from './AuthorizedAppsCard';
 import { PROFILE_SURFACE, ProfileCard, ProfileSection } from './ProfileSection';
 
 /** At-a-glance security status strip: how the person signs in and whether 2FA is enabled. */
@@ -235,6 +237,7 @@ const IndependentSecurity = ({ person }: { person: PersonalIdentity }) => {
       <section className={cn(PROFILE_SURFACE, 'p-5')}>
         <FactorControls enabled={person.twoFactor} account />
       </section>
+      <AccountActivityCard />
       <SignOutEverywhere />
     </>
   );
@@ -260,6 +263,7 @@ export const SecurityPage = ({ person }: { person: PersonalIdentity }) => {
           <MemberSecurity />
         </>
       )}
+      <AuthorizedAppsCard />
     </ProfileSection>
   );
 };

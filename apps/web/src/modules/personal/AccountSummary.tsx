@@ -17,6 +17,7 @@ import { paths } from '~/lib/paths';
 import { zoneLabel } from '~/lib/timeZones';
 import { WorkspaceBadge } from '~/modules/workspaces/WorkspaceBadge';
 import { workspaceAddress } from '~/modules/workspaces/workspaces';
+import { AvatarUploader } from './AvatarUploader';
 import { PersonalAvatar } from './chat/PersonalMessages';
 import { ProfileAvatar } from './ProfileAvatar';
 import { PROFILE_SURFACE, ProfileCard } from './ProfileSection';
@@ -35,11 +36,19 @@ export const IdentityHero = ({ person }: { person: PersonalIdentity }) => {
       )}
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        <ProfileAvatar fullName={person.fullName} email={person.email} size="xl" />
+        <ProfileAvatar
+          fullName={person.fullName}
+          email={person.email}
+          avatarUrl={person.avatarUrl}
+          size="xl"
+        />
         <div className="min-w-0 flex-1 space-y-2.5">
-          <div className="space-y-0.5">
-            <h2 className="truncate text-lg font-semibold tracking-tight sm:text-xl">{shown}</h2>
-            <p className="truncate text-sm text-muted-foreground">{person.email}</p>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0 space-y-0.5">
+              <h2 className="truncate text-lg font-semibold tracking-tight sm:text-xl">{shown}</h2>
+              <p className="truncate text-sm text-muted-foreground">{person.email}</p>
+            </div>
+            <AvatarUploader avatarUrl={person.avatarUrl} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={person.independent ? 'default' : 'secondary'}>
@@ -89,7 +98,12 @@ export const WorkspacesSummary = ({ person }: { person: PersonalIdentity }) => {
       description={t('spacesCount', { count: organizations.length })}
       icon={IconBuilding}
       actions={
-        <Button variant="outline" size="sm" render={<Link to={paths.personal.workspaces} />}>
+        <Button
+          variant="outline"
+          size="sm"
+          nativeButton={false}
+          render={<Link to={paths.personal.workspaces} />}
+        >
           {t('manage')}
           <IconChevronRight />
         </Button>

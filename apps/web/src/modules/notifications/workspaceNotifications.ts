@@ -75,7 +75,12 @@ export const useWorkspaceUnreadCounts = (targets: WorkspaceTarget[] | null) => {
 };
 
 /** One page from every organisation that has more, each failing on its own. */
-const fetchMergedPage = async (targets: WorkspaceTarget[], cursors: Cursors, unread: boolean) => {
+const fetchMergedPage = async (
+  targets: WorkspaceTarget[],
+  cursors: Cursors,
+  unread: boolean,
+  important: boolean,
+) => {
   const page: MergedPage = { items: [], cursors: {}, failures: [] };
 
   await Promise.all(
@@ -93,6 +98,7 @@ const fetchMergedPage = async (targets: WorkspaceTarget[], cursors: Cursors, unr
           direction: 'forward',
           cursorMode: 'exclusive',
           unread: unread ? 'true' : undefined,
+          priority: important ? 'high' : undefined,
         });
 
         page.items.push(...result.data.map((notification) => ({ orgId, notification })));
@@ -142,16 +148,19 @@ export const mergeNotificationPages = (pages: MergedPage[]) => {
 export const useWorkspaceNotificationList = ({
   targets,
   unread,
+  important = false,
   enabled,
 }: {
   targets: WorkspaceTarget[];
   unread: boolean;
+  important?: boolean;
   enabled: boolean;
 }) => {
   const query = useInfiniteQuery({
-    queryKey: [crossWorkspaceKey('inbox', targets), { unread }],
+    queryKey: [crossWorkspaceKey('inbox', targets), { unread, important }],
     queryFn: enabled
-      ? ({ pageParam }: { pageParam: Cursors }) => fetchMergedPage(targets, pageParam, unread)
+      ? ({ pageParam }: { pageParam: Cursors }) =>
+          fetchMergedPage(targets, pageParam, unread, important)
       : skipToken,
     initialPageParam: FIRST_PAGE,
     getNextPageParam: (page: MergedPage) =>

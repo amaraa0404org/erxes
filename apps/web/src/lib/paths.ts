@@ -16,6 +16,7 @@ export const paths = {
   register: '/sign-up',
   personal: {
     root: '/profile',
+    notifications: '/profile/notifications',
     workspaces: '/profile/workspaces',
     preferences: '/profile/preferences',
     security: '/profile/security',

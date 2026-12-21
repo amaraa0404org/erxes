@@ -4,6 +4,7 @@ import { base } from './authBase';
 import { factorsFor } from './authTwoFactor';
 import { Id, isoDate } from './common';
 import { ERRORS } from './errors';
+import { personalAccountRoutes } from './personalAccount';
 import { NewPassword } from './values';
 import { Profile, ProfileChange } from './profile';
 
@@ -25,6 +26,7 @@ const identity = Profile.omit({ homeOrgId: true, memberships: true }).extend({
   independent: z.boolean(),
   twoFactor: z.boolean(),
   canCreate: z.boolean(),
+  billingEnabled: z.boolean(),
   organizations: z.array(workspace),
 });
 
@@ -53,14 +55,7 @@ export type PersonalConversation = z.infer<typeof conversation>;
 
 export const personalContract = {
   ...factorsFor('personal'),
-  endSessions: route
-    .route({
-      method: 'POST',
-      path: '/personal/end-sessions',
-      summary: 'Sign out of every device',
-      description: 'End every personal account session and retain all workspace memberships.',
-    })
-    .output(ok),
+  ...personalAccountRoutes,
   register: route
     .route({
       method: 'POST',

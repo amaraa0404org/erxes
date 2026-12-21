@@ -67,9 +67,9 @@ const ListPanel = ({
         unread={unread}
         marking={markAll.isPending}
         onMarkAll={() => markAll.mutate(targets)}
-        inboxPath={paths.notifications}
+        inboxPath={away && !only ? paths.personal.notifications : paths.notifications}
         inboxIn={only}
-        inboxShown={!away || Boolean(only)}
+        inboxShown={!away || targets.length > 0}
         onLeave={onLeave}
       />
       <div className="flex items-stretch justify-between gap-2 border-b px-2">

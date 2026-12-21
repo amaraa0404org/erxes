@@ -1,7 +1,16 @@
 import { newId, personalNotes as notes, personalThreads, withAccount } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
-import { type CoreContext, unscoped } from '~/orpc';
+import { SESSION_COOKIE, sessionCookieOptions } from '~/http/cookies';
+import { type CoreContext, httpOf, unscoped } from '~/orpc';
+import { listActivity } from './activity';
+import { completeAvatarUpload, createAvatarUpload, removeAvatar } from './avatar';
 import { history, listThreads, send } from './conversation';
+import {
+  acceptPendingInvitation,
+  declinePendingInvitation,
+  leaveWorkspace,
+  listPendingInvitations,
+} from './invitations';
 import { register, replacePassword, resetAccount } from './login';
 import {
   connectMembership,
@@ -11,6 +20,7 @@ import {
   removeMembership,
   updateIdentity,
 } from './memberships';
+import { listAuthorizedApps, revokeAuthorizedApp } from './oauthApps';
 import { authorize, complete, inspectConnection } from './resources';
 import { challengeFor, securityRoutes } from './security';
 import { upgrade } from './upgrade';
@@ -55,6 +65,37 @@ export const personalRouter = {
   link: api.link.handler(({ context, input }) => done(connectMembership(personOf(context), input))),
   unlink: api.unlink.handler(({ context, input }) =>
     done(removeMembership(personOf(context), input.organizationId)),
+  ),
+  avatarUpload: api.avatarUpload.handler(({ context, input }) =>
+    createAvatarUpload(personOf(context), input),
+  ),
+  avatarComplete: api.avatarComplete.handler(({ context, input }) =>
+    completeAvatarUpload(personOf(context), input.token),
+  ),
+  avatarRemove: api.avatarRemove.handler(({ context }) => removeAvatar(personOf(context))),
+  invitations: api.invitations.handler(({ context }) => listPendingInvitations(personOf(context))),
+  acceptInvitation: api.acceptInvitation.handler(({ context, input }) =>
+    acceptPendingInvitation(personOf(context), input.organizationId),
+  ),
+  declineInvitation: api.declineInvitation.handler(({ context, input }) =>
+    done(declinePendingInvitation(personOf(context), input.organizationId)),
+  ),
+  leave: api.leave.handler(async ({ context, input }) => {
+    const result = await leaveWorkspace(personOf(context), input.organizationId);
+
+    if (result.endedHomeSession) {
+      const { req, res } = httpOf(context);
+      res.clearCookie(SESSION_COOKIE, { ...sessionCookieOptions(req), maxAge: undefined });
+    }
+
+    return { ok: true as const };
+  }),
+  activity: api.activity.handler(({ context }) => listActivity(personOf(context).accountId)),
+  authorizedApps: api.authorizedApps.handler(({ context }) =>
+    listAuthorizedApps(personOf(context)),
+  ),
+  revokeApp: api.revokeApp.handler(({ context, input }) =>
+    done(revokeAuthorizedApp(personOf(context), input)),
   ),
   authorize: api.authorize.handler(({ context }) => authorize(personOf(context).accountId)),
   callback: api.callback.handler(({ context, input }) =>

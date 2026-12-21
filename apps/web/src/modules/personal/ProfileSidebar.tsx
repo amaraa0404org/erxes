@@ -2,6 +2,7 @@ import type { PersonalIdentity } from '@erxes/core-contract';
 import {
   type Icon,
   IconAdjustments,
+  IconBell,
   IconBrain,
   IconBuilding,
   IconChevronLeft,
@@ -15,6 +16,8 @@ import { useAtomValue } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { paths } from '~/lib/paths';
+import { useWorkspaceUnreadCounts } from '~/modules/notifications/workspaceNotifications';
+import { useWorkspaceTargets } from '~/modules/workspaces/useWorkspaceTargets';
 import { WorkspaceBadge } from '~/modules/workspaces/WorkspaceBadge';
 import { lastWorkspaceState, workspaceAddress } from '~/modules/workspaces/workspaces';
 import { PlainLink } from './personalLinks';
@@ -28,6 +31,7 @@ const PROFILE_GROUPS: { group: string; pages: { to: string; key: string; icon: I
     group: 'group-account',
     pages: [
       { to: p.root, key: 'profile', icon: IconUserCircle },
+      { to: p.notifications, key: 'notifications', icon: IconBell },
       { to: p.security, key: 'security', icon: IconShieldLock },
       { to: p.preferences, key: 'preferences', icon: IconAdjustments },
     ],
@@ -122,7 +126,12 @@ const SidebarIdentity = ({ person }: { person: PersonalIdentity }) => {
 
   return (
     <div className="flex items-center gap-2.5 rounded-lg border border-border/70 bg-background/80 px-2.5 py-2 shadow-2xs dark:bg-background/50">
-      <ProfileAvatar fullName={person.fullName} email={person.email} size="sm" />
+      <ProfileAvatar
+        fullName={person.fullName}
+        email={person.email}
+        avatarUrl={person.avatarUrl}
+        size="sm"
+      />
       <div className="grid min-w-0 flex-1 gap-0.5 leading-tight">
         <span className="truncate text-sm font-semibold">{shown}</span>
         <span className="truncate text-xs text-muted-foreground">{person.email}</span>
@@ -135,6 +144,15 @@ const SidebarIdentity = ({ person }: { person: PersonalIdentity }) => {
 export const ProfileSidebar = ({ person }: { person: PersonalIdentity }) => {
   const { t } = useTranslation('personal');
   const hasWorkspace = person.organizations.length > 0;
+  const { total: unreadCount } = useWorkspaceUnreadCounts(useWorkspaceTargets());
+
+  const badgeFor = (to: string) => {
+    if (to === p.workspaces) return person.organizations.length;
+
+    if (to === p.notifications) return unreadCount;
+
+    return undefined;
+  };
 
   return (
     <>
@@ -153,13 +171,7 @@ export const ProfileSidebar = ({ person }: { person: PersonalIdentity }) => {
             <Sidebar.GroupContent>
               <Sidebar.Menu>
                 {pages.map(({ to, key, icon }) => (
-                  <ProfileNavItem
-                    key={to}
-                    to={to}
-                    name={t(key)}
-                    icon={icon}
-                    count={to === p.workspaces ? person.organizations.length : undefined}
-                  />
+                  <ProfileNavItem key={to} to={to} name={t(key)} icon={icon} count={badgeFor(to)} />
                 ))}
               </Sidebar.Menu>
             </Sidebar.GroupContent>

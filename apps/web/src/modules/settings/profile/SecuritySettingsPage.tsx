@@ -19,6 +19,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { QueryState } from '~/components/QueryState';
+import { deviceOf } from '~/lib/device';
 import { isApiError, messageOf, orpc } from '@erxes/core-contract/client';
 import { useSession, useSessionQuery, useSignOutEverywhere } from '~/modules/auth/session';
 import { TwoFactorSection } from './TwoFactorSection';
@@ -163,35 +164,6 @@ const PasswordForm = () => {
       </Form>
     </Form.Section>
   );
-};
-
-/** "Chrome on macOS" from a user agent, enough to recognise a device. */
-const deviceOf = (agent: string | null) => {
-  if (!agent) return '—';
-
-  const browser = /Edg\//.test(agent)
-    ? 'Edge'
-    : /Chrome\//.test(agent)
-      ? 'Chrome'
-      : /Firefox\//.test(agent)
-        ? 'Firefox'
-        : /Safari\//.test(agent)
-          ? 'Safari'
-          : (agent.split(' ')[0] ?? agent);
-
-  const system = /Mac OS X/.test(agent)
-    ? 'macOS'
-    : /Windows/.test(agent)
-      ? 'Windows'
-      : /Android/.test(agent)
-        ? 'Android'
-        : /iPhone|iPad/.test(agent)
-          ? 'iOS'
-          : /Linux/.test(agent)
-            ? 'Linux'
-            : '';
-
-  return system ? `${browser} · ${system}` : browser;
 };
 
 /** Where and when I signed in; a failed attempt I don't recognise is worth a password change. */

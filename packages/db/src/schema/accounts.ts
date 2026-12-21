@@ -3,7 +3,12 @@ import {
   ASSISTANT_AVATAR_COLORS,
   ASSISTANT_AVATAR_EXPRESSIONS,
 } from '../assistantEnums';
-import { ACCOUNT_EVENT_ACTIONS, ACCOUNT_MEMBER_KINDS, LANGUAGES } from '../enums';
+import {
+  ACCOUNT_EVENT_ACTIONS,
+  ACCOUNT_MEMBER_KINDS,
+  LANGUAGES,
+  type NOTIFICATION_DELIVERIES,
+} from '../enums';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -34,6 +39,18 @@ export const accounts = pgTable(
     fullName: text(),
     firstName: text(),
     lastName: text(),
+    /** Profile picture URL (an uploaded personal avatar or external image address). */
+    avatarUrl: text(),
+    /** Storage key of the uploaded personal avatar bytes, managed internally by core. */
+    avatarKey: text(),
+    /** Validated image MIME type of the uploaded personal avatar bytes. */
+    avatarContentType: text(),
+    /** Personal phone number, optional across workspaces. */
+    phone: text(),
+    /** Short bio shown across workspaces. */
+    description: text(),
+    /** Social and website links by name (website, github, twitter, …). */
+    links: jsonb().$type<Record<string, string>>().default({}).notNull(),
     /** An IANA time zone (`Asia/Ulaanbaatar`); null follows the browser. */
     timezone: text(),
     /** The interface language; null follows the browser. */
@@ -43,6 +60,11 @@ export const accounts = pgTable(
     notifyByEmail: boolean().default(true).notNull(),
     /** Desktop notifications in this person's browsers. */
     notifyInBrowser: boolean().default(true).notNull(),
+    /** Default per-category notification delivery across workspaces. */
+    notificationGroups: jsonb()
+      .$type<Record<string, (typeof NOTIFICATION_DELIVERIES)[number]>>()
+      .default({})
+      .notNull(),
     assistantBody: text({ enum: ASSISTANT_AVATAR_BODIES }).default('circle').notNull(),
     assistantColor: text({ enum: ASSISTANT_AVATAR_COLORS }).default('ink').notNull(),
     assistantExpression: text({ enum: ASSISTANT_AVATAR_EXPRESSIONS }).default('neutral').notNull(),

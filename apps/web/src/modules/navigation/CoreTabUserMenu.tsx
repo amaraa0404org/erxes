@@ -218,7 +218,7 @@ const SessionUserMenu = ({ profileActive }: { profileActive: boolean }) => {
     name,
     label: (personal ? name : user.fullName) || t('profile'),
     email: profile.data?.email ?? user.email,
-    avatarUrl: user.avatarUrl,
+    avatarUrl: profile.data?.avatarUrl ?? user.avatarUrl,
   };
 
   return personal ? (
@@ -245,7 +245,7 @@ export const CoreTabUserMenu = ({
 
   return (
     <PersonalAccountCapsule
-      identity={{ name, label: name, email: person.email }}
+      identity={{ name, label: name, email: person.email, avatarUrl: person.avatarUrl }}
       profileActive={profileActive}
     />
   );

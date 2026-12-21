@@ -12,6 +12,7 @@ import { SESSION_COOKIE, sessionCookieOptions } from '~/http/cookies';
 import { matchStep, newTotpSecret, otpauthUri } from '../auth/totp';
 import { hashCode, lockedOut, newRecoveryCodes } from '../auth/twoFactor.service';
 import { openPersonal, sealPersonal } from '../secrets/vault';
+import { recordPersonalEvent } from './activity';
 import { proveLogin } from './login';
 import { issueAccount, personOf } from './session';
 
@@ -111,7 +112,12 @@ export const verifyAccountFactor = async (
     return true;
   });
 
-  if (!verified) throw fail('WRONG_CODE', 'Enter a new code or use an unused recovery code');
+  if (!verified) {
+    await recordPersonalEvent(who.accountId, 'account.sign_in_failed', {
+      method: input.code ? 'authenticator' : 'recovery code',
+    });
+    throw fail('WRONG_CODE', 'Enter a new code or use an unused recovery code');
+  }
 
   return who;
 };
@@ -139,6 +145,7 @@ export const securityRoutes = {
   endSessions: api.endSessions.handler(async ({ context }) => {
     const who = independent(context);
     await locked(who, async (_, save) => save(fresh));
+    await recordPersonalEvent(who.accountId, 'account.sessions_ended');
     const { req, res } = httpOf(context);
     res.clearCookie(SESSION_COOKIE, { ...sessionCookieOptions(req), maxAge: undefined });
 
@@ -169,11 +176,13 @@ export const securityRoutes = {
       await save({ ...fresh, factor: { ...factor, lastStep: step, codes: codes.map(hashCode) } });
     });
     await issueAccount(context, who.accountId, who.version + 1);
+    await recordPersonalEvent(who.accountId, 'account.two_factor_enabled');
 
     return { recoveryCodes: codes };
   }),
   twoFactorDisable: api.twoFactorDisable.handler(async ({ context, input }) => {
     await change(context, input.password, true);
+    await recordPersonalEvent(personOf(context).accountId, 'account.two_factor_disabled');
 
     return { ok: true as const };
   }),

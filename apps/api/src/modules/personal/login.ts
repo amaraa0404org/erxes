@@ -10,6 +10,7 @@ import { logger } from '~/logger';
 import { invalidLink } from '../auth/tokens.service';
 import { loggedEmails } from '../email/email';
 import { setupRequired } from '../setup/setup.service';
+import { recordPersonalEvent } from './activity';
 import { readLogin, registrationOpen } from './session';
 
 export const register = async (
@@ -68,7 +69,13 @@ export const personalLogin = async (
       .limit(1),
   );
 
-  if (!login || !(await verifyPassword(input.password, login.passwordHash))) return null;
+  if (!login) return null;
+
+  if (!(await verifyPassword(input.password, login.passwordHash))) {
+    await recordPersonalEvent(login.accountId, 'account.sign_in_failed', { method: 'password' });
+
+    return null;
+  }
 
   return login;
 };
@@ -110,6 +117,8 @@ export const replacePassword = async (
   );
 
   if (!row) throw fail('UNAUTHORIZED', 'Sign in again');
+
+  await recordPersonalEvent(person.accountId, 'account.password_changed', { method: 'password' });
 
   return row;
 };
@@ -183,6 +192,8 @@ export const resetAccount = async (token: string, password: string) => {
   );
 
   if (!row) throw invalidLink();
+
+  await recordPersonalEvent(row.accountId, 'account.password_changed', { method: 'recovery' });
 
   return row;
 };

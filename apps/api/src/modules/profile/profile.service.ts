@@ -38,22 +38,64 @@ export const profileOf = (home: PersonalSession, then?: (me: MyAccount) => Promi
     return { ...row, homeOrgId: home.orgId, memberships };
   });
 
+type AccountRow = typeof accounts.$inferSelect;
+
+export const mergeLinks = (
+  current: Record<string, string>,
+  patch: NonNullable<ProfileChange['links']>,
+) => {
+  const next = { ...current };
+
+  for (const [key, value] of Object.entries(patch)) {
+    if (value?.trim()) next[key] = value.trim();
+    else delete next[key];
+  }
+
+  return next;
+};
+
+const mergeNotificationGroups = (
+  current: AccountRow['notificationGroups'],
+  patch: NonNullable<ProfileChange['notificationGroups']>,
+) => {
+  if ('security' in patch) throw fail('NOT_ALLOWED', 'Security notifications are always on');
+
+  return { ...current, ...patch };
+};
+
+/** Applies a `ProfileChange` onto an account row inside an active account transaction. */
+export const applyAccountChange = async (
+  tx: Transaction,
+  accountId: string,
+  input: ProfileChange,
+) => {
+  const { appearance, links, notificationGroups, ...fields } = input;
+  const current = links || notificationGroups ? await accountRow(tx, accountId) : null;
+
+  await tx
+    .update(accounts)
+    .set({
+      ...fields,
+      ...(links && current ? { links: mergeLinks(current.links, links) } : {}),
+      ...(notificationGroups && current
+        ? {
+            notificationGroups: mergeNotificationGroups(
+              current.notificationGroups,
+              notificationGroups,
+            ),
+          }
+        : {}),
+      appearance: appearance && sql`${accounts.appearance} || ${JSON.stringify(appearance)}::jsonb`,
+      updatedAt: sql`now()`,
+    })
+    .where(eq(accounts.id, accountId));
+};
+
 /** Applies a change to the account; fields left out stay, and its log names the fields. */
 export const updateProfile = (home: PersonalSession, input: ProfileChange) =>
   profileOf(home, (me) =>
     withAccount(me.accountId, async (tx) => {
-      const { appearance, ...fields } = input;
-
-      await tx
-        .update(accounts)
-        .set({
-          ...fields,
-          appearance:
-            appearance && sql`${accounts.appearance} || ${JSON.stringify(appearance)}::jsonb`,
-          updatedAt: sql`now()`,
-        })
-        .where(eq(accounts.id, me.accountId));
-
+      await applyAccountChange(tx, me.accountId, input);
       await recordAccountEvent(tx, me.accountId, 'account.updated', home, {
         fields: Object.keys(input).toSorted(),
       });

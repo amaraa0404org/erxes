@@ -28,6 +28,7 @@ import { httpOf, scoped, unscoped, type CoreContext } from '~/orpc';
 import { isLinkedRequest } from '~/http/linkedOrg';
 import { keepLink } from '~/modules/workspaces/link.service';
 import { config } from '~/config';
+import { recordPersonalEvent } from '../personal/activity';
 import { challengeFor, verifyAccountFactor } from '../personal/security';
 import { personalLogin } from '../personal/login';
 import { issueAccount, registrationOpen } from '../personal/session';
@@ -116,6 +117,7 @@ export const authRouter = {
 
       if (challenge) return challenge;
       await issueAccount(context, login.accountId, login.sessionVersion);
+      await recordPersonalEvent(login.accountId, 'account.signed_in', { method: 'password' });
 
       return { personal: true as const };
     }
@@ -136,6 +138,9 @@ export const authRouter = {
 
     if (account) {
       await issueAccount(context, account.accountId, account.version);
+      await recordPersonalEvent(account.accountId, 'account.signed_in', {
+        method: input.code ? 'authenticator' : 'recovery code',
+      });
 
       return { personal: true as const };
     }

@@ -31,6 +31,7 @@ import { automationHooksRouter } from '~/modules/automations/hooks.http';
 import { appHooksRouter } from '~/modules/integrations/appHooks.http';
 import { oauthCallbackRouter } from '~/modules/integrations/oauth.http';
 import { mcpOAuthRouter } from '~/modules/mcpClient/oauth.http';
+import { personalAvatarRouter } from '~/modules/personal/avatar.http';
 import { githubAppRouter } from '~/modules/integrations/githubApp.http';
 import { pluginPublicRouter } from '~/modules/plugins/pluginPublic.http';
 import { coreApi, openApiDocument } from '~/rpc';
@@ -236,6 +237,9 @@ export const createApp = (log: Logger = logger): Express => {
 
   // Pictures in emails: files uploaded as public, which mail clients fetch with no sign-in.
   app.use('/core/v1', publicFilesRouter);
+
+  // Personal profile photos: authenticated via session cookie, authorized for self or shared workspace teammates.
+  app.use('/core/v1', personalAvatarRouter);
 
   // Reports members published: static pages anyone with the link opens.
   app.use('/core/v1/artifacts', limit.publicArtifact, publicArtifactsRouter);

@@ -1,28 +1,21 @@
 import { paths } from '~/lib/paths';
 import {
   CORE_NOTIFICATION_GROUPS,
-  NotificationDelivery,
+  type NotificationDelivery,
   type NotificationSettings,
 } from '@erxes/core-contract';
-import { IconBellCog, IconLock } from '@tabler/icons-react';
-import { PageContainer, PageHeader, ScrollArea, Select, Spinner, AppBreadcrumb } from 'erxes-ui';
+import { IconBellCog } from '@tabler/icons-react';
+import { PageContainer, PageHeader, ScrollArea, Spinner, AppBreadcrumb } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { messageOf } from '@erxes/core-contract/client';
 import { NotificationChannels } from '~/modules/notifications/NotificationChannels';
+import {
+  NOTIFICATION_GROUP_HINTS,
+  NotificationDeliveryRow,
+} from '~/modules/notifications/NotificationDeliveryRow';
 import { useNotificationSettings } from '~/modules/notifications/useNotifications';
 
 type Group = NotificationSettings['groups'][number];
-
-/** What each of core's groups covers, in a line. */
-const GROUP_HINTS: Record<string, string> = {
-  assigned: 'A customer or company is given to you',
-  records:
-    'Someone changes, merges or deletes a customer or company you own, or a plugin adds to its timeline',
-  mentions: 'Someone mentions you in a note',
-  automations: 'Messages from automations, and automations you turned on that fail',
-  transfer: 'Your imports finish and your exports are ready',
-  security: 'Your role or password changes, new sign-ins, and security alerts for owners',
-};
 
 const GroupRow = ({
   group,
@@ -39,46 +32,18 @@ const GroupRow = ({
 
   const hint = group.plugin
     ? t('plugin-hint', 'Everything {{name}} notifies you about', { name: group.label })
-    : t(`hints.${group.key}`, GROUP_HINTS[group.key] ?? '');
+    : t(`hints.${group.key}`, NOTIFICATION_GROUP_HINTS[group.key] ?? '');
 
   return (
-    <div className="flex items-center gap-4 py-3">
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium">
-          {group.plugin ? group.label : t(`groups.${group.key}`, group.label)}
-        </span>
-        {hint && <span className="block text-xs text-muted-foreground">{hint}</span>}
-      </span>
-      {group.locked ? (
-        <span className="flex w-52 items-center justify-end gap-1.5 text-xs text-muted-foreground">
-          <IconLock className="size-3.5" />
-          {t('always-on', 'Always on')}
-        </span>
-      ) : (
-        <Select
-          value={group.delivery}
-          disabled={disabled}
-          onValueChange={(value) => {
-            const delivery = NotificationDelivery.options.find((option) => option === value);
-
-            if (delivery) onChange(delivery);
-          }}
-        >
-          <Select.Trigger className="h-8 w-52">
-            <Select.Value />
-          </Select.Trigger>
-          <Select.Content>
-            <Select.Item value="email">
-              {emailOn
-                ? t('delivery.email', 'In erxes and email')
-                : t('delivery.email-off', 'In erxes (email is off)')}
-            </Select.Item>
-            <Select.Item value="inbox">{t('delivery.inbox', 'In erxes only')}</Select.Item>
-            <Select.Item value="off">{t('delivery.off', 'Off')}</Select.Item>
-          </Select.Content>
-        </Select>
-      )}
-    </div>
+    <NotificationDeliveryRow
+      title={group.plugin ? group.label : t(`groups.${group.key}`, group.label)}
+      hint={hint}
+      delivery={group.delivery}
+      locked={group.locked}
+      emailOn={emailOn}
+      disabled={disabled}
+      onChange={onChange}
+    />
   );
 };
 

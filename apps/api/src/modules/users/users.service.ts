@@ -1,5 +1,14 @@
 import type { CursorQuery, UserFields } from '@erxes/core-contract';
-import { caller, db, type Db, users } from '@erxes/core-db';
+import {
+  accountLogins,
+  caller,
+  db,
+  type Db,
+  requestOrgId,
+  users,
+  withOrg,
+  withSystem,
+} from '@erxes/core-db';
 import { and, eq, ilike, inArray, ne, or, type SQL, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { diffRows } from '~/lib/changes';
@@ -274,53 +283,75 @@ export const manageMember = <T>(
 
 /** Old erxes "Reset password": a manager sets another member's password. */
 export const setUserPassword = async (id: string, password: string) => {
+  const orgId = requestOrgId();
   const passwordHash = await hashPassword(password);
-  const tx = db();
 
-  return manageMember(
-    tx,
-    id,
-    {
-      self: 'Change your own password from your profile',
-      owner: 'Only an owner can set an owner’s password',
-    },
-    async (target) => {
-      if (!target.canSignIn) {
-        throw fail('NOT_ALLOWED', 'They don’t sign in: let them sign in first');
-      }
+  const personalRows = await withSystem('check personal account grants', (sys) =>
+    sys
+      .select({ grants: accountLogins.grants })
+      .from(accountLogins)
+      .where(sql`${accountLogins.grants} @> ${JSON.stringify([{ orgId, userId: id }])}::jsonb`),
+  );
 
-      const row = oneRow(
-        await tx
-          .update(users)
-          .set({
-            passwordHash,
-            // Their sessions end: whoever had the old password is out.
-            sessionVersion: sql`${users.sessionVersion} + 1`,
-            // Someone invited can sign in now; a disabled member stays disabled.
-            ...(target.status === 'invited' ? { status: 'active' as const } : {}),
-            updatedAt: sql`now()`,
-          })
-          .where(eq(users.id, id))
-          .returning(),
-      );
+  const personalVersions = new Set(
+    personalRows.flatMap((row) =>
+      row.grants.filter((g) => g.orgId === orgId && g.userId === id).map((g) => g.version),
+    ),
+  );
 
-      await notify(tx, {
-        userIds: [id],
-        kind: 'core.user.password_set',
-        title: 'Your password was changed by an admin',
-        body: 'If you did not ask for this, contact an owner of your organisation.',
-        priority: 'high',
-        entityType: 'user',
-        entityId: id,
-      });
-      await recordAudit(tx, {
-        action: 'user.password_set',
-        targetType: 'user',
-        targetId: id,
-        targetLabel: row.email ?? row.id,
-      });
+  return withOrg(orgId, (tx) =>
+    manageMember(
+      tx,
+      id,
+      {
+        self: 'Change your own password from your profile',
+        owner: 'Only an owner can set an owner’s password',
+      },
+      async (target) => {
+        if (!target.canSignIn) {
+          throw fail('NOT_ALLOWED', 'They don’t sign in: let them sign in first');
+        }
 
-      return row;
-    },
+        if (personalVersions.has(target.sessionVersion)) {
+          throw fail(
+            'NOT_ALLOWED',
+            'This member signs in with a personal account and manages their password in Profile',
+          );
+        }
+
+        const row = oneRow(
+          await tx
+            .update(users)
+            .set({
+              passwordHash,
+              // Their sessions end: whoever had the old password is out.
+              sessionVersion: sql`${users.sessionVersion} + 1`,
+              // Someone invited can sign in now; a disabled member stays disabled.
+              ...(target.status === 'invited' ? { status: 'active' as const } : {}),
+              updatedAt: sql`now()`,
+            })
+            .where(eq(users.id, id))
+            .returning(),
+        );
+
+        await notify(tx, {
+          userIds: [id],
+          kind: 'core.user.password_set',
+          title: 'Your password was changed by an admin',
+          body: 'If you did not ask for this, contact an owner of your organisation.',
+          priority: 'high',
+          entityType: 'user',
+          entityId: id,
+        });
+        await recordAudit(tx, {
+          action: 'user.password_set',
+          targetType: 'user',
+          targetId: id,
+          targetLabel: row.email ?? row.id,
+        });
+
+        return row;
+      },
+    ),
   );
 };

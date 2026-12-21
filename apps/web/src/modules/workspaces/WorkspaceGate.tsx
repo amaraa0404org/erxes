@@ -2,7 +2,7 @@ import { paths } from '~/lib/paths';
 import { useQuery } from '@tanstack/react-query';
 import { orpc, workspaceOrgId } from '@erxes/core-contract/client';
 import { Spinner } from 'erxes-ui';
-import { useSetAtom } from 'jotai';
+import { useAtomValue, useSetAtom } from 'jotai';
 import { type ReactNode, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
@@ -52,7 +52,10 @@ const PersonalDefaults = ({ children }: { children: ReactNode }) => {
     !profile.isError && profile.data
       ? {
           ...session,
-          appearance: { ...profile.data.appearance, startPage: session.appearance.startPage },
+          appearance: {
+            ...profile.data.appearance,
+            startPage: profile.data.appearance.startPage ?? session.appearance.startPage,
+          },
         }
       : session;
 
@@ -87,6 +90,30 @@ const Scoped = ({
       <PersonalDefaults>{children}</PersonalDefaults>
     </WorkspacesContext>
   );
+};
+
+const MultiOrgLanding = ({ workspaces, path }: { workspaces: Workspaces; path: string }) => {
+  const location = useLocation();
+  const last = useAtomValue(lastWorkspaceState);
+  const atRoot = location.pathname === paths.home && !location.search && !location.hash;
+
+  const profile = useQuery(
+    orpc.personal.get.queryOptions({ enabled: atRoot, retry: false, staleTime: 60000 }),
+  );
+
+  if (atRoot && profile.isPending) return <FullPageSpinner />;
+
+  if (atRoot && profile.data) {
+    const { landing } = profile.data.appearance;
+
+    if (landing === 'profile') return <LoadPage href={paths.personal.root} />;
+
+    if (landing === 'last' && last && workspaces.organizations.some((org) => org.orgId === last)) {
+      return <LoadPage href={workspaceAddress(last, path)} />;
+    }
+  }
+
+  return <WorkspaceChooser workspaces={workspaces} path={path} />;
 };
 
 /**
@@ -145,5 +172,5 @@ export const WorkspaceGate = ({ children }: { children: ReactNode }) => {
     return <LoadPage href={workspaceAddress(workspaces.homeOrgId, path)} />;
   }
 
-  return <WorkspaceChooser workspaces={workspaces} path={path} />;
+  return <MultiOrgLanding workspaces={workspaces} path={path} />;
 };

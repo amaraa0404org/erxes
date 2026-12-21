@@ -1,4 +1,4 @@
-import { cn } from 'erxes-ui';
+import { Avatar, cn } from 'erxes-ui';
 
 const SIZES = {
   sm: 'size-8 text-xs',
@@ -28,28 +28,33 @@ export const personInitials = (fullName: string | null | undefined, email: strin
 };
 
 /**
- * A person's circular initial mark on a primary tint, matching the top bar's person capsule.
- * People are always round and primary-tinted; workspaces are rounded squares.
+ * A person's circular avatar: their uploaded photo when set and loaded, else initials on a
+ * primary tint matching the top bar's person capsule. People are round; workspaces are square.
  */
 export const ProfileAvatar = ({
   fullName,
   email,
+  avatarUrl,
   size = 'md',
   className,
 }: {
   fullName: string | null | undefined;
   email: string;
+  avatarUrl?: string | null;
   size?: keyof typeof SIZES;
   className?: string;
 }) => (
   <span
     aria-hidden
     className={cn(
-      'flex shrink-0 items-center justify-center rounded-full bg-primary/15 font-semibold tracking-tight text-primary-text ring-1 ring-primary/20 uppercase select-none',
+      'group/avatar relative flex shrink-0 items-center justify-center overflow-hidden rounded-full ring-1 ring-primary/20 select-none',
       SIZES[size],
       className,
     )}
   >
-    {personInitials(fullName, email)}
+    {avatarUrl && <Avatar.Image src={avatarUrl} />}
+    <span className="flex size-full items-center justify-center bg-primary/15 font-semibold tracking-tight text-primary-text uppercase group-has-data-loaded/avatar:hidden">
+      {personInitials(fullName, email)}
+    </span>
   </span>
 );

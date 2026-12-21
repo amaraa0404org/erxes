@@ -242,24 +242,6 @@ export type DefaultGrantRole = (typeof DEFAULT_GRANT_ROLES)[number];
 
 export const AUTH_TOKEN_PURPOSES = ['invite', 'password_reset'] as const;
 
-/** How a member proved control when it was linked to another organisation's member. */
-export const ACCOUNT_LINK_PROOFS = ['password', 'password_code'] as const;
-
-/**
- * How a member reaches a personal account: `own`, the account made for it, or `joined`, another
- * linked member's account it was explicitly given. A member has at most one of each.
- */
-export const ACCOUNT_MEMBER_KINDS = ['own', 'joined'] as const;
-
-/** What a personal account's own log records. */
-export const ACCOUNT_EVENT_ACTIONS = [
-  'account.created',
-  'account.updated',
-  'account.shared',
-  'account.unshared',
-  'account.detached',
-] as const;
-
 /**
  * What an API key is: `member` acts as its maker with their role now (keys made before
  * rules); `regular` works with data, `management` with organisation setup, each limited by
@@ -287,8 +269,6 @@ export const API_KEY_AREAS = [...API_KEY_DATA_AREAS, ...API_KEY_SETUP_AREAS] as 
 export const API_KEY_ACCESS = ['read', 'write'] as const;
 
 /** The languages core's emails come in. */
-export const PERSONAL_NOTE_KINDS = ['memory', 'skill'] as const;
-export const PERSONAL_MESSAGE_ROLES = ['user', 'assistant'] as const;
 export const LANGUAGES = ['en', 'mn'] as const;
 
 /** How a member gets one kind of notification. */
@@ -546,6 +526,8 @@ export * from './ebarimtEnums';
 export * from './integrationEnums';
 
 export * from './loyaltyEnums';
+
+export * from './personalEnums';
 
 /**
  * A portal's customer key: `secret` for its server, `publishable` for its web and mobile apps

@@ -26,6 +26,7 @@ import {
 } from '~/modules/settings/appearance/AppearanceChoices';
 import { RecordOpenMode, recordOpenModeState } from '~/modules/side-panel/useSidePanel';
 import { useChangeLanguage, usePersonalSave } from './personalSave';
+import { NotificationCategoriesCard, StartupCard } from './PreferencesCards';
 import { PROFILE_SURFACE, ProfileCard, ProfileSection } from './ProfileSection';
 
 const LanguageCode = z.literal(LANGUAGES.map(({ code }) => code));
@@ -166,6 +167,7 @@ export const PreferencesPage = ({ person }: { person: PersonalIdentity }) => {
       help={t('preferencesHelp')}
     >
       <DisplayCard person={person} />
+      <StartupCard editor={editor} />
       <ProfileCard
         icon={IconLayout}
         title={t('appearanceSection')}
@@ -184,6 +186,11 @@ export const PreferencesPage = ({ person }: { person: PersonalIdentity }) => {
         onChange={({ email, browser }) =>
           save.mutate({ notifyByEmail: email, notifyInBrowser: browser })
         }
+      />
+      <NotificationCategoriesCard
+        person={person}
+        pending={save.isPending}
+        onChange={(key, delivery) => save.mutate({ notificationGroups: { [key]: delivery } })}
       />
     </ProfileSection>
   );

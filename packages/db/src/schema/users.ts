@@ -1,5 +1,6 @@
 import type {
   APPEARANCE_FRAME_COLORS,
+  APPEARANCE_LANDINGS,
   APPEARANCE_LAYOUTS,
   APPEARANCE_NAV_POSITIONS,
 } from '../appearanceEnums';
@@ -62,6 +63,7 @@ export interface AppearanceChoices {
   frameColor?: (typeof APPEARANCE_FRAME_COLORS)[number];
   animate?: boolean;
   startPage?: string | null;
+  landing?: (typeof APPEARANCE_LANDINGS)[number];
 }
 
 /** Team members of an organisation. */
