@@ -1,5 +1,6 @@
 import { IconSettings } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { AssistantButton } from '~/modules/assistant/AssistantButton';
 import { useSession } from '~/modules/auth/session';
@@ -15,14 +16,13 @@ import { CoreTabAppTabs } from './CoreTabAppTabs';
 import {
   CoreTabActions,
   CoreTabBar,
-  CoreTabBrand,
   CoreTabCapsule,
   CoreTabCapsuleDivider,
   CoreTabDivider,
   CoreTabSettingsButton,
-  CoreTabSlash,
 } from './CoreTabBar';
 import { useCoreTabVertical } from './coreTabSide';
+import { barControl } from './coreTabStyles';
 import { CapsuleSegment } from './CoreTabControls';
 import { CoreTabTooltip } from './CoreTabTooltip';
 import { CoreTabUserMenu } from './CoreTabUserMenu';
@@ -55,20 +55,28 @@ const WorkspaceCapsule = ({ active, onSettings }: { active: boolean; onSettings:
   );
 };
 
-/** One organisation alone: its badge and name, quietly, beside the mark. */
-const OrganizationChip = ({ name }: { name: string }) => {
+/** One organisation alone: its badge and name, opening home. */
+const OrganizationHome = ({ name }: { name: string }) => {
   const vertical = useCoreTabVertical();
 
-  return vertical ? null : (
-    <span className="hidden min-w-0 shrink items-center gap-2 px-1 text-sm font-medium sm:inline-flex">
-      <WorkspaceBadge name={name} size="sm" />
-      <span className="max-w-36 truncate md:max-w-44">{name}</span>
-    </span>
+  return (
+    <CoreTabTooltip label={name}>
+      <Link
+        to={paths.home}
+        aria-label={name}
+        className={barControl(vertical ? 'w-8' : 'px-1.5 sm:px-2')}
+      >
+        <WorkspaceBadge name={name} size="sm" />
+        {!vertical && (
+          <span className="hidden max-w-36 truncate sm:inline md:max-w-44">{name}</span>
+        )}
+      </Link>
+    </CoreTabTooltip>
   );
 };
 
 /**
- * The only navigation core draws: brand, the workspace, the app launcher and open app tabs,
+ * The only navigation core draws: the workspace, the app launcher and open app tabs,
  * then search, assistant, notifications and the person, as a bar or (sidebar layout) a rail of
  * icons. Each app draws its own sidebar. With linked organisations the workspace's settings sit
  * in its capsule and the person's in theirs; alone, the organisation's gear sits at the end.
@@ -89,12 +97,10 @@ export const CoreTab = ({
 
   return (
     <CoreTabBar vertical={vertical} atEnd={atEnd}>
-      <CoreTabBrand label={organization.name} to={paths.home} />
-      <CoreTabSlash />
       {personal ? (
         <WorkspaceCapsule active={onSettings} onSettings={() => open(SETTINGS_APP)} />
       ) : (
-        <OrganizationChip name={organization.name} />
+        <OrganizationHome name={organization.name} />
       )}
       <CoreTabAppSwitcher
         apps={apps}

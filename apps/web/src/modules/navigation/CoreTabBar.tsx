@@ -1,8 +1,6 @@
 import { IconSettings } from '@tabler/icons-react';
-import { Button, buttonVariants, cn, Tooltip } from 'erxes-ui';
+import { Button, cn, Tooltip } from 'erxes-ui';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { OrgLogoIcon } from '~/modules/auth/components/Logo';
 import { type CoreTabSide, CoreTabSideContext, useCoreTabVertical } from './coreTabSide';
 import { FRAMED_SURFACE } from './coreTabStyles';
 import { CoreTabTooltip } from './CoreTabTooltip';
@@ -77,24 +75,6 @@ export const CoreTabDivider = () => {
 };
 
 /**
- * The slash between the mark and what it holds (`erxes / Tuul`), as a path reads. Drawn, not
- * typed: a faint stroke, so it never counts as text to read or to contrast-check.
- */
-export const CoreTabSlash = () => {
-  const vertical = useCoreTabVertical();
-
-  return vertical ? null : (
-    <svg
-      aria-hidden
-      viewBox="0 0 8 20"
-      className="hidden h-5 w-2 shrink-0 text-muted-foreground/35 select-none group-data-[framed=true]/layout:text-current/35 sm:block"
-    >
-      <path d="M6.5 2 1.5 18" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" />
-    </svg>
-  );
-};
-
-/**
  * Two controls joined into one pill (the workspace and its settings; the person and their
  * menu), split by `CoreTabCapsuleDivider`. A rail stacks them.
  */
@@ -132,22 +112,6 @@ export const CoreTabCapsuleDivider = () => (
     aria-hidden
     className={cn('shrink-0 bg-border/70', useCoreTabVertical() ? 'h-px w-5' : 'h-4 w-px')}
   />
-);
-
-/** The erxes mark at the bar's start, opening `to`. */
-export const CoreTabBrand = ({ label, to }: { label: string; to: string }) => (
-  <CoreTabTooltip label={label}>
-    <Link
-      to={to}
-      aria-label={label}
-      className={cn(
-        buttonVariants({ size: 'icon-lg', variant: 'nav' }),
-        'relative shrink-0 [&>svg]:size-4!',
-      )}
-    >
-      <OrgLogoIcon className="text-primary-text" />
-    </Link>
-  </CoreTabTooltip>
 );
 
 /** The organisation's settings at the bar's end, when it is the only one (no linked ones). */

@@ -12,10 +12,8 @@ import { CoreTabAppTabs } from '~/modules/navigation/CoreTabAppTabs';
 import {
   CoreTabActions,
   CoreTabBar,
-  CoreTabBrand,
   CoreTabCapsule,
   CoreTabDivider,
-  CoreTabSlash,
 } from '~/modules/navigation/CoreTabBar';
 import { useCoreTabVertical } from '~/modules/navigation/coreTabSide';
 import { FRAMED_SURFACE } from '~/modules/navigation/coreTabStyles';
@@ -104,7 +102,6 @@ export const PersonalTopBar = ({
   vertical,
   atEnd,
 }: BarPlace & { person: PersonalIdentity }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'navigation' });
   const { pathname } = useLocation();
   const onAssistant = pathname === paths.personal.assistant;
   const onWorkspaces = pathname === paths.personal.workspaces;
@@ -112,8 +109,6 @@ export const PersonalTopBar = ({
 
   return (
     <CoreTabBar vertical={vertical} atEnd={atEnd}>
-      <CoreTabBrand label={t('personal-account', 'Personal account')} to={paths.personal.root} />
-      <CoreTabSlash />
       {linked && (
         <CoreTabCapsule>
           <WorkspaceSwitcher compact={vertical} active={onWorkspaces} />
