@@ -1,22 +1,17 @@
 import { orpc } from '@erxes/core-contract/client';
 import { useMutation } from '@tanstack/react-query';
-import { Button } from 'erxes-ui';
+import { Button, buttonVariants, Spinner } from 'erxes-ui';
 import { useQueryState } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 import { paths } from '~/lib/paths';
 import { ErrorLine } from '~/modules/auth/components/AuthParts';
 
-export const GoogleConnect = () => {
+/** Shown at the top of Integrations when returning from Google's consent screen or after cancellation. */
+export const GoogleOAuthBanner = () => {
   const { t } = useTranslation('personal');
   const [state] = useQueryState('state');
   const [code] = useQueryState('code');
   const [error] = useQueryState('error');
-
-  const start = useMutation(
-    orpc.personal.authorize.mutationOptions({
-      onSuccess: ({ url }) => window.location.assign(url),
-    }),
-  );
 
   const finish = useMutation(
     orpc.personal.callback.mutationOptions({
@@ -25,27 +20,62 @@ export const GoogleConnect = () => {
     }),
   );
 
-  if (state && code)
+  if (state && code) {
     return (
-      <section className="space-y-3 rounded-xl border p-4 text-sm">
-        <p>{t('googleConfirm')}</p>
+      <section className="space-y-3 rounded-xl border border-primary/25 bg-primary/5 p-4 text-sm shadow-xs dark:bg-primary/10">
+        <p className="font-medium">{t('googleConfirm')}</p>
         <ErrorLine error={finish.error} />
-        <div className="flex items-center gap-3">
-          <Button disabled={finish.isPending} onClick={() => finish.mutate({ code, state })}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            disabled={finish.isPending}
+            onClick={() => finish.mutate({ code, state })}
+          >
+            {finish.isPending && <Spinner size="sm" />}
             {t('connect')}
           </Button>
-          <a href={paths.personal.integrations}>{t('cancel')}</a>
+          <a
+            href={paths.personal.integrations}
+            className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+          >
+            {t('cancel')}
+          </a>
         </div>
       </section>
     );
+  }
+
+  if (error) {
+    return (
+      <p
+        role="alert"
+        className="rounded-xl border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm text-destructive-text"
+      >
+        {t('cancelled')}
+      </p>
+    );
+  }
+
+  return null;
+};
+
+/** Inline button inside the Google Sheets provider row to start OAuth sign-in. */
+export const GoogleConnectButton = () => {
+  const { t } = useTranslation('personal');
+
+  const start = useMutation(
+    orpc.personal.authorize.mutationOptions({
+      onSuccess: ({ url }) => window.location.assign(url),
+    }),
+  );
 
   return (
-    <div className="space-y-3">
-      <ErrorLine error={start.error} />
-      {error && <p role="alert">{t('cancelled')}</p>}
+    <div className="flex flex-col items-end gap-1.5">
       <Button variant="outline" size="sm" disabled={start.isPending} onClick={() => start.mutate()}>
+        {start.isPending && <Spinner size="sm" />}
         {t('google')}
       </Button>
+      <ErrorLine error={start.error} />
     </div>
   );
 };
@@ -66,15 +96,15 @@ export const Resources = ({ id }: { id: string }) => {
       </Button>
       <ErrorLine error={inspect.error} />
       {inspect.data && (
-        <ul className="max-h-56 overflow-y-auto rounded-lg bg-muted p-3">
+        <ul className="max-h-56 divide-y divide-border/60 overflow-y-auto rounded-lg border border-border/70 bg-background/70 px-3 py-1">
           {inspect.data.length ? (
             inspect.data.map((name) => (
-              <li className="truncate py-1" key={name}>
+              <li className="truncate py-1.5 text-xs" key={name}>
                 {name}
               </li>
             ))
           ) : (
-            <li>{t('none')}</li>
+            <li className="py-1.5 text-xs text-muted-foreground">{t('none')}</li>
           )}
         </ul>
       )}

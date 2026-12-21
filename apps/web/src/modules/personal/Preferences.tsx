@@ -4,14 +4,17 @@ import { messageOf, orpc } from '@erxes/core-contract/client';
 import {
   IconAdjustments,
   IconDeviceLaptop,
+  IconLayout,
   IconLayoutSidebarRight,
   IconMaximize,
   IconMoon,
+  IconPalette,
   IconSun,
 } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { LANGUAGES, ThemeOption, themeState, ToggleGroup, useToast } from 'erxes-ui';
+import { cn, LANGUAGES, ThemeOption, themeState, ToggleGroup, useToast } from 'erxes-ui';
 import { useAtom } from 'jotai';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { paths } from '~/lib/paths';
@@ -20,11 +23,10 @@ import { NotificationChannels } from '~/modules/notifications/NotificationChanne
 import {
   type AppearanceEditor,
   FrameSections,
-  Section,
 } from '~/modules/settings/appearance/AppearanceChoices';
 import { RecordOpenMode, recordOpenModeState } from '~/modules/side-panel/useSidePanel';
 import { useChangeLanguage, usePersonalSave } from './personalSave';
-import { ProfileSection } from './ProfileSection';
+import { PROFILE_SURFACE, ProfileCard, ProfileSection } from './ProfileSection';
 
 const LanguageCode = z.literal(LANGUAGES.map(({ code }) => code));
 
@@ -34,8 +36,8 @@ interface Option {
   icon?: typeof IconSun;
 }
 
-/** One choice of a few, as chips under the section's title; `parse` keeps out a stray value. */
-const Choice = <T extends string>({
+/** One horizontal preference row: title and explanation on the left, chip picker on the right. */
+const ChoiceRow = <T extends string>({
   title,
   description,
   options,
@@ -49,13 +51,21 @@ const Choice = <T extends string>({
   value: string;
   parse: z.ZodType<T>;
   onChange: (value: T) => void;
-}) => (
-  <Section title={title} description={description}>
-    {(labelledBy) => (
+}) => {
+  const heading = useId();
+
+  return (
+    <div className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <h3 id={heading} className="text-sm font-medium">
+          {title}
+        </h3>
+        <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>
+      </div>
       <ToggleGroup
-        aria-labelledby={labelledBy}
+        aria-labelledby={heading}
         variant="chip"
-        className="flex-wrap justify-start"
+        className="shrink-0 flex-wrap justify-start sm:justify-end"
         value={[value]}
         onValueChange={([next]) => {
           const picked = parse.safeParse(next);
@@ -70,9 +80,9 @@ const Choice = <T extends string>({
           </ToggleGroup.Item>
         ))}
       </ToggleGroup>
-    )}
-  </Section>
-);
+    </div>
+  );
+};
 
 /**
  * The person's layout and frame, saved to their account: it shows at once here and in every
@@ -91,8 +101,8 @@ const usePersonalAppearance = (person: PersonalIdentity): AppearanceEditor => {
   return { appearance: person.appearance, setAppearance: (change) => update.mutate(change) };
 };
 
-/** Language, theme and how records open: this device's look, and the language everywhere. */
-const LookChoices = ({ person }: { person: PersonalIdentity }) => {
+/** Language, theme and how records open, grouped cleanly inside one card. */
+const DisplayCard = ({ person }: { person: PersonalIdentity }) => {
   const { t, i18n } = useTranslation('personal');
   const { t: org } = useTranslation('organization');
   const [theme, setTheme] = useAtom(themeState);
@@ -100,39 +110,45 @@ const LookChoices = ({ person }: { person: PersonalIdentity }) => {
   const changeLanguage = useChangeLanguage();
 
   return (
-    <>
-      <Choice
-        title={t('language')}
-        description={t('languageHelp')}
-        options={LANGUAGES.map(({ code, label }) => ({ value: code, label }))}
-        value={person.language ?? i18n.language}
-        parse={LanguageCode}
-        onChange={changeLanguage}
-      />
-      <Choice
-        title={t('theme')}
-        description={t('themeHelp')}
-        options={[
-          { value: 'light', label: org('light'), icon: IconSun },
-          { value: 'dark', label: org('dark'), icon: IconMoon },
-          { value: 'system', label: org('system'), icon: IconDeviceLaptop },
-        ]}
-        value={theme}
-        parse={ThemeOption}
-        onChange={setTheme}
-      />
-      <Choice
-        title={org('open-records')}
-        description={t('recordsHelp')}
-        options={[
-          { value: 'panel', label: org('open-in-side-panel'), icon: IconLayoutSidebarRight },
-          { value: 'page', label: org('open-full-screen'), icon: IconMaximize },
-        ]}
-        value={mode}
-        parse={RecordOpenMode}
-        onChange={setMode}
-      />
-    </>
+    <ProfileCard
+      icon={IconPalette}
+      title={t('displaySection')}
+      description={t('displaySectionHelp')}
+    >
+      <div className="divide-y divide-border/70 border-t border-border/70 pt-4">
+        <ChoiceRow
+          title={t('language')}
+          description={t('languageHelp')}
+          options={LANGUAGES.map(({ code, label }) => ({ value: code, label }))}
+          value={person.language ?? i18n.language}
+          parse={LanguageCode}
+          onChange={changeLanguage}
+        />
+        <ChoiceRow
+          title={t('theme')}
+          description={t('themeHelp')}
+          options={[
+            { value: 'light', label: org('light'), icon: IconSun },
+            { value: 'dark', label: org('dark'), icon: IconMoon },
+            { value: 'system', label: org('system'), icon: IconDeviceLaptop },
+          ]}
+          value={theme}
+          parse={ThemeOption}
+          onChange={setTheme}
+        />
+        <ChoiceRow
+          title={org('open-records')}
+          description={t('recordsHelp')}
+          options={[
+            { value: 'panel', label: org('open-in-side-panel'), icon: IconLayoutSidebarRight },
+            { value: 'page', label: org('open-full-screen'), icon: IconMaximize },
+          ]}
+          value={mode}
+          parse={RecordOpenMode}
+          onChange={setMode}
+        />
+      </div>
+    </ProfileCard>
   );
 };
 
@@ -149,15 +165,22 @@ export const PreferencesPage = ({ person }: { person: PersonalIdentity }) => {
       icon={IconAdjustments}
       help={t('preferencesHelp')}
     >
-      <div className="flex flex-col gap-8">
-        <LookChoices person={person} />
-        <FrameSections editor={editor} />
-      </div>
+      <DisplayCard person={person} />
+      <ProfileCard
+        icon={IconLayout}
+        title={t('appearanceSection')}
+        description={t('appearanceSectionHelp')}
+      >
+        <div className="flex flex-col gap-6 border-t border-border/70 pt-4">
+          <FrameSections editor={editor} />
+        </div>
+      </ProfileCard>
       <NotificationChannels
         email={person.notifyByEmail}
         browser={person.notifyInBrowser}
         pending={save.isPending}
         emailDescription={t('emailHelp')}
+        className={cn(PROFILE_SURFACE, 'px-5 py-3')}
         onChange={({ email, browser }) =>
           save.mutate({ notifyByEmail: email, notifyInBrowser: browser })
         }

@@ -1,7 +1,9 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
-import { ScrollArea, Spinner } from 'erxes-ui';
+import { IconArrowDown } from '@tabler/icons-react';
+import { Button, cn, Spinner } from 'erxes-ui';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ErrorLine } from '~/modules/auth/components/AuthParts';
 import { personalAskState } from './personalChatState';
 import { type ChatContext, PersonalComposer } from './PersonalComposer';
@@ -9,6 +11,95 @@ import { PersonalMessages } from './PersonalMessages';
 import { usePersonalHistory, usePersonalSend } from './usePersonalChat';
 
 const NO_CONTEXT: ChatContext = { selected: [], lookup: '' };
+
+/** Follows the bottom of the transcript unless the reader scrolls up to read earlier messages. */
+const useStickToBottom = () => {
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const pinnedRef = useRef(true);
+  const [away, setAway] = useState(false);
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    const content = contentRef.current;
+
+    if (!viewport || !content) return undefined;
+
+    const follow = new ResizeObserver(() => {
+      if (pinnedRef.current) viewport.scrollTop = viewport.scrollHeight;
+    });
+
+    follow.observe(content);
+    follow.observe(viewport);
+
+    return () => follow.disconnect();
+  }, []);
+
+  const onScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const el = event.currentTarget;
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+
+    pinnedRef.current = distance < 48;
+    setAway(distance > 160);
+  };
+
+  const jumpToLatest = () => {
+    pinnedRef.current = true;
+    setAway(false);
+    viewportRef.current?.scrollTo({
+      top: viewportRef.current.scrollHeight,
+      behavior: 'smooth',
+    });
+  };
+
+  return { viewportRef, contentRef, onScroll, away, jumpToLatest };
+};
+
+/** Floating button to jump back to the latest message after scrolling up. */
+const LatestButton = ({ onClick }: { onClick: () => void }) => {
+  const { t } = useTranslation('assistant');
+
+  return (
+    <div className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-background/85 shadow-md backdrop-blur-md">
+      <Button variant="outline" size="sm" onClick={onClick}>
+        <IconArrowDown className="size-3.5" />
+        {t('latest', 'Latest')}
+      </Button>
+    </div>
+  );
+};
+
+/** Scrollable transcript area that follows the bottom and offers a jump-to-latest pill. */
+const TranscriptViewport = ({
+  loading,
+  children,
+}: {
+  loading: boolean;
+  children: React.ReactNode;
+}) => {
+  const { viewportRef, contentRef, onScroll, away, jumpToLatest } = useStickToBottom();
+
+  return (
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+      <div
+        ref={viewportRef}
+        onScroll={onScroll}
+        className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
+      >
+        <div ref={contentRef} className="flex min-h-full min-w-0 flex-col">
+          {loading ? (
+            <div className="m-auto flex justify-center p-8">
+              <Spinner />
+            </div>
+          ) : (
+            children
+          )}
+        </div>
+      </div>
+      {away && <LatestButton onClick={jumpToLatest} />}
+    </div>
+  );
+};
 
 /**
  * One conversation; `initialMessage` starts the message box (a new one mounts for a new
@@ -37,22 +128,24 @@ const PersonalConversation = ({
     onThread(sent);
   });
 
+  const hasMessages = (chat.data?.messages.length ?? 0) > 0 || send.isPending;
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <ScrollArea className="min-h-0 flex-1">
-        {id && chat.isPending ? (
-          <div className="flex justify-center p-8">
-            <Spinner />
-          </div>
-        ) : (
-          <PersonalMessages
-            person={person}
-            data={chat.data}
-            sending={send.isPending ? send.variables.message : null}
-          />
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <TranscriptViewport loading={Boolean(id && chat.isPending)}>
+        <PersonalMessages
+          person={person}
+          data={chat.data}
+          sending={send.isPending ? send.variables.message : null}
+        />
+      </TranscriptViewport>
+      <div
+        className={cn(
+          'relative grid gap-2 p-3',
+          hasMessages &&
+            'before:pointer-events-none before:absolute before:inset-x-0 before:-top-6 before:h-6 before:bg-linear-to-t before:from-background before:to-transparent',
         )}
-      </ScrollArea>
-      <div className="grid gap-2 p-3">
+      >
         <ErrorLine error={chat.error ?? send.error} />
         <PersonalComposer
           person={person}
@@ -78,7 +171,8 @@ const PersonalConversation = ({
 
 /**
  * The person's chat with their own assistant, on Profile and in a workspace's floating panel.
- * A question asked elsewhere (`personalAskState`) starts a fresh message box.
+ * A question asked elsewhere (`personalAskState`) starts a fresh message box. Creating a first
+ * thread keeps the mounted conversation so the reply appears smoothly without a flash.
  */
 export const PersonalChat = ({
   person,
@@ -90,14 +184,21 @@ export const PersonalChat = ({
   onThread: (id: string) => void;
 }) => {
   const ask = useAtomValue(personalAskState);
+  const [createdId, setCreatedId] = useState<string | null>(null);
+
+  const sessionKey = id && id === createdId ? `new:${ask ?? ''}` : `${id ?? 'new'}:${ask ?? ''}`;
 
   return (
     <PersonalConversation
-      key={`${id ?? ''}:${ask ?? ''}`}
+      key={sessionKey}
       person={person}
       id={id}
       initialMessage={ask ?? ''}
-      onThread={onThread}
+      onThread={(sent) => {
+        if (id === null) setCreatedId(sent);
+
+        onThread(sent);
+      }}
     />
   );
 };

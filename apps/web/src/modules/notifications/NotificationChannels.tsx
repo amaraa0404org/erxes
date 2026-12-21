@@ -1,6 +1,6 @@
 import { messageOf } from '@erxes/core-contract/client';
 import { IconBrowser, IconMail } from '@tabler/icons-react';
-import { Switch, useToast } from 'erxes-ui';
+import { cn, Switch, useToast } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { desktopSupported } from './useDesktopNotifications';
@@ -98,6 +98,7 @@ export const NotificationChannels = ({
   browser,
   pending,
   emailDescription,
+  className,
   onChange,
 }: {
   email: boolean;
@@ -105,13 +106,14 @@ export const NotificationChannels = ({
   pending: boolean;
   /** What email covers, where it differs from an organisation's groups. */
   emailDescription?: string;
+  className?: string;
   onChange: (change: ChannelChange) => void;
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'notifications.settings' });
   const { permission, browserNote, toggleBrowser } = useBrowserChannel(onChange);
 
   return (
-    <section className="rounded-lg border bg-background px-5 py-2">
+    <section className={cn('rounded-lg border bg-background px-5 py-2', className)}>
       <h2 className="pt-2 text-base font-semibold">{t('channels', 'How you’re notified')}</h2>
       <div className="divide-y">
         <Channel

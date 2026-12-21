@@ -13,7 +13,15 @@ const secretLabel = (provider: string) => {
 };
 
 /** The credentials for `provider`, checked with it before they are saved for this person. */
-export const ConnectForm = ({ provider, onDone }: { provider: string; onDone: () => void }) => {
+export const ConnectForm = ({
+  provider,
+  onDone,
+  onCancel,
+}: {
+  provider: string;
+  onDone: () => void;
+  onCancel?: () => void;
+}) => {
   const { t } = useTranslation('personal');
   const ids = { url: useId(), secret: useId() };
   const [url, setUrl] = useState('');
@@ -25,7 +33,7 @@ export const ConnectForm = ({ provider, onDone }: { provider: string; onDone: ()
 
   return (
     <form
-      className="grid gap-3 rounded-md border bg-muted/40 p-4"
+      className="grid gap-3 rounded-lg border border-border/75 bg-muted/35 p-4"
       onSubmit={(event) => {
         event.preventDefault();
         connect.mutate({ key: provider, secret, url: url || undefined });
@@ -55,7 +63,12 @@ export const ConnectForm = ({ provider, onDone }: { provider: string; onDone: ()
         />
       </div>
       <ErrorLine error={connect.error} />
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        {onCancel && (
+          <Button type="button" variant="ghost" onClick={onCancel} disabled={connect.isPending}>
+            {t('cancel')}
+          </Button>
+        )}
         <Button type="submit" disabled={connect.isPending}>
           {connect.isPending && <Spinner size="sm" />}
           {t('verify')}

@@ -10,13 +10,15 @@ import {
   IconSparkles,
   IconUserCircle,
 } from '@tabler/icons-react';
-import { NavigationMenuLinkItem, Sidebar } from 'erxes-ui';
+import { cn, Sidebar } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { paths } from '~/lib/paths';
+import { WorkspaceBadge } from '~/modules/workspaces/WorkspaceBadge';
 import { lastWorkspaceState, workspaceAddress } from '~/modules/workspaces/workspaces';
 import { PlainLink } from './personalLinks';
+import { ProfileAvatar } from './ProfileAvatar';
 
 const p = paths.personal;
 
@@ -44,19 +46,43 @@ const PROFILE_GROUPS: { group: string; pages: { to: string; key: string; icon: I
   },
 ];
 
-/** Profile itself: active on its own address only, since every page is under it. */
-const ProfileItem = ({ name, icon: ItemIcon }: { name: string; icon: Icon }) => {
-  const active = useLocation().pathname === p.root;
+/** One navigation item in Profile's sidebar; optional `count` is decorative so the link keeps its exact name. */
+const ProfileNavItem = ({
+  to,
+  name,
+  icon: ItemIcon,
+  count,
+}: {
+  to: string;
+  name: string;
+  icon: Icon;
+  count?: number;
+}) => {
+  const { pathname } = useLocation();
+
+  const active =
+    to === p.root ? pathname === p.root : pathname === to || pathname.startsWith(`${to}/`);
 
   return (
     <Sidebar.MenuItem>
       <Sidebar.MenuButton
         isActive={active}
         aria-current={active ? 'page' : undefined}
-        render={<Link to={p.root} />}
+        render={<Link to={to} />}
       >
         <ItemIcon className={active ? 'text-primary-text' : 'text-accent-foreground'} />
         <span className="min-w-0 flex-1 truncate">{name}</span>
+        {count !== undefined && count > 0 && (
+          <span
+            aria-hidden="true"
+            className={cn(
+              'shrink-0 rounded-full px-1.5 py-0.5 text-2xs leading-none font-medium tabular-nums',
+              active ? 'bg-primary/15 text-primary-text' : 'bg-muted text-muted-foreground',
+            )}
+          >
+            {count}
+          </span>
+        )}
       </Sidebar.MenuButton>
     </Sidebar.MenuItem>
   );
@@ -77,37 +103,64 @@ const BackToWorkspace = ({ person }: { person: PersonalIdentity }) => {
       <Sidebar.Menu>
         <Sidebar.MenuItem>
           <Sidebar.MenuButton render={<PlainLink to={workspaceAddress(workspace.orgId)} />}>
-            <IconChevronLeft />
+            <IconChevronLeft className="size-4 text-muted-foreground" />
+            <WorkspaceBadge name={workspace.name} size="sm" />
             <span className="min-w-0 truncate">
               {t('back-to-app', 'Back to {{name}}', { name: workspace.name })}
             </span>
           </Sidebar.MenuButton>
         </Sidebar.MenuItem>
       </Sidebar.Menu>
+      <SidebarIdentity person={person} />
     </Sidebar.Header>
   );
 };
 
-/** Profile's sidebar: back to a workspace, then the account, personal tools and workspaces. */
+/** Compact identity badge grounding the sidebar in the signed-in person. */
+const SidebarIdentity = ({ person }: { person: PersonalIdentity }) => {
+  const shown = person.fullName || person.email;
+
+  return (
+    <div className="flex items-center gap-2.5 rounded-lg border border-border/70 bg-background/80 px-2.5 py-2 shadow-2xs dark:bg-background/50">
+      <ProfileAvatar fullName={person.fullName} email={person.email} size="sm" />
+      <div className="grid min-w-0 flex-1 gap-0.5 leading-tight">
+        <span className="truncate text-sm font-semibold">{shown}</span>
+        <span className="truncate text-xs text-muted-foreground">{person.email}</span>
+      </div>
+    </div>
+  );
+};
+
+/** Profile's sidebar: back to a workspace, personal identity card, then account, tools and workspaces. */
 export const ProfileSidebar = ({ person }: { person: PersonalIdentity }) => {
   const { t } = useTranslation('personal');
+  const hasWorkspace = person.organizations.length > 0;
 
   return (
     <>
-      <BackToWorkspace person={person} />
+      {hasWorkspace ? (
+        <BackToWorkspace person={person} />
+      ) : (
+        <Sidebar.Header variant="sticky">
+          <SidebarIdentity person={person} />
+        </Sidebar.Header>
+      )}
+      <Sidebar.Separator />
       <Sidebar.Content>
         {PROFILE_GROUPS.map(({ group, pages }) => (
           <Sidebar.Group key={group} variant="compact">
             <Sidebar.GroupLabel>{t(group)}</Sidebar.GroupLabel>
             <Sidebar.GroupContent>
               <Sidebar.Menu>
-                {pages.map(({ to, key, icon }) =>
-                  to === p.root ? (
-                    <ProfileItem key={to} name={t(key)} icon={icon} />
-                  ) : (
-                    <NavigationMenuLinkItem key={to} to={to} name={t(key)} icon={icon} />
-                  ),
-                )}
+                {pages.map(({ to, key, icon }) => (
+                  <ProfileNavItem
+                    key={to}
+                    to={to}
+                    name={t(key)}
+                    icon={icon}
+                    count={to === p.workspaces ? person.organizations.length : undefined}
+                  />
+                ))}
               </Sidebar.Menu>
             </Sidebar.GroupContent>
           </Sidebar.Group>

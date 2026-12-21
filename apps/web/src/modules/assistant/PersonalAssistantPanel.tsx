@@ -35,7 +35,11 @@ const PanelChat = ({
 
   if (person.isError) return <ErrorLine error={person.error} />;
 
-  return <PersonalChat person={person.data} id={thread} onThread={onThread} />;
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <PersonalChat person={person.data} id={thread} onThread={onThread} />
+    </div>
+  );
 };
 
 /**

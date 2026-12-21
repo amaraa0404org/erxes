@@ -10,6 +10,7 @@ import { personalAskState } from './chat/personalChatState';
 import { PersonalChat } from './chat/PersonalConversation';
 import { PersonalAvatar } from './chat/PersonalMessages';
 import { PersonalThreadList, PersonalThreadSwitcher } from './chat/PersonalThreadList';
+import { usePersonalThreads } from './chat/usePersonalChat';
 import { usePersonalSave } from './personalSave';
 import { ProfileSection } from './ProfileSection';
 
@@ -67,13 +68,15 @@ const ThreadRail = ({
   const { t } = useTranslation('personal');
 
   return (
-    <aside className="flex w-64 shrink-0 flex-col gap-2 border-r p-2 max-md:hidden">
+    <aside className="flex w-64 shrink-0 flex-col gap-2 border-r border-border/80 bg-sidebar/55 p-3 max-md:hidden dark:bg-sidebar/40">
       <Button variant="outline" className="justify-start" onClick={fresh}>
         <IconPlus />
         {t('fresh')}
       </Button>
-      <h2 className="px-2 pt-2 text-xs font-medium text-muted-foreground">{t('recent')}</h2>
-      <ScrollArea className="min-h-0 flex-1">
+      <h2 className="px-2 pt-2 text-xs font-medium tracking-wider text-muted-foreground uppercase">
+        {t('recent')}
+      </h2>
+      <ScrollArea fitWidth className="min-h-0 flex-1">
         <PersonalThreadList
           current={current}
           onOpen={open}
@@ -89,6 +92,7 @@ export const AssistantPage = ({ person }: Props) => {
   const { t } = useTranslation('personal');
   const [id, setId] = useQueryState('thread');
   const clearAsk = useSetAtom(personalAskState);
+  const title = usePersonalThreads().data?.find((thread) => thread.id === id)?.title ?? t('fresh');
   const open = (next: string | null) => void setId(next);
 
   const fresh = () => {
@@ -113,11 +117,12 @@ export const AssistantPage = ({ person }: Props) => {
       }
     >
       <ThreadRail current={id} open={open} fresh={fresh} />
-      <section aria-label={t('assistant')} className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center gap-2 border-b px-4 py-2">
+      <section aria-label={t('assistant')} className="flex min-w-0 flex-1 flex-col bg-background">
+        <div className="flex items-center gap-2.5 border-b border-border/70 px-4 py-2.5">
           <PersonalAvatar person={person} size={28} />
           <h1 className="sr-only">{t('assistant')}</h1>
-          <PersonalThreadSwitcher current={id} onOpen={open} />
+          <span className="min-w-0 truncate text-sm font-semibold max-md:hidden">{title}</span>
+          <PersonalThreadSwitcher current={id} onOpen={open} className="md:hidden" />
         </div>
         <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
           <PersonalChat person={person} id={id} onThread={open} />

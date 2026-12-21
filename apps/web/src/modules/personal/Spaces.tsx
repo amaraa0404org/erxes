@@ -35,7 +35,7 @@ import { ProfileCard, ProfileSection } from './ProfileSection';
 type Membership = PersonalIdentity['organizations'][number];
 
 /** Names a new organization and opens it once it exists. */
-const CreateSpace = () => {
+const CreateSpace = ({ onCancel }: { onCancel: () => void }) => {
   const { t } = useTranslation('personal');
   const id = useId();
   const [name, setName] = useState('');
@@ -65,10 +65,15 @@ const CreateSpace = () => {
         />
       </div>
       <ErrorLine error={create.error} />
-      <Button type="submit" disabled={!name.trim() || create.isPending}>
-        {create.isPending && <Spinner size="sm" />}
-        {t('create')}
-      </Button>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="ghost" onClick={onCancel} disabled={create.isPending}>
+          {t('cancel')}
+        </Button>
+        <Button type="submit" disabled={!name.trim() || create.isPending}>
+          {create.isPending && <Spinner size="sm" />}
+          {t('create')}
+        </Button>
+      </div>
     </form>
   );
 };
@@ -99,46 +104,53 @@ const SpaceCard = ({
   );
 
   return (
-    <li className="flex flex-wrap items-center gap-2 p-4">
+    <li className="group flex flex-wrap items-center gap-3 p-4 transition-colors hover:bg-muted/25 sm:px-5">
       <a
         href={workspaceAddress(orgId)}
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-md hover:text-primary-text"
+        className="flex min-w-0 flex-1 items-center gap-3.5 rounded-lg outline-none focus-visible:shadow-focus"
       >
         <WorkspaceBadge name={name} size="xl" />
-        <span className="truncate text-sm font-medium">{name}</span>
-        <Badge variant="secondary">{role}</Badge>
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <span className="truncate text-sm font-semibold group-hover:text-primary-text">
+            {name}
+          </span>
+          <Badge variant="secondary">{role}</Badge>
+        </span>
       </a>
-      <Button variant="outline" size="sm" render={<PlainLink to={workspaceAddress(orgId)} />}>
-        {t('open')}
-        <IconArrowUpRight />
-      </Button>
-      <IconTip label={settingsLabel}>
-        <a
-          href={workspaceAddress(orgId, paths.settings.general)}
-          aria-label={settingsLabel}
-          className={buttonVariants({ size: 'icon', variant: 'ghost' })}
-        >
-          <IconSettings />
-        </a>
-      </IconTip>
-      {unlinkable && (
-        <IconTip label={unlinkLabel}>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={unlinkLabel}
-            disabled={unlink.isPending}
-            onClick={() =>
-              void confirm({
-                message: t('confirmUnlink', { name }),
-                options: { description: t('confirmUnlinkHelp'), okLabel: t('unlink') },
-              }).then(() => unlink.mutate({ organizationId: orgId }))
-            }
+      <div className="flex shrink-0 items-center gap-1.5">
+        <Button variant="outline" size="sm" render={<PlainLink to={workspaceAddress(orgId)} />}>
+          {t('open')}
+          <IconArrowUpRight />
+        </Button>
+        <IconTip label={settingsLabel}>
+          <a
+            href={workspaceAddress(orgId, paths.settings.general)}
+            aria-label={settingsLabel}
+            className={buttonVariants({ size: 'icon', variant: 'ghost', tone: 'muted' })}
           >
-            <IconUnlink />
-          </Button>
+            <IconSettings />
+          </a>
         </IconTip>
-      )}
+        {unlinkable && (
+          <IconTip label={unlinkLabel}>
+            <Button
+              variant="ghost"
+              size="icon"
+              tone="muted"
+              aria-label={unlinkLabel}
+              disabled={unlink.isPending}
+              onClick={() =>
+                void confirm({
+                  message: t('confirmUnlink', { name }),
+                  options: { description: t('confirmUnlinkHelp'), okLabel: t('unlink') },
+                }).then(() => unlink.mutate({ organizationId: orgId }))
+              }
+            >
+              <IconUnlink />
+            </Button>
+          </IconTip>
+        )}
+      </div>
       {unlink.error && (
         <div className="w-full">
           <ErrorLine error={unlink.error} />
@@ -172,10 +184,11 @@ const AddSpace = ({ person, onLinked }: { person: PersonalIdentity; onLinked: ()
 
   return (
     <ProfileCard
+      icon={IconPlus}
       title={t('addSpace')}
       description={t('inviteHelp', { email: person.email })}
       actions={
-        <div className="flex flex-wrap gap-2">
+        <>
           {person.canCreate && (
             <Button
               size="sm"
@@ -196,13 +209,13 @@ const AddSpace = ({ person, onLinked }: { person: PersonalIdentity; onLinked: ()
             <IconLink />
             {t('link')}
           </Button>
-        </div>
+        </>
       }
     >
       {mode && (
-        <div className="border-t pt-4">
+        <div className="rounded-lg border border-border/70 bg-muted/25 p-4">
           {mode === 'create' ? (
-            <CreateSpace />
+            <CreateSpace onCancel={() => setMode('')} />
           ) : (
             <LinkForm
               onLinked={() => {
@@ -231,16 +244,24 @@ export const WorkspacesPage = ({ person }: { person: PersonalIdentity }) => {
       help={t('spacesHelp')}
     >
       {person.organizations.length > 0 ? (
-        <ul className="divide-y rounded-lg border bg-background">
-          {person.organizations.map((membership, index) => (
-            <SpaceCard
-              key={membership.orgId}
-              membership={membership}
-              unlinkable={index > 0 || person.independent}
-              onUnlinked={refresh}
-            />
-          ))}
-        </ul>
+        <ProfileCard
+          title={t('yourWorkspaces')}
+          description={t('spacesCount', { count: person.organizations.length })}
+          icon={IconBuilding}
+          badge={<Badge variant="muted">{person.organizations.length}</Badge>}
+          bodyClassName="p-0"
+        >
+          <ul className="divide-y divide-border/70 border-t border-border/70">
+            {person.organizations.map((membership, index) => (
+              <SpaceCard
+                key={membership.orgId}
+                membership={membership}
+                unlinkable={index > 0 || person.independent}
+                onUnlinked={refresh}
+              />
+            ))}
+          </ul>
+        </ProfileCard>
       ) : (
         <NoSpaces />
       )}

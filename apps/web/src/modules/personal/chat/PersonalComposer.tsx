@@ -99,6 +99,48 @@ const ModelChip = ({ model }: { model: string | null }) => {
   );
 };
 
+/** Removable badges for workspaces currently attached to the next message, plus a lookup hint. */
+const SelectedContextBar = ({
+  person,
+  context,
+  needsLookup,
+  onContext,
+}: {
+  person: PersonalIdentity;
+  context: ChatContext;
+  needsLookup: boolean;
+  onContext: (next: ChatContext) => void;
+}) => {
+  const { t } = useTranslation('personal');
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 border-b border-border/60 px-3 py-1.5 text-xs">
+      {context.selected.map((orgId) => {
+        const name = person.organizations.find((item) => item.orgId === orgId)?.name;
+
+        if (!name) return null;
+
+        return (
+          <Badge
+            key={orgId}
+            variant="secondary"
+            onClose={() =>
+              onContext({
+                ...context,
+                selected: context.selected.filter((item) => item !== orgId),
+              })
+            }
+          >
+            <IconBuilding />
+            <span className="max-w-32 truncate">{name}</span>
+          </Badge>
+        );
+      })}
+      {needsLookup && <span className="text-warning-text">{t('contextSearchHint')}</span>}
+    </div>
+  );
+};
+
 /**
  * The message box: Enter sends, Shift+Enter starts a new line. Below it the workspaces shared
  * with the message, the model and Send.
@@ -121,12 +163,10 @@ export const PersonalComposer = ({
   onSend: () => void;
 }) => {
   const { t } = useTranslation('personal');
+  const needsLookup = context.selected.length > 0 && !context.lookup.trim();
 
   const ready =
-    Boolean(person.assistantModel) &&
-    !sending &&
-    Boolean(message.trim()) &&
-    (!context.selected.length || Boolean(context.lookup.trim()));
+    Boolean(person.assistantModel) && !sending && Boolean(message.trim()) && !needsLookup;
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -137,8 +177,16 @@ export const PersonalComposer = ({
   return (
     <form
       onSubmit={submit}
-      className="rounded-xl border bg-background shadow-xs has-[textarea:focus-visible]:shadow-focus"
+      className="rounded-xl border border-border/80 bg-background shadow-xs transition-shadow has-[textarea:focus-visible]:border-primary/50 has-[textarea:focus-visible]:shadow-focus"
     >
+      {context.selected.length > 0 && (
+        <SelectedContextBar
+          person={person}
+          context={context}
+          needsLookup={needsLookup}
+          onContext={onContext}
+        />
+      )}
       <Textarea
         aria-label={t('ask')}
         placeholder={t('ask')}
@@ -154,7 +202,7 @@ export const PersonalComposer = ({
           event.currentTarget.form?.requestSubmit();
         }}
       />
-      <div className="flex items-center gap-1 p-1.5">
+      <div className="flex items-center gap-1 px-2 pb-2">
         {person.organizations.length > 0 && (
           <ContextPicker person={person} context={context} onChange={onContext} />
         )}
