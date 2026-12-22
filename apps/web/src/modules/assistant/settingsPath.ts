@@ -14,7 +14,7 @@ export const useAssistantSettingsPath = () => {
 
   if (manages) return paths.settings.assistantModel;
 
-  return personal ? paths.settings.agents : paths.settings.assistantLook;
+  return personal ? paths.home : paths.settings.assistantLook;
 };
 
 /**
@@ -32,7 +32,7 @@ export const useMemoryPath = (actsAs: string | null) => {
 
   const agent = agents.data?.data.find((row) => row.userId === actsAs);
 
-  if (agent) return paths.settings.agentTab(agent.id, 'memory');
+  if (agent) return paths.aiTeam.tab(agent.id, 'memory');
 
   return personal ? paths.personal.notes : paths.settings.assistantMemory;
 };

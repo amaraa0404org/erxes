@@ -37,7 +37,7 @@ describe('products', { timeout: 120_000 }, () => {
     return t.client((await token(t.ids.org)).access_token);
   };
 
-  it("keeps a category's own code, unique whatever its case", async () => {
+  it("keeps a category's own code unique whatever its case, and the name of one without", async () => {
     const drinks = await t.owner().productCategories.create({ name: 'Drinks', code: 'DR-1' });
 
     expect(drinks).toMatchObject({ name: 'Drinks', code: 'DR-1', parentId: null });
@@ -52,7 +52,28 @@ describe('products', { timeout: 120_000 }, () => {
       expect.objectContaining({ id: drinks.id, code: 'DR-2' }),
     );
     expect((await t.other().productCategories.list()).data).toEqual([]);
-    await t.owner().productCategories.remove({ id: drinks.id });
+
+    // With a code a name repeats, under the same parent too; the code tells them apart.
+    const again = await t.owner().productCategories.create({ name: 'drinks', code: 'DR-1' });
+    const uncoded = await t.owner().productCategories.create({ name: 'Drinks' });
+
+    expect(uncoded.code).toBeNull();
+
+    // Without a code the name is all there is, so it's unique under its parent.
+    const nameTaken = { status: 409, code: 'TAKEN', data: { field: 'name' } };
+
+    await expect(t.owner().productCategories.create({ name: 'DRINKS' })).rejects.toMatchObject(
+      nameTaken,
+    );
+    await expect(
+      t.owner().productCategories.update({ id: again.id, code: null }),
+    ).rejects.toMatchObject(nameTaken);
+
+    const under = await t.owner().productCategories.create({ name: 'Drinks', parentId: drinks.id });
+
+    for (const id of [under.id, drinks.id, again.id, uncoded.id]) {
+      await t.owner().productCategories.remove({ id });
+    }
   });
 
   it('keeps one catalog that members manage and only their organisation sees', async () => {
@@ -74,10 +95,15 @@ describe('products', { timeout: 120_000 }, () => {
       code: 'TAKEN',
       data: { field: 'code', id: created.id },
     });
+    // A barcode may be on two products: the same goods kept apart by unit or for the books.
     await t.owner().products.update({ id: created.id, code: 'PX-1', barcode: '865' });
-    await expect(
-      t.owner().products.create({ ...phone, code: null, barcode: '865' }),
-    ).rejects.toMatchObject({ code: 'TAKEN', data: { field: 'barcode', id: created.id } });
+
+    const twin = await t
+      .owner()
+      .products.create({ ...phone, name: 'Twin', code: null, barcode: '865' });
+
+    expect(twin.barcodes).toEqual(['865']);
+    await t.owner().products.archive({ id: twin.id });
     await expect(
       t.owner().products.create({ ...phone, code: null, categoryId: 'nope' }),
     ).rejects.toMatchObject({ status: 400, code: 'INVALID_CATEGORY' });
@@ -210,7 +236,7 @@ describe('products', { timeout: 120_000 }, () => {
     await t.hr().products.use({ ids: [goods.id], used: false });
     expect((await other.products.get({ id: goods.id })).plugins).toEqual(['tms']);
 
-    // Members filter by plugin and choose plugins for a product.
+    // Members filter by plugin and add plugins to a product.
     expect((await t.owner().products.list({ plugin: 'tms' })).data).toHaveLength(1);
     expect(
       (await t.owner().products.update({ id: delivery.id, plugins: ['hr', 'tms'] })).plugins,

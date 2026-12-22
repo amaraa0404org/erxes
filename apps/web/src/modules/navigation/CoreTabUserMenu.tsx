@@ -1,139 +1,44 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
-import { IconChevronDown, IconChevronRight, IconLogout } from '@tabler/icons-react';
+import { IconChevronDown } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Avatar, Badge, Button, cn, DropdownMenu } from 'erxes-ui';
+import { Button, DropdownMenu, Spinner } from 'erxes-ui';
+import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
-import { useSession, useSignOut } from '~/modules/auth/session';
-import {
-  openPersonalPage,
-  PersonalPageLink,
-  usePersonalPages,
-} from '~/modules/personal/personalLinks';
+import { useSession } from '~/modules/auth/session';
+import { openPersonalPage } from '~/modules/personal/personalLinks';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
-import { AccountMenuSettings } from './AccountMenuSettings';
 import { CoreTabCapsule, CoreTabCapsuleDivider } from './CoreTabBar';
 import { useCoreTabSide } from './coreTabSide';
 import { CapsuleSegment } from './CoreTabControls';
 import { CoreTabTooltip } from './CoreTabTooltip';
+import { type Identity, PersonAvatar } from './CoreTabUserAvatar';
 
-/** Who the menu is for: the person's own name with linked organisations, else the member's. */
-interface Identity {
-  /** The menu's heading. */
-  name: string | null;
-  /** The avatar's tooltip and initial. */
-  label: string;
-  email: string | null;
-  avatarUrl?: string | null;
-}
-
-/** In the person's capsule, on the member's lone button, and at the head of the menu. */
-const AVATAR_SIZES = {
-  bar: 'size-5 text-3xs',
-  member: 'size-6 text-xs',
-  menu: 'size-9 text-sm',
-} as const;
-
-/**
- * A person, round: their picture, or their initial on a primary tint until it loads.
- * Organisations are square, so the two never read alike. Decorative: the button it sits on
- * is named, and in the menu their name is beside it.
- */
-const PersonAvatar = ({
-  identity,
-  size,
-}: {
-  identity: Identity;
-  size: keyof typeof AVATAR_SIZES;
-}) => (
-  <span
-    aria-hidden
-    className={cn(
-      'group/avatar relative flex shrink-0 overflow-hidden rounded-full',
-      AVATAR_SIZES[size],
-    )}
-  >
-    {identity.avatarUrl && <Avatar.Image src={identity.avatarUrl} />}
-    <span className="flex size-full items-center justify-center bg-primary/15 font-semibold text-primary-text uppercase group-has-data-loaded/avatar:hidden">
-      {identity.label.charAt(0)}
-    </span>
-  </span>
+// Loaded when the account menu first opens: the top bar is in every page's shell.
+const CoreTabUserMenuPanel = lazyNamed(
+  () => import('./CoreTabUserMenuPanel'),
+  'CoreTabUserMenuPanel',
 );
 
-/** The menu's head: who is signed in, opening their profile. */
-const IdentityCard = ({ identity, personal }: { identity: Identity; personal: boolean }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'navigation' });
-
-  return (
-    <DropdownMenu.LinkItem
-      render={
-        personal ? (
-          <PersonalPageLink to={paths.personal.root} />
-        ) : (
-          <Link to={paths.settings.profile} />
-        )
-      }
-    >
-      <span className="flex min-w-0 flex-1 items-center gap-3 py-1.5">
-        <PersonAvatar identity={identity} size="menu" />
-        <span className="grid min-w-0 flex-1 gap-0.5 text-left leading-tight">
-          <span className="truncate text-sm font-semibold">{identity.name}</span>
-          <span className="truncate text-xs text-muted-foreground">{identity.email}</span>
-          {personal && (
-            <Badge variant="secondary" size="sm" className="mt-0.5 w-fit">
-              {t('personal-account', 'Personal account')}
-            </Badge>
-          )}
-        </span>
-      </span>
-      <IconChevronRight />
-    </DropdownMenu.LinkItem>
-  );
-};
-
-/** With linked organisations: the person's own pages, under their name. */
-const PersonalItems = () => {
-  const [, ...pages] = usePersonalPages();
-
-  return (
-    <>
-      <DropdownMenu.Separator />
-      {pages.map(({ to, label, icon: Icon }) => (
-        <DropdownMenu.LinkItem key={to} render={<PersonalPageLink to={to} />}>
-          <Icon />
-          {label}
-        </DropdownMenu.LinkItem>
-      ))}
-    </>
-  );
-};
-
-/**
- * What the account menu holds: who is signed in, the person's pages (with linked
- * organisations), theme, how records open, language, and sign out.
- */
-const AccountMenuContent = ({ identity, personal }: { identity: Identity; personal: boolean }) => {
-  const signOut = useSignOut();
-  const { t } = useTranslation('organization');
+const AccountMenuContent = ({
+  open,
+  identity,
+  personal,
+}: {
+  open: boolean;
+  identity: Identity;
+  personal: boolean;
+}) => {
   const side = useCoreTabSide();
 
   return (
     <DropdownMenu.Content align="end" className="w-64 min-w-64!" side={side} sideOffset={8}>
-      <IdentityCard identity={identity} personal={personal} />
-      {personal && <PersonalItems />}
-      <DropdownMenu.Separator />
-      <AccountMenuSettings />
-      <DropdownMenu.Separator />
-      <DropdownMenu.Item
-        variant="destructive"
-        disabled={signOut.isPending}
-        onClick={() => signOut.mutate()}
-      >
-        <IconLogout />
-        {t('logout')}
-      </DropdownMenu.Item>
+      <Suspense fallback={<Spinner size="sm" className="mx-auto my-6" />}>
+        {open && <CoreTabUserMenuPanel identity={identity} personal={personal} />}
+      </Suspense>
     </DropdownMenu.Content>
   );
 };
@@ -141,9 +46,10 @@ const AccountMenuContent = ({ identity, personal }: { identity: Identity; person
 /** One organisation alone: the member's avatar opens the account menu. */
 const MemberMenu = ({ identity }: { identity: Identity }) => {
   const { t: sidebarT } = useTranslation('common', { keyPrefix: 'sidebar' });
+  const [open, setOpen] = useState(false);
 
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       <CoreTabTooltip label={identity.label}>
         <DropdownMenu.Trigger
           render={
@@ -158,7 +64,7 @@ const MemberMenu = ({ identity }: { identity: Identity }) => {
           <PersonAvatar identity={identity} size="member" />
         </DropdownMenu.Trigger>
       </CoreTabTooltip>
-      <AccountMenuContent identity={identity} personal={false} />
+      <AccountMenuContent open={open} identity={identity} personal={false} />
     </DropdownMenu>
   );
 };
@@ -178,6 +84,7 @@ const PersonalAccountCapsule = ({
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
   const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
   const profileLabel = t('profile-settings', 'Profile settings');
   const menuLabel = t('account-menu', 'Account menu');
 
@@ -194,13 +101,13 @@ const PersonalAccountCapsule = ({
         </CapsuleSegment>
       </CoreTabTooltip>
       <CoreTabCapsuleDivider />
-      <DropdownMenu>
+      <DropdownMenu open={open} onOpenChange={setOpen}>
         <CoreTabTooltip label={menuLabel}>
           <DropdownMenu.Trigger render={<CapsuleSegment width="chevron" aria-label={menuLabel} />}>
             <IconChevronDown className="size-3.5 text-muted-foreground" />
           </DropdownMenu.Trigger>
         </CoreTabTooltip>
-        <AccountMenuContent identity={identity} personal />
+        <AccountMenuContent open={open} identity={identity} personal />
       </DropdownMenu>
     </CoreTabCapsule>
   );

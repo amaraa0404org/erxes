@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { AssistantButton } from '~/modules/assistant/AssistantButton';
 import { useSession } from '~/modules/auth/session';
+import { ChatButton } from '~/modules/chat/ChatButton';
 import { FavoriteStar } from '~/modules/favorites/FavoriteStar';
 import { NotificationsBell } from '~/modules/notifications/NotificationsBell';
 import { GlobalSearch } from '~/modules/search/GlobalSearch';
@@ -122,6 +123,7 @@ export const CoreTab = ({
         <GlobalSearch apps={[...apps, SETTINGS_APP]} appLabel={appLabel} onOpenApp={open} />
         <AssistantButton />
         <NotificationsBell />
+        <ChatButton />
         <CoreTabDivider />
         {!personal && (
           <CoreTabSettingsButton

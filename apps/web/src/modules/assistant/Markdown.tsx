@@ -3,7 +3,7 @@ import { type Components, defaultComponents, type ExtraProps, Streamdown } from 
 import { ReferenceChip, TableChips } from './RecordChip';
 import { referenceOfHref, withReferenceLinks } from './references';
 import { linkHref } from '~/modules/workspaces/workspaces';
-import { replyLink } from './replyLinks';
+import { REPLY_LINK_SAFETY, replyLink } from './replyLinks';
 
 const NO_IMAGES = ['img'];
 
@@ -21,7 +21,7 @@ const ReplyLink = (props: React.JSX.IntrinsicElements['a'] & ExtraProps) => {
   // An app path in a reply opens in this tab's organisation.
   const href = props.href === undefined ? undefined : linkHref(props.href);
 
-  if (DefaultLink) return <DefaultLink {...props} href={href} />;
+  if (DefaultLink) return <DefaultLink {...props} href={href} className="text-primary-text" />;
 
   return <a href={href}>{props.children}</a>;
 };
@@ -74,6 +74,7 @@ export const Markdown = ({ text, streaming }: { text: string; streaming: boolean
     skipHtml
     disallowedElements={NO_IMAGES}
     urlTransform={replyLink}
+    linkSafety={REPLY_LINK_SAFETY}
     components={COMPONENTS}
   >
     {withReferenceLinks(text, streaming)}

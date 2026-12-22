@@ -61,6 +61,8 @@ export const Product = createSelectSchema(products, {
     unit: true,
     /** Other units it is counted in: a box of 12 is `{ unit: 'box', ratio: 12 }`. */
     subUnits: true,
+    /** `lot` or `serial`: its stock moves name a lot, and sales take the ones that expire first. */
+    stockTracking: true,
     /** In the currency's smallest unit ($12.50 → 1250, ₮1,500 → 150000), like invoices. */
     price: true,
     /** ISO 4217; the organisation's currency unless set. */
@@ -83,8 +85,9 @@ export const Product = createSelectSchema(products, {
   })
   .extend({
     /**
-     * Every barcode it is sold under, the receipt's first; none is on two products. Packs or
-     * flavours that share its stock and price; a version with its own is a variant.
+     * Every barcode it is sold under, the receipt's first, each once. Packs or flavours that
+     * share its stock and price; a version with its own is a variant. Another product may have
+     * the same barcode (the same goods kept apart by unit or for the books).
      */
     barcodes: z.array(z.string()),
     /** Deprecated: the first of `barcodes`, or null. Read `barcodes`. */
@@ -134,7 +137,10 @@ const ProductFields = createUpdateSchema(products, {
   lengthMm: size,
   widthMm: size,
   heightMm: size,
-  /** Members choose the plugins that use it; a plugin that creates a product uses it itself. */
+  /**
+   * Members add the plugins that use it; a plugin that creates a product uses it itself, and only
+   * the plugin stops using it.
+   */
   plugins: () => z.array(PluginName).max(50),
 })
   .pick({
@@ -150,6 +156,7 @@ const ProductFields = createUpdateSchema(products, {
     unit: true,
     /** The other units it has after the change; none is `unit`. 400 INVALID_INPUT. */
     subUnits: true,
+    stockTracking: true,
     price: true,
     currency: true,
     imageIds: true,
@@ -160,7 +167,7 @@ const ProductFields = createUpdateSchema(products, {
     plugins: true,
   })
   .extend({
-    /** The barcodes it has after the change, in order. 409 TAKEN when another product has one. */
+    /** The barcodes it has after the change, in order; a repeat is dropped. Other products may share them. */
     barcodes: z.array(Barcode).max(50).optional(),
     /** Deprecated: sets the first of `barcodes` (`null` removes it). Send `barcodes`. */
     barcode: Barcode.nullable().optional().meta({ deprecated: true }),
@@ -190,6 +197,7 @@ export const productsBase = oc.errors({
   NOTHING_TO_RETRY: ERRORS.NOTHING_TO_RETRY,
   PLUGIN_FIELD: ERRORS.PLUGIN_FIELD,
   PLUGIN_NOT_INSTALLED: ERRORS.PLUGIN_NOT_INSTALLED,
+  PLUGIN_USES_PRODUCT: ERRORS.PLUGIN_USES_PRODUCT,
   SUBJECT_REQUIRED: ERRORS.SUBJECT_REQUIRED,
 });
 
@@ -263,7 +271,7 @@ export const productsContract = {
       successStatus: 201,
       summary: 'Add a product',
       description:
-        "409 TAKEN for a code or barcode, with the existing product's id in `data.id` (a plugin can `use` it instead); 400 INVALID_CATEGORY, INVALID_FILE, PLUGIN_NOT_INSTALLED",
+        "409 TAKEN for a code, with the existing product's id in `data.id` (a plugin can `use` it instead); barcodes may repeat across products. 400 INVALID_CATEGORY, INVALID_FILE, PLUGIN_NOT_INSTALLED",
     })
     .input(ProductFields.required({ kind: true, name: true }))
     .output(ProductWithValues),
@@ -272,7 +280,8 @@ export const productsContract = {
       method: 'PATCH',
       path: '/products/{id}',
       summary: 'Change a product',
-      description: 'Change a product (`plugins`: members only). Errors as for create',
+      description:
+        "Change a product. `plugins` is members only and only grows: an installed plugin leaves it by `use`, and taking one off is 409 PLUGIN_USES_PRODUCT (`data.plugins`); an uninstalled one's name may go. Errors as for create",
     })
     .input(
       ProductFields.extend({ id: Id }).refine(

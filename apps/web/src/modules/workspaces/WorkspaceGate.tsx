@@ -1,3 +1,4 @@
+import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
 import { useQuery } from '@tanstack/react-query';
 import { orpc, workspaceOrgId } from '@erxes/core-contract/client';
@@ -7,7 +8,6 @@ import { type ReactNode, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { SessionProvider, useSession } from '~/modules/auth/session';
-import { WorkspaceChooser } from './WorkspaceChooser';
 import {
   lastWorkspaceState,
   useWorkspacesQuery,
@@ -15,6 +15,8 @@ import {
   WorkspacesContext,
   workspaceAddress,
 } from './workspaces';
+
+const WorkspaceChooser = lazyNamed(() => import('./WorkspaceChooser'), 'WorkspaceChooser');
 
 const FullPageSpinner = () => (
   <div className="flex h-svh items-center justify-center">

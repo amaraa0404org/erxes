@@ -134,18 +134,18 @@ const CONSTRAINTS: Record<string, { field: string; message: string }> = {
   },
   core_product_categories_org_parent_name_key: {
     field: 'name',
-    message: 'A category with this name is already there',
+    message: 'A category without a code has this name here; give one of them a code',
   },
   core_product_categories_org_code_key: {
     field: 'code',
     message: 'Another category has this code',
   },
   core_products_org_code_key: { field: 'code', message: 'Another product has this code' },
-  core_products_org_barcode_key: { field: 'barcodes', message: 'Another product has this barcode' },
-  core_product_barcodes_org_barcode_key: {
-    field: 'barcodes',
-    message: 'Another product has this barcode',
+  core_stock_locations_org_place_name_key: {
+    field: 'name',
+    message: 'Another shelf in this place has this name',
   },
+  core_stock_locations_org_code_key: { field: 'code', message: 'Another shelf has this code' },
   core_users_org_email_key: {
     field: 'email',
     message: 'A team member with this email already exists',

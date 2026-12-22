@@ -1,5 +1,7 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
+import { orpc } from '@erxes/core-contract/client';
 import { IconArrowDown } from '@tabler/icons-react';
+import { useQuery } from '@tanstack/react-query';
 import { Button, cn, Spinner } from 'erxes-ui';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { useEffect, useRef, useState } from 'react';
@@ -200,5 +202,26 @@ export const PersonalChat = ({
         onThread(sent);
       }}
     />
+  );
+};
+
+/** Reads the person's profile and mounts their own assistant chat inside a panel or tile. */
+export const PersonalChatLoader = ({
+  thread,
+  onThread,
+}: {
+  thread: string | null;
+  onThread: (id: string) => void;
+}) => {
+  const person = useQuery(orpc.personal.get.queryOptions({ retry: false }));
+
+  if (person.isPending) return <Spinner className="m-auto" />;
+
+  if (person.isError) return <ErrorLine error={person.error} />;
+
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <PersonalChat person={person.data} id={thread} onThread={onThread} />
+    </div>
   );
 };

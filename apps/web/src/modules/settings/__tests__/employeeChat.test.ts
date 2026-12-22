@@ -1,0 +1,340 @@
+// @vitest-environment happy-dom
+import { act, createElement } from 'react';
+import { Route, Routes } from 'react-router-dom';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { z } from 'zod';
+import { AT, button, EMPLOYEE, press } from './employee';
+import { mount, setUpSettings, unmount } from './settingsHarness';
+
+/** Whether the signed-in member manages AI employees; everyone here may chat. */
+const member = { manages: false };
+
+vi.mock('@module-federation/enhanced/runtime', () => ({
+  registerRemotes: () => undefined,
+  loadRemote: async () => ({}),
+}));
+
+vi.mock('~/modules/auth/session', () => ({
+  useCan: () => (action: string) => action !== 'assistant.manage' || member.manages,
+  useSession: () => ({
+    organization: { country: 'MN', currency: 'MNT' },
+    user: { id: 'user-1', fullName: 'Saraa Bold' },
+    permissions: [],
+  }),
+}));
+
+const SARAA = { id: 'user-1', name: 'Saraa Bold', email: 'saraa@acme.mn', avatarUrl: null };
+
+const OLIVIA = { id: 'user-2', name: 'Olivia Owner', email: 'olivia@acme.mn', avatarUrl: null };
+
+/** The chats with the employee, which Olivia started and both wrote in. */
+const PEOPLE = [
+  { ...OLIVIA, messageCount: 2, lastMessageAt: AT },
+  { ...SARAA, messageCount: 1, lastMessageAt: AT },
+];
+
+const threadOf = (id: string, actsAs: string | null, updatedAt = AT) => ({
+  id,
+  userId: actsAs ? OLIVIA.id : SARAA.id,
+  participants: actsAs ? PEOPLE : [],
+  title: 'Unpaid invoices',
+  actsAs,
+  plugin: null,
+  agentKey: null,
+  instance: null,
+  pinned: false,
+  createdAt: AT,
+  updatedAt,
+});
+
+const server = {
+  agent: EMPLOYEE as Record<string, unknown>,
+  sent: [] as unknown[],
+  lists: [] as URLSearchParams[],
+  saved: [] as unknown[],
+};
+
+const wrote = (id: number, text: string, sender?: typeof SARAA) => ({
+  id,
+  conversationId: 0,
+  kind: 'assistant.user',
+  data: [...(sender ? [{ type: 'data-sender', data: sender }] : []), { type: 'text', text }],
+});
+
+const answered = (id: number, text: string) => ({
+  id,
+  conversationId: 0,
+  kind: 'pi.assistant',
+  model: [{ role: 'assistant', content: [{ type: 'text', text }] }],
+});
+
+/** Two people ask and the employee answers; the first message is from before chats were shared. */
+const WATCHED = {
+  value: {
+    conversation: { id: 0 },
+    entries: [
+      wrote(1, 'Go'),
+      answered(2, 'Three are unpaid'),
+      wrote(3, 'Which ones?', SARAA),
+      answered(4, 'Numbers 4, 8 and 15'),
+    ],
+    docs: {},
+  },
+};
+
+const ANSWERS: Record<string, () => unknown> = {
+  '/core/v1/agents': () => ({ data: [server.agent] }),
+  '/core/v1/agents/agent-1': () => server.agent,
+  '/core/v1/plugins': () => ({ data: [] }),
+  '/core/v1/permissions': () => ({ data: [] }),
+  '/core/v1/assistant/providers': () => ({ data: [{ provider: 'openai' }] }),
+  '/core/v1/assistant/settings': () => ({
+    codeMode: false,
+    defaultProvider: null,
+    defaultModel: null,
+  }),
+  '/core/v1/assistant/models': () => ({
+    data: [
+      {
+        provider: 'openai',
+        error: null,
+        models: [{ id: 'gpt-a', family: 'gpt', name: 'GPT A', recommended: true, thinking: null }],
+      },
+    ],
+  }),
+  '/core/v1/assistant/threads/t1': () => threadOf('t1', 'user-9'),
+  '/core/v1/assistant/threads/mine': () => threadOf('mine', null),
+};
+
+const answer = async (request: Request) => {
+  const { pathname, searchParams } = new URL(request.url);
+
+  if (pathname === '/core/v1/assistant/send') {
+    server.sent.push(await request.json());
+
+    return Response.json({ threadId: 't1' });
+  }
+
+  if (pathname === '/core/v1/assistant/threads') {
+    server.lists.push(searchParams);
+
+    return Response.json({
+      data: [
+        threadOf('t1', 'user-9', new Date().toISOString()),
+        threadOf('t0', 'user-9', '2025-12-19T12:00:00.000Z'),
+      ],
+      pageInfo: { hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null },
+    });
+  }
+
+  if (pathname === '/core/v1/assistant/threads/t1/watch') {
+    return new Response(`event: message\ndata: ${JSON.stringify(WATCHED)}\n\n`, {
+      headers: { 'content-type': 'text/event-stream' },
+    });
+  }
+
+  if (request.method === 'PATCH') {
+    const change = z.record(z.string(), z.unknown()).parse(await request.json());
+
+    server.saved.push(change);
+    server.agent = { ...server.agent, ...change };
+  }
+
+  const reply = ANSWERS[pathname];
+
+  return reply
+    ? Response.json(reply())
+    : Response.json({ code: 'NOT_FOUND', message: 'Not found' }, { status: 404 });
+};
+
+beforeAll(async () => {
+  await setUpSettings();
+  vi.stubGlobal('fetch', answer);
+  await import('../agents/AgentPage');
+}, 30_000);
+
+beforeEach(() => {
+  member.manages = false;
+  Object.assign(server, { agent: EMPLOYEE, sent: [], lists: [], saved: [] });
+});
+
+afterEach(unmount);
+
+const open = async (path: string, text: string) => {
+  const { i18n } = await import('~/i18n');
+  const { AgentPage } = await import('../agents/AgentPage');
+
+  await i18n.loadNamespaces('assistant');
+
+  return mount(
+    path,
+    text,
+    createElement(
+      Routes,
+      null,
+      createElement(Route, { path: '/ai-team/:id', element: createElement(AgentPage) }),
+      createElement(Route, {
+        path: '/assistant',
+        element: createElement('p', null, 'The assistant page'),
+      }),
+    ),
+  );
+};
+
+/** Whether the menu of a chat Olivia started offers to delete it. */
+const deletable = async () => {
+  await open('/ai-team/agent-1?thread=t1', '2 people');
+  await press('Chats');
+  await vi.waitFor(() => expect(button('Conversation actions')).toBeDefined());
+  await press('Conversation actions');
+
+  return vi.waitFor(() => {
+    const items = [...document.querySelectorAll('[role="menuitem"]')];
+
+    expect(items.length).toBeGreaterThan(0);
+
+    return items.some((item) => item.textContent === 'Delete');
+  });
+};
+
+/** The button with everyone's faces, which shows their initials before its name. */
+const pressFaces = () =>
+  act(async () =>
+    [...document.querySelectorAll('button')]
+      .find((each) => each.textContent?.includes('Who chatted: 2 people'))
+      ?.click(),
+  );
+
+describe("an AI employee's chat", () => {
+  it('greets a member who manages nothing, with its job and no way to restyle it', async () => {
+    const page = await open('/ai-team/agent-1', 'Run your job now');
+
+    expect(page.querySelector('h1')?.textContent).toBe('Desk');
+    expect(page.textContent).toContain('Checks unpaid invoices each morning.');
+    expect(page.querySelector('textarea')?.placeholder).toBe('Message Desk');
+    expect(page.querySelector('[aria-label^="Model:"]')).toBeNull();
+    expect(button('Change its look')).toBeUndefined();
+    expect(button('Settings')).toBeUndefined();
+  });
+
+  it('attaches files but selects no part of a page, as none shows beside it', async () => {
+    await open('/ai-team/agent-1', 'Run your job now');
+
+    expect(button('Attach files')).toBeDefined();
+    expect(button('Select part of the page')).toBeUndefined();
+  });
+
+  it('sends a starter to the employee, then follows its thread in place', async () => {
+    const page = await open('/ai-team/agent-1', 'Run your job now');
+
+    await press('Run your job now');
+
+    await vi.waitFor(() => expect(page.textContent).toContain('Three are unpaid'));
+    expect(server.sent).toEqual([
+      {
+        actsAs: 'user-9',
+        message: {
+          parts: [{ type: 'text', text: 'Do your job once now and show me the result.' }],
+        },
+      },
+    ]);
+    expect(window.location.search).toBe('?thread=t1');
+
+    await press('New chat');
+    await vi.waitFor(() => expect(page.textContent).toContain('Run your job now'));
+    await vi.waitFor(() => expect(window.location.search).toBe(''));
+  });
+
+  it('lists only the chats with this employee, each opening on its page', async () => {
+    await open('/ai-team/agent-1', 'Run your job now');
+    await press('Chats');
+
+    await vi.waitFor(() =>
+      expect(document.querySelector('a[href="/ai-team/agent-1?thread=t1"]')).not.toBeNull(),
+    );
+    expect(server.lists.map((query) => query.get('actsAs'))).toEqual(['user-9']);
+
+    // Chats of one name are told apart by when they were: the time, after the day unless today.
+    const times = [...document.querySelectorAll('[role="dialog"] time')];
+
+    expect(times.map((time) => time.textContent)).toEqual([
+      expect.stringMatching(/^\d{1,2}:\d{2} [AP]M$/),
+      expect.stringMatching(/^Dec 19, \d{1,2}:\d{2} [AP]M$/),
+    ]);
+  });
+
+  it('says who wrote each message, and names the employee over its answers', async () => {
+    const page = await open('/ai-team/agent-1?thread=t1', 'Numbers 4, 8 and 15');
+    const transcript = [...page.querySelectorAll('ol')].at(-1);
+    const turns = [...(transcript?.children ?? [])].map((turn) => turn.textContent);
+
+    // The last row is for what the employee does now, which is nothing.
+    expect(turns.slice(0, -1)).toEqual([
+      expect.stringMatching(/Olivia Owner.*Go$/),
+      expect.stringMatching(/^Desk.*Three are unpaid/),
+      expect.stringMatching(/Saraa Bold.*You.*Which ones\?$/),
+      expect.stringMatching(/^Desk.*Numbers 4, 8 and 15/),
+    ]);
+  });
+
+  it('lists who chatted, with how much each wrote', async () => {
+    await open('/ai-team/agent-1?thread=t1', '2 people');
+    await pressFaces();
+
+    const list = await vi.waitFor(() => {
+      const rows = document.querySelectorAll('[role="dialog"] li');
+
+      expect(rows).toHaveLength(3);
+
+      return [...rows].map((row) => row.textContent);
+    });
+
+    expect(list).toEqual([
+      'DeskAI employee',
+      expect.stringMatching(/Olivia Owner.*olivia@acme\.mn2 messages/),
+      expect.stringMatching(/Saraa BoldYou.*saraa@acme\.mn1 message/),
+    ]);
+  });
+
+  it('offers to delete a chat only to who started it and to managers', async () => {
+    await expect(deletable()).resolves.toBe(false);
+    unmount();
+    member.manages = true;
+    await expect(deletable()).resolves.toBe(true);
+  });
+
+  it("leaves a chat that is not this employee's to the assistant's page", async () => {
+    await open('/ai-team/agent-1?thread=mine', 'The assistant page');
+
+    expect(`${window.location.pathname}${window.location.search}`).toBe('/assistant?thread=mine');
+  });
+
+  it('asks for an AI provider when the employee has none to run on', async () => {
+    server.agent = { ...EMPLOYEE, runsOn: null };
+
+    const page = await open('/ai-team/agent-1', 'Ask an admin to connect an AI provider');
+
+    expect(page.querySelector('textarea')?.disabled).toBe(true);
+    expect(page.textContent).not.toContain('Run your job now');
+  });
+
+  it('lets a manager restyle it, saving each pick', async () => {
+    member.manages = true;
+
+    await open('/ai-team/agent-1', 'Run your job now');
+    await press('Change its look');
+    await vi.waitFor(() => expect(button('Violet')).toBeDefined());
+    await press('Violet');
+    await vi.waitFor(() => expect(server.saved).toHaveLength(1));
+    // The next pick builds on the look the page shows.
+    await vi.waitFor(() => expect(button('Violet')?.getAttribute('aria-pressed')).toBe('true'));
+    await press('Cloud');
+    await vi.waitFor(() => expect(server.saved).toHaveLength(2));
+
+    expect(server.saved[1]).toEqual({
+      avatarBody: 'cloud',
+      avatarColor: 'violet',
+      avatarExpression: 'attentive',
+    });
+  });
+});

@@ -3,9 +3,11 @@ import { sql } from 'drizzle-orm';
 import { config } from '~/config';
 import { logger } from '~/logger';
 import { recoverAgents } from '~/modules/agents/recovery';
+import { WORKSPACE_FILES } from '~/modules/agents/workspace/workspaceDoc';
 import { pruneAudit } from '~/modules/audit/audit.service';
 import { signAuditCheckpoints } from '~/modules/audit/checkpoints';
 import { pruneRunDetails } from '~/modules/automations/runs.service';
+import { pruneChatMessages } from '~/modules/chat/settings.service';
 import { tickAutomations } from '~/modules/automations/triggers';
 import { pruneEmailDeliveries } from '~/modules/email/deliveries';
 import { pruneEvents } from '~/modules/events/events.service';
@@ -39,6 +41,10 @@ const cleanup = async () => {
     pruneServerFiles(tx, RESULT_FILES.source, RESULT_FILES.days),
   );
 
+  const workspace = await withSystem('cleanup: assistant workspace files', (tx) =>
+    pruneServerFiles(tx, WORKSPACE_FILES.source, WORKSPACE_FILES.days),
+  );
+
   await purgeDeletedFiles();
 
   await storage().sweepUploads?.(config.files.pendingTtlHours * HOUR);
@@ -64,6 +70,8 @@ const cleanup = async () => {
     pruneRunDetails(tx, config.retention.runDetailDays),
   );
 
+  const chat = await withSystem('cleanup: chat messages', (tx) => pruneChatMessages(tx));
+
   await withSystem('cleanup: recycle bin', (tx) => purgeExpiredTrash(tx));
   await purgeDeletedRecords();
   await sweepRemovedRecords();
@@ -77,9 +85,18 @@ const cleanup = async () => {
     pruneEvents(tx, config.retention.eventDays),
   );
 
-  if (uploads || results || audit || read || handled || runs) {
+  if (uploads || results || workspace || audit || read || handled || runs || chat) {
     log.info(
-      { uploads, results, audit, notifications: read, events: handled, runDetails: runs },
+      {
+        uploads,
+        results,
+        workspace,
+        audit,
+        notifications: read,
+        events: handled,
+        runDetails: runs,
+        chatMessages: chat,
+      },
       'cleanup removed old records',
     );
   }

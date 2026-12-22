@@ -12,7 +12,6 @@ import {
   type WorkspaceScope,
 } from '~/modules/workspaces/crossWorkspace';
 import { useWorkspaceTargets } from '~/modules/workspaces/useWorkspaceTargets';
-import { WorkspaceScopePicker } from '~/modules/workspaces/crossWorkspaceScope';
 import { shownCount } from './BellHeader';
 import type { NotificationTab } from './NotificationTabs';
 import { reachesHere, useWorkspaceUnreadCounts } from './workspaceNotifications';
@@ -20,6 +19,14 @@ import { reachesHere, useWorkspaceUnreadCounts } from './workspaceNotifications'
 // Loaded when the bell first opens: the top bar is in every page's shell.
 const HerePanel = lazyNamed(() => import('./HereBellPanel'), 'HerePanel');
 const WorkspacesBellPanel = lazyNamed(() => import('./WorkspacesBellPanel'), 'WorkspacesBellPanel');
+
+const WorkspaceScopePicker = lazyNamed(
+  () =>
+    import('~/modules/workspaces/crossWorkspaceScope').then(({ WorkspaceScopePicker: Picker }) => ({
+      WorkspaceScopePicker: Picker,
+    })),
+  'WorkspaceScopePicker',
+);
 
 /** "(3) erxes": the unread count in the browser tab, as Slack and Gmail do. */
 const useUnreadTitle = (count: number) => {
@@ -94,7 +101,7 @@ export const NotificationsBell = () => {
 
   useUnreadTitle(counts.total);
 
-  const picker = targets && targets.length > 1 && (
+  const picker = open && targets && targets.length > 1 && (
     <WorkspaceScopePicker
       targets={targets}
       value={scope}

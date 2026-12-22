@@ -9,6 +9,13 @@ export const ASSISTANT_ACCESS = {
   'assistant.send': needs('assistant.chat'),
   'assistant.watch': needs('assistant.chat'),
   'assistant.entries': needs('assistant.chat'),
+  'assistant.subagents': needs('assistant.chat'),
+  // An AI employee's chats and files are the team's; the assistant's are its member's, checked on
+  // the record. So is who deletes a shared chat: its creator or assistant.manage.
+  'assistant.files': needs('assistant.chat'),
+  'assistant.fileContent': needs('assistant.chat'),
+  'assistant.saveFile': needs('assistant.chat'),
+  'assistant.deleteFile': needs('assistant.chat'),
   'assistant.updateThread': needs('assistant.chat'),
   'assistant.stopThread': needs('assistant.chat'),
   'assistant.removeThread': needs('assistant.chat'),
@@ -31,6 +38,7 @@ export const ASSISTANT_ACCESS = {
   'assistant.listPublishedArtifacts': needs('assistant.chat'),
   'assistant.unpublishArtifact': needs('assistant.chat'),
   'assistantWorks.get': MEMBER,
+  'assistantWorks.given': MEMBER,
   'assistantWorks.answer': MEMBER,
   'assistantWorks.stop': MEMBER,
   'assistantWorks.escalate': MEMBER,

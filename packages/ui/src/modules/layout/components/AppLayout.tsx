@@ -5,7 +5,14 @@ import {
   appLayoutOpenState,
   appLayoutWidthState,
 } from 'erxes-ui/modules/layout/components/AppLayoutResizeHandle';
-import { type ElementType, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type ElementType,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import {
   IconLayoutSidebarLeftCollapse,
@@ -151,12 +158,108 @@ const AppLayoutSidebarHeader = ({
   );
 };
 
-/** Renders the persisted desktop sidebar beside the application page slot. */
-const AppLayoutDesktop = ({
+/** The desktop sidebar: its title, the app's navigation and footer, and a handle to resize it. */
+const AppLayoutDesktopNav = ({
   id,
-  children,
   footer,
   sidebar,
+  title,
+  resizing,
+  onResizingChange,
+}: {
+  id: string;
+  sidebar: ReactNode;
+  footer?: ReactNode;
+  title?: ReactNode;
+  resizing: boolean;
+  onResizingChange: (resizing: boolean) => void;
+}) => {
+  const [open, setOpen] = useAtom(appLayoutOpenState(id));
+  const [width, setWidth] = useAtom(appLayoutWidthState(id));
+  const asideRef = useRef<HTMLElement>(null);
+  const currentWidth = width ?? APP_LAYOUT_DEFAULT_WIDTH;
+
+  return (
+    <aside
+      ref={asideRef}
+      aria-hidden={!open}
+      className={cn(
+        'relative flex w-(--app-layout-width) shrink-0 flex-col overflow-hidden border-r bg-sidebar',
+        !resizing && 'transition-layout duration-300 ease-out-quint motion-reduce:transition-none',
+        !open && 'w-0 border-r-0',
+      )}
+      style={{ '--app-layout-width': `${currentWidth}px` }}
+    >
+      <div className="flex h-full min-w-(--app-layout-width) flex-col">
+        <AppLayoutSidebarHeader title={title} onCollapse={() => setOpen(false)} />
+        <div
+          data-navigation-context
+          className="hide-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-1"
+        >
+          {sidebar}
+        </div>
+        <AppLayoutFooter>{footer}</AppLayoutFooter>
+      </div>
+      {open && (
+        <AppLayoutResizeHandle
+          panelRef={asideRef}
+          onResize={setWidth}
+          onReset={() => setWidth(null)}
+          onResizingChange={onResizingChange}
+        />
+      )}
+    </aside>
+  );
+};
+
+/** The phone's navigation: the shared off-canvas sidebar, closed by each page it opens. */
+const AppLayoutMobileNav = ({
+  footer,
+  sidebar,
+  title,
+}: {
+  sidebar: ReactNode;
+  footer?: ReactNode;
+  title?: ReactNode;
+}) => {
+  const { setOpenMobile } = Sidebar.useSidebar();
+  // Every navigation has its own key, even to the page already open or to new search params.
+  const { key } = useLocation();
+  const shownAt = useRef(key);
+
+  // Opening a page closes the menu over it, as a phone's navigation drawer does.
+  useEffect(() => {
+    if (shownAt.current === key) return;
+
+    shownAt.current = key;
+    setOpenMobile(false);
+  }, [key, setOpenMobile]);
+
+  return (
+    <Sidebar collapsible="offcanvas">
+      {title && (
+        <Sidebar.Header>
+          <span className="px-2 text-sm font-medium">{title}</span>
+        </Sidebar.Header>
+      )}
+      <div data-navigation-context className="hide-scroll min-h-0 flex-1 overflow-y-auto pb-1">
+        {sidebar}
+      </div>
+      <AppLayoutFooter>{footer}</AppLayoutFooter>
+    </Sidebar>
+  );
+};
+
+/**
+ * The app's navigation for the screen, a sidebar or a phone's menu, beside its page. The page
+ * keeps its place in the tree whichever navigation shows, so crossing the phone breakpoint, by
+ * resizing the window or turning a tablet, keeps the page and what was typed in it.
+ */
+const AppLayoutBody = ({
+  id,
+  children,
+  sidebar,
+  footer,
   title,
 }: {
   id: string;
@@ -166,116 +269,45 @@ const AppLayoutDesktop = ({
   title?: ReactNode;
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
+  const { isMobile, toggleSidebar } = Sidebar.useSidebar();
   const [open, setOpen] = useAtom(appLayoutOpenState(id));
-  const [width, setWidth] = useAtom(appLayoutWidthState(id));
   const [resizing, setResizing] = useState(false);
-  const asideRef = useRef<HTMLElement>(null);
-  const currentWidth = width ?? APP_LAYOUT_DEFAULT_WIDTH;
+  const collapsed = isMobile || !open;
 
   return (
     <div
-      data-navigation-collapsed={!open || undefined}
+      data-navigation-collapsed={collapsed || undefined}
       className={cn(
         'relative flex min-h-0 min-w-0 flex-1',
         resizing && 'cursor-col-resize select-none',
       )}
     >
-      <aside
-        ref={asideRef}
-        aria-hidden={!open}
-        className={cn(
-          'relative flex w-(--app-layout-width) shrink-0 flex-col overflow-hidden border-r bg-sidebar',
-          !resizing &&
-            'transition-layout duration-300 ease-out-quint motion-reduce:transition-none',
-          !open && 'w-0 border-r-0',
-        )}
-        style={{ '--app-layout-width': `${currentWidth}px` }}
-      >
-        <div className="flex h-full min-w-(--app-layout-width) flex-col">
-          <AppLayoutSidebarHeader title={title} onCollapse={() => setOpen(false)} />
-          <div
-            data-navigation-context
-            className="hide-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-1"
-          >
-            {sidebar}
-          </div>
-          <AppLayoutFooter>{footer}</AppLayoutFooter>
-        </div>
-        {open && (
-          <AppLayoutResizeHandle
-            panelRef={asideRef}
-            onResize={setWidth}
-            onReset={() => setWidth(null)}
-            onResizingChange={setResizing}
-          />
-        )}
-      </aside>
+      {isMobile ? (
+        <AppLayoutMobileNav sidebar={sidebar} footer={footer} title={title} />
+      ) : (
+        <AppLayoutDesktopNav
+          id={id}
+          sidebar={sidebar}
+          footer={footer}
+          title={title}
+          resizing={resizing}
+          onResizingChange={setResizing}
+        />
+      )}
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        {!open && (
+        {collapsed && (
           <AppLayoutFloatingButton
-            label={t('expand-sidebar', 'Expand sidebar')}
-            icon={<IconLayoutSidebarLeftExpand />}
-            onClick={() => setOpen(true)}
+            label={
+              isMobile ? t('open-sidebar', 'Open sidebar') : t('expand-sidebar', 'Expand sidebar')
+            }
+            icon={isMobile ? <IconMenu2 className="size-4" /> : <IconLayoutSidebarLeftExpand />}
+            onClick={isMobile ? toggleSidebar : () => setOpen(true)}
           />
         )}
         <AppLayoutPage>{children}</AppLayoutPage>
       </div>
     </div>
   );
-};
-
-/** Renders mobile navigation in the shared off-canvas sidebar. */
-const AppLayoutMobile = ({
-  children,
-  footer,
-  sidebar,
-  title,
-}: {
-  children: ReactNode;
-  sidebar: ReactNode;
-  footer?: ReactNode;
-  title?: ReactNode;
-}) => {
-  const { t } = useTranslation('common', { keyPrefix: 'navigation' });
-  const { toggleSidebar } = Sidebar.useSidebar();
-
-  return (
-    <div
-      data-navigation-collapsed
-      className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
-    >
-      <Sidebar collapsible="offcanvas">
-        {title && (
-          <Sidebar.Header>
-            <span className="px-2 text-sm font-medium">{title}</span>
-          </Sidebar.Header>
-        )}
-        <div data-navigation-context className="hide-scroll min-h-0 flex-1 overflow-y-auto pb-1">
-          {sidebar}
-        </div>
-        <AppLayoutFooter>{footer}</AppLayoutFooter>
-      </Sidebar>
-      <AppLayoutFloatingButton
-        label={t('open-sidebar', 'Open sidebar')}
-        icon={<IconMenu2 className="size-4" />}
-        onClick={toggleSidebar}
-      />
-      <AppLayoutPage>{children}</AppLayoutPage>
-    </div>
-  );
-};
-
-/** Selects the application layout for the current sidebar breakpoint. */
-const AppLayoutBody = (props: {
-  id: string;
-  children: ReactNode;
-  sidebar: ReactNode;
-  footer?: ReactNode;
-  title?: ReactNode;
-}) => {
-  const { isMobile } = Sidebar.useSidebar();
-
-  return isMobile ? <AppLayoutMobile {...props} /> : <AppLayoutDesktop {...props} />;
 };
 
 /**

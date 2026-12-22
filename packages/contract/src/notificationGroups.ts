@@ -59,6 +59,8 @@ export const CORE_NOTIFICATION_GROUPS = [
     label: 'Mentions',
     kinds: [
       'core.note.mentioned',
+      'core.chat.mentioned',
+      'core.chat.direct',
       'core.assistant.work',
       'core.assistant.escalation',
       'core.assistant.limit',
@@ -68,7 +70,7 @@ export const CORE_NOTIFICATION_GROUPS = [
   {
     key: 'automations',
     label: 'Automations',
-    kinds: ['core.automation.message', 'core.automation.failed'],
+    kinds: ['core.automation.message', 'core.automation.failed', 'core.automation.finished'],
     default: 'inbox',
   },
   {

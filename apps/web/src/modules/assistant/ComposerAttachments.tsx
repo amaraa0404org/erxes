@@ -15,7 +15,6 @@ import { useTranslation } from 'react-i18next';
 import { ATTACH_ACCEPT, FILE_ICONS, sizeLabel, typeLabel } from './attachments';
 import { IconAction } from './IconAction';
 import type { Attachments, Upload } from './useAttachments';
-import { useOnAssistantPage } from './useOnAssistantPage';
 import type { PagePicker, Picked, PickTarget } from './usePagePicker';
 
 const TILE =
@@ -139,8 +138,8 @@ const PickedTile = ({ item, onRemove }: { item: Picked; onRemove: () => void }) 
   );
 };
 
-/** Over the whole chat while files are dragged onto it. */
-export const DropOverlay = ({ shown }: { shown: boolean }) => {
+/** Over a whole chat, or what else takes files (`label`), while files are dragged onto it. */
+export const DropOverlay = ({ shown, label }: { shown: boolean; label?: string }) => {
   const { t } = useTranslation('assistant');
 
   if (!shown) return null;
@@ -150,7 +149,7 @@ export const DropOverlay = ({ shown }: { shown: boolean }) => {
       <span className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary-text">
         <IconUpload aria-hidden className="size-5" />
       </span>
-      {t('attach.drop', 'Drop files to attach them')}
+      {label ?? t('attach.drop', 'Drop files to attach them')}
     </div>
   );
 };
@@ -227,10 +226,7 @@ export const AttachButton = ({
 
 export const PickButton = ({ picker, disabled }: { picker: PagePicker; disabled: boolean }) => {
   const { t } = useTranslation('assistant');
-  const onAssistantPage = useOnAssistantPage();
   const label = t('select.start', 'Select part of the page');
-
-  if (onAssistantPage) return null;
 
   return (
     <IconTip label={label}>

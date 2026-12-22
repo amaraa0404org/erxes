@@ -1,6 +1,6 @@
 ---
 name: plugin-contract
-description: Breaking change or not, for what plugins depend on. Use when changing or removing a procedure, field or error code in packages/contract, an event schema, the core_publish_event, core_record_audit, core_live_signal or core_enqueue_job SQL functions, packages/plugin-sdk, the SHARED list in packages/ui/src/federation.ts, exports of packages/ui, or when releasing those packages.
+description: Breaking change or not, for what plugins depend on. Use when changing or removing a procedure, field or error code in packages/contract, an event schema, the core_publish_event, core_record_audit, core_live_signal, core_enqueue_job or core_erase_record_history SQL functions, packages/plugin-sdk, the SHARED list in packages/ui/src/federation.ts, exports of packages/ui, or when releasing those packages.
 ---
 
 Plugins live in their own repos and upgrade on their own schedule, so every change here is either
@@ -11,8 +11,11 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      through `@erxes/core-contract/client`, which bundles `routes.json` into each plugin build, so
      a plugin built before a path moved keeps calling the old one;
    - event payloads (`src/events.ts`) and the SQL functions plugins call in their own transaction:
-     `core_publish_event`, `core_record_audit`, `core_live_signal` and `core_enqueue_job`
-     (`packages/db/drizzle/0060_plugin_jobs.sql`), which queues a job the manifest's `jobs` declares.
+     `core_publish_event`, `core_record_audit`, `core_live_signal`, `core_enqueue_job`
+     (`packages/db/drizzle/0060_plugin_jobs.sql`), which queues a job the manifest's `jobs` declares,
+     and `core_erase_record_history` (`packages/db/drizzle/0196_erase_record_history_keeps_events.sql`),
+     which erases a record the plugin deleted for good from core's timelines and notifications; its
+     events stay for deliveries still due, without their timeline line, until retention.
      Core's own events name the record (`entityId`, `subjectId`) and what changed, never the row:
      a subscriber reads the record from core. A plugin event with a `summary` goes on the
      timeline of the record it names: `entityType` (a type the plugin's manifest declares in
@@ -212,7 +215,9 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      `Title`, `Actions`, `Detail`, `tabs`, `New`, with `detailPath(id)` under `/<path>/` as the
      expanded page (where the plugin renders erxes-ui's `RecordPage`), `contacts(id)` for
      relation tabs and `activity` for core's timeline
-     (`apps/web/src/modules/plugins/PluginRecordView.tsx`). A type's `dataFields`
+     (`apps/web/src/modules/plugins/PluginRecordView.tsx`). A tab shows in the panel and on the
+     page, or on one only with `expandedOnly` or `panelOnly`; the page opens on `pageTab`, one of
+     the type's tabs, else on Activity. A type's `dataFields`
      (`TRecordDataFields`: `type` as `<name>.<thing>`, `values(id)` query options of the record's
      `custom_fields` by field id, `save(id, patch)`, and `limits` with `appliesTo(id)`) let
      members edit its Data Extensions fields: core keeps their definitions (`dataFields.list`,
@@ -231,7 +236,7 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      Detail and on customers and companies (`EveryRecordSections` in
      `apps/web/src/modules/plugins/PluginRecordSections.tsx`), and a host's `RecordExtensions`
      leaves it out, so it shows once; its `New` and `Card` go where hosts place them. The host
-     `core:agent` is a made agent's page in Settings › Agents
+     `core:agent` is a made agent's page in Home › AI team
      (`apps/web/src/modules/settings/agents/AgentPluginParts.tsx`): an extension's `Detail` shows
      under Setup and a `relationTabs` entry with that host is a tab, each given the agent's id as
      `contentId` (no contacts). A

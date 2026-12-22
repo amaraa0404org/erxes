@@ -5,7 +5,8 @@ import { useSetAtom } from 'jotai';
 import { useQueryState } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 import { paths } from '~/lib/paths';
-import { LookPickers } from '~/modules/assistant/LookPickers';
+import { BloubAvatar } from '~/modules/assistant/AssistantAvatar';
+import { BloubPicker } from '~/modules/assistant/BloubPicker';
 import { personalAskState } from './chat/personalChatState';
 import { PersonalChat } from './chat/PersonalConversation';
 import { PersonalAvatar } from './chat/PersonalMessages';
@@ -19,6 +20,7 @@ type Props = { person: PersonalIdentity };
 /** How the assistant looks, picked in a dialog and saved to the person as each choice is made. */
 const LookDialog = ({ person }: Props) => {
   const { t } = useTranslation('personal');
+  const { t: lookT } = useTranslation('assistant', { keyPrefix: 'appearance' });
   const save = usePersonalSave();
 
   const appearance: AssistantAppearance = {
@@ -39,14 +41,27 @@ const LookDialog = ({ person }: Props) => {
       <Dialog.Content>
         <Dialog.HeaderCombined title={t('look')} description={t('lookHelp')} />
         <div className="flex max-h-128 flex-col gap-5 overflow-y-auto">
-          <LookPickers
-            appearance={appearance}
-            onPick={(next) =>
+          <BloubPicker
+            value={appearance}
+            onChange={(next) =>
               save.mutate({
                 assistantBody: next.body,
                 assistantColor: next.color,
                 assistantExpression: next.expression,
               })
+            }
+            preview={
+              <figure className="flex flex-col items-center gap-3 rounded-lg border py-8">
+                <BloubAvatar
+                  size={128}
+                  appearance={appearance}
+                  follow
+                  label={lookT('preview', 'Preview')}
+                />
+                <figcaption className="text-sm text-muted-foreground">
+                  {lookT('preview', 'Preview')}
+                </figcaption>
+              </figure>
             }
           />
         </div>

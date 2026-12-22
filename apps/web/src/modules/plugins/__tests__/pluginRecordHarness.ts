@@ -45,6 +45,7 @@ const Terms = ({ contentId }: TRecordSlotProps) =>
 
 const termsTab = { value: 'terms', label: 'Terms', icon: Icon, component: Terms };
 const notesTab = { value: 'notes', label: 'Notes', icon: Icon, component: () => 'Deal notes' };
+const summaryTab = { value: 'summary', label: 'Summary', icon: Icon, component: () => 'Summary' };
 
 const Broken = () => {
   throw new Error('deal exploded');
@@ -113,6 +114,14 @@ export const CONFIGS: Record<string, unknown> = {
         detailPath: (id: string) => `/sales/contracts/${id}`,
         tabs: [termsTab],
       },
+      // Its page opens on Summary and leaves Terms to the panel.
+      {
+        ...deal,
+        contentType: 'sales:invoice',
+        detailPath: (id: string) => `/sales/invoices/${id}`,
+        tabs: [notesTab, { ...termsTab, panelOnly: true }, summaryTab],
+        pageTab: 'summary',
+      },
       // Not the plugin's own type, and a page outside the plugin's: both left out.
       { ...deal, contentType: 'shop:order' },
       { ...deal, contentType: 'sales:quote', detailPath: (id: string) => `/contacts/${id}` },
@@ -175,7 +184,13 @@ const QueryState = ({ children }: { children?: ReactNode }) => {
   return createElement(NuqsAdapter, props);
 };
 
-/** A plugin's list: it opens a draft deal in a stage, a contract on a tab, and saved deals. */
+/** What a picker gets from a draft it opened: the saved deal's id. */
+export const pickedDeal = vi.fn<(id: string) => void>();
+
+/**
+ * A plugin's list: it opens a draft deal in a stage, one a picker picks once saved, a contract
+ * on a tab, and saved deals.
+ */
 const DealsList = () => {
   const { open, openNew } = useOpenRecord();
 
@@ -184,6 +199,15 @@ const DealsList = () => {
       'button',
       { key: 'new', type: 'button', onClick: () => openNew('sales:deal', { stageId: 's1' }) },
       'Add deal',
+    ),
+    createElement(
+      'button',
+      {
+        key: 'pick',
+        type: 'button',
+        onClick: () => openNew('sales:deal', { stageId: 's1' }, pickedDeal),
+      },
+      'Pick a new deal',
     ),
     ...['terms', 'notes'].map((tab) =>
       createElement(
@@ -213,6 +237,10 @@ const DealsList = () => {
 /** The plugin's route for a deal's own page. */
 const DealPage = () =>
   createElement(RecordPage, { contentType: 'sales:deal', contentId: useParams().id ?? '' });
+
+/** The plugin's route for an invoice's own page. */
+const InvoicePage = () =>
+  createElement(RecordPage, { contentType: 'sales:invoice', contentId: useParams().id ?? '' });
 
 /** A deal's page in its pipeline: closing it goes back to that pipeline's deals. */
 const PipelineDealPage = () => {
@@ -251,6 +279,10 @@ export const render = async (url: string) => {
           Routes,
           null,
           createElement(Route, { path: '/sales/deals/:id', element: createElement(DealPage) }),
+          createElement(Route, {
+            path: '/sales/invoices/:id',
+            element: createElement(InvoicePage),
+          }),
           createElement(Route, {
             path: '/sales/pipelines/:pipelineId/deals/:id',
             element: createElement(PipelineDealPage),

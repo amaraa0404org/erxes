@@ -5,6 +5,7 @@ import { lazyNamed } from '~/lib/lazyNamed';
 import { useLiveUpdates } from '~/lib/live';
 import { useMemberAppearance } from '~/modules/appearance/useAppearance';
 import { AssistantHost } from '~/modules/assistant/AssistantHost';
+import { ChatHost } from '~/modules/chat/ChatHost';
 import { useDesktopNotifications } from '~/modules/notifications/useDesktopNotifications';
 import { useImportantToasts } from '~/modules/notifications/useImportantToasts';
 import { usePluginTranslations } from '~/modules/plugins/pluginText';
@@ -84,6 +85,7 @@ export const MainLayout = () => {
           </main>
           <div className="contents print:hidden">
             <AssistantHost />
+            <ChatHost />
           </div>
         </div>
         <div className="contents print:hidden">

@@ -1363,43 +1363,99 @@
     {
       "idx": 194,
       "version": "7",
-      "when": 1797325436483,
-      "tag": "0194_account_links",
+      "when": 1797298767727,
+      "tag": "0194_product_category_name_without_code",
       "breakpoints": true
     },
     {
       "idx": 195,
       "version": "7",
-      "when": 1797380644330,
-      "tag": "0195_personal_accounts",
+      "when": 1797409105256,
+      "tag": "0195_erase_record_history",
       "breakpoints": true
     },
     {
       "idx": 196,
       "version": "7",
-      "when": 1797380915308,
-      "tag": "0196_profile_services",
+      "when": 1797410411326,
+      "tag": "0196_erase_record_history_keeps_events",
       "breakpoints": true
     },
     {
       "idx": 197,
       "version": "7",
-      "when": 1797381136838,
-      "tag": "0197_account_grants",
+      "when": 1797571959156,
+      "tag": "0197_stock_moves",
       "breakpoints": true
     },
     {
       "idx": 198,
       "version": "7",
-      "when": 1797382881351,
-      "tag": "0198_account_security",
+      "when": 1797576877721,
+      "tag": "0198_shared_barcodes",
       "breakpoints": true
     },
     {
       "idx": 199,
       "version": "7",
-      "when": 1797857164249,
-      "tag": "0199_profile_identity_and_activity",
+      "when": 1797748611234,
+      "tag": "0199_stock_lots_locations",
+      "breakpoints": true
+    },
+    {
+      "idx": 200,
+      "version": "7",
+      "when": 1797769261798,
+      "tag": "0200_lot_holds",
+      "breakpoints": true
+    },
+    {
+      "idx": 201,
+      "version": "7",
+      "when": 1797782343325,
+      "tag": "0201_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 202,
+      "version": "7",
+      "when": 1797787819366,
+      "tag": "0202_chat_artifacts",
+      "breakpoints": true
+    },
+    {
+      "idx": 203,
+      "version": "7",
+      "when": 1797789512228,
+      "tag": "0203_stock_no_cost",
+      "breakpoints": true
+    },
+    {
+      "idx": 204,
+      "version": "7",
+      "when": 1797790905687,
+      "tag": "0204_agent_avatars",
+      "breakpoints": true
+    },
+    {
+      "idx": 205,
+      "version": "7",
+      "when": 1797790907240,
+      "tag": "0205_agent_files_and_subagents",
+      "breakpoints": true
+    },
+    {
+      "idx": 206,
+      "version": "7",
+      "when": 1797790908896,
+      "tag": "0206_shared_employee_threads",
+      "breakpoints": true
+    },
+    {
+      "idx": 207,
+      "version": "7",
+      "when": 1797898722706,
+      "tag": "0207_personal_accounts_and_profile",
       "breakpoints": true
     }
   ]

@@ -11,6 +11,7 @@ import {
   IconHierarchy2,
   IconLifebuoy,
   IconMail,
+  IconMessages,
   IconPlugConnected,
   IconSettings,
   IconShieldCheck,
@@ -128,6 +129,9 @@ const useSettingsWorkspacePaths = (): SettingsPath[] => {
             icon: IconMail,
           },
         ]
+      : []),
+    ...(can('chat.manage')
+      ? [{ name: t('chat', 'Chat'), to: paths.settings.chat, icon: IconMessages }]
       : []),
     ...(mayOpenIntegrations
       ? [

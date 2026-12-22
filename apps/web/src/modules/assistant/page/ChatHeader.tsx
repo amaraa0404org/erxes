@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AgentTile, PluginBadge } from '../AgentParts';
 import type { AssistantTab } from '../assistantState';
+import { SidepanelToggle } from '../sidepanel/SidepanelToggle';
 import { ThreadActions, useThreadActions } from '../ThreadActions';
 import { useTabTitle, useThread } from '../useThread';
 import { RenameInput } from './RenameInput';
@@ -86,6 +87,7 @@ export const ChatHeader = ({
         onRename={() => setEditing(true)}
         onDeleted={onDeleted}
       />
+      <SidepanelToggle />
     </header>
   );
 };

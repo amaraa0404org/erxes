@@ -8,6 +8,9 @@ import { apiKeysContract } from './apiKeys';
 import { automationsContract } from './automations';
 import { broadcastsContract } from './broadcasts';
 import { broadcastSchedulesContract } from './broadcastSchedules';
+import { chatContract } from './chat';
+import { chatBridgesContract } from './chatBridges';
+import { chatMessagesContract } from './chatMessages';
 import { suppressionsContract } from './suppressions';
 import { auditContract } from './audit';
 import { authContract } from './auth';
@@ -46,6 +49,9 @@ import { githubAppContract } from './githubApp';
 import { secretsContract } from './secrets';
 import { rolesContract } from './roles';
 import { searchContract } from './search';
+import { stockLocationsContract } from './stockLocations';
+import { stockLotsContract } from './stockLots';
+import { stockMovesContract } from './stockMoves';
 import { tagsContract } from './tags';
 import { trashContract } from './trash';
 import { unitTypesContract, unitsContract } from './units';
@@ -79,6 +85,9 @@ export type CoreContract = {
   auth: typeof authContract;
   broadcasts: typeof broadcastsContract;
   broadcastSchedules: typeof broadcastSchedulesContract;
+  chat: typeof chatContract;
+  chatMessages: typeof chatMessagesContract;
+  chatBridges: typeof chatBridgesContract;
   companies: typeof companiesContract;
   customers: typeof customersContract;
   dataFields: typeof dataFieldsContract;
@@ -116,6 +125,9 @@ export type CoreContract = {
   roles: typeof rolesContract;
   saas: typeof saasContract;
   search: typeof searchContract;
+  stockLocations: typeof stockLocationsContract;
+  stockLots: typeof stockLotsContract;
+  stockMoves: typeof stockMovesContract;
   suppressions: typeof suppressionsContract;
   supportAccess: typeof supportAccessContract;
   tags: typeof tagsContract;
@@ -151,6 +163,9 @@ export const coreContract: CoreContract = {
   auth: authContract,
   broadcasts: broadcastsContract,
   broadcastSchedules: broadcastSchedulesContract,
+  chat: chatContract,
+  chatMessages: chatMessagesContract,
+  chatBridges: chatBridgesContract,
   companies: companiesContract,
   customers: customersContract,
   dataFields: dataFieldsContract,
@@ -188,6 +203,9 @@ export const coreContract: CoreContract = {
   roles: rolesContract,
   saas: saasContract,
   search: searchContract,
+  stockLocations: stockLocationsContract,
+  stockLots: stockLotsContract,
+  stockMoves: stockMovesContract,
   suppressions: suppressionsContract,
   supportAccess: supportAccessContract,
   tags: tagsContract,

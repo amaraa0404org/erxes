@@ -100,6 +100,8 @@ export type TRecordTab = {
   after?: 'detail' | 'activity';
   /** Show this tab only when the record is expanded. */
   expandedOnly?: boolean;
+  /** Show this tab only in the side panel: the record's own page shows it in another tab. */
+  panelOnly?: boolean;
   component: React.ComponentType<TRecordSlotProps>;
 };
 
@@ -192,6 +194,11 @@ export type TPanelRecordType = {
   /** The Detail tab: `PanelSection`s of `PanelField` rows. */
   Detail: React.ComponentType<TRecordSlotProps>;
   tabs?: TRecordTab[];
+  /**
+   * One of its `tabs` that the record's own page opens on and lists first, beside Detail, as an
+   * issue's page opens on its description. Without it the page opens on Activity.
+   */
+  pageTab?: string;
   /** A record not created yet; without it, the type has no drafts. */
   New?: React.ComponentType<TRecordDraftProps>;
   /**
@@ -217,7 +224,7 @@ export type TRelationTabProps = TRecordSlotProps & TRecordContacts;
  * Shown on the record types `hosts` names: core's customers or companies (their contacts are
  * themselves), and plugin record types that give `contacts` (a task's deals). A record clicked in it opens
  * on top in the same panel (`useOpenRecord().open`), and Back returns. `core:agent` adds it as a
- * tab of a made agent's page in Settings › Agents, between Access and Try it, with no contacts:
+ * tab of a made agent's page in Home › AI team, between Access and Try it, with no contacts:
  * what the plugin did as that agent.
  */
 export type TRelationTab = {
@@ -287,7 +294,7 @@ export type TDraftExtensionProps = {
  * under its title; each part is kept apart if it crashes. With `hosts: 'all'` core draws its
  * `Detail` on every record itself, under each plugin record's Detail and on customers and
  * companies; its `New` and `Card` go wherever a type's plugin places them. With `core:agent`
- * among its hosts, core draws its `Detail` as a card of a made agent's Setup in Settings › Agents,
+ * among its hosts, core draws its `Detail` as a card of a made agent's Setup in Home › AI team,
  * under its title, after the Team card and before Save: the plugin's own settings for that agent,
  * which it saves itself.
  */

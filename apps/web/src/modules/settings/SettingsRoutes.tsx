@@ -1,6 +1,7 @@
 import { CONNECTION_CONTENT_TYPE } from 'erxes-ui';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { paths } from '~/lib/paths';
+import { i18n } from '~/i18n';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { NotFoundPage } from '~/modules/app/NotFoundPage';
 import { usePlan } from '~/modules/saas/usePlan';
@@ -69,12 +70,16 @@ const AssistantAppearancePage = lazyNamed(
   'AssistantAppearancePage',
 );
 
-// Fetched on first visit: few members open these, so they stay out of settings' chunk.
-const AgentsPage = lazyNamed(() => import('./agents/AgentsPage'), 'AgentsPage');
+/**
+ * AI employees moved from Settings to Home's rail. Notifications sent before hold the old
+ * address (`/settings/agents/<id>`, and `new`), so it opens the page where it is now.
+ */
+const ToAiEmployee = () => {
+  const { id = '' } = useParams();
+  const { search } = useLocation();
 
-const NewAgentPage = lazyNamed(() => import('./agents/NewAgentPage'), 'NewAgentPage');
-
-const AgentPage = lazyNamed(() => import('./agents/AgentPage'), 'AgentPage');
+  return <Navigate to={{ pathname: paths.aiTeam.of(id), search }} replace />;
+};
 
 const StructurePage = lazyNamed(() => import('./structure/StructurePage'), 'StructurePage');
 
@@ -131,6 +136,16 @@ const BillingPage = lazyNamed(() => import('./billing/BillingPage'), 'BillingPag
 
 const EmailSettingsPage = lazyNamed(() => import('./email/EmailSettingsPage'), 'EmailSettingsPage');
 
+// Chat's words load beside its page: its connected apps and settings are in the chat namespace.
+const ChatSettingsPage = lazyNamed(async () => {
+  const [page] = await Promise.all([
+    import('~/modules/chat/settings/ChatSettingsPage'),
+    i18n.loadNamespaces('chat'),
+  ]);
+
+  return page;
+}, 'ChatSettingsPage');
+
 const IntegrationPage = lazyNamed(
   () => import('./integrations/IntegrationPage'),
   'IntegrationPage',
@@ -180,6 +195,7 @@ export const SettingsRoutes = () => (
       <Route path="loyalty-programs/new" element={<LoyaltyProgramPage />} />
       <Route path="loyalty-programs/:id" element={<LoyaltyProgramPage />} />
       <Route path="email" element={<EmailSettingsPage />} />
+      <Route path="chat" element={<ChatSettingsPage />} />
       <Route path="integrations" element={<IntegrationsSettingsPage />} />
       <Route path="integrations/:key" element={<IntegrationPage />} />
       <Route
@@ -196,9 +212,8 @@ export const SettingsRoutes = () => (
       <Route path="profile" element={<ProfileSettingsPage />} />
       <Route path="security" element={<SecuritySettingsPage />} />
       <Route path="assistant-model" element={<AssistantModelPage />} />
-      <Route path="agents" element={<AgentsPage />} />
-      <Route path="agents/new" element={<NewAgentPage />} />
-      <Route path="agents/:id" element={<AgentPage />} />
+      <Route path="agents" element={<Navigate to={paths.home} replace />} />
+      <Route path="agents/:id" element={<ToAiEmployee />} />
       <Route path="assistant-look" element={<AssistantAppearancePage />} />
       <Route path="assistant-connectors" element={<ConnectorsPage />} />
       <Route path="assistant-memory" element={<AssistantMemoryPage />} />

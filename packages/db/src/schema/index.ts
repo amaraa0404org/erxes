@@ -48,6 +48,8 @@ export * from './leads';
 
 export * from './products';
 
+export * from './stock';
+
 export * from './customerAuth';
 
 export * from './portals';
@@ -57,6 +59,8 @@ export * from './customerNotifications';
 export * from './rateLimits';
 
 export * from './assistant';
+
+export * from './agentFiles';
 
 export * from './agent';
 
@@ -105,3 +109,7 @@ export * from './accountLinks';
 export * from './accounts';
 
 export * from './personal';
+
+export * from './chat';
+
+export type * from './chatValues';

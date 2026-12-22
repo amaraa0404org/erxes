@@ -3,38 +3,22 @@ import { type CardRow, cardRowOf } from './cardRows';
 import { z } from 'zod';
 import { memberSide } from './memberSide';
 import { failureOf, RunFailure } from './runFailure';
-import { stepFields } from './stepFields';
+import {
+  type CallOutcomes,
+  changesRecords,
+  delegatedIn,
+  type Step,
+  stepOf,
+  TextPart,
+  type ToolCall,
+  ToolResult,
+} from './toolSteps';
 import { withoutUi } from './ui/blocks';
+import { asksForFix, withFix } from './uiFix';
+
+export type { Step } from './toolSteps';
 
 const Timestamp = z.number().optional();
-
-const Titled = z.object({
-  title: z
-    .string()
-    .transform((title) => title.slice(0, 120))
-    .optional(),
-});
-
-const CallApiInput = Titled.extend({
-  procedure: z.string(),
-  input: z.record(z.string(), z.unknown()).optional(),
-});
-
-const TITLED_TOOLS = new Set(['callApi', 'runCode']);
-
-const NamedInput = z.object({ name: z.string() });
-
-const KeyedInput = z.object({ key: z.string() });
-
-const NAMED_TOOLS = new Set(['loadSkill', 'saveSkill', 'removeSkill']);
-
-const KEYED_TOOLS = new Set(['remember', 'forget']);
-
-const Refusal = z.object({ ok: z.literal(false), message: z.string() });
-
-const ChangedRecords = z.object({ changed: z.literal(true) });
-
-const TextPart = z.object({ type: z.literal('text'), text: z.string() });
 
 const Content = z.discriminatedUnion('type', [
   TextPart,
@@ -49,8 +33,6 @@ const Content = z.discriminatedUnion('type', [
 
 type Content = z.infer<typeof Content>;
 
-type ToolCall = Extract<Content, { type: 'toolCall' }>;
-
 const known = (parts: unknown[]) => parts.flatMap((part) => Content.safeParse(part).data ?? []);
 
 /** A pi-ai assistant message: what the model said, thought and called, in order. */
@@ -59,16 +41,6 @@ const AssistantMessage = z.object({
   content: z.array(z.unknown()).transform(known),
   timestamp: Timestamp,
 });
-
-const ToolResult = z.object({
-  role: z.literal('toolResult'),
-  toolCallId: z.string(),
-  content: z.array(z.looseObject({ type: z.string() })),
-  isError: z.boolean(),
-  timestamp: Timestamp,
-});
-
-type ToolResult = z.infer<typeof ToolResult>;
 
 const ModelMessage = z.discriminatedUnion('role', [AssistantMessage, ToolResult]);
 
@@ -85,23 +57,6 @@ const Live = z.object({
   generation: z.object({ message: z.unknown().optional() }).optional(),
   runFailure: RunFailure.optional(),
 });
-
-type StepStatus = 'running' | 'done' | 'failed';
-
-export interface Step {
-  key: string;
-  tool: string;
-  name: string;
-  title: string | null;
-  query: string | null;
-  url: string | null;
-  mcp: { slug: string; tool: string } | null;
-  status: StepStatus;
-  input: unknown;
-  output: unknown;
-  error: string | null;
-  at: number | null;
-}
 
 export type TranscriptRow =
   | { kind: 'text'; key: string; text: string; streaming: boolean }
@@ -126,55 +81,6 @@ export interface ViewLike {
   docs: Readonly<Record<string, unknown>>;
 }
 
-const parseJson = (text: string): unknown => {
-  try {
-    const value: unknown = JSON.parse(text);
-
-    return value;
-  } catch {
-    return text;
-  }
-};
-
-const resultText = (result: ToolResult) =>
-  result.content.flatMap((part) => TextPart.safeParse(part).data?.text ?? []).join('\n');
-
-const statusOf = (result: ToolResult | undefined, output: unknown): StepStatus => {
-  if (!result) return 'running';
-
-  return result.isError || Refusal.safeParse(output).success ? 'failed' : 'done';
-};
-
-const errorOf = (result: ToolResult | undefined, output: unknown) => {
-  const refused = Refusal.safeParse(output).data?.message;
-
-  if (refused) return refused;
-
-  return result?.isError ? resultText(result) : null;
-};
-
-const stepOf = (call: ToolCall, result: ToolResult | undefined, calledAt: number | null): Step => {
-  const tool = call.name;
-  const api = tool === 'callApi' ? CallApiInput.safeParse(call.arguments).data : undefined;
-  const titled = TITLED_TOOLS.has(tool) ? Titled.safeParse(call.arguments).data : undefined;
-  const named = NAMED_TOOLS.has(tool) ? NamedInput.safeParse(call.arguments).data : undefined;
-  const keyed = KEYED_TOOLS.has(tool) ? KeyedInput.safeParse(call.arguments).data : undefined;
-  const output = result ? parseJson(resultText(result)) : null;
-
-  return {
-    key: call.id,
-    tool,
-    name: api?.procedure ?? named?.name ?? keyed?.key ?? tool,
-    title: titled?.title || null,
-    ...stepFields(tool, call.arguments, output, api?.procedure),
-    status: statusOf(result, output),
-    input: api?.input ?? call.arguments,
-    output: result?.isError ? null : output,
-    error: errorOf(result, output),
-    at: result?.timestamp ?? calledAt,
-  };
-};
-
 interface ReplyPart {
   part: Content;
   key: string;
@@ -182,23 +88,21 @@ interface ReplyPart {
   at: number | null;
 }
 
-type Results = Map<string, ToolResult>;
-
 const rowOfCall = (
   call: ToolCall,
-  results: Results,
+  outcomes: CallOutcomes,
   calledAt: number | null,
 ): TranscriptRow | Step => {
-  const step = stepOf(call, results.get(call.id), calledAt);
+  const step = stepOf(call, outcomes, calledAt);
 
   return cardRowOf(call.name, call.id, step.output) ?? step;
 };
 
 const rowOf = (
   { part, key, streaming, at }: ReplyPart,
-  results: Results,
+  outcomes: CallOutcomes,
 ): TranscriptRow | Step | null => {
-  if (part.type === 'toolCall') return rowOfCall(part, results, at);
+  if (part.type === 'toolCall') return rowOfCall(part, outcomes, at);
 
   if (part.type === 'text') {
     return part.text.trim() ? { kind: 'text', key, text: part.text, streaming } : null;
@@ -211,12 +115,12 @@ const rowOf = (
 
 const isStep = (row: TranscriptRow | Step): row is Step => !('kind' in row);
 
-const rowsOf = (parts: ReplyPart[], results: Results) => {
+const rowsOf = (parts: ReplyPart[], outcomes: CallOutcomes) => {
   const rows: TranscriptRow[] = [];
   let thought: Extract<TranscriptRow, { kind: 'thinking' }> | undefined;
 
   for (const part of parts) {
-    const row = rowOf(part, results);
+    const row = rowOf(part, outcomes);
 
     if (!row) continue;
 
@@ -254,7 +158,14 @@ type Item =
       at: number | null;
       postedBy: string | null;
     }
-  | { role: 'assistant'; key: string; messages: ReplyMessage[]; endedAt: number | null };
+  | {
+      role: 'assistant';
+      key: string;
+      messages: ReplyMessage[];
+      /** How many messages it had when core asked for its interface again (`withFix`). */
+      checkedAt: number | null;
+      endedAt: number | null;
+    };
 
 const replyParts = (messages: ReplyMessage[]) =>
   messages.flatMap(({ id, content, streaming, at }) =>
@@ -282,6 +193,7 @@ const itemsOf = (view: ViewLike, streamed: Content[] | undefined) => {
       role: 'assistant',
       key: `reply-${last?.key ?? 'start'}`,
       messages: [],
+      checkedAt: null,
       endedAt: null,
     };
 
@@ -298,6 +210,8 @@ const itemsOf = (view: ViewLike, streamed: Content[] | undefined) => {
       items.push({ role: 'user', key: entry.id, ...side });
     } else if (entry) {
       for (const [index, message] of (entry.model ?? []).entries()) {
+        if (asksForFix(message)) reply().checkedAt = reply().messages.length;
+
         const parsed = ModelMessage.safeParse(message).data;
 
         if (!parsed) continue;
@@ -327,13 +241,7 @@ const itemsOf = (view: ViewLike, streamed: Content[] | undefined) => {
 
 const changedRecords = (message: TranscriptMessage | undefined) =>
   message?.role === 'assistant' &&
-  message.rows.some(
-    (row) =>
-      row.kind === 'steps' &&
-      row.steps.some(
-        (step) => step.tool === 'callApi' && ChangedRecords.safeParse(step.output).success,
-      ),
-  );
+  message.rows.some((row) => row.kind === 'steps' && row.steps.some(changesRecords));
 
 /**
  * A conversation view as the panel draws it: the member's messages, and one reply for each run of
@@ -349,6 +257,7 @@ export const transcriptOf = (view: ViewLike) => {
     : undefined;
 
   const { items, results } = itemsOf(view, streamed);
+  const outcomes = { results, delegated: delegatedIn(view.docs['pi.live']) };
 
   let askedAt: number | null = null;
 
@@ -359,7 +268,7 @@ export const transcriptOf = (view: ViewLike) => {
       return [{ role: 'user', key: item.key, parts: item.parts, postedBy: item.postedBy }];
     }
 
-    const rows = rowsOf(replyParts(item.messages), results);
+    const rows = rowsOf(replyParts(withFix(item.messages, item.checkedAt)), outcomes);
     const { key, endedAt } = item;
 
     return rows.length ? [{ role: 'assistant', key, rows, startedAt: askedAt, endedAt }] : [];

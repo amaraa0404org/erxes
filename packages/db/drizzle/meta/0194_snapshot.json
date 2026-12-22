@@ -1,5 +1,5 @@
 {
-  "id": "123af843-f17b-416f-b308-d018c36c65d5",
+  "id": "b58f1ded-a02d-48e3-951c-3abfc57159fa",
   "prevId": "a02eaef9-cc97-4b3b-98ba-63458e69b895",
   "version": "7",
   "dialect": "postgresql",
@@ -8875,6 +8875,7 @@
             }
           ],
           "isUnique": true,
+          "where": "\"core_product_categories\".\"code\" IS NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -20610,121 +20611,6 @@
         "core_published_artifacts_slug_check": {
           "name": "core_published_artifacts_slug_check",
           "value": "\"core_published_artifacts\".\"slug\" ~ '^[A-Za-z0-9_-]{32}$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.core_account_links": {
-      "name": "core_account_links",
-      "schema": "",
-      "columns": {
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "nullif(current_setting('app.org_id', true), '')"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "session_version": {
-          "name": "session_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "proof": {
-          "name": "proof",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "core_account_links_org_account_key": {
-          "name": "core_account_links_org_account_key",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "core_account_links_account_idx": {
-          "name": "core_account_links_account_idx",
-          "columns": [
-            {
-              "expression": "account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "core_account_links_org_id_fkey": {
-          "name": "core_account_links_org_id_fkey",
-          "tableFrom": "core_account_links",
-          "tableTo": "core_organizations",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "core_account_links_pkey": {
-          "name": "core_account_links_pkey",
-          "columns": [
-            "org_id",
-            "user_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "core_account_links_proof_check": {
-          "name": "core_account_links_proof_check",
-          "value": "\"core_account_links\".\"proof\" IN ('password', 'password_code')"
         }
       },
       "isRLSEnabled": false

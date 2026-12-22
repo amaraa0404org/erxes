@@ -5,6 +5,7 @@ import {
   button,
   click,
   panel,
+  pickedDeal,
   render,
   selectedTab,
   setUpPlugins,
@@ -40,6 +41,19 @@ describe('a plugin record in core’s side panel', () => {
     expect(panel(container)).toContain('Terms of d1');
     const crumbs = container.querySelectorAll('nav a[href="/sales"], nav a[href="/sales/deals"]');
     expect([...crumbs].map((a) => a.textContent).join(' › ')).toBe('Sales › Deal');
+  });
+
+  it('opens a record’s page on its page tab, leaving its panel-only tabs to the panel', async () => {
+    const container = await render('/sales/invoices?panel=/detail/sales:invoice/i1');
+
+    await vi.waitFor(() => expect(panel(container)).toContain('i1 in the panel'));
+    expect(tabNames(container)).toEqual(['Detail', 'Summary', 'Notes', 'Terms']);
+
+    await click(container.querySelector('[data-record-side-panel] button[aria-expanded]'));
+
+    await vi.waitFor(() => expect(address(container)).toBe('/sales/invoices/i1'));
+    await vi.waitFor(() => expect(tabNames(container)).toEqual(['Summary', 'Notes']));
+    expect(selectedTab(container)).toBe('Summary');
   });
 
   it.each([
@@ -85,6 +99,19 @@ describe('a plugin record in core’s side panel', () => {
 
     await vi.waitFor(() => expect(panel(container)).toContain('d9 in the panel'));
     expect(address(container)).toContain('panel=/detail/sales:deal/d9');
+  });
+
+  it('hands a saved draft to the picker that opened it and closes the panel', async () => {
+    const container = await render('/sales/deals');
+
+    await click(button(container, 'Pick a new deal'));
+    await vi.waitFor(() => expect(panel(container)).toContain('Save deal in s1'));
+
+    await click(button(container, 'Save deal in s1'));
+
+    expect(pickedDeal).toHaveBeenCalledWith('d9');
+    await vi.waitFor(() => expect(address(container)).toBe('/sales/deals'));
+    expect(panel(container)).not.toContain('d9');
   });
 
   it('opens a record on the tab its opener names, and expands to its page on that tab', async () => {

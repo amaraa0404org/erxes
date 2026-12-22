@@ -2,6 +2,7 @@ import { IconSearch } from '@tabler/icons-react';
 import { Command, Spinner, usePageHotkey } from 'erxes-ui';
 import { type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { lazyNamed } from '~/lib/lazyNamed';
 import { modShortcut } from '~/lib/platform';
 import { useCoreTabVertical } from '~/modules/navigation/coreTabSide';
 import { barControl } from '~/modules/navigation/coreTabStyles';
@@ -11,7 +12,14 @@ import {
   type WorkspaceScope,
   type WorkspaceTarget,
 } from '~/modules/workspaces/crossWorkspace';
-import { WorkspaceScopePicker } from '~/modules/workspaces/crossWorkspaceScope';
+
+const WorkspaceScopePicker = lazyNamed(
+  () =>
+    import('~/modules/workspaces/crossWorkspaceScope').then(({ WorkspaceScopePicker: Picker }) => ({
+      WorkspaceScopePicker: Picker,
+    })),
+  'WorkspaceScopePicker',
+);
 
 /**
  * From `lg` up, the bar's search is a field to click: the box's hint and its shortcut, frosted
@@ -107,9 +115,11 @@ export const SearchDialog = ({
           onValueChange={setText}
           placeholder={t('placeholder', 'Search people, companies, products and more')}
         />
-        {targets && targets.length > 1 && (
+        {open && targets && targets.length > 1 && (
           <div className="flex justify-end border-b px-2 py-1">
-            <WorkspaceScopePicker targets={targets} value={scope} onChange={setScope} />
+            <Suspense fallback={null}>
+              <WorkspaceScopePicker targets={targets} value={scope} onChange={setScope} />
+            </Suspense>
           </div>
         )}
         <Suspense fallback={<Spinner size="sm" className="my-3" />}>

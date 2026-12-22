@@ -73,6 +73,10 @@
     "assistant-shortcut": "Туслах ({{shortcut}})",
     "assistant-unread": "Шинэ хариулт",
     "account-menu": "Бүртгэлийн цэс",
+    "chat": "Чат",
+    "chat-mentions_one": "Чат, {{count}} дурдалт",
+    "chat-mentions_other": "Чат, {{count}} дурдалт",
+    "chat-unread": "Уншаагүй зурвас байна",
     "back": "Буцах",
     "open-app": "Апп нээх",
     "apps": {
@@ -165,6 +169,7 @@
     "assistant-look": "Туслахын төрх",
     "assistant-connectors": "Холбогч",
     "email-sending": "Байгууллагын имэйл",
+    "chat": "Чат",
     "integrations": "Холболтууд",
     "exchange-rates": "Ханш",
     "assistant-memory": "Санах ой ба ур чадвар"
@@ -633,6 +638,7 @@
     "activity": "Үйл ажиллагаа",
     "fields": "Талбарууд",
     "points": "Оноо",
+    "stock": "Үлдэгдэл",
     "untitled": "Нэргүй",
     "extension-not-saved": "{{title}} хадгалагдсангүй",
     "chat": {

@@ -7,12 +7,13 @@ import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { messageOf, orpc } from '@erxes/core-contract/client';
-import { appearanceQuery } from '~/modules/assistant/AssistantAvatar';
-import { LookPickers } from '~/modules/assistant/LookPickers';
+import { BloubAvatar, appearanceQuery } from '~/modules/assistant/AssistantAvatar';
+import { BloubPicker } from '~/modules/assistant/BloubPicker';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
 
 const AppearanceEditor = ({ saved }: { saved: AssistantAppearance }) => {
+  const { t } = useTranslation('assistant', { keyPrefix: 'appearance' });
   const { toast } = useToast();
   const client = useQueryClient();
 
@@ -25,7 +26,20 @@ const AppearanceEditor = ({ saved }: { saved: AssistantAppearance }) => {
 
   const appearance = update.isPending && update.variables ? update.variables : saved;
 
-  return <LookPickers appearance={appearance} onPick={(next) => update.mutate(next)} />;
+  return (
+    <BloubPicker
+      value={appearance}
+      onChange={(next) => update.mutate(next)}
+      preview={
+        <figure className="flex flex-col items-center gap-3 rounded-lg border py-8">
+          <BloubAvatar size={128} appearance={appearance} follow label={t('preview', 'Preview')} />
+          <figcaption className="text-sm text-muted-foreground">
+            {t('preview', 'Preview')}
+          </figcaption>
+        </figure>
+      }
+    />
+  );
 };
 
 export const EditorSkeleton = () => (

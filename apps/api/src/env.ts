@@ -9,7 +9,9 @@ import {
   oauthApps,
   optional,
   overrideUrl,
+  pluginKeys,
   positive,
+  supportJwks,
   text,
 } from './envFields';
 
@@ -52,63 +54,6 @@ const readSecret = (name: string) => {
 
   return file ? readFileSync(file, 'utf8') : process.env[name];
 };
-
-const PLUGIN_NAME = /^[a-z][a-z0-9_]{0,39}$/;
-
-/** A P-256 public key erxes.io signs "Open as support" links with; only the public part is kept. */
-const SupportKey = z.object({
-  kty: z.literal('EC'),
-  crv: z.literal('P-256'),
-  kid: z.string().min(1),
-  x: z.string().min(1),
-  y: z.string().min(1),
-});
-
-const supportJwks = optional(z.string()).transform((value, ctx) => {
-  if (!value) return [];
-
-  try {
-    return z.array(SupportKey).parse(JSON.parse(value));
-  } catch {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'SUPPORT_LOGIN_JWKS is JSON: [{"kty":"EC","crv":"P-256","kid":"…","x":"…","y":"…"}]',
-    });
-
-    return z.NEVER;
-  }
-});
-
-/**
- * Plugin client secrets, `hr:<secret>,ecom:<secret>`, as secret → plugin name.
- * They are registered (hashed) in `core_plugins` at startup; a plugin trades
- * its secret for short-lived tokens (`POST /core/v1/plugins/token`) and never
- * sends it on API calls. `pnpm plugin:secret <name>` rotates one.
- */
-const pluginKeys = optional(z.string()).transform((value, ctx) => {
-  const keys = new Map<string, string>();
-
-  for (const entry of (value ?? '').split(',')) {
-    const separator = entry.indexOf(':');
-    const name = entry.slice(0, separator).trim().toLowerCase();
-    const secret = entry.slice(separator + 1).trim();
-
-    if (separator < 1 || !secret) continue;
-
-    if (!PLUGIN_NAME.test(name) || name === 'core') {
-      ctx.addIssue({ code: 'custom', message: `"${name}" is not a valid plugin name` });
-    } else if (secret.length < 32) {
-      ctx.addIssue({
-        code: 'custom',
-        message: `the key for "${name}" needs 32 characters or more`,
-      });
-    } else {
-      keys.set(secret, name);
-    }
-  }
-
-  return keys;
-});
 
 const Env = z
   .object({
@@ -237,6 +182,8 @@ const Env = z
 
     MASS_DELETE_ALERT: positive(100),
     MASS_DELETE_LIMIT: positive(500),
+
+    COMPUTE_URL: overrideUrl,
 
     AGENT_MAX_TURNS: optional(z.coerce.number().int().positive()),
     AGENT_RUNS_PER_MINUTE: positive(60),

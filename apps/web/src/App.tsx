@@ -17,9 +17,7 @@ import {
   useSessionQuery,
   useSetupStatus,
 } from '~/modules/auth/session';
-import { SignInPage } from '~/modules/auth/SignInPage';
 import { WorkspaceGate } from '~/modules/workspaces/WorkspaceGate';
-import { WorkspaceUnavailable } from '~/modules/workspaces/WorkspaceUnavailable';
 import { routerBasename } from '~/modules/workspaces/workspaces';
 import { i18n } from './i18n';
 
@@ -31,6 +29,13 @@ const loadAppRoutes = () => import('~/modules/app/AppRoutes');
 loadAppRoutes().catch(() => undefined);
 
 const AppRoutes = lazyNamed(loadAppRoutes, 'AppRoutes');
+const SignInPage = lazyNamed(() => import('~/modules/auth/SignInPage'), 'SignInPage');
+
+const WorkspaceUnavailable = lazyNamed(
+  () => import('~/modules/workspaces/WorkspaceUnavailable'),
+  'WorkspaceUnavailable',
+);
+
 const RegisterPage = lazyNamed(() => import('~/modules/auth/RegisterPage'), 'RegisterPage');
 const ProfilePage = lazyNamed(() => import('~/modules/personal/ProfilePage'), 'ProfilePage');
 const SetupPage = lazyNamed(() => import('~/modules/auth/SetupPage'), 'SetupPage');

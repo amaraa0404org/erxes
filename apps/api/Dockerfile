@@ -1,8 +1,9 @@
 # erxes core API. Build from the repository root:
 #   docker build -f apps/api/Dockerfile -t erxes-api .
 # Runs `node --import ./dist/instrumentation.js dist/main.js` (tracing loads
-# first, so it can patch http, express and pg); operators also get
-# dist/migrate.js, dist/grant.js and dist/plugin-role.js (see deploy/docker-compose.yml).
+# first, so it can patch http, express and pg). The same image is the compute runner
+# (dist/compute.js), and operators get dist/migrate.js, dist/grant.js and
+# dist/plugin-role.js (see deploy/docker-compose.yml).
 FROM node:26-bookworm-slim AS build
 RUN npm install -g pnpm@11.5.2
 # The root `prepare` script installs git hooks; the image has no git and never commits.
@@ -36,6 +37,9 @@ RUN pnpm --filter @erxes/api build \
 FROM node:26-bookworm-slim
 # The runtime only runs node; npm and corepack bring their own dependencies (and advisories).
 RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
+# Debian's security fixes reach its repository before the node image is rebuilt. A cached layer
+# would keep the old packages, so docker-bake.hcl passes the day and this layer reruns daily.
+ARG APT_UPGRADE_DAY
 RUN apt-get update \
   && apt-get upgrade -y --no-install-recommends \
   && rm -rf /var/lib/apt/lists/*
