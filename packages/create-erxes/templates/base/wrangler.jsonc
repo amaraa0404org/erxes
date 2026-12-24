@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "__name__-plugin",
+  "main": "api/src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // The bundler otherwise takes pino's browser build, which pino-http cannot use.
+  "alias": { "pino": "./api/node_modules/pino/pino.js" },
+  // The UI remote, at /ui (`pnpm worker:build`).
+  "assets": { "directory": ".assets" },
+  // `wrangler hyperdrive create __name__-plugin --connection-string=<DATA_URL>` prints the id.
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "00000000000000000000000000000000" }],
+  "vars": { "NODE_ENV": "production" },
+  // CORE_URL, PUBLIC_URL and the other plain settings are set in the dashboard, secrets with
+  // `wrangler secret put`.
+  "keep_vars": true,
+  "observability": { "enabled": true },
+}

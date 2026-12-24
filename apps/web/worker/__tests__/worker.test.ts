@@ -1,0 +1,97 @@
+import { createServer } from 'node:http';
+import { afterAll, beforeAll, expect, test } from 'vite-plus/test';
+import worker from '../index';
+
+/** Core's stand-in: answers with what it was sent. */
+const core = createServer((req, res) => {
+  const chunks: Buffer[] = [];
+
+  req.on('data', (chunk: Buffer) => chunks.push(chunk));
+  req.on('end', () => {
+    if (req.url === '/core/v1/redirect')
+      res.writeHead(302, { location: 'https://elsewhere.example/' });
+
+    res.end(
+      JSON.stringify({
+        method: req.method,
+        url: req.url,
+        body: Buffer.concat(chunks).toString(),
+        cookie: req.headers.cookie,
+        ip: req.headers['x-forwarded-for'],
+        host: req.headers['x-forwarded-host'],
+        proto: req.headers['x-forwarded-proto'],
+      }),
+    );
+  });
+});
+
+const env = {
+  CORE_API_URL: '',
+  ASSETS: { fetch: async (url: URL) => new Response(`file ${url.pathname}`) },
+};
+
+beforeAll(async () => {
+  await new Promise<void>((resolve) => {
+    core.listen(0, '127.0.0.1', resolve);
+  });
+
+  const address = core.address();
+
+  if (!address || typeof address === 'string') throw new Error('the stand-in has no port');
+
+  env.CORE_API_URL = `http://127.0.0.1:${address.port}`;
+});
+
+afterAll(() => {
+  core.close();
+});
+
+const visit = (path: string, init?: RequestInit) =>
+  worker.fetch(new Request(`https://acme.example${path}`, init), env);
+
+test('core gets the path, query, body and cookie as sent', async () => {
+  const response = await visit('/core/v1/customers?limit=2&q=a%20b', {
+    method: 'POST',
+    body: '{"a":1}',
+    headers: { cookie: 'session=s' },
+  });
+
+  expect(await response.json()).toMatchObject({
+    method: 'POST',
+    url: '/core/v1/customers?limit=2&q=a%20b',
+    body: '{"a":1}',
+    cookie: 'session=s',
+    host: 'acme.example',
+    proto: 'https',
+  });
+});
+
+test('core gets the visitor’s address from Cloudflare, not one the caller made up', async () => {
+  const response = await visit('/core/v1/setup', {
+    headers: { 'cf-connecting-ip': '203.0.113.7', 'x-forwarded-for': '198.51.100.1' },
+  });
+
+  expect(await response.json()).toMatchObject({ ip: '203.0.113.7' });
+});
+
+test.each([
+  '/gateway/pl:core/core-login?token=t',
+  '/.well-known/oauth-protected-resource/core/v1/mcp',
+])('%s goes to core', async (path) => {
+  expect(await (await visit(path)).json()).toMatchObject({ url: path });
+});
+
+test('a redirect goes back to the browser', async () => {
+  const response = await visit('/core/v1/redirect');
+
+  expect(response.status).toBe(302);
+  expect(response.headers.get('location')).toBe('https://elsewhere.example/');
+});
+
+test('a page of the app is index.html', async () => {
+  expect(await (await visit('/settings/team?tab=roles')).text()).toBe('file /');
+});
+
+test('a script the build does not have is not found', async () => {
+  expect((await visit('/static/js/gone.js')).status).toBe(404);
+});

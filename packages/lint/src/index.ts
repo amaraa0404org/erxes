@@ -107,9 +107,11 @@ export const preset = {
       },
     },
     {
-      // Where settings come from the environment: the API's config, tests and build configs.
+      // Where settings come from the environment: the API's config, the Worker's entry, which hands
+      // it Hyperdrive's address, tests and build configs.
       files: [
         'api/src/config.ts',
+        'api/src/worker.ts',
         'api/src/test/**',
         'api/scripts/openapi.ts',
         'vite.config.ts',
@@ -131,8 +133,14 @@ export const preset = {
       },
     },
     {
-      // Tools load these through their default export.
-      files: ['vite.config.ts', 'knip.ts', 'api/drizzle.config.ts', 'ui/rsbuild.config.ts'],
+      // Tools, and Cloudflare for the Worker, load these through their default export.
+      files: [
+        'vite.config.ts',
+        'knip.ts',
+        'api/drizzle.config.ts',
+        'api/src/worker.ts',
+        'ui/rsbuild.config.ts',
+      ],
       rules: { 'import/no-default-export': 'off' },
     },
     {

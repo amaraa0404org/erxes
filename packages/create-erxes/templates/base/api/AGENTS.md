@@ -2,8 +2,9 @@
 
 Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
 
-- `src/main.ts` starts in this order: migrations, `core.registerManifest(manifest)`,
-  then the server. Core installs the plugin itself in development
+- `src/main.ts` runs `prepare()` (`src/prepare.ts`: migrations, then
+  `core.registerManifest(manifest)`), then the server. A Worker has no start of its own:
+  `src/release.ts` runs `prepare()` before each `pnpm worker:deploy`. Core installs the plugin itself in development
   (`PLUGINS_AUTO_INSTALL`).
 - `src/core.ts` holds the core client, `src/manifest.ts` the manifest. Every permission, event
   and kind in the manifest starts with `__id__.`. A new scope waits for the
@@ -75,7 +76,7 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   event the record it is about (`record: 'Order'`) and what its payload holds in `fields`:
   "Insert data" lists them as "The order", and a `recordType` puts the value in that
   type's pickers ("Order created: Order"). `core.registerManifest` answers `warnings`
-  for what is missing; `src/main.ts` logs them.
+  for what is missing; `src/prepare.ts` logs them.
 - A fact the plugin computes about a customer or company (total spent, last
   order) is a field in the manifest's `fields` (`code`, `contentType`, `label`,
   `type`: number, date, text, select or multiselect). Core shows it read-only

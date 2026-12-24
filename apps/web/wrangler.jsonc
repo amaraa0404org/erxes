@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "erxes-web",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "dist", "binding": "ASSETS" },
+  // CORE_API_URL is set in the dashboard.
+  "keep_vars": true,
+  "observability": { "enabled": true },
+}

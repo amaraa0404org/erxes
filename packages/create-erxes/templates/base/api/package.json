@@ -18,6 +18,7 @@
     "start": "node --enable-source-maps --import ./dist/telemetry.mjs dist/main.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=../.env src/migrate.ts",
+    "release": "node --env-file-if-exists=../.env src/release.ts",
     "db:check": "drizzle-kit check"
   },
   "dependencies": {

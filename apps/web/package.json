@@ -8,6 +8,8 @@
     "dev": "rsbuild dev",
     "build": "rsbuild build",
     "preview": "rsbuild preview",
+    "worker:dev": "wrangler dev --port 3500",
+    "worker:deploy": "rsbuild build && wrangler deploy",
     "perf:seed": "tsx e2e/perf/seed.ts",
     "perf": "tsx e2e/perf/measure.ts"
   },
@@ -78,6 +80,7 @@
     "babel-plugin-react-compiler": "1.0.0",
     "happy-dom": "21.0.4",
     "playwright-core": "^1.65.0",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.15",
+    "wrangler": "^4.177.0"
   }
 }

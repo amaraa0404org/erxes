@@ -54,6 +54,21 @@ deploy/smoke.sh http://localhost:8080   # on an empty install only (it runs setu
   start): run `ALTER FUNCTION lower(text) LEAKPROOF` and the same for
   `textlike(text,text)` and `texticlike(text,text)` as a superuser where the host has one.
 
+## Web and plugins on Cloudflare Workers
+
+Core's API, `compute` and Postgres stay on the server: jobs, live updates and agents need a
+process that keeps running. The rest runs on Workers.
+
+- **Web** (`apps/web/wrangler.jsonc`): set `CORE_API_URL` in the dashboard, then
+  `pnpm --filter @erxes/web worker:deploy`. The Worker serves the UI and forwards `/core`, in place
+  of the `ui` container.
+- Give core a hostname in the web's own Cloudflare zone, through a Cloudflare Tunnel whose
+  `cloudflared` runs beside the API. The API believes `X-Forwarded-For` only from a private address,
+  and its sign-in limits count by it. Before going live, sign in and check that core records your
+  own address, not Cloudflare's.
+- **Plugins**: each plugin's `wrangler.jsonc` and `pnpm worker:deploy`. Hyperdrive reaches Postgres
+  through the same tunnel, with one configuration per plugin role; an account has 100.
+
 ## Updating
 
 Pin `API_IMAGE` and `WEB_IMAGE` in `deploy/.env` to a `sha-<commit>` tag; `postgre`
