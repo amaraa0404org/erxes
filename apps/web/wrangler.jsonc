@@ -6,5 +6,8 @@
   "assets": { "directory": "dist", "binding": "ASSETS" },
   // Core's Worker (apps/api/wrangler.jsonc). It has no address of its own.
   "services": [{ "binding": "CORE", "service": "erxes-core" }],
+  // The only address: core reads the organisation from its first part.
+  "routes": [{ "pattern": "erxes.amartuvshin.com", "custom_domain": true }],
+  "workers_dev": false,
   "observability": { "enabled": true },
 }

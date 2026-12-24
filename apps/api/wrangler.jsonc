@@ -28,7 +28,7 @@
   "version_metadata": { "binding": "VERSION" },
   "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
-    "APP_URL": "https://erxes-web.amaraaamka0404.workers.dev",
+    "APP_URL": "https://erxes.amartuvshin.com",
     "FILES_STORAGE": "cloudflare",
     // Where core runs: the region nearest to Postgres (Durable Objects' location hints).
     "CORE_LOCATION": "apac-ne",
