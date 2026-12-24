@@ -92,7 +92,7 @@ const Env = z
     SIGN_IN_PASSWORD: flag,
     GOOGLE_SIGN_IN_CLIENT_ID: text,
     GOOGLE_SIGN_IN_CLIENT_SECRET: text,
-    OIDC_ISSUER: optional(z.url()),
+    OIDC_ISSUER: optional(z.url({ protocol: /^https$/, error: 'an https:// address' })),
     OIDC_CLIENT_ID: text,
     OIDC_CLIENT_SECRET: text,
     OIDC_LABEL: text,

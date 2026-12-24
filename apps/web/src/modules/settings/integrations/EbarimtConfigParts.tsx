@@ -27,9 +27,7 @@ export const ConfigSwitch = ({ config }: { config: EbarimtSettings }) => {
         disabled={save.isPending}
         onCheckedChange={(on) => save.mutate({ ...config, status: on ? 'active' : 'disabled' })}
       />
-      <Label htmlFor={id} variant="plain">
-        {t('active', 'Send receipts')}
-      </Label>
+      <Label htmlFor={id}>{t('active', 'Send receipts')}</Label>
     </span>
   );
 };

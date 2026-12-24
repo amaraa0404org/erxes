@@ -89,9 +89,7 @@ const ConvertForm = ({ field, onDone }: { field: DataExtensionField; onDone: () 
       {result && result.unconvertible > 0 && (
         <div className="flex items-center gap-2">
           <Checkbox id={checkId} checked={clear} onCheckedChange={(checked) => setClear(checked)} />
-          <Label htmlFor={checkId} variant="plain">
-            {t('clear', 'Clear the values that don’t fit')}
-          </Label>
+          <Label htmlFor={checkId}>{t('clear', 'Clear the values that don’t fit')}</Label>
         </div>
       )}
       <div className="flex justify-end gap-2">

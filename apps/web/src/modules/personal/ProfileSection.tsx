@@ -1,9 +1,6 @@
 import type { Icon } from '@tabler/icons-react';
-import { IconUserCircle } from '@tabler/icons-react';
 import { AppBreadcrumb, cn, PageContainer, PageHeader, ScrollArea } from 'erxes-ui';
 import type { ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
-import { paths } from '~/lib/paths';
 
 /** Elevated card surface shared across Profile's pages: paper on cool canvas in light, subtle lift in dark. */
 export const PROFILE_SURFACE =
@@ -22,31 +19,22 @@ const ICON_TONES = {
   danger: 'border-destructive/20 bg-destructive/15 text-destructive-text',
 } as const;
 
-/** One Profile page's title and where it is, the trail starting at the account. */
+/** One Profile page's title and where it is. */
 interface Heading {
   to: string;
   title: string;
   icon: Icon;
 }
 
-/** The page's header: the trail from the account, and the page's own actions. */
-const SectionHeader = ({ to, title, icon, actions }: Heading & { actions?: ReactNode }) => {
-  const { t } = useTranslation('personal');
-
-  const items = [
-    { label: t('account'), to: paths.personal.root, icon: IconUserCircle },
-    ...(to === paths.personal.root ? [] : [{ label: title, to, icon }]),
-  ];
-
-  return (
-    <PageHeader>
-      <PageHeader.Start>
-        <AppBreadcrumb items={items} />
-      </PageHeader.Start>
-      {actions && <PageHeader.End>{actions}</PageHeader.End>}
-    </PageHeader>
-  );
-};
+/** The page's header: its name (the bar above says it is the person's account) and its actions. */
+const SectionHeader = ({ to, title, icon, actions }: Heading & { actions?: ReactNode }) => (
+  <PageHeader>
+    <PageHeader.Start>
+      <AppBreadcrumb items={[{ label: title, to, icon }]} />
+    </PageHeader.Start>
+    {actions && <PageHeader.End>{actions}</PageHeader.End>}
+  </PageHeader>
+);
 
 /**
  * A Profile page: its breadcrumb header, then its icon-badged title, help line, and cards on a

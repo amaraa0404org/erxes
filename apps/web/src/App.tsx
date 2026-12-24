@@ -12,6 +12,7 @@ import { paths } from '~/lib/paths';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { nextPageQuery } from '~/lib/nextPage';
 import { queryClient } from '~/lib/queryClient';
+import { useLastError } from '~/lib/useLastError';
 import { ThemeEffect } from '~/modules/app/ThemeEffect';
 import {
   isSignedOut,
@@ -151,9 +152,11 @@ const PersonalScreen = ({ page }: { page: (person: PersonalIdentity) => ReactNod
     orpc.personal.get.queryOptions({ retry: false, refetchOnWindowFocus: 'always' }),
   );
 
-  if (query.isPending) return <FullScreenSpinner />;
+  const error = useLastError(query);
 
-  if (isSignedOut(query.error)) return <SignedOut />;
+  if (isSignedOut(error)) return <SignedOut />;
+
+  if (query.isPending) return <FullScreenSpinner />;
 
   // A server of one organisation has no personal accounts: its member's profile is in Settings.
   if (isApiError(query.error, 'NOT_ENABLED')) {
@@ -209,13 +212,14 @@ const AuthorizeScreen = ({ next }: { next: string }) => {
 const WorkspaceScreen = () => {
   const { pathname } = useLocation();
   const session = useSessionQuery();
+  const error = useLastError(session);
   const [next] = useQueryState('next', nextPageQuery.next);
 
   if (LINK_PAGES.has(pathname)) return <LinkPage pathname={pathname} />;
 
-  if (session.isPending) return <FullScreenSpinner />;
+  if (isSignedOut(error)) return <SignedOut />;
 
-  if (isSignedOut(session.error)) return <SignedOut />;
+  if (session.isPending) return <FullScreenSpinner />;
 
   if (isApiError(session.error, 'WORKSPACE_UNAVAILABLE'))
     return workspaceOrgId ? <WorkspaceUnavailable /> : <PersonalScreen page={workspacesPage} />;

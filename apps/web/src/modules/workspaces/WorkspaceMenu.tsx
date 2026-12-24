@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
+import { useNarrowScreen } from '~/modules/appearance/useAppearance';
 import { useCan, useSession } from '~/modules/auth/session';
 import { useCoreTabSide, useCoreTabVertical } from '~/modules/navigation/coreTabSide';
 import { BarButton } from '~/modules/navigation/CoreTabControls';
@@ -65,6 +66,7 @@ export const WorkspaceMenu = () => {
   const billing = useBillingEnabled();
   const personal = useWorkspaces()?.personal === true;
   const vertical = useCoreTabVertical();
+  const narrow = useNarrowScreen();
   const side = useCoreTabSide();
   const label = t('menu', { name });
 
@@ -72,7 +74,8 @@ export const WorkspaceMenu = () => {
     <DropdownMenu>
       <CoreTabTooltip label={name}>
         <DropdownMenu.Trigger render={<BarButton named={!vertical} aria-label={label} />}>
-          <WorkspaceBadge name={name} size="sm" />
+          {/* Beside the rail, whose marked tile is this same badge, the name is enough. */}
+          {(vertical || narrow || !personal) && <WorkspaceBadge name={name} size="sm" />}
           {!vertical && (
             <>
               <span className="hidden max-w-36 truncate font-semibold sm:inline md:max-w-52">

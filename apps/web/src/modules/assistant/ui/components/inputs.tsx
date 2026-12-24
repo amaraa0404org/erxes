@@ -116,9 +116,7 @@ export const CheckBox = createComponentImplementation(CheckBoxApi, ({ props }) =
         disabled={!host.live}
         onCheckedChange={(checked) => props.setValue(checked)}
       />
-      <Label htmlFor={id} variant="plain">
-        {textOf(props.label)}
-      </Label>
+      <Label htmlFor={id}>{textOf(props.label)}</Label>
     </div>
   );
 });

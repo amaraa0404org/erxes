@@ -5,7 +5,7 @@ interface OidcOptions {
   id: string;
   label: string;
   icon?: string;
-  /** The provider's address: `https://accounts.google.com`. Its other addresses are found there. */
+  /** The provider's `https:` address: `https://accounts.google.com`. Its others are found there. */
   issuer: string;
   clientId: string;
   clientSecret: string;

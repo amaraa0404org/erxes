@@ -1,11 +1,11 @@
-import { currencyOfCountry, NewPassword } from '@erxes/core-contract';
+import { NewPassword } from '@erxes/core-contract';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Form, Input } from 'erxes-ui';
-import { useForm, useFormContext } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
-import { CountrySelect, CurrencySelect } from '~/components/RegionSelect';
+import { RegionFields } from '~/components/RegionFields';
 import { isApiError, messageOf, orpc } from '@erxes/core-contract/client';
 import { useSignedIn } from '~/modules/auth/session';
 import { AuthForm, AuthShell, SubmitButton } from './components/AuthParts';
@@ -62,9 +62,7 @@ const Field = ({
     name={name}
     render={({ field, fieldState }) => (
       <Form.Item>
-        <Form.Label variant="plain" required={required}>
-          {label}
-        </Form.Label>
+        <Form.Label required={required}>{label}</Form.Label>
         <Form.Control>
           <Input {...field} type={type} autoComplete={autoComplete} />
         </Form.Control>
@@ -74,47 +72,6 @@ const Field = ({
     )}
   />
 );
-
-/** Where the organisation works; choosing a country also picks its currency, still editable. */
-const RegionFields = () => {
-  const { t } = useTranslation('common', { keyPrefix: 'region' });
-  const { control, setValue } = useFormContext<Values>();
-
-  return (
-    <div className="grid grid-cols-2 gap-3">
-      <Form.Field
-        control={control}
-        name="country"
-        render={({ field }) => (
-          <Form.Item>
-            <Form.Label variant="plain">{t('country', 'Country')}</Form.Label>
-            <Form.Control>
-              <CountrySelect
-                value={field.value}
-                onChange={(country) => {
-                  field.onChange(country);
-                  setValue('currency', currencyOfCountry(country) ?? '');
-                }}
-              />
-            </Form.Control>
-          </Form.Item>
-        )}
-      />
-      <Form.Field
-        control={control}
-        name="currency"
-        render={({ field }) => (
-          <Form.Item>
-            <Form.Label variant="plain">{t('currency', 'Currency')}</Form.Label>
-            <Form.Control>
-              <CurrencySelect value={field.value} onChange={field.onChange} />
-            </Form.Control>
-          </Form.Item>
-        )}
-      />
-    </div>
-  );
-};
 
 /** The owner's name, email and password. */
 const OwnerFields = () => {

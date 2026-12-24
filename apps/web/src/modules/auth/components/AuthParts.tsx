@@ -198,9 +198,7 @@ export const AuthField = ({
   return (
     <div className="grid gap-2">
       <span className="flex items-baseline justify-between gap-3">
-        <Label htmlFor={id} variant="plain">
-          {label}
-        </Label>
+        <Label htmlFor={id}>{label}</Label>
         {aside}
       </span>
       {type === 'password' ? (

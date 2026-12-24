@@ -46,7 +46,7 @@ export const MemberPanelName = ({ user }: { user: User }) => {
       }}
     >
       <PanelFieldTrigger variant="title">
-        <FullNameValue />
+        <FullNameValue empty={user.email} />
       </PanelFieldTrigger>
     </FullNameField>
   );

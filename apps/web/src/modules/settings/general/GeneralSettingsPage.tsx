@@ -1,5 +1,5 @@
 import { paths } from '~/lib/paths';
-import { currencyOfCountry, type Organization } from '@erxes/core-contract';
+import type { Organization } from '@erxes/core-contract';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { IconSettings } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -16,7 +16,8 @@ import {
 import { useForm, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
-import { CountrySelect, CurrencySelect, TimeZoneSelect } from '~/components/RegionSelect';
+import { RegionFields } from '~/components/RegionFields';
+import { TimeZoneSelect } from '~/components/RegionSelect';
 import { currencyOptions } from '~/lib/region';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { useCan, useSession } from '~/modules/auth/session';
@@ -87,56 +88,6 @@ const useSaveOrganization = (onSaved: (organization: Organization) => void) => {
           description: messageOf(error),
         }),
     }),
-  );
-};
-
-/** Country and currency; a new country brings its currency, which stays editable. */
-const RegionFields = ({ disabled }: { disabled: boolean }) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'general' });
-  const { control, getValues, setValue } = useFormContext<OrganizationValues>();
-
-  return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <Form.Field
-        control={control}
-        name="country"
-        render={({ field }) => (
-          <Form.Item>
-            <Form.Label>{t('country', 'Country')}</Form.Label>
-            <Form.Control>
-              <CountrySelect
-                value={field.value}
-                disabled={disabled}
-                onChange={(next) => {
-                  field.onChange(next);
-                  setValue('currency', currencyOfCountry(next) ?? getValues('currency'), {
-                    shouldDirty: true,
-                  });
-                }}
-              />
-            </Form.Control>
-          </Form.Item>
-        )}
-      />
-      <Form.Field
-        control={control}
-        name="currency"
-        render={({ field }) => (
-          <Form.Item>
-            <Form.Label>{t('currency', 'Currency')}</Form.Label>
-            <Form.Control>
-              <CurrencySelect value={field.value} disabled={disabled} onChange={field.onChange} />
-            </Form.Control>
-            <Form.Description>
-              {t(
-                'currency-help',
-                'New products and invoices take this currency. Products and invoices keep the currency they were made in.',
-              )}
-            </Form.Description>
-          </Form.Item>
-        )}
-      />
-    </div>
   );
 };
 
@@ -262,7 +213,7 @@ const OrganizationForm = ({
               </Form.Item>
             )}
           />
-          <RegionFields disabled={!canEdit} />
+          <RegionFields disabled={!canEdit} currencyHelp={t('currency-help')} />
           <OtherCurrenciesField disabled={!canEdit} />
           <TimeZoneField disabled={!canEdit} />
           <ContactFields disabled={!canEdit} />

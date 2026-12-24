@@ -95,6 +95,7 @@ const SetupStep = ({
         <div className="flex gap-2">
           <Input
             text="otp"
+            autoComplete="one-time-code"
             className="w-32"
             inputMode="numeric"
             maxLength={6}

@@ -158,7 +158,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `<EntityPicker items itemKey renderItem value onValueChange>` The searchable list behind every record picker; build a picker on it.
 - `<FieldTypeIcon field>` A field's icon on pickers and chips: its own, else its type's.
 - `<FullNameField firstName lastName onValueChange scope>` First and last name inputs in a popover, saved when it closes.
-- `<FullNameValue>` The name `FullNameField` is editing, or "Unknown" when it is empty.
+- `<FullNameValue empty>` The name `FullNameField` is editing, or `empty` when it has none.
 - `<IconComponent name>` A Tabler icon by its name, such as one stored on a record.
 - `<IconPicker value onValueChange>` A button that picks a Tabler icon from a searchable list in a popover.
 - `<IconsProvider>` Loads the Tabler icon set in the background for `IconComponent`.

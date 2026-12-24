@@ -68,7 +68,7 @@ const NameCell = ({ user }: { user: User }) => {
         openRecord({ contentType: MEMBER_CONTENT_TYPE, contentId: user.id });
       }}
     >
-      <FullNameValue />
+      <FullNameValue empty={user.email} />
     </Badge>
   );
 
