@@ -12,6 +12,7 @@ import {
   positive,
   text,
 } from './envFields';
+import { onWorkers } from './lib/platform';
 
 /** Settings that may also come from a file named by `<NAME>_FILE` (Docker and Kubernetes secrets). */
 const SECRETS = [
@@ -305,6 +306,8 @@ const Env = z
 
     if (
       env.FILES_STORAGE === 'cloudflare' &&
+      // A Worker's bucket is bound to it.
+      !onWorkers &&
       !(
         env.CLOUDFLARE_ACCOUNT_ID &&
         env.CLOUDFLARE_BUCKET_NAME &&

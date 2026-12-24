@@ -1,7 +1,7 @@
 import type { CHAT_BRIDGE_PROVIDERS } from '@erxes/core-db/enums';
 import { GatewayError } from '@erxes/plugin-sdk/integrations';
 import { z } from 'zod';
-import { OutboundError } from '~/lib/outbound';
+import { OutboundError } from '~/lib/publicAddress';
 import {
   DISCORD_FILE_MAX_BYTES,
   call as discordCall,

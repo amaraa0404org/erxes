@@ -12,7 +12,7 @@ import {
 } from 'vite-plus/test';
 import { z } from 'zod';
 import { signAccessToken } from '~/http/session';
-import { startWorkers, stopWorkers } from '~/modules/jobs/jobs';
+import { startWorkers, stopWorkers } from '~/modules/jobs/runner';
 import { liveHub } from '~/modules/live/hub';
 import { audienceOf, say } from './broadcasts.fixture';
 import { adminDb, useTestDatabase } from './db';
@@ -39,7 +39,7 @@ describe('live updates (/core/v1/stream)', () => {
 
   beforeAll(startLive);
 
-  afterAll(() => liveHub.stop());
+  afterAll(() => liveHub().stop());
 
   it('pushes inbox signals to that member only, and timeline signals within the organisation', async () => {
     const member = await stream(t.ids.member);

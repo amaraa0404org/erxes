@@ -3,6 +3,7 @@ import { LOG_REDACT } from '@erxes/plugin-sdk/logger';
 import { ORPCError } from '@orpc/server';
 import pino, { type LoggerOptions } from 'pino';
 import { config } from '~/config';
+import { onWorkers } from '~/lib/platform';
 
 /**
  * JSON lines on stdout. With tracing on (src/instrumentation.ts) each line
@@ -36,15 +37,19 @@ export const loggerOptions: LoggerOptions = {
   },
 };
 
+/** A Worker has no file descriptors for pino to write to; its stdout goes to the Worker's logs. */
+const destination = () => {
+  if (onWorkers) return process.stdout;
+
+  return config.log.pretty ? pino.transport({ target: 'pino-pretty' }) : undefined;
+};
+
 /**
  * The process logger. Requests log through `req.log` (Express) or
  * `context.log` (procedures); background work through
  * `logger.child({ component })`.
  */
-export const logger = pino(
-  loggerOptions,
-  config.log.pretty ? pino.transport({ target: 'pino-pretty' }) : undefined,
-);
+export const logger = pino(loggerOptions, destination());
 
 const tracer = trace.getTracer('erxes-core');
 

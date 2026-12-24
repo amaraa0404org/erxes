@@ -39,7 +39,7 @@ describe('who is typing in chat', { timeout: 60_000 }, () => {
   });
 
   afterAll(async () => {
-    await liveHub.stop();
+    await liveHub().stop();
     await model.close();
   });
 

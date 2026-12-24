@@ -1,4 +1,4 @@
-import { type Db, newId, organizations, withOrg } from '@erxes/core-db';
+import { type Db, newId, organizations, perHost, withOrg } from '@erxes/core-db';
 import { createTransport, type Transporter } from 'nodemailer';
 import { z } from 'zod';
 import { config } from '~/config';
@@ -14,7 +14,7 @@ import { type DeliveryProvider, orgTransport, serverProvider } from './transport
 
 const log = logger.child({ component: 'email' });
 
-let transporter: Transporter | null = null;
+const serverTransport = perHost((): Transporter | null => null);
 
 interface Message {
   to: string;
@@ -214,7 +214,8 @@ export const routeFor = async (orgId: string, connectionId?: string | null) => {
 
       if (!config.email.smtpUrl) throw new Error('EMAIL_SMTP_URL is not set');
 
-      transporter ??= createTransport(config.email.smtpUrl);
+      const transporter =
+        serverTransport.get() ?? serverTransport.set(createTransport(config.email.smtpUrl));
 
       const tag = { orgId, deliveryId, configurationSet: config.email.events.sesConfigurationSet };
 

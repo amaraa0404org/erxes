@@ -10,13 +10,12 @@ import { sha256 } from '~/lib/crypto';
  * one for `key` and resolves to null, or to the seconds until the window ends when `max` is used up.
  */
 export const fixedWindow = (options: { windowSeconds: number; max: number }) => {
-  const pool = getPool();
-
   const limiter = new RateLimiterPostgres({
     // The limiter names its statements; a transaction pooler (Supabase 6543)
     // can't keep named statements, so they go to the pool unnamed.
     storeClient: {
-      query: (query: { text: string; values?: unknown[] }) => pool.query(query.text, query.values),
+      query: (query: { text: string; values?: unknown[] }) =>
+        getPool().query(query.text, query.values),
     },
     storeType: 'pool',
     tableName: getTableName(rateLimits),

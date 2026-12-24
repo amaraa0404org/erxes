@@ -1,3 +1,4 @@
+import { perHost } from '@erxes/core-db';
 import { JWT } from 'google-auth-library';
 import { z } from 'zod';
 import { config } from '~/config';
@@ -12,16 +13,21 @@ const Failure = z.object({
   error: z.object({ details: z.array(z.object({ errorCode: z.string().optional() })) }),
 });
 
-let client: JWT | undefined;
-
-const credentials = async () => {
+const signedIn = perHost(() => {
   const account = Account.parse(JSON.parse(config.assistantFirebaseCredentials ?? '{}'));
-  client ??= new JWT({
+
+  const client = new JWT({
     email: account.client_email,
     transporterOptions: { timeout: 15000 },
     key: account.private_key,
     scopes: ['https://www.googleapis.com/auth/firebase.messaging'],
   });
+
+  return { account, client };
+});
+
+const credentials = async () => {
+  const { account, client } = signedIn.get();
   const { token } = await client.getAccessToken();
 
   if (!token) throw new Error('Missing Firebase access token');

@@ -1,7 +1,7 @@
 import { withOrg } from '@erxes/core-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
-import { SESSION_COOKIE } from '~/http/cookies';
+import { SESSION_COOKIE } from '~/http/readCookies';
 import { inOrder } from '~/lib/sequence';
 import { loadServer } from '~/modules/mcpClient/connection';
 import { useTestDatabase } from './db';

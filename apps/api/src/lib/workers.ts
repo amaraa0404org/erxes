@@ -1,8 +1,15 @@
+import { perHost } from '@erxes/core-db/host';
+
 /** Lets `atOnce` jobs run and `waiting` more wait their turn. The compute runner uses it too. */
 export const workerGate = (atOnce: number, waiting: number) => {
-  const gate = { running: 0, queue: [] as (() => void)[] };
+  const gates = perHost((): { running: number; queue: (() => void)[] } => ({
+    running: 0,
+    queue: [],
+  }));
 
   const acquire = (signal: AbortSignal) => {
+    const gate = gates.get();
+
     if (signal.aborted) return Promise.resolve('timed-out' as const);
 
     if (gate.running < atOnce) {
@@ -30,6 +37,7 @@ export const workerGate = (atOnce: number, waiting: number) => {
   };
 
   const release = () => {
+    const gate = gates.get();
     const next = gate.queue.shift();
 
     if (next) next();

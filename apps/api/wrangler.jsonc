@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "erxes-core",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": [
+    "nodejs_compat",
+    // What core calls for members never reaches this account's own addresses.
+    "global_fetch_strictly_public",
+    // `redirect: 'error'`, which calls that carry a key use.
+    "fetch_redirect_error",
+  ],
+  // Reached only through web's binding (apps/web/wrangler.jsonc).
+  "workers_dev": false,
+  "minify": true,
+  "define": { "process.env.NODE_ENV": "\"production\"" },
+  "durable_objects": {
+    "bindings": [
+      { "name": "CORE", "class_name": "Core" },
+      { "name": "RUNNER", "class_name": "Runner", "script_name": "erxes-compute" },
+    ],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Core"] }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "erxes-files" }],
+  // Postgres through the tunnel: `wrangler vpc service create` prints the id (deploy/README.md).
+  "vpc_services": [{ "binding": "POSTGRES", "service_id": "01a2a767-77f4-7a21-8773-2a67f2d764d7" }],
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "vars": {
+    "APP_URL": "https://erxes-web.amaraaamka0404.workers.dev",
+    "FILES_STORAGE": "cloudflare",
+  },
+  "observability": { "enabled": true },
+}

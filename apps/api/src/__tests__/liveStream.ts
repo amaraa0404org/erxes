@@ -10,10 +10,10 @@ export const startLive = async () => {
 
   if (url.port === '6543') url.port = '5432';
 
-  liveHub.start(url.toString());
+  liveHub().start({ url: url.toString() });
   await vi.waitFor(
     () => {
-      if (!liveHub.connected) throw new Error('the live hub has not connected');
+      if (!liveHub().connected) throw new Error('the live hub has not connected');
     },
     { timeout: 10_000, interval: 100 },
   );

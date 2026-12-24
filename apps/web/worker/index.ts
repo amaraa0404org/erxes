@@ -1,5 +1,5 @@
 type Env = {
-  /** Core's API, through the tunnel beside it: it has no public address. */
+  /** Core's Worker: it has no public address. */
   CORE: { fetch: (request: Request) => Promise<Response> };
   /** The build's files. */
   ASSETS: { fetch: (url: URL) => Promise<Response> };
@@ -22,8 +22,7 @@ const toCore = (request: Request, url: URL) => {
   headers.set('x-forwarded-host', url.host);
   headers.set('x-forwarded-proto', url.protocol.slice(0, -1));
 
-  // The binding knows core's address and port, and takes http from the URL. A redirect is the
-  // browser's to follow.
+  // Whatever the host, the binding calls core. A redirect is the browser's to follow.
   return new Request(new URL(`${url.pathname}${url.search}`, 'http://core'), {
     ...(request.body && { body: request.body, duplex: 'half' }),
     method: request.method,

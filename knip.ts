@@ -21,7 +21,13 @@ const config: KnipConfig = {
     },
     // Entries from package.json (main, exports), rsbuild.config.ts and tsdown.config.ts count too.
     'apps/api': {
-      entry: ['scripts/*.ts', 'src/**/*.test.ts'],
+      // knip reads wrangler.jsonc, but not wrangler.compute.jsonc or worker.test.ts's settings.
+      entry: [
+        'scripts/*.ts',
+        'src/**/*.test.ts',
+        'src/compute/worker.ts',
+        'src/__tests__/worker.entry.ts',
+      ],
       project: ['src/**/*.ts', 'scripts/**/*.ts'],
     },
     'apps/web': {

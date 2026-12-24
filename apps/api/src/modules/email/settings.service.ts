@@ -12,7 +12,7 @@ import {
 import { eq, sql } from 'drizzle-orm';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
-import { OutboundError, publicAddressOf } from '~/lib/outbound';
+import { OutboundError, publicAddressOf } from '~/lib/publicAddress';
 import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { saveSecret } from '~/modules/secrets/vault';

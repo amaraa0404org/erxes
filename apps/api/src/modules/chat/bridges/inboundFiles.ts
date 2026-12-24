@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { config } from '~/config';
 import { logger } from '~/logger';
 import { inOrder } from '~/lib/sequence';
-import { OutboundError, requestOutbound } from '~/lib/outbound';
+import { requestOutbound } from '~/lib/outbound';
+import { OutboundError } from '~/lib/publicAddress';
 import { storeServerFile } from '~/modules/files/files.service';
 
 const log = logger.child({ component: 'chat-bridge-files' });

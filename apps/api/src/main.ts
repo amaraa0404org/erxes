@@ -7,7 +7,7 @@ import { migrateAsOwner } from '~/lib/migrateDb';
 import { stopServing } from '~/lib/shutdown';
 import { loadSigningKeys } from '~/lib/signing';
 import { recoverAgents } from '~/modules/agents/recovery';
-import { startJobs } from '~/modules/jobs/jobs';
+import { startJobs } from '~/modules/jobs/runner';
 import { JOBS } from '~/modules/jobs/registry';
 import { fetchLicense } from '~/modules/license/activation';
 import { liveHub } from '~/modules/live/hub';
@@ -70,8 +70,8 @@ const start = async () => {
     log.info({ port: config.port, tracing: Boolean(config.otel.endpoint) }, 'api ready');
   });
 
-  liveHub.start();
-  discordGateway.start();
+  liveHub().start();
+  discordGateway().start();
 
   // createApp registered the agents: what this server ran before a restart goes on now.
   recoverAgents().catch((error: unknown) => {
@@ -85,7 +85,7 @@ const start = async () => {
     log.info({ signal }, 'shutting down');
     stopServing(server)
       .then(() => {
-        discordGateway.stop();
+        discordGateway().stop();
 
         return Promise.all([closeDb(), stopTracing()]);
       })

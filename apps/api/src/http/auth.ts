@@ -11,7 +11,7 @@ import { eq } from 'drizzle-orm';
 import type { NextFunction, Request, Response } from 'express';
 import { decodeProtectedHeader } from 'jose';
 import { z } from 'zod';
-import { readCookies, SESSION_COOKIE } from '~/http/cookies';
+import { readCookies, SESSION_COOKIE } from '~/http/readCookies';
 import { publicPaths, recordKeyDenial } from '~/http/access';
 import { fail } from '~/http/errors';
 import type { KeyDecision } from '@erxes/core-contract';

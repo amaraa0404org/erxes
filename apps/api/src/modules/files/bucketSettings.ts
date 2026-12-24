@@ -8,7 +8,7 @@ import { recordAudit } from '~/modules/audit/audit.service';
 import { openSecret, saveSecret } from '~/modules/secrets/vault';
 import { bucketAllowed, type BucketRow, bucketRow, placeOf, s3SettingsOf } from './bucket';
 import { fileSettingsOf } from './fileSettings';
-import { type S3Settings, s3Storage } from './storage';
+import { type S3Settings, s3Storage } from './s3Storage';
 
 /** How long the bucket has to take, return and remove the test file. */
 const CHECK_SECONDS = 20;

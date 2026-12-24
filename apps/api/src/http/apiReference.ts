@@ -1,7 +1,7 @@
 import type { OpenAPI } from '@orpc/openapi';
 import type { RequestHandler } from 'express';
 import { coreOpenApi, dropUnreferenced } from '~/rpc';
-import { SESSION_COOKIE } from './cookies';
+import { SESSION_COOKIE } from './readCookies';
 import { ACCESS } from './policies';
 import type { Policy } from './policyRules';
 

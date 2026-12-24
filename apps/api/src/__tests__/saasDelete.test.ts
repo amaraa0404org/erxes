@@ -3,7 +3,7 @@ import { eq, sql, type SQL } from 'drizzle-orm';
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
-import { localPath } from '~/modules/files/storage';
+import { localPath } from '~/modules/files/diskStorage';
 import { adminDb, useTestDatabase } from './db';
 import { setUpHr } from './hrPlugin';
 import { handoff, useSaas } from './saasSupport';

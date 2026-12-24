@@ -12,7 +12,8 @@ import { requestPasswordReset, resetPassword } from '~/modules/auth/passwordRese
 import { forgetAssistantSession } from '~/modules/notifications/assistantPush';
 import { memberOf, sessionClaims } from '~/http/auth';
 import { recordAudit } from '~/modules/audit/audit.service';
-import { SESSION_COOKIE, sessionCookieOptions } from '~/http/cookies';
+import { sessionCookieOptions } from '~/http/cookies';
+import { SESSION_COOKIE } from '~/http/readCookies';
 import { startSession as startBrowserSession } from '~/http/session';
 import {
   changeOwnPassword,

@@ -1,5 +1,7 @@
+import type { Duplex } from 'node:stream';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool, types } from 'pg';
+import { perHost } from './host';
 import * as schema from './schema';
 import { openScope } from './scope';
 import type { Database, Db } from './types';
@@ -21,6 +23,8 @@ export interface DbOptions {
    * Postgres, a session pooler): a transaction pooler would not keep it.
    */
   role?: string;
+  /** Makes each connection's socket, where Postgres isn't reached at the address in `url`. */
+  stream?: () => Duplex;
   poolMax?: number;
   statementTimeoutMs?: number;
   applicationName?: string;
@@ -34,13 +38,19 @@ export const sslOptions = (value: Pick<DbOptions, 'ssl' | 'sslCa' | 'sslInsecure
     ? { rejectUnauthorized: !value.sslInsecure, ...(value.sslCa ? { ca: value.sslCa } : {}) }
     : undefined;
 
-let options: DbOptions | null = null;
-let pool: Pool | null = null;
-let database: Database | null = null;
+const options = perHost((): DbOptions | null => null);
 
 /** Called once at startup (and by tests) before `db()` is used. */
 export const configureDb = (next: DbOptions) => {
-  options = next;
+  options.set(next);
+};
+
+const configured = () => {
+  const current = options.get();
+
+  if (!current) throw new Error('configureDb() must run before the database is used');
+
+  return current;
 };
 
 /**
@@ -48,48 +58,58 @@ export const configureDb = (next: DbOptions) => {
  * same server, TLS and role.
  */
 export const connectionSettings = () => {
-  if (!options) throw new Error('configureDb() must run before the database is used');
-
-  const { role } = options;
+  const { url, role, stream, applicationName, ...tls } = configured();
 
   if (role && !/^[a-z_][a-z0-9_]{0,62}$/.test(role)) throw new Error(`invalid role name: ${role}`);
 
   return {
-    connectionString: options.url,
-    application_name: options.applicationName ?? 'erxes-core',
-    ssl: sslOptions(options),
+    connectionString: url,
+    application_name: applicationName ?? 'erxes-core',
+    ssl: sslOptions(tls),
+    ...(stream ? { stream } : {}),
     // Set when the connection starts: a role that can't be taken refuses the
     // connection instead of leaving it acting as the login (which may bypass RLS).
     ...(role ? { options: `-c role=${role}` } : {}),
   };
 };
 
-export const getPool = (): Pool => {
-  if (pool) return pool;
+const openPool = () => {
+  const { poolMax, statementTimeoutMs, onIdleError } = configured();
 
-  const settings = connectionSettings();
-
-  pool = new Pool({
-    ...settings,
-    max: options?.poolMax ?? 10,
+  const pool = new Pool({
+    ...connectionSettings(),
+    max: poolMax ?? 10,
     idleTimeoutMillis: 30_000,
-    statement_timeout: options?.statementTimeoutMs ?? 15_000,
+    statement_timeout: statementTimeoutMs ?? 15_000,
   });
 
   pool.on('error', (error) => {
-    if (options?.onIdleError) options.onIdleError(error);
+    if (onIdleError) onIdleError(error);
     else process.emitWarning(`idle postgres connection error: ${error.message}`);
   });
 
   return pool;
 };
 
-/** The pool itself, outside any tenant scope (scopes and migrations use it). */
-export const rootDb = (): Database => {
-  database ??= drizzle(getPool(), { schema, casing: 'snake_case' });
+const connected = perHost((): { pool: Pool; database: Database } | null => null);
 
-  return database;
+const connection = () => {
+  const open = connected.get();
+
+  if (open) return open;
+
+  const pool = openPool();
+  const next = { pool, database: drizzle(pool, { schema, casing: 'snake_case' }) };
+
+  connected.set(next);
+
+  return next;
 };
+
+export const getPool = (): Pool => connection().pool;
+
+/** The pool itself, outside any tenant scope (scopes and migrations use it). */
+export const rootDb = (): Database => connection().database;
 
 /**
  * The database for the current tenant scope: inside `withOrg` / `withSystem`
@@ -100,12 +120,8 @@ export const rootDb = (): Database => {
 export const db = (): Db => openScope()?.tx ?? rootDb();
 
 export const closeDb = async () => {
-  const current = pool;
+  const current = connected.get();
 
-  pool = null;
-  database = null;
-
-  if (current) {
-    await current.end();
-  }
+  connected.clear();
+  await current?.pool.end();
 };

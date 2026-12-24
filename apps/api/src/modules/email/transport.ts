@@ -1,10 +1,10 @@
-import { type Db, emailSettings, secrets, withOrg } from '@erxes/core-db';
+import { type Db, emailSettings, perHost, secrets, withOrg } from '@erxes/core-db';
 import type { EMAIL_DELIVERY_PROVIDERS } from '@erxes/core-db/emailEnums';
 import { eq } from 'drizzle-orm';
 import { createTransport, type Transporter } from 'nodemailer';
 import { config } from '~/config';
 import { hmacSha256Bytes } from '~/lib/crypto';
-import { publicAddressOf } from '~/lib/outbound';
+import { publicAddressOf } from '~/lib/publicAddress';
 import { openSecret } from '~/modules/secrets/vault';
 
 export type EmailSettingsRow = typeof emailSettings.$inferSelect;
@@ -92,7 +92,9 @@ export const transportFor = async (settings: MailServer, secret: string) => {
 /** A transport stays for 10 minutes, or until the settings change, then the address is looked up again. */
 const KEEP_MS = 10 * 60_000;
 
-const kept = new Map<string, { version: string; until: number; transport: Transporter }>();
+const transports = perHost(
+  () => new Map<string, { version: string; until: number; transport: Transporter }>(),
+);
 
 /**
  * The transport kept under `key` (the organisation's settings, or a connection) while its
@@ -104,6 +106,7 @@ export const keptTransport = async (
   server: MailServer,
   secret: string,
 ) => {
+  const kept = transports.get();
   const cached = kept.get(key);
 
   if (cached?.version === version && cached.until > Date.now()) return cached.transport;

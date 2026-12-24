@@ -54,23 +54,26 @@ deploy/smoke.sh http://localhost:8080   # on an empty install only (it runs setu
   start): run `ALTER FUNCTION lower(text) LEAKPROOF` and the same for
   `textlike(text,text)` and `texticlike(text,text)` as a superuser where the host has one.
 
-## Web and plugins on Cloudflare Workers
+## On Cloudflare Workers
 
-Core's API, `compute` and Postgres stay on the server: jobs, live updates and agents need a
-process that keeps running. The rest runs on Workers.
+Everything but Postgres can run on Workers: web, core, `compute` and the plugins.
 
-- **Tunnel**: `wrangler tunnel create erxes`, and run `cloudflared` on the containers' network. It
+- **Tunnel**: `wrangler tunnel create erxes`, and run `cloudflared` on Postgres's network. It
   needs no public hostname: only this account's Workers reach what the next step names.
-- **VPC services**: one for core, one for Postgres, which needs `ssl=on`. `--cert-verification-mode
-  disabled` takes a self-signed certificate; in production give its CA instead.
+- **Postgres**, which needs `ssl=on`. `--cert-verification-mode disabled` takes a self-signed
+  certificate; in production give its CA instead. Put the id it prints in `apps/api/wrangler.jsonc`.
   ```sh
-  wrangler vpc service create erxes-core --type http --http-port 3400 --ipv4 <api> --tunnel-id <id>
   wrangler vpc service create erxes-postgres --type tcp --tcp-port 5432 --app-protocol postgresql \
     --ipv4 <postgres> --tunnel-id <id>
   ```
-- **Web**: put core's service id in `apps/web/wrangler.jsonc`, then
-  `pnpm --filter @erxes/web worker:deploy`. The Worker serves the UI and forwards `/core`, in place
-  of the `ui` container. Finish core's first-run setup before this: until then anyone can.
+- **Files**: `wrangler r2 bucket create erxes-files`.
+- **Core**: set `APP_URL` in `apps/api/wrangler.jsonc`, run `pnpm db:migrate` from a computer that
+  reaches Postgres, then `pnpm --filter @erxes/api worker:deploy --secrets-file <file>`. The file
+  holds `DATA_URL` (as `erxes_app`, any host name), `CORE_JWT_SECRET`, `CORE_ENCRYPTION_KEY`,
+  `CORE_SIGNING_KEY` and `CORE_PLUGIN_KEYS`. It deploys `compute` first. Finish the first-run setup
+  before web gets a public address: until then anyone can.
+- **Web**: `pnpm --filter @erxes/web worker:deploy`. It serves the UI and hands `/core` to core, in
+  place of the `ui` container.
 - **Plugins**: each plugin's `README.md`. Hyperdrive reaches Postgres through its VPC service, with
   one configuration per plugin role. Create it with `--caching-disabled`: a saved answer could be
   old, or another organisation's.

@@ -4,7 +4,9 @@ import { z } from 'zod';
 import { config } from '~/config';
 import { notFound } from '~/http/errors';
 import { imageAddress } from './cloudflare';
-import { canShowInline, isCoreKey, storage } from './storage';
+import { canShowInline } from './disposition';
+import { isCoreKey } from './grants';
+import { storage } from './storage';
 
 /**
  * erxes 3.x file links, `<api>/read-file?key=<key>&width=<px>`: in records

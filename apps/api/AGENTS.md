@@ -96,6 +96,20 @@ automation webhooks).
   secret field name goes in `LOG_REDACT` (`packages/plugin-sdk/src/logger.ts`), which plugins'
   loggers use too.
 
+## On Cloudflare Workers
+
+`src/main.ts` starts core in Node, `src/worker/index.ts` on Workers; both run the same app.
+
+- There, core is Durable Objects (`src/worker/core.ts`): one per organisation, a few for calls
+  without a session (`coreFor`, `src/worker/route.ts`), and `background`, which takes jobs off the
+  queue, runs schedules and hears Postgres's notices, then passes each to its organisation's core.
+- Several can share one process. State a module keeps goes in `perHost` (`@erxes/core-db`), one per
+  core, never in a plain module variable; a constant or a cache of pure results may.
+- What only Workers have (the bucket, the compute runner) comes from `bindings()`
+  (`src/lib/platform.ts`). Code that must differ asks `onWorkers`.
+- Calls to outside servers go through `src/lib/outbound.ts`, which has a transport for each.
+- `worker.test.ts` runs both Workers in Cloudflare's own runtime.
+
 ## Tests
 
 `useTestServer()` (`src/__tests__/support.ts`) serves the app and gives the typed client:

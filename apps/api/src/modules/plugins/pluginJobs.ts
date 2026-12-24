@@ -8,7 +8,6 @@ import {
   withSystem,
 } from '@erxes/core-db';
 import { and, eq, sql } from 'drizzle-orm';
-import type { JobWithMetadata } from 'pg-boss';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
 import { traced } from '~/logger';
@@ -19,6 +18,7 @@ import {
   type JobQueue,
   queue,
   queueOptions,
+  type RunningJob,
 } from '~/modules/jobs/jobs';
 import { activeInstallation, deliverToPlugin, installedWhere } from './pluginDelivery';
 
@@ -90,7 +90,7 @@ const CronData = z.object({ plugin: z.string(), name: z.string() });
  * plugin, deduped by the occurrence, so a retried fan-out adds none twice
  * while the first ones wait.
  */
-const fanOut = (raw: JobWithMetadata<unknown>) =>
+const fanOut = (raw: RunningJob) =>
   withSystem('plugin job schedule', async (tx) => {
     const { plugin, name } = CronData.parse(raw.data);
 

@@ -7,4 +7,9 @@ declare namespace WebAssembly {
     constructor(descriptor: { initial: number; maximum?: number });
     readonly buffer: ArrayBuffer;
   }
+
+  /** Compiled code: a Worker gets it by importing the file. */
+  class Module {
+    private readonly compiled: true;
+  }
 }

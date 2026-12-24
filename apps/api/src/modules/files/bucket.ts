@@ -1,16 +1,9 @@
-import { type Db, fileBuckets, secrets } from '@erxes/core-db';
+import { type Db, fileBuckets, perHost, secrets } from '@erxes/core-db';
 import { eq, getTableColumns } from 'drizzle-orm';
 import { config } from '~/config';
 import { openSecret, type WithSecret } from '~/modules/secrets/vault';
-import {
-  type FileStore,
-  type S3Settings,
-  s3Storage,
-  type Storage,
-  type StoredBytes,
-  storage,
-  storageOf,
-} from './storage';
+import { type S3Settings, s3Storage } from './s3Storage';
+import { type FileStore, type Storage, type StoredBytes, storage, storageOf } from './storage';
 
 /**
  * An organisation's own S3-compatible bucket (Settings › File upload), offered
@@ -52,11 +45,12 @@ export const s3SettingsOf = (
 /** Where a bucket is: two settings with the same place hold the same files. */
 export const placeOf = (bucket: BucketAddress) => `${bucket.endpoint} ${bucket.bucket}`;
 
-const made = new Map<string, { version: number; storage: Storage }>();
+const drivers = perHost(() => new Map<string, { version: number; storage: Storage }>());
 
 /** The bucket's driver, made once per saved version of its settings. */
 const bucketStorage = (row: BucketRow) => {
   const version = row.updatedAt.getTime();
+  const made = drivers.get();
   const found = made.get(row.orgId);
 
   if (found?.version === version) return found.storage;

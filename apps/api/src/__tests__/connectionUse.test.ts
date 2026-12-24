@@ -1,7 +1,7 @@
 import { events } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
-import { SESSION_COOKIE } from '~/http/cookies';
+import { SESSION_COOKIE } from '~/http/readCookies';
 import { adminDb, useTestDatabase } from './db';
 import { fakeGateway, urlOf } from './fakeGateway';
 import { useTwoOrgs } from './support';

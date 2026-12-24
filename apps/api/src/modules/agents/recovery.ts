@@ -1,5 +1,6 @@
 import { schema, withSystem } from '@erxes/core-db';
 import { and, eq, exists, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { bindings } from '~/lib/platform';
 import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { withHarness } from './host';
@@ -50,33 +51,48 @@ const unfinished = () =>
       );
   });
 
+/** A stored conversation: `storageKey` is `<agent>:<key>`. */
+export type Conversation = Awaited<ReturnType<typeof unfinished>>[number];
+
+/** Opens the conversation on this server and resumes its tasks; it closes again once they are done. */
+export const resumeAgent = async ({ orgId, storageKey }: Conversation) => {
+  const split = storageKey.indexOf(':');
+  const agent = split > 0 ? agentByName(storageKey.slice(0, split)) : undefined;
+
+  if (!agent) {
+    log.warn({ storageKey }, 'agents: no registered agent runs this unfinished conversation');
+
+    return false;
+  }
+
+  try {
+    await withHarness(agent, { orgId, key: storageKey.slice(split + 1) }, async (harness) => {
+      harness.resume();
+    });
+
+    return true;
+  } catch (error) {
+    // Another server took it since the read.
+    if (!(error instanceof StorageBusy))
+      log.warn({ err: error, storageKey }, 'agents: could not resume a conversation');
+
+    return false;
+  }
+};
+
 /**
- * Opens on this server every conversation a restart or a crash left unfinished, and resumes its
- * tasks; it closes again once they are done. Returns the storage keys it resumed.
+ * Resumes every conversation a restart or a crash left unfinished: here, or on Workers in its
+ * organisation's core. Returns the storage keys it resumed.
  */
 export const recoverAgents = async () => {
+  const resume = bindings().resumeAgent ?? resumeAgent;
   const resumed: string[] = [];
 
-  await inOrder(await unfinished(), async ({ orgId, storageKey }) => {
-    const split = storageKey.indexOf(':');
-    const agent = split > 0 ? agentByName(storageKey.slice(0, split)) : undefined;
-
-    if (!agent) {
-      log.warn({ storageKey }, 'agents: no registered agent runs this unfinished conversation');
-
-      return;
-    }
-
+  await inOrder(await unfinished(), async (conversation) => {
     try {
-      await withHarness(agent, { orgId, key: storageKey.slice(split + 1) }, async (harness) => {
-        harness.resume();
-      });
-      resumed.push(storageKey);
+      if (await resume(conversation)) resumed.push(conversation.storageKey);
     } catch (error) {
-      // Another server took it since the read.
-      if (error instanceof StorageBusy) return;
-
-      log.warn({ err: error, storageKey }, 'agents: could not resume a conversation');
+      log.warn({ err: error, ...conversation }, 'agents: no core resumed a conversation');
     }
   });
 

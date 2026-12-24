@@ -1,31 +1,42 @@
 import { files, requestOrgId, withOrg, withSystem } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { createReadStream, createWriteStream } from 'node:fs';
-import { link, rm } from 'node:fs/promises';
+import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import type { ReadableStream } from 'node:stream/web';
 import { Router } from 'express';
 import { config } from '~/config';
 import { enforceKeyAccess } from '~/http/access';
 import { fail, notFound } from '~/http/errors';
-import { randomUUID } from '~/lib/crypto';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { downloadUrlOf, readyFile } from './files.service';
-import { contentDisposition, localPath, readGrant } from './storage';
+import { contentDisposition } from './disposition';
+import { type FileGrant, readGrant } from './grants';
+import { servedStorage } from './storage';
+
+/** The storage behind core's own signed links, and what this link grants. */
+const granted = (token: string, op: FileGrant['op'], refusal: string) => {
+  const stored = servedStorage();
+  const grant = readGrant(token);
+
+  if (!stored || grant?.op !== op) throw fail('INVALID_SIGNATURE', refusal);
+
+  return { stored, grant };
+};
 
 /**
- * Signed links of the local driver (`/core/v1/files/signed/<token>`): the
- * token says which object, what may be done and until when. Mounted before
- * the JSON body parser, so uploads stream to disk untouched.
+ * Signed links of storage core serves itself (`/core/v1/files/signed/<token>`):
+ * the token says which object, what may be done and until when. Mounted before
+ * the JSON body parser, so uploads stream to storage untouched.
  */
 export const signedFilesRouter = Router();
 
 signedFilesRouter.put('/:token', async (req, res) => {
-  const grant = readGrant(req.params.token);
-
-  if (config.files.driver !== 'local' || !grant || grant.op !== 'put') {
-    throw fail('INVALID_SIGNATURE', 'This upload link is not valid or has expired');
-  }
+  const { stored, grant } = granted(
+    req.params.token,
+    'put',
+    'This upload link is not valid or has expired',
+  );
 
   const [contentType = ''] = (req.get('content-type') ?? '').split(';');
 
@@ -39,72 +50,46 @@ signedFilesRouter.put('/:token', async (req, res) => {
     throw fail('SIZE_MISMATCH', 'The file size differs from the one declared');
   }
 
-  const target = localPath(grant.key);
-  // One partial file per attempt: two PUTs on one link never write into each other.
-  const partial = `${target}.${randomUUID()}.part`;
-  let received = 0;
+  const upload: ReadableStream<unknown> = Readable.toWeb(req);
+  const outcome = await stored.receive(grant.key, upload, grant.size ?? 0);
 
-  req.on('data', (chunk: Buffer) => {
-    received += chunk.length;
-
-    if (received > (grant.size ?? 0)) {
-      req.destroy(new Error('too large'));
-    }
-  });
-
-  const stored = await pipeline(req, createWriteStream(partial, { flags: 'wx' })).then(
-    () => received === grant.size,
-    // Cut off, or destroyed above for being larger than declared.
-    () => false,
-  );
-
-  // Uploaded once: the link can't replace bytes already sent (a hard link never overwrites).
-  const linked =
-    stored &&
-    (await link(partial, target).then(
-      () => true,
-      () => false,
-    ));
-
-  await rm(partial, { force: true });
-
-  if (!stored) {
+  if (outcome === 'incomplete') {
     if (res.headersSent) return;
 
     throw fail('SIZE_MISMATCH', 'The upload was cut off or differs from the size declared');
   }
 
-  if (!linked) throw fail('ALREADY_UPLOADED', 'This upload link was already used');
+  if (outcome === 'exists') throw fail('ALREADY_UPLOADED', 'This upload link was already used');
 
   res.status(204).end();
 });
 
-signedFilesRouter.get('/:token', (req, res, next) => {
-  const grant = readGrant(req.params.token);
+signedFilesRouter.get('/:token', async (req, res) => {
+  const { stored, grant } = granted(
+    req.params.token,
+    'get',
+    'This link is not valid or has expired',
+  );
 
-  if (config.files.driver !== 'local' || !grant || grant.op !== 'get') {
-    throw fail('INVALID_SIGNATURE', 'This link is not valid or has expired');
-  }
+  const body = await stored.open(grant.key);
 
-  const stream = createReadStream(localPath(grant.key));
+  if (!body) throw notFound('File');
 
-  stream.on('error', () => {
-    if (!res.headersSent) next(notFound('File'));
-  });
-  stream.on('open', () => {
-    res.setHeader('Content-Type', grant.contentType ?? 'application/octet-stream');
-    res.setHeader(
-      'Content-Disposition',
-      contentDisposition(grant.name ?? 'file', Boolean(grant.inline)),
-    );
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    // Even a file shown inline can't run scripts or reach erxes.
-    res.setHeader(
-      'Content-Security-Policy',
-      "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
-    );
-    res.setHeader('Cache-Control', `private, max-age=${config.files.linkTtlSeconds}`);
-    stream.pipe(res);
+  res.setHeader('Content-Type', grant.contentType ?? 'application/octet-stream');
+  res.setHeader(
+    'Content-Disposition',
+    contentDisposition(grant.name ?? 'file', Boolean(grant.inline)),
+  );
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  // Even a file shown inline can't run scripts or reach erxes.
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
+  );
+  res.setHeader('Cache-Control', `private, max-age=${config.files.linkTtlSeconds}`);
+
+  await pipeline(Readable.fromWeb(body), res).catch((error: unknown) => {
+    req.log.info({ err: error }, 'a download was cut off');
   });
 });
 

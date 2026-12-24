@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { config } from '~/config';
-import { SESSION_COOKIE } from '~/http/cookies';
+import { SESSION_COOKIE } from '~/http/readCookies';
 import { useTestDatabase } from './db';
 import { API_KEY, BEARER, type FakeMcp, fakeMcp, signInMcp } from './fakeMcp';
 import { type CoreClient, useTwoOrgs } from './support';

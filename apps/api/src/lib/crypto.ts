@@ -1,6 +1,6 @@
+import { argon2idAsync } from '@noble/hashes/argon2.js';
 import { compare as compareBcrypt } from 'bcryptjs';
 import {
-  argon2,
   createCipheriv,
   createDecipheriv,
   createHmac,
@@ -85,12 +85,16 @@ const CURRENT = `$argon2id$v=19$m=${ARGON2.memory},t=${ARGON2.passes},p=${ARGON2
 
 const PHC = /^\$argon2id\$v=19\$m=(\d+),t=(\d+),p=(\d+)\$([A-Za-z0-9+/]+)\$([A-Za-z0-9+/]+)$/;
 
-const argon2id = (password: string, nonce: Buffer, cost: Argon2Cost, tagLength: number) =>
-  new Promise<Buffer>((resolve, reject) => {
-    argon2('argon2id', { message: password, nonce, tagLength, ...cost }, (error, key) =>
-      error ? reject(error) : resolve(key),
-    );
-  });
+/** In JavaScript, as Workers' `node:crypto` has no argon2; it yields to other requests as it goes. */
+const argon2id = async (password: string, salt: Buffer, cost: Argon2Cost, tagLength: number) =>
+  Buffer.from(
+    await argon2idAsync(password, salt, {
+      m: cost.memory,
+      t: cost.passes,
+      p: cost.parallelism,
+      dkLen: tagLength,
+    }),
+  );
 
 /** PHC strings carry base64 without padding. */
 const phcBase64 = (value: Buffer) => value.toString('base64').replace(/=+$/, '');

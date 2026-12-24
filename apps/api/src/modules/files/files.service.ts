@@ -24,7 +24,7 @@ import { fileWithUrl } from './fileColumns';
 import { assertUploadAllowed, fileSettingsOf } from './fileSettings';
 import { storeOf, uploadedTo, uploadStore } from './bucket';
 import { linkFor } from './pluginLink';
-import { canShowInline } from './storage';
+import { canShowInline } from './disposition';
 import { guardDeletions } from '~/lib/deletionGuard';
 
 type FileRow = typeof files.$inferSelect;
