@@ -28,7 +28,7 @@ interface Method {
 export interface SignInStart {
   /** Where the service sends the browser back, in every step the same. */
   redirectUri: string;
-  /** Goes to the service and comes back unchanged; core checks it. */
+  /** Goes to the service and comes back unchanged; core checks it. In SAML it is `RelayState`. */
   state: string;
   /** The email the person typed, when they did. */
   email: string | null;
@@ -42,6 +42,8 @@ export interface RedirectSignIn extends Method {
   /** Who came back, from the address they came back to. Throws when the service refused them. */
   finish: (answer: {
     url: URL;
+    /** What the service posted, when it answers with a form as SAML does: `SAMLResponse`. */
+    form: URLSearchParams | null;
     redirectUri: string;
     state: string;
     secret: string | null;

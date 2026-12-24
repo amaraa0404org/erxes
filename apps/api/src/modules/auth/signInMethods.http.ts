@@ -12,6 +12,7 @@ import { signJwt, verifyJwt } from '~/lib/signing';
 import { connectMethod, enterWithIdentity } from '../personal/methods';
 import { signInMemberWithIdentity } from './memberIdentity';
 import { finishSignIn } from './memberSession';
+import { isFirstPost, postAgain, postedForm, readPostedForm } from './postedAnswer';
 
 const COOKIE = 'erxes_sign_in';
 const PATH = '/core/v1/sign-in';
@@ -51,7 +52,7 @@ const ownPage = (next: string | undefined) => {
 
 const cookieOptions = (req: Request): CookieOptions => ({
   httpOnly: true,
-  // Comes back with the service's redirect, a top-level GET.
+  // Comes back with the service's redirect, a top-level GET; `postAgain` is for one that posts.
   sameSite: 'lax',
   secure: req.secure,
   path: PATH,
@@ -141,13 +142,20 @@ const start = async (req: Request, res: Response) => {
 /** Who the service says came back, for the attempt this browser started. */
 const whoCameBack = async (req: Request, method: RedirectSignIn, attempt: Attempt) => {
   const url = new URL(req.originalUrl, config.app.url);
+  const form = postedForm(req);
 
-  if (!safeEqual(attempt.state, url.searchParams.get('state') ?? '')) {
+  // SAML's name for it is RelayState.
+  const state = form
+    ? (form.get('RelayState') ?? form.get('state'))
+    : url.searchParams.get('state');
+
+  if (!safeEqual(attempt.state, state ?? '')) {
     throw fail('CHALLENGE_EXPIRED', 'That sign-in was started somewhere else. Try again.');
   }
 
   return method.finish({
     url,
+    form,
     redirectUri: redirectUriOf(method.id),
     state: attempt.state,
     secret: attempt.secret,
@@ -187,6 +195,10 @@ const signIn = async (req: Request, res: Response, method: RedirectSignIn, attem
 const finish = async (req: Request, res: Response) => {
   const method = redirectMethod(String(req.params.method));
   const token = readCookies(req.headers.cookie)[COOKIE] ?? '';
+  const form = postedForm(req);
+
+  if (form && !token && isFirstPost(req)) return postAgain(res, redirectUriOf(method.id), form);
+
   const attempt = await verifyJwt(token, Attempt, STATE).catch(() => null);
 
   res.clearCookie(COOKIE, cookieOptions(req));
@@ -217,3 +229,5 @@ export const signInMethodsRouter = Router();
 signInMethodsRouter.get('/:method', start);
 
 signInMethodsRouter.get('/:method/callback', finish);
+
+signInMethodsRouter.post('/:method/callback', readPostedForm, finish);

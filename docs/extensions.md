@@ -61,7 +61,9 @@ export const extension = ({ oidcSignIn }: ExtensionTools): Extension => ({
 - `id` is kept with each account that signs in with it. Never rename it.
 - A service with its own sign-in page but no OpenID Connect (SAML, plain OAuth) is `kind: 'redirect'`
   with `start` and `finish`. Core makes and checks `state`, and keeps your `secret` in a cookie of
-  that browser until `finish`.
+  that browser until `finish`. A service that posts its answer works too: `finish` gets the `form`
+  with SAML's `SAMLResponse`, whose signature, audience and time are yours to check, best with a
+  library. Send core's `state` as `RelayState`, and `redirectUri` is the ACS address.
 - `claims` sends the emails it names here instead of asking for a password. With `button: false` they
   are the only ones who come.
 - `workspaces.requiredSignIn` makes a workspace open only through one sign-in method.
