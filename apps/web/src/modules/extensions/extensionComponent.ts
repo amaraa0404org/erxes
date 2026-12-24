@@ -11,7 +11,11 @@ const loaded = new Map<string, Promise<Component>>();
 
 const load = async ({ manifestUrl, remote, module }: ExtensionModule): Promise<Component> => {
   if (registered.get(remote) !== manifestUrl) {
-    registerRemotes([{ name: remote, entry: manifestUrl }], { force: registered.has(remote) });
+    registerRemotes(
+      // A path on this server is one too: `/core/v1/x/<name>/public/…`.
+      [{ name: remote, entry: new URL(manifestUrl, window.location.origin).href }],
+      { force: registered.has(remote) },
+    );
     registered.set(remote, manifestUrl);
   }
 

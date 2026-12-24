@@ -14,6 +14,9 @@ const DAY = 24 * 3600 * 1000;
 const names = async (search: string) =>
   (await allWorkspaces.list({ search })).rows.map((row) => row.name);
 
+const shown = async (show: 'active' | 'closed' | 'deleted') =>
+  (await allWorkspaces.list({ show })).rows.map((row) => row.name);
+
 const rows = async (query: SQL) => (await adminDb().execute(query)).rows.length;
 
 /** What is left of an organisation, read as the owner (no row level security). */
@@ -69,9 +72,29 @@ describe('every workspace, as an extension manages them', { timeout: 120_000 }, 
 
     expect(first.rows).toHaveLength(2);
     expect(second.next).toBeNull();
-    expect(new Set([...first.rows, ...second.rows].map((row) => row.name))).toEqual(
-      new Set(['Acme', 'Globex', '100% Goods']),
-    );
+    // By name, across pages.
+    expect([...first.rows, ...second.rows].map((row) => row.name)).toEqual([
+      '100% Goods',
+      'Acme',
+      'Globex',
+    ]);
+  });
+
+  it('lists the open, the closed and the deleted ones apart', async () => {
+    const { orgId } = await allWorkspaces.create({
+      name: 'Zoo',
+      owner: { email: 'zoe@zoo.test' },
+    });
+
+    expect(await shown('active')).toEqual(['100% Goods', 'Acme', 'Globex', 'Zoo']);
+
+    await allWorkspaces.setStatus(orgId, 'suspended');
+    expect(await shown('active')).toEqual(['100% Goods', 'Acme', 'Globex']);
+    expect(await shown('closed')).toEqual(['Zoo']);
+
+    await allWorkspaces.remove(orgId);
+    expect(await shown('closed')).toEqual([]);
+    expect(await shown('deleted')).toEqual(['Zoo']);
   });
 
   it('makes one without an address, and refuses one that is taken', async () => {

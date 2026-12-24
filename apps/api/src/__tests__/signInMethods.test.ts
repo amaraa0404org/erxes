@@ -163,6 +163,67 @@ describe('signing in through another service', () => {
     expect(refused.page.query.problem).toBeTruthy();
   });
 
+  it('says so on the sign-in page when the service is down', async () => {
+    const down = oidcSignIn({
+      id: 'google',
+      label: 'Google',
+      ...google.options,
+      fetch: async () => new Response('down', { status: 503 }),
+    });
+
+    useExtensions([{ name: 'test', signIn: [down] }]);
+
+    const { status, headers } = await fetch(
+      t.server.url('/core/v1/sign-in/google?next=/o/abc/contacts'),
+      { redirect: 'manual' },
+    );
+
+    const { path, query } = pageOf(headers.get('location') ?? '');
+
+    expect(status).toBe(302);
+    expect(path).toBe('/');
+    expect(query).toMatchObject({ next: '/o/abc/contacts' });
+    expect(query.problem).toContain("Signing in with Google didn't work");
+  });
+
+  it('sends only the emails it claims to a method without a button', async () => {
+    const asked: (string | null)[] = [];
+
+    useExtensions([
+      {
+        name: 'test',
+        signIn: [
+          {
+            ...googleSignIn,
+            button: false,
+            claims: (email) => email === PAT_ACME.email,
+            start: async (request) => {
+              asked.push(request.email);
+
+              return googleSignIn.start(request);
+            },
+          },
+        ],
+      },
+    ]);
+
+    expect((await t.server.client().auth.setupStatus({})).signIn.methods).toEqual([]);
+
+    // Signed in already: the workspace that asks for it says who, so nobody types their email twice.
+    const { session } = await through({ sub: 'google-pat', email: PAT_ACME.email });
+    const again = await through({ sub: 'google-pat', email: PAT_ACME.email }, { cookie: session });
+
+    expect(again.session).not.toBe('');
+    expect(asked).toEqual([null, PAT_ACME.email]);
+    // Theirs to disconnect, and nobody else's to connect.
+    expect((await t.server.browser(session).api.personal.get({})).methods).toHaveLength(1);
+
+    const nara = t.server.browser();
+
+    await signUp(nara.api, { email: NARA.email, fullName: NARA.name });
+    expect((await nara.api.personal.get({})).methods).toEqual([]);
+  });
+
   it('goes on only to pages of this erxes', async () => {
     await signUp(t.server.browser().api, { email: NARA.email, fullName: NARA.name });
 

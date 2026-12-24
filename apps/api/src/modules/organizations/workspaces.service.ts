@@ -10,7 +10,7 @@ import {
   withSystem,
 } from '@erxes/core-db';
 import type { WorkspaceRow, Workspaces, WorkspaceSearch, WorkspaceStatus } from '@erxes/extension';
-import { and, asc, eq, gt, ilike, ne, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, ilike, isNotNull, isNull, ne, or, type SQL, sql } from 'drizzle-orm';
 import { fail, fromDatabase } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { forgetEntitlements, refreshEntitlements } from '~/modules/plans/entitlements';
@@ -53,6 +53,10 @@ const seats = sql<number>`(
   select count(*)::int from ${users} where ${users.orgId} = ${organizations.id} and ${seated}
 )`;
 
+const byName = sql`lower(${organizations.name})`;
+
+const standing = sql<WorkspaceStatus>`coalesce(${entitlements.orgStatus}, 'active')`;
+
 const rowsWhere = async (where: SQL | undefined, limit: number): Promise<WorkspaceRow[]> => {
   const rows = await withSystem('every workspace', (tx) =>
     tx
@@ -60,7 +64,7 @@ const rowsWhere = async (where: SQL | undefined, limit: number): Promise<Workspa
         orgId: organizations.id,
         name: organizations.name,
         subdomain: organizations.subdomain,
-        status: sql<WorkspaceStatus>`coalesce(${entitlements.orgStatus}, 'active')`,
+        status: standing,
         ownerEmail,
         seats,
         createdAt: organizations.createdAt,
@@ -70,7 +74,7 @@ const rowsWhere = async (where: SQL | undefined, limit: number): Promise<Workspa
       .from(organizations)
       .leftJoin(entitlements, eq(entitlements.orgId, organizations.id))
       .where(where)
-      .orderBy(asc(organizations.id))
+      .orderBy(byName, asc(organizations.id))
       .limit(limit),
   );
 
@@ -93,12 +97,26 @@ const matching = (search: string) => {
   );
 };
 
-const list = async ({ search, after, limit }: WorkspaceSearch = {}) => {
+const SHOWN = {
+  active: and(isNull(organizations.deletedAt), sql`${standing} = 'active'`),
+  closed: and(isNull(organizations.deletedAt), sql`${standing} <> 'active'`),
+  deleted: isNotNull(organizations.deletedAt),
+};
+
+/** Those after the workspace the page before ended with. */
+const following = (orgId: string) =>
+  sql`(${byName}, ${organizations.id}) > (select lower(o.name), o.id from ${organizations} o where o.id = ${orgId})`;
+
+const list = async ({ search, show, after, limit }: WorkspaceSearch = {}) => {
   const size = Math.min(limit ?? PAGE, PAGE_MAX);
   const term = search?.trim();
 
   const found = await rowsWhere(
-    and(term ? matching(term) : undefined, after ? gt(organizations.id, after) : undefined),
+    and(
+      term ? matching(term) : undefined,
+      show && SHOWN[show],
+      after ? following(after) : undefined,
+    ),
     size + 1,
   );
 

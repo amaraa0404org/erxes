@@ -62,6 +62,8 @@ export const extension = ({ oidcSignIn }: ExtensionTools): Extension => ({
 - A service with its own sign-in page but no OpenID Connect (SAML, plain OAuth) is `kind: 'redirect'`
   with `start` and `finish`. Core makes and checks `state`, and keeps your `secret` in a cookie of
   that browser until `finish`.
+- `claims` sends the emails it names here instead of asking for a password. With `button: false` they
+  are the only ones who come.
 - `workspaces.requiredSignIn` makes a workspace open only through one sign-in method.
 
 `packages/extension/src` has every part with its comments.
@@ -83,7 +85,8 @@ one, every workspace has every plugin.
 
 ## Show something
 
-`web` names a Module Federation build that you host yourself. Core loads its components into its own
+`web` names a Module Federation build. Host it yourself, or answer its files from `publicFetch`: a
+`manifestUrl` may be a path, `/core/v1/x/<name>/public/mf-manifest.json`. Core loads its components into its own
 pages and gives each one `ExtensionProps`: a `fetch` to your extension, the workspace, the language
 and `planChanged`, to call after a purchase.
 

@@ -86,38 +86,56 @@ const pageWith = (page: string, added: Record<string, string>) => {
 const signInPage = (next: string, fragment: Record<string, string>) =>
   `${next === '/' ? '/' : pageWith('/', { next })}#${new URLSearchParams(fragment).toString()}`;
 
+/** Back where the person started, with why it didn't work. */
+const problemPage = (
+  method: RedirectSignIn,
+  { next, connect }: Pick<Attempt, 'next' | 'connect'>,
+  error: unknown,
+) =>
+  pageWith(connect ? next : pageWith('/', next === '/' ? {} : { next }), {
+    problem: problemOf(error, method.label),
+  });
+
 const start = async (req: Request, res: Response) => {
-  const id = String(req.params.method);
-  const method = redirectMethod(id);
+  const method = redirectMethod(String(req.params.method));
   const query = StartQuery.safeParse(req.query).data ?? {};
-  const person = query.connect ? await personOfCookie(req) : null;
+  // Someone already signed in is here to connect it, or because a workspace asks for it.
+  const person = await personOfCookie(req);
 
   // Another site can't start connecting its own account to yours.
   if (query.connect && (!person || req.get('sec-fetch-site') === 'cross-site')) {
     throw fail('UNAUTHORIZED', 'Sign in to continue');
   }
 
+  const going = {
+    next: ownPage(query.next),
+    connect: query.connect ? (person?.accountId ?? null) : null,
+  };
+
   const state = randomToken(24);
 
-  const { url, secret } = await method.start({
-    redirectUri: redirectUriOf(id),
-    state,
-    email: query.email ?? person?.email ?? null,
-  });
+  const started = await method
+    .start({
+      redirectUri: redirectUriOf(method.id),
+      state,
+      email: query.email ?? person?.email ?? null,
+    })
+    .catch((error: unknown) => {
+      req.log.warn({ err: error, method: method.id }, 'sign-in method did not start');
+
+      return { problem: problemPage(method, going, error) };
+    });
+
+  if ('problem' in started) return res.redirect(302, started.problem);
 
   const attempt = await signJwt(
-    {
-      method: id,
-      state,
-      secret: secret ?? null,
-      next: ownPage(query.next),
-      connect: person?.accountId ?? null,
-    } satisfies Attempt,
+    { ...going, method: method.id, state, secret: started.secret ?? null } satisfies Attempt,
     { ...STATE, expiresInSeconds: MINUTES * 60 },
   );
 
   res.cookie(COOKIE, attempt, { ...cookieOptions(req), maxAge: MINUTES * 60_000 });
-  res.redirect(302, url);
+
+  return res.redirect(302, started.url);
 };
 
 /** Who the service says came back, for the attempt this browser started. */
@@ -186,11 +204,7 @@ const finish = async (req: Request, res: Response) => {
   } catch (error) {
     req.log.warn({ err: error, method: method.id }, 'sign-in method failed');
 
-    const back = attempt.connect
-      ? attempt.next
-      : pageWith('/', attempt.next === '/' ? {} : { next: attempt.next });
-
-    return res.redirect(302, pageWith(back, { problem: problemOf(error, method.label) }));
+    return res.redirect(302, problemPage(method, attempt, error));
   }
 };
 

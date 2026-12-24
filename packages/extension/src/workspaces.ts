@@ -23,6 +23,8 @@ export interface WorkspaceRow extends Workspace {
 export interface WorkspaceSearch {
   /** Part of a name, address or owner's email. */
   search?: string;
+  /** Those waiting to be removed are only under `deleted`. All of them by default. */
+  show?: 'active' | 'closed' | 'deleted';
   /** The `next` of the page before. */
   after?: string | null;
   /** 50 by default, 200 at most. */
@@ -31,6 +33,7 @@ export interface WorkspaceSearch {
 
 /** Every workspace on the server, for an extension that manages them. */
 export interface Workspaces {
+  /** By name. */
   list: (query?: WorkspaceSearch) => Promise<{ rows: WorkspaceRow[]; next: string | null }>;
   get: (orgId: string) => Promise<WorkspaceRow | null>;
   /** Makes a workspace and its owner, who signs in with that email. */

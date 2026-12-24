@@ -37,7 +37,10 @@ export interface ExtensionPage {
  * itself, each given `ExtensionProps`. The released erxes image stays as it is.
  */
 export interface ExtensionWeb {
-  /** Its build's `mf-manifest.json`, as the browser reaches it. */
+  /**
+   * Its build's `mf-manifest.json`: an address the browser reaches, or a path on this server, such
+   * as the extension's own `/core/v1/x/<name>/public/…`.
+   */
   manifestUrl: string;
   /** The build's Module Federation name: `billing_ui`. */
   remote: string;

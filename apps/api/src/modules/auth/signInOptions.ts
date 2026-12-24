@@ -22,6 +22,7 @@ export const signInOptions = () => ({
   password: config.auth.signIn.password,
   emailCode: config.auth.multiOrg && canEmailCodes(),
   methods: signInMethods()
+    .filter((method) => method.button !== false)
     .filter((method) => method.kind === 'password' || signInMethodsWork())
     .map((method) => ({
       id: method.id,

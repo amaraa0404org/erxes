@@ -12,11 +12,13 @@ export const connectedMethods = async (accountId: string) => {
 
   return signInMethods()
     .filter((method) => method.kind === 'redirect')
-    .map(({ id, label }) => ({
+    .map(({ id, label, button }) => ({
       id,
       label,
+      button,
       email: rows.find((row) => row.method === id)?.email ?? null,
-    }));
+    }))
+    .filter(({ button, email }) => button !== false || email);
 };
 
 export const disconnectMethod = (person: Person, method: string) =>

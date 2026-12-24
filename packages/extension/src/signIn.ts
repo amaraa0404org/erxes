@@ -21,6 +21,8 @@ interface Method {
    * sends them here instead of asking for a password or a code.
    */
   claims?: (email: string) => boolean | Promise<boolean>;
+  /** False: the sign-in page has no button for it, and only the emails it `claims` go there. */
+  button?: boolean;
 }
 
 export interface SignInStart {
