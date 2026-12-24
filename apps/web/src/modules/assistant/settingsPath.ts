@@ -2,12 +2,28 @@ import { orpc } from '@erxes/core-contract/client';
 import { useQuery } from '@tanstack/react-query';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 
-export const useAssistantSettingsPath = () =>
-  useCan()('assistant.manage') ? paths.settings.assistantModel : paths.settings.assistantLook;
+/**
+ * Where Assistant settings opens: the model for a manager, else the assistant's look; with
+ * linked organisations the look is the person's own, so the workspace's AI employees.
+ */
+export const useAssistantSettingsPath = () => {
+  const manages = useCan()('assistant.manage');
+  const personal = useWorkspaces()?.personal === true;
 
+  if (manages) return paths.settings.assistantModel;
+
+  return personal ? paths.home : paths.settings.assistantLook;
+};
+
+/**
+ * Where Memory & skills opens: the acting AI employee's memory, else the assistant's; with
+ * linked organisations that is the person's own, on Profile.
+ */
 export const useMemoryPath = (actsAs: string | null) => {
   const manages = useCan()('assistant.manage');
+  const personal = useWorkspaces()?.personal === true;
 
   const agents = useQuery({
     ...orpc.agents.list.queryOptions(),
@@ -16,5 +32,7 @@ export const useMemoryPath = (actsAs: string | null) => {
 
   const agent = agents.data?.data.find((row) => row.userId === actsAs);
 
-  return agent ? paths.aiTeam.tab(agent.id, 'memory') : paths.settings.assistantMemory;
+  if (agent) return paths.aiTeam.tab(agent.id, 'memory');
+
+  return personal ? paths.personal.notes : paths.settings.assistantMemory;
 };

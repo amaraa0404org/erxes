@@ -14,7 +14,7 @@ import type { Integration } from '~/modules/settings/integrations/catalog';
 import { useIntegrationText } from '~/modules/settings/integrations/IntegrationStatusBadge';
 import { KeysFields, useKeysForm } from '~/modules/settings/vault/KeysForm';
 import { useKeyedIntegrations } from '~/modules/settings/vault/useVault';
-import { usePlan } from '~/modules/saas/usePlan';
+import { usePlan } from '~/modules/plan/usePlan';
 import { ONBOARDING_NS } from '../i18n';
 import { OptionCards } from '~/components/OptionCards';
 import { LookupFailed } from './LookupFailed';

@@ -1,21 +1,44 @@
-import { authTokens, organizations, runAs, users, withOrg, withSystem } from '@erxes/core-db';
-import { and, eq, gt, isNull, sql } from 'drizzle-orm';
+import type { coreContract } from '@erxes/core-contract';
+import type { InferContractRouterInputs } from '@orpc/contract';
+import {
+  authTokens,
+  organizations,
+  runAs,
+  type Transaction,
+  users,
+  withOrg,
+  withSystem,
+} from '@erxes/core-db';
+import { and, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
+import { config } from '~/config';
+import { fail } from '~/http/errors';
 import { atSubdomain, notDeleted } from '~/modules/organizations/live';
 import { recordAudit } from '~/modules/audit/audit.service';
-import { appLink, sendEmail } from '~/modules/email/email';
+import { appPageLink, sendEmail } from '~/modules/email/email';
 import { hashPassword } from '~/lib/crypto';
 import { asMember } from './account.service';
 import { invalidLink, issue, redeem, RESET_MINUTES } from './tokens.service';
 
-/**
- * Emails a reset link to an active member with this email (at the given
- * organisation, else every organisation they belong to). The answer never
- * says whether one exists; at most 5 links an hour per member.
- */
-export const requestPasswordReset = async (input: { email: string; subdomain?: string }) => {
-  const email = input.email.trim().toLowerCase();
+type ResetRequest = InferContractRouterInputs<typeof coreContract>['auth']['requestPasswordReset'];
 
-  const members = await withSystem('password reset lookup', (tx) =>
+/**
+ * Emails a reset link to an active member with this email (at the organisation given by id
+ * (CORE_MULTI_ORG) or subdomain, else every organisation they belong to, each email naming its
+ * own). The answer never says whether one exists; at most 5 links an hour per member.
+ */
+export const requestPasswordReset = async (input: ResetRequest) => {
+  const email = input.email.trim().toLowerCase();
+  const { organizationId } = input;
+
+  if (organizationId && !config.auth.multiOrg) {
+    throw fail('NOT_ENABLED', 'Naming the organisation by id needs CORE_MULTI_ORG');
+  }
+
+  if (config.auth.multiOrg && !input.subdomain && !organizationId) {
+    throw fail('NOT_ENABLED', 'People here reset their password with an emailed code');
+  }
+
+  const lookup = (tx: Transaction) =>
     tx
       .select({
         id: users.id,
@@ -31,13 +54,18 @@ export const requestPasswordReset = async (input: { email: string; subdomain?: s
           sql`lower(${users.email}) = ${email}`,
           eq(users.status, 'active'),
           eq(users.canSignIn, true),
+          config.auth.multiOrg ? isNotNull(users.passwordHash) : undefined,
           // erxes support has no password: it comes in only through erxes.io's link.
           eq(users.isSupport, false),
           input.subdomain ? atSubdomain(input.subdomain) : notDeleted,
         ),
       )
-      .limit(10),
-  );
+      .limit(10);
+
+  // Named by id, the lookup runs in that organisation's scope.
+  const members = organizationId
+    ? await withOrg(organizationId, lookup)
+    : await withSystem('password reset lookup', lookup);
 
   // Each member in their own organisation's scope, side by side.
   await Promise.all(
@@ -57,7 +85,7 @@ export const requestPasswordReset = async (input: { email: string; subdomain?: s
         if ((recent?.count ?? 0) >= 5) return;
 
         const issued = await issue(tx, [member], 'password_reset');
-        const app = await appLink(tx, '');
+        const app = await appPageLink(tx, '');
 
         await sendEmail(
           tx,

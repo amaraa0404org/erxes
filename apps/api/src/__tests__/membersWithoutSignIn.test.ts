@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { workspaceUsage } from '~/modules/saas/workspace';
+import { allWorkspaces } from '~/modules/organizations/workspaces.service';
 import { useTestDatabase } from './db';
 import { useTwoOrgs } from './support';
 import { teamAgent } from './teamAgent';
@@ -10,7 +10,7 @@ describe('team members who do not sign in', { timeout: 120_000 }, () => {
   const t = useTwoOrgs();
 
   it('keeps people on the team without an account or a seat', async () => {
-    const seats = (await workspaceUsage(t.ids.org)).usage.teamMembers;
+    const seats = (await allWorkspaces.get(t.ids.org))?.seats;
     const owner = t.owner();
 
     const bold = await owner.users.add({ fullName: 'Bold Bat', employeeId: 'W-1' });
@@ -23,7 +23,7 @@ describe('team members who do not sign in', { timeout: 120_000 }, () => {
       status: 'active',
       role: 'member',
     });
-    expect((await workspaceUsage(t.ids.org)).usage.teamMembers).toBe(seats);
+    expect((await allWorkspaces.get(t.ids.org))?.seats).toBe(seats);
 
     // They are team members everywhere else: a unit takes them, the list filters them.
     const depot = await owner.units.create({ kind: 'branch', name: 'Depot', memberIds: [bold.id] });

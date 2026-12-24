@@ -24,4 +24,5 @@ export interface CoreEnv {
   /** The deploy this code came with. */
   VERSION: { timestamp: string };
   CORE_JWT_SECRET: string;
+  CORE_SIGNING_KEY: string;
 }

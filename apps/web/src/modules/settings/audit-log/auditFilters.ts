@@ -1,4 +1,5 @@
 import { CORE_API_PREFIX } from '@erxes/core-contract';
+import { scopeCoreAddress } from '@erxes/core-contract/client';
 
 /** Filter by area: an action prefix. */
 export const AREAS = [
@@ -61,5 +62,5 @@ export const exportUrl = (filters: Filters, format: 'csv' | 'json') => {
 
   for (const [key, value] of Object.entries(queryOf(filters))) if (value) params.set(key, value);
 
-  return `${CORE_API_PREFIX}/audit/export?${params}`;
+  return scopeCoreAddress(`${CORE_API_PREFIX}/audit/export?${params}`);
 };

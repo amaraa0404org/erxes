@@ -12,8 +12,12 @@ import {
 } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router-dom';
-import { InboxNav } from './InboxNav';
+import { useParams } from 'react-router-dom';
+import { PersonalPageLink } from '~/modules/personal/personalLinks';
+import { useSession } from '~/modules/auth/session';
+import { useWorkspaceTargets } from '~/modules/workspaces/useWorkspaceTargets';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
+import { InboxNav, InboxSelect } from './InboxNav';
 import { NotificationList } from './NotificationList';
 import { type NotificationTab, NotificationTabs } from './NotificationTabs';
 import {
@@ -22,18 +26,23 @@ import {
   useNotificationList,
   useUnreadCounts,
 } from './useNotifications';
+import { useWorkspaceUnreadCounts } from './workspaceNotifications';
 
 /** Settings, and mark everything shown read. */
 const PageActions = ({ source, unread }: { source?: string; unread: number }) => {
   const { t } = useTranslation('common', { keyPrefix: 'notifications' });
   const { markRead } = useNotificationActions();
+  const personal = useWorkspaces()?.personal === true;
 
   return (
     <PageHeader.End>
-      <Link to={paths.settings.notifications} className={buttonVariants({ variant: 'ghost' })}>
+      <PersonalPageLink
+        to={personal ? paths.personal.preferences : paths.settings.notifications}
+        className={buttonVariants({ variant: 'ghost' })}
+      >
         <IconSettings />
         {t('settings-link', 'Settings')}
-      </Link>
+      </PersonalPageLink>
       <Button
         variant="outline"
         disabled={!unread || markRead.isPending}
@@ -43,6 +52,28 @@ const PageActions = ({ source, unread }: { source?: string; unread: number }) =>
         {t('mark-all-read', 'Mark all read')}
       </Button>
     </PageHeader.End>
+  );
+};
+
+/** Here the page is one workspace's; the bell counts them all, so say where the rest are. */
+const Elsewhere = () => {
+  const { t } = useTranslation('common', { keyPrefix: 'notifications' });
+  const { total, byOrg } = useWorkspaceUnreadCounts(useWorkspaceTargets());
+  const here = useSession().organization.id;
+  const count = total - (byOrg[here] ?? total);
+
+  if (!count) return null;
+
+  return (
+    <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border bg-muted/50 px-3 py-2 text-sm">
+      {t('elsewhere', { count })}
+      <PersonalPageLink
+        to={paths.personal.notifications}
+        className={buttonVariants({ variant: 'outline', size: 'sm' })}
+      >
+        {t('see-all', 'See all')}
+      </PersonalPageLink>
+    </div>
   );
 };
 
@@ -79,6 +110,9 @@ export const NotificationsPage = () => {
       <div className="flex min-h-0 flex-1">
         <InboxNav inboxes={inboxes} source={source} count={count} bySource={bySource} />
         <div className="flex min-w-0 flex-1 flex-col">
+          <div className="border-b p-2 md:hidden">
+            <InboxSelect inboxes={inboxes} source={source} />
+          </div>
           <PageSubHeader variant="flush" className="items-center">
             <NotificationTabs
               value={tab}
@@ -93,6 +127,7 @@ export const NotificationsPage = () => {
           </PageSubHeader>
           <ScrollArea className="flex-1">
             <div className="mx-auto w-full max-w-3xl pb-6">
+              <Elsewhere />
               <NotificationList {...list} inboxes={inboxes} unreadOnly={tab === 'unread'} />
             </div>
           </ScrollArea>

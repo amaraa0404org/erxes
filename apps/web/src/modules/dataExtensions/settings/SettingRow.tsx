@@ -138,9 +138,7 @@ export const SwitchRow = ({
     <div className="flex items-start gap-3">
       <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} />
       <div className="flex flex-col gap-1">
-        <Label htmlFor={id} variant="plain">
-          {label}
-        </Label>
+        <Label htmlFor={id}>{label}</Label>
         {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       </div>
     </div>

@@ -1,0 +1,230 @@
+import { accountCodes, users } from '@erxes/core-db';
+import { eq } from 'drizzle-orm';
+import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
+import { config } from '~/config';
+import { codeAt, currentStep } from '~/modules/auth/totp';
+import { adminDb, useTestDatabase } from './db';
+import { emailedCode, repeat, signUp, verifyEmail } from './people';
+import { PAT_GLOBEX, useWorkspaces } from './workspaces.fixture';
+
+const NARA = { email: 'nara@example.test', fullName: 'Nara Bat', password: 'Personal-pass-1' };
+
+/** The challenge a first step answers. */
+const challengeOf = (
+  answer:
+    | { challenge: string }
+    | { personal: true }
+    | Partial<Record<'ticket' | 'user' | 'proof' | 'redirect', unknown>>,
+) => {
+  if (!('challenge' in answer)) throw new Error('A challenge should come before the session');
+
+  return answer.challenge;
+};
+
+describe('a second step on a person’s account', () => {
+  useTestDatabase();
+
+  const t = useWorkspaces();
+  const registration = config.auth.registration;
+
+  beforeEach(() => {
+    config.auth.registration = true;
+  });
+  afterEach(() => {
+    config.auth.registration = registration;
+  });
+
+  /** Nara, with an authenticator, on a signed-in browser. */
+  const withFactor = async () => {
+    const browser = t.server.browser();
+
+    await signUp(browser.api, NARA);
+
+    const { secret } = await browser.api.personal.twoFactorSetup({});
+    const step = currentStep();
+
+    const { recoveryCodes } = await browser.api.personal.twoFactorEnable({
+      code: codeAt(secret, step - 1),
+    });
+
+    return { browser, secret, step, recoveryCodes };
+  };
+
+  it('is owed after a password, a code and a forgotten password alike', async () => {
+    const { secret, step, recoveryCodes } = await withFactor();
+    const other = t.server.browser();
+
+    const byPassword = challengeOf(
+      await other.api.auth.signIn({ email: NARA.email, password: NARA.password }),
+    );
+
+    expect(other.cookie()).toBe('');
+
+    const check = { challenge: byPassword, code: codeAt(secret, step) };
+
+    await expect(other.api.auth.signInTwoFactor(check)).resolves.toEqual({ personal: true });
+    // The same code again, on another device.
+    await expect(t.server.browser().api.auth.signInTwoFactor(check)).rejects.toMatchObject({
+      code: 'WRONG_CODE',
+    });
+
+    await adminDb().delete(accountCodes);
+
+    const another = t.server.browser();
+    const byCode = challengeOf(await verifyEmail(another.api, NARA.email));
+    const recover = { challenge: byCode, recoveryCode: recoveryCodes[0] };
+
+    await another.api.auth.signInTwoFactor(recover);
+    await expect(another.api.auth.signInTwoFactor(recover)).rejects.toMatchObject({
+      code: 'WRONG_CODE',
+    });
+
+    await adminDb().delete(accountCodes);
+
+    const forgot = t.server.browser();
+    const newPassword = 'New-factor-pass-3';
+    const afterReset = challengeOf(await verifyEmail(forgot.api, NARA.email, { newPassword }));
+
+    // The new password ended the challenge from before it.
+    await expect(
+      other.api.auth.signInTwoFactor({ challenge: byPassword, recoveryCode: recoveryCodes[1] }),
+    ).rejects.toMatchObject({ code: 'CHALLENGE_EXPIRED' });
+    expect(forgot.cookie()).toBe('');
+    await forgot.api.auth.signInTwoFactor({
+      challenge: afterReset,
+      recoveryCode: recoveryCodes[1],
+    });
+    expect((await forgot.api.personal.get({})).twoFactor).toBe(true);
+  });
+
+  it('is turned off and renewed only with the authenticator or a recovery code', async () => {
+    const { browser, secret, step, recoveryCodes } = await withFactor();
+    const { api } = browser;
+
+    await expect(api.personal.twoFactorSetup({})).rejects.toMatchObject({
+      code: 'ALREADY_ENABLED',
+    });
+    await expect(api.personal.twoFactorDisable({ code: '000000' })).rejects.toMatchObject({
+      code: 'WRONG_CODE',
+    });
+
+    const renewed = await api.personal.twoFactorRecoveryCodes({ code: codeAt(secret, step) });
+
+    // The old recovery codes stop with the new ones.
+    await expect(
+      api.personal.twoFactorDisable({ recoveryCode: recoveryCodes[0] }),
+    ).rejects.toMatchObject({ code: 'WRONG_CODE' });
+    await api.personal.twoFactorDisable({ recoveryCode: renewed.recoveryCodes[0] });
+    expect(await api.personal.get({})).toMatchObject({ twoFactor: false });
+    await expect(
+      t.server.browser().api.auth.signIn({ email: NARA.email, password: NARA.password }),
+    ).resolves.toEqual({ personal: true });
+  });
+
+  it('stops after ten wrong codes', async () => {
+    const { secret, step } = await withFactor();
+    const { api } = t.server.browser();
+
+    const challenge = challengeOf(
+      await api.auth.signIn({ email: NARA.email, password: NARA.password }),
+    );
+
+    await repeat(10, () =>
+      expect(
+        api.auth.signInTwoFactor({ challenge, recoveryCode: 'not-a-code' }),
+      ).rejects.toMatchObject({ code: 'WRONG_CODE' }),
+    );
+
+    await expect(
+      api.auth.signInTwoFactor({ challenge, code: codeAt(secret, step + 1) }),
+    ).rejects.toMatchObject({ status: 429 });
+  });
+});
+
+describe('workspaces of my other emails', () => {
+  useTestDatabase();
+
+  const t = useWorkspaces();
+
+  const claimGlobex = async (api: Awaited<ReturnType<typeof t.pat>>['api']) => {
+    await adminDb().delete(accountCodes);
+    await api.personal.start({ email: PAT_GLOBEX.email });
+
+    return api.personal.claim({ email: PAT_GLOBEX.email, code: emailedCode(PAT_GLOBEX.email) });
+  };
+
+  it('join my account once I prove the email', async () => {
+    const pat = await t.pat();
+
+    await expect(
+      pat.api.personal.claim({ email: PAT_GLOBEX.email, code: '123456' }),
+    ).rejects.toMatchObject({ code: 'WRONG_CODE' });
+    expect(await claimGlobex(pat.api)).toEqual({
+      added: [{ orgId: t.ids.globex, name: 'Globex' }],
+      locked: [],
+    });
+    expect(await pat.api.workspaces.list({})).toMatchObject({
+      personal: true,
+      homeOrgId: t.ids.acme,
+      organizations: [
+        { orgId: t.ids.acme, userId: t.ids.patAcme },
+        { orgId: t.ids.globex, userId: t.ids.patGlobex },
+      ],
+    });
+    await expect(claimGlobex(pat.api)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('move from another account to the one that proves the email now', async () => {
+    const globexOnly = t.server.browser();
+
+    await verifyEmail(globexOnly.api, PAT_GLOBEX.email);
+    expect((await globexOnly.api.personal.get({})).organizations).toHaveLength(1);
+
+    const pat = await t.pat();
+
+    await claimGlobex(pat.api);
+    expect((await pat.api.personal.get({})).organizations).toHaveLength(2);
+    // The other account doesn't take it back just by being open.
+    expect((await globexOnly.api.personal.get({})).organizations).toEqual([]);
+    expect((await pat.api.personal.get({})).organizations).toHaveLength(2);
+  });
+
+  it('ask for the member’s own second step first', async () => {
+    const member = await t.patAtGlobex();
+    const { secret } = await member.api.auth.twoFactorSetup({});
+    const step = currentStep();
+
+    await member.api.auth.twoFactorEnable({ code: codeAt(secret, step - 1) });
+
+    try {
+      const pat = await t.pat();
+      const { added, locked } = await claimGlobex(pat.api);
+      const [globex] = locked;
+
+      if (!globex) throw new Error('Globex should be locked');
+      expect(added).toEqual([]);
+      expect(globex).toMatchObject({ orgId: t.ids.globex, name: 'Globex' });
+      await expect(
+        pat.api.personal.unlock({ ticket: globex.ticket, code: '000000' }),
+      ).rejects.toMatchObject({ code: 'WRONG_CODE' });
+
+      // The ticket is Pat's alone.
+      const other = t.server.browser();
+
+      await verifyEmail(other.api, 'boss@globex.mn');
+      await expect(
+        other.api.personal.unlock({ ticket: globex.ticket, code: codeAt(secret, step) }),
+      ).rejects.toMatchObject({ code: 'CHALLENGE_EXPIRED' });
+
+      await expect(
+        pat.api.personal.unlock({ ticket: globex.ticket, code: codeAt(secret, step) }),
+      ).resolves.toEqual({ orgId: t.ids.globex });
+      expect((await pat.inOrg(t.ids.globex).auth.me({})).user.id).toBe(t.ids.patGlobex);
+    } finally {
+      await adminDb()
+        .update(users)
+        .set({ totpEnabledAt: null, totpSecretId: null })
+        .where(eq(users.id, t.ids.patGlobex));
+    }
+  });
+});

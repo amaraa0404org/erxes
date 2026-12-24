@@ -1,7 +1,7 @@
 import { enterScope, withOrg } from '@erxes/core-db';
 import { type RequestHandler, Router } from 'express';
 import { z } from 'zod';
-import { appLink } from '~/modules/email/email';
+import { appPageLink } from '~/modules/email/email';
 import { appIn, userInstallations, userToken } from './githubApp';
 import { connectInstallation, ticketFor } from './githubAppConnect';
 import { openState } from './oauth';
@@ -18,7 +18,7 @@ const Query = z.object({
 
 const settings = (orgId: string, query: Record<string, string>) =>
   withOrg(orgId, (tx) =>
-    appLink(tx, `/settings/integrations/github?${new URLSearchParams(query).toString()}`),
+    appPageLink(tx, `/settings/integrations/github?${new URLSearchParams(query).toString()}`),
   );
 
 /**

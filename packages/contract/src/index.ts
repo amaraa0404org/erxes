@@ -32,6 +32,10 @@ export * from './audit';
 
 export * from './auth';
 
+export * from './authSession';
+
+export * from './authSignIn';
+
 export * from './broadcast';
 
 export * from './broadcasts';
@@ -188,7 +192,9 @@ export * from './roles';
 
 export * from './license';
 
-export * from './saas';
+export * from './plans';
+
+export * from './extensions';
 
 export * from './search';
 
@@ -231,6 +237,18 @@ export * from './notificationGroups';
 export * from './views';
 
 export * from './webhooks';
+
+export * from './workspaces';
+
+export * from './personalProfile';
+
+export * from './personalSignIn';
+
+export * from './personal';
+
+export * from './personalAccount';
+
+export * from './workspacePaths';
 
 export * from './portalKeys';
 

@@ -140,7 +140,7 @@ const TaxRate = ({
   return (
     <div className="flex items-center gap-3">
       <Checkbox id={id} checked={on} onCheckedChange={(checked) => onToggle(checked)} />
-      <Label htmlFor={id} variant="plain" className="min-w-24">
+      <Label htmlFor={id} className="min-w-24">
         {label}
       </Label>
       <InputGroup className="w-28">

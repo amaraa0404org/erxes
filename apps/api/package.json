@@ -29,6 +29,7 @@
     "@erxes/assistant-catalog": "workspace:*",
     "@erxes/core-contract": "workspace:*",
     "@erxes/core-db": "workspace:*",
+    "@erxes/extension": "workspace:*",
     "@erxes/integrations": "workspace:*",
     "@extractus/article-extractor": "^9.0.1",
     "@jitl/quickjs-wasmfile-release-sync": "^0.32.0",

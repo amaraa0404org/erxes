@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, Navigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { BrowseIntegrations, useSections } from './BrowseIntegrations';
 import { CATEGORIES, useMayOpenIntegrations } from './catalog';
 import { ConnectedIntegrations, useConnected } from './ConnectedIntegrations';
@@ -27,19 +28,43 @@ const Count = ({ count }: { count: number }) => (
   <span className="ml-1 text-xs text-muted-foreground">{count}</span>
 );
 
+/** With linked organisations: whose integrations these are, and where the person's own are. */
+const OrgHeading = ({ name }: { name: string }) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'integrations' });
+
+  return (
+    <>
+      <h1 className="text-lg font-semibold">{t('title-org', '{{name}} integrations', { name })}</h1>
+      <p className="text-sm text-muted-foreground">
+        {t('personal-hint', 'Looking for personal integrations?')}{' '}
+        <a href={paths.personal.integrations} className="text-primary-text hover:underline">
+          {t('personal-open', 'Open Profile')}
+        </a>
+      </p>
+    </>
+  );
+};
+
 const Heading = ({ search, onSearch }: { search: string; onSearch: (q: string) => void }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations' });
+  const current = useWorkspaces()?.current;
 
   return (
     <div className="flex flex-wrap items-start gap-3">
       <div className="min-w-0 flex-1 space-y-1">
-        <h1 className="text-lg font-semibold">{t('title', 'Integrations')}</h1>
-        <p className="text-sm text-muted-foreground">
-          {t(
-            'intro',
-            'Connect the services your organization works with. Each one runs for all your plugins.',
-          )}
-        </p>
+        {current ? (
+          <OrgHeading name={current.name} />
+        ) : (
+          <>
+            <h1 className="text-lg font-semibold">{t('title', 'Integrations')}</h1>
+            <p className="text-sm text-muted-foreground">
+              {t(
+                'intro',
+                'Connect the services your workspace works with. Each one runs for all your plugins.',
+              )}
+            </p>
+          </>
+        )}
       </div>
       <InputGroup className="h-8 w-full sm:w-64">
         <InputGroup.Addon>
@@ -132,6 +157,8 @@ const Integrations = () => {
 export const IntegrationsSettingsPage = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations' });
   const can = useCan();
+  const orgOnly = useWorkspaces()?.personal === true;
+  const mcp = orgOnly ? can('assistant.manage') : can('assistant.chat');
 
   if (!useMayOpenIntegrations()) return <Navigate to={paths.settings.root} replace />;
 
@@ -149,7 +176,7 @@ export const IntegrationsSettingsPage = () => {
             ]}
           />
         </PageHeader.Start>
-        {can('assistant.chat') && (
+        {mcp && (
           <PageHeader.End>
             <Button variant="outline" render={<Link to={paths.settings.assistantConnectors} />}>
               <IconPlug />

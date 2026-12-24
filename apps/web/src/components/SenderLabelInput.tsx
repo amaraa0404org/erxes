@@ -53,8 +53,8 @@ const useFromLine = (
 };
 
 /**
- * The name an email goes out under. Through Organization email on SaaS the organisation's name
- * stays in front and only the label after it is typed (`MSM Group · Marketing`); self-hosted,
+ * The name an email goes out under. Through managed Organization email the organisation's name
+ * stays in front and only the label after it is typed (`MSM Group · Marketing`); otherwise,
  * or through a Mail service connection (`connectionId`), the whole name. Says which address it
  * goes out from: the connection's, else `fromEmail` when one is picked, else the settings' own.
  */

@@ -2,7 +2,8 @@ import type { PluginSignInIdentity } from '@erxes/core-contract';
 import { type CoreSignIn, verifyCoreSignIn } from '@erxes/plugin-sdk';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
-import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test';
+import { config } from '~/config';
 import { useTestDatabase } from './db';
 import { useTwoOrgs } from './support';
 
@@ -84,6 +85,14 @@ describe('signing members in through a plugin (a sign-in provider)', () => {
   });
 
   afterAll(() => ldap.close());
+
+  const byId = (organizationId: string) =>
+    t.browser().api.auth.signInWithProvider({
+      plugin: 'hr',
+      login: 'scoped',
+      password: 'pw',
+      organizationId,
+    });
 
   const signIn = (login: string, password = 'pw', subdomain = 'acme') =>
     t.browser().api.auth.signInWithProvider({ plugin: 'hr', login, password, subdomain });
@@ -192,5 +201,85 @@ describe('signing members in through a plugin (a sign-in provider)', () => {
       code: 'PLUGIN_UNREACHABLE',
     });
     expect(ldap.rejected).toEqual([]);
+  });
+
+  describe('under CORE_MULTI_ORG, where one address serves every organisation', () => {
+    const { defaultSubdomain, multiOrg } = config.auth;
+
+    beforeEach(() => {
+      config.auth.multiOrg = true;
+      config.auth.defaultSubdomain = 'acme';
+    });
+
+    afterEach(() => {
+      config.auth.multiOrg = multiOrg;
+      config.auth.defaultSubdomain = defaultSubdomain;
+    });
+
+    it('finds the organisation by the id the page names, never by DEFAULT_SUBDOMAIN', async () => {
+      const providers = (input: { organizationId?: string }) =>
+        t.client().auth.signInProviders(input);
+
+      expect(await providers({ organizationId: t.ids.org })).toEqual({
+        providers: [{ plugin: 'hr', label: 'Company directory' }],
+      });
+      expect(await providers({ organizationId: t.ids.otherOrg })).toEqual({ providers: [] });
+      expect(await providers({ organizationId: 'no-such-org' })).toEqual({ providers: [] });
+      expect(await providers({})).toEqual({ providers: [] });
+
+      config.auth.multiOrg = false;
+
+      // Off, as before: DEFAULT_SUBDOMAIN names Acme.
+      expect(await providers({})).toEqual({
+        providers: [{ plugin: 'hr', label: 'Company directory' }],
+      });
+    });
+
+    it('signs in at the organisation named by id, and nowhere without one', async () => {
+      ldap.accounts.set('scoped', {
+        password: 'pw',
+        answer: { subject: 'uuid-scoped', email: 'scoped@acme.mn' },
+      });
+
+      const browser = t.browser();
+
+      await expect(
+        browser.api.auth.signInWithProvider({
+          plugin: 'hr',
+          login: 'scoped',
+          password: 'pw',
+          organizationId: t.ids.org,
+        }),
+      ).resolves.toMatchObject({
+        user: { email: 'scoped@acme.mn' },
+        organization: { id: t.ids.org },
+      });
+      expect(ldap.asked.at(-1)).toEqual({ orgId: t.ids.org, login: 'scoped', password: 'pw' });
+      await expect(browser.api.auth.me({})).resolves.toMatchObject({
+        organization: { id: t.ids.org },
+      });
+
+      // Globex doesn't have the plugin; an unknown id and none at all name no organisation.
+      await expect(byId(t.ids.otherOrg)).rejects.toMatchObject({
+        status: 400,
+        code: 'SIGN_IN_UNAVAILABLE',
+      });
+      await expect(byId('no-such-org')).rejects.toMatchObject({
+        status: 400,
+        code: 'ORGANIZATION_REQUIRED',
+      });
+      await expect(
+        t.browser().api.auth.signInWithProvider({ plugin: 'hr', login: 'scoped', password: 'pw' }),
+      ).rejects.toMatchObject({ status: 400, code: 'ORGANIZATION_REQUIRED' });
+    });
+
+    it('takes no organisation id with the setting off', async () => {
+      config.auth.multiOrg = false;
+
+      await expect(byId(t.ids.org)).rejects.toMatchObject({ status: 409, code: 'NOT_ENABLED' });
+      await expect(
+        t.client().auth.signInProviders({ organizationId: t.ids.org }),
+      ).rejects.toMatchObject({ status: 409, code: 'NOT_ENABLED' });
+    });
   });
 });

@@ -19,6 +19,9 @@ Drizzle schema, client and migrator for core's tables. Schema changes follow `.a
   statement that sets them; other callers never read that policy. `withOrgDetached` commits on its own
   even when the surrounding scope rolls back (recording why a request was refused). `savepoint(fn)`
   rolls back only `fn` when it throws, for errors the caller handles.
+- A person's own rows (`docs/personal-accounts.md`) take `accountIdColumn()` from `src/table.ts`
+  and the forced `core_account` policy, and are read in `withAccount(accountId, fn)`, which sees
+  no organisation's rows. `withOrg` and `withSystem` inside it throw.
 - `src/scope.ts` holds the scope a request or job runs in: its `Caller` (a member, plugin,
   customer or `system`), its organisation and its transaction. `caller()` reads who is calling
   (`system` outside a request), `runAs(who, fn)` acts as someone else in the same transaction, and

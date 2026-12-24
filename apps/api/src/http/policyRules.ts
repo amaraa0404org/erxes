@@ -21,6 +21,7 @@ export type MemberRule = 'any' | CorePermission | readonly CorePermission[];
  */
 export type Policy =
   | { public: true }
+  | { personal: true }
   | { customer: true }
   | { member?: MemberRule; plugin?: PluginScope | 'manifest' | 'installed' };
 

@@ -1,16 +1,15 @@
 import { useIsMutating } from '@tanstack/react-query';
 import { usePreviousHotkeyScope } from 'erxes-ui';
 import { useAtom, useAtomValue } from 'jotai';
-import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { orpc } from '@erxes/core-contract/client';
-import { QueryState } from '~/components/QueryState';
 import { LANDING } from '~/lib/landing';
 import { useSession } from '~/modules/auth/session';
 import { usePluginTranslations } from '~/modules/plugins/pluginText';
 import { usePlugins } from '~/modules/plugins/usePlugins';
-import { usePlan } from '~/modules/saas/usePlan';
+import { usePlan } from '~/modules/plan/usePlan';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { EssentialsStep } from './components/EssentialsStep';
 import { GoalStep } from './components/GoalStep';
 import { LanguageStep } from './components/LanguageStep';
@@ -18,9 +17,7 @@ import { TeamStep, UpdatesStep } from './components/LastStep';
 import { LookupFailed } from './components/LookupFailed';
 import { OnboardingShell } from './components/OnboardingShell';
 import { PasswordSection } from './components/PasswordSection';
-import { SplitFrame } from './components/SplitFrame';
 import { WhoStep } from './components/WhoStep';
-import { WorkspacePreview } from './components/WorkspacePreview';
 import { useOnboardingFlow } from './flow';
 import { useNeedsOnboarding } from './OnboardingGuard';
 import { startingName } from './profile';
@@ -44,12 +41,6 @@ const useWelcomeHotkeyScope = () => {
   }, [setHotkeyScopeAndMemorizePreviousScope, goBackToPreviousHotkeyScope]);
 };
 
-const Alone = ({ children }: { children: ReactNode }) => (
-  <SplitFrame aside={<WorkspacePreview />}>
-    <main className="m-auto w-full max-w-md px-4 py-6">{children}</main>
-  </SplitFrame>
-);
-
 const Step = ({
   step,
   name,
@@ -67,7 +58,7 @@ const Step = ({
   finish: ReturnType<typeof useFinishOnboarding>;
   move: (offset: 1 | -1) => void;
 }) => {
-  const { owner } = useOnboardingFlow();
+  const { owner, steps } = useOnboardingFlow();
   const next = () => move(1);
   const back = () => move(-1);
 
@@ -77,7 +68,9 @@ const Step = ({
     return <EssentialsStep name={name} onName={onName} onContinue={next} onBack={back} />;
   }
 
-  if (step === 'who') return <WhoStep onNext={next} onBack={back} />;
+  if (step === 'who') {
+    return <WhoStep onNext={next} onBack={step === steps[0] ? undefined : back} />;
+  }
 
   if (step === 'goal') {
     return <GoalStep goal={goal} onGoal={onGoal} onNext={next} onBack={back} />;
@@ -101,7 +94,7 @@ const GuidedOnboarding = ({ needsPassword }: { needsPassword: boolean }) => {
   const { steps } = useOnboardingFlow();
   const plan = usePlan();
   const [stored, setStep] = useAtom(onboardingStepState(useOnboardingScope()));
-  const step = steps.includes(stored) ? stored : 'profile';
+  const step = [stored, 'profile' as const].find((known) => steps.includes(known)) ?? 'who';
   const waitingForPassword = needsPassword && !passwordSaved;
   const passwordStep = waitingForPassword && step !== 'language';
   const index = steps.indexOf(step);
@@ -149,30 +142,17 @@ const GuidedOnboarding = ({ needsPassword }: { needsPassword: boolean }) => {
 export const MainOnboarding = () => {
   const needsOnboarding = useNeedsOnboarding();
   const landing = useAtomValue(onboardingLandingState);
-  const { user, hasPassword } = useSession();
-  const plan = usePlan();
+  const session = useSession();
+  const { user } = session;
+
+  // A person's own account has its password, or none, settled already.
+  const hasPassword = useWorkspaces()?.personal === true || session.hasPassword;
 
   useWelcomeHotkeyScope();
 
   if (!needsOnboarding) return <Navigate to={landing} replace state={LANDING} />;
 
-  if (!hasPassword && !plan.data) {
-    return (
-      <Alone>
-        <QueryState query={plan}>{() => null}</QueryState>
-      </Alone>
-    );
-  }
-
-  if (!hasPassword && plan.data?.saas !== true) {
-    return (
-      <Alone>
-        <LookupFailed queries={[plan]} />
-        <PasswordSection />
-      </Alone>
-    );
-  }
-
+  // They signed in with another service: only an owner, whom nobody can let back in, needs one.
   const needsPassword = !hasPassword && user.role === 'owner';
 
   return <GuidedOnboarding key={user.id} needsPassword={needsPassword} />;

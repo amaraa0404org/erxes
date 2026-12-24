@@ -4,9 +4,11 @@ import { caller, perHost, requestOrgId, users, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { Router, type Request } from 'express';
 import { config } from '~/config';
+import { loginAt } from '~/http/accountSession';
 import { sessionClaims } from '~/http/auth';
 import { fail } from '~/http/errors';
 import { onWorkers } from '~/lib/platform';
+import { membershipsOf } from '~/modules/personal/membership';
 import { type LiveSignal, liveHub } from './hub';
 
 const HEARTBEAT_MS = 25_000;
@@ -95,7 +97,17 @@ const signalBatcher = (actor: Listener, send: Send) => {
  * now and core checks that one.
  */
 const endReason = async (req: Request, actor: Listener) => {
-  if (!req.headers.authorization && !(await sessionClaims(req))) return 'reconnect';
+  if (req.personal) {
+    const { accountId, version, expiresAt } = req.personal;
+
+    if (!(await loginAt(accountId, version))) return 'session-ended';
+
+    if (expiresAt * 1000 <= Date.now()) return 'reconnect';
+
+    const [membership] = await membershipsOf(accountId, actor.orgId);
+
+    if (membership?.userId !== actor.userId) return 'session-ended';
+  } else if (!req.headers.authorization && !(await sessionClaims(req))) return 'reconnect';
 
   const [user] = await withOrg(actor.orgId, (tx) =>
     tx

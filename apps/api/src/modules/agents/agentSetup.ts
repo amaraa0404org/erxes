@@ -10,7 +10,7 @@ import {
   withOrg,
 } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
-import { memberOf } from '~/http/auth';
+import { memberOf } from '~/http/members';
 import { actingFor } from '~/modules/apiKeys/actingFor';
 import { keyCaller } from '~/modules/apiKeys/keyCaller';
 import { opensSomething } from '~/modules/apiKeys/keyRulesInput';

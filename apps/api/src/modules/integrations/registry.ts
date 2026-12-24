@@ -83,7 +83,7 @@ export const ensureOffered = (integration: Pick<Integration, 'key' | 'name'>) =>
     );
 };
 
-/** Erxes AI on SaaS: offered and listed, but the platform holds its key. */
+/** Erxes AI, managed: offered and listed, but the platform holds its key. */
 export const managedHere = (integration: Pick<Integration, 'key'>) =>
   platformManaged(integration.key);
 

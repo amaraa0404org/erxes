@@ -1,0 +1,120 @@
+import { newId, personalNotes as notes, personalThreads, withAccount } from '@erxes/core-db';
+import { eq, sql } from 'drizzle-orm';
+import { unscoped } from '~/orpc';
+import { listActivity } from './activity';
+import { completeAvatarUpload, createAvatarUpload, removeAvatar } from './avatar';
+import { history, listThreads, send } from './conversation';
+import { acceptPendingInvitation, declinePendingInvitation, leaveWorkspace } from './invitations';
+import { claimWorkspaces, unlockWorkspace } from './claim';
+import { disconnectMethod } from './connectedMethods';
+import { invitationsFor } from './invitationList';
+import { listAuthorizedApps, revokeAuthorizedApp } from './oauthApps';
+import { identity, updateIdentity } from './profile';
+import { authorize, complete, inspectConnection } from './resources';
+import { securityRoutes } from './security';
+import { personOf } from './session';
+import { readTicket, register, startWithCode, verifyCode } from './signIn';
+import { createSpace, joinInvitation } from './spaces';
+import { connect, disconnect, vault } from './vault';
+
+const done = async (task: Promise<unknown>) => {
+  await task;
+
+  return { ok: true as const };
+};
+
+const api = unscoped.personal;
+
+export const personalRouter = {
+  ...securityRoutes,
+  start: api.start.handler(({ input }) => startWithCode(input.email)),
+  verify: api.verify.handler(({ context, input }) => verifyCode(context, input)),
+  ticket: api.ticket.handler(({ input }) => readTicket(input.ticket)),
+  register: api.register.handler(({ context, input }) => register(context, input)),
+  disconnectMethod: api.disconnectMethod.handler(({ context, input }) =>
+    done(disconnectMethod(personOf(context), input.method)),
+  ),
+  claim: api.claim.handler(({ context, input }) =>
+    claimWorkspaces(personOf(context), input.email, input.code),
+  ),
+  unlock: api.unlock.handler(({ context, input }) => unlockWorkspace(personOf(context), input)),
+  get: api.get.handler(({ context }) => identity(personOf(context))),
+  update: api.update.handler(({ context, input }) =>
+    done(updateIdentity(personOf(context), input)),
+  ),
+  create: api.create.handler(({ context, input }) => createSpace(personOf(context), input.name)),
+  join: api.join.handler(({ context, input }) => joinInvitation(personOf(context), input.token)),
+  avatarUpload: api.avatarUpload.handler(({ context, input }) =>
+    createAvatarUpload(personOf(context), input),
+  ),
+  avatarComplete: api.avatarComplete.handler(({ context, input }) =>
+    completeAvatarUpload(personOf(context), input.token),
+  ),
+  avatarRemove: api.avatarRemove.handler(({ context }) => removeAvatar(personOf(context))),
+  invitations: api.invitations.handler(({ context }) => invitationsFor(personOf(context).email)),
+  acceptInvitation: api.acceptInvitation.handler(({ context, input }) =>
+    acceptPendingInvitation(personOf(context), input.organizationId),
+  ),
+  declineInvitation: api.declineInvitation.handler(({ context, input }) =>
+    done(declinePendingInvitation(personOf(context), input.organizationId)),
+  ),
+  leave: api.leave.handler(({ context, input }) =>
+    done(leaveWorkspace(personOf(context), input.organizationId)),
+  ),
+  activity: api.activity.handler(({ context }) => listActivity(personOf(context).accountId)),
+  authorizedApps: api.authorizedApps.handler(({ context }) =>
+    listAuthorizedApps(personOf(context)),
+  ),
+  revokeApp: api.revokeApp.handler(({ context, input }) =>
+    done(revokeAuthorizedApp(personOf(context), input)),
+  ),
+  authorize: api.authorize.handler(({ context }) => authorize(personOf(context).accountId)),
+  callback: api.callback.handler(({ context, input }) =>
+    done(complete(personOf(context).accountId, input)),
+  ),
+  inspect: api.inspect.handler(({ context, input }) =>
+    inspectConnection(personOf(context).accountId, input.id),
+  ),
+  vault: api.vault.handler(({ context }) => vault(personOf(context).accountId)),
+  connect: api.connect.handler(({ context, input }) =>
+    done(connect(personOf(context).accountId, input)),
+  ),
+  disconnect: api.disconnect.handler(({ context, input }) =>
+    done(disconnect(personOf(context).accountId, input.id)),
+  ),
+  notes: api.notes.handler(({ context }) =>
+    withAccount(personOf(context).accountId, (tx) =>
+      tx.select().from(notes).orderBy(notes.kind, notes.name),
+    ),
+  ),
+  remember: api.remember.handler(({ context, input }) =>
+    done(
+      withAccount(personOf(context).accountId, (tx) =>
+        tx
+          .insert(notes)
+          .values({ id: newId(), ...input })
+          .onConflictDoUpdate({
+            target: [notes.accountId, notes.kind, notes.name],
+            set: { content: input.content, updatedAt: sql`now()` },
+          }),
+      ),
+    ),
+  ),
+  forget: api.forget.handler(({ context, input }) =>
+    done(
+      withAccount(personOf(context).accountId, (tx) =>
+        tx.delete(notes).where(eq(notes.id, input.id)),
+      ),
+    ),
+  ),
+  threads: api.threads.handler(({ context }) => listThreads(personOf(context))),
+  history: api.history.handler(({ context, input }) => history(personOf(context), input.id)),
+  remove: api.remove.handler(({ context, input }) =>
+    done(
+      withAccount(personOf(context).accountId, (tx) =>
+        tx.delete(personalThreads).where(eq(personalThreads.id, input.id)),
+      ),
+    ),
+  ),
+  send: api.send.handler(({ context, input }) => send(personOf(context), input)),
+};

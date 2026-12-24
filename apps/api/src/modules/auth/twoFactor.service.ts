@@ -15,9 +15,9 @@ const CHALLENGE_TYP = 'erxes-2fa-challenge+jwt';
 
 const ChallengeClaims = z.object({ org: z.string(), sub: z.string() });
 
-const hashCode = (code: string) => sha256(code.replace(/[\s-]/g, '').toLowerCase());
+export const hashCode = (code: string) => sha256(code.replace(/[\s-]/g, '').toLowerCase());
 
-const newRecoveryCodes = () =>
+export const newRecoveryCodes = () =>
   Array.from({ length: 10 }, () => {
     const raw = randomToken(5, 'hex');
 
@@ -154,23 +154,14 @@ export const twoFactorChallenge = (orgId: string, userId: string) =>
   );
 
 /**
- * The second step: an authenticator code (each works once) or a recovery
- * code (each works once). Failures count toward the sign-in lockout.
+ * The member's authenticator code (each works once) or a recovery code (each works once).
+ * Failures count toward the sign-in lockout.
  */
-export const completeTwoFactor = async (
-  input: InferContractRouterInputs<typeof coreContract>['auth']['signInTwoFactor'],
+export const checkSecondStep = async (
+  orgId: string,
+  userId: string,
+  input: { code?: string; recoveryCode?: string },
 ) => {
-  const challenge = await verifyJwt(input.challenge, ChallengeClaims, {
-    typ: CHALLENGE_TYP,
-    audience: 'erxes-core',
-  }).catch(() => null);
-
-  if (!challenge) {
-    throw fail('CHALLENGE_EXPIRED', 'Sign in again: the second step took too long');
-  }
-
-  const { org: orgId, sub: userId } = challenge;
-
   // The password step's lockout covers this step too, so a challenge can't be guessed at.
   await assertNotLockedOut(orgId, userId);
 
@@ -239,8 +230,24 @@ export const completeTwoFactor = async (
   return { orgId, userId };
 };
 
+/** The second step of a member's sign-in, for its challenge. */
+export const completeTwoFactor = async (
+  input: InferContractRouterInputs<typeof coreContract>['auth']['signInTwoFactor'],
+) => {
+  const challenge = await verifyJwt(input.challenge, ChallengeClaims, {
+    typ: CHALLENGE_TYP,
+    audience: 'erxes-core',
+  }).catch(() => null);
+
+  if (!challenge) {
+    throw fail('CHALLENGE_EXPIRED', 'Sign in again: the second step took too long');
+  }
+
+  return checkSecondStep(challenge.org, challenge.sub, input);
+};
+
 /** Lockout per account, across replicas: 10 failed sign-in steps in 15 minutes. */
-export const assertNotLockedOut = async (orgId: string, userId: string) => {
+export const isLockedOut = async (orgId: string, userId: string) => {
   const [recent] = await withOrg(orgId, (tx) =>
     tx
       .select({ failures: sql<number>`count(*)::int` })
@@ -254,10 +261,12 @@ export const assertNotLockedOut = async (orgId: string, userId: string) => {
       ),
   );
 
-  if ((recent?.failures ?? 0) >= 10) {
-    throw fail(
-      'TOO_MANY_ATTEMPTS',
-      'Too many failed sign-ins for this account: try again in 15 minutes',
-    );
-  }
+  return (recent?.failures ?? 0) >= 10;
+};
+
+export const lockedOut = () =>
+  fail('TOO_MANY_ATTEMPTS', 'Too many failed sign-ins for this account: try again in 15 minutes');
+
+export const assertNotLockedOut = async (orgId: string, userId: string) => {
+  if (await isLockedOut(orgId, userId)) throw lockedOut();
 };

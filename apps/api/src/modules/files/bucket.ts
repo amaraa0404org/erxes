@@ -26,7 +26,7 @@ const bucketWithSecret = (client: Db) =>
 type BucketAddress = Pick<BucketRow, 'endpoint' | 'region' | 'bucket' | 'forcePathStyle'>;
 
 /** On erxes.io, or when the server's configuration names a bucket, that decides. */
-export const bucketAllowed = () => !config.saas.enabled && config.files.driver === 'local';
+export const bucketAllowed = () => config.files.driver === 'local';
 
 export const bucketRow = async (client: Db) => (await bucketWithSecret(client))[0] ?? null;
 

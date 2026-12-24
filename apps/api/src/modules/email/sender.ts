@@ -17,14 +17,14 @@ const cleanLabel = (label: string | undefined) =>
     .slice(0, 80) || undefined;
 
 /**
- * The name an email goes out under. SaaS: the organisation's name leads and
+ * The name an email goes out under. Managed email: the organisation's name leads and
  * the message's label follows it (`MSM Group · Marketing`), so no organisation
- * sends under another's. Self-hosted: the label, else the organisation's name.
+ * sends under another's. Otherwise: the label, else the organisation's name.
  */
 const senderName = (organization: string, label: string | undefined) => {
   const clean = cleanLabel(label);
 
-  if (!config.saas.enabled) return clean ?? organization;
+  if (!config.email.managed) return clean ?? organization;
 
   return clean && clean.toLowerCase() !== organization.toLowerCase()
     ? `${organization} · ${clean}`
@@ -61,7 +61,7 @@ export const ownFrom = async (
 });
 
 /**
- * The From of an email through a Mail service connection, on SaaS too: it is the
+ * The From of an email through a Mail service connection, managed or not: it is the
  * organisation's own account, so the label, else the connection's name, else the
  * organisation's, and always the connection's address.
  */
@@ -76,7 +76,7 @@ export const connectionFrom = async (
 
 /** The organisation's own settings, as `routeFor` picks them: self-hosted only. */
 const ownSettings = async (client: Db) => {
-  if (config.saas.enabled) return null;
+  if (config.email.managed) return null;
 
   const [own] = await client
     .select({
@@ -96,7 +96,7 @@ const domainOf = (address: string) => address.slice(address.lastIndexOf('@') + 1
 /**
  * Whether the organisation may send from the address: its settings' own, or
  * any on a domain its provider verified. Only its own provider (self-hosted)
- * vouches for domains; on SaaS and through the server's, nothing else.
+ * vouches for domains; managed or through the server's, nothing else.
  */
 export const isAllowedFrom = async (client: Db, address: string) => {
   const own = await ownSettings(client);
@@ -116,7 +116,7 @@ export const requireFromAddress = async (
 ) => {
   if (!address || (await isAllowedFrom(client, address))) return;
 
-  const message = `${domainOf(address)} isn't a domain your email provider verified: verify it there, then check again in Settings › Organization email`;
+  const message = `${domainOf(address)} isn't a domain your email provider verified: verify it there, then check again in Settings › Workspace email`;
 
   throw fail('INVALID_INPUT', message, { issues: [{ path, message }] });
 };
@@ -134,8 +134,8 @@ export const getSender = async (client: Db) => {
   return {
     address: own?.fromEmail ?? serverAddress(),
     name: own?.fromName || organization,
-    nameLocked: config.saas.enabled,
-    ownSending: !config.saas.enabled,
+    nameLocked: config.email.managed,
+    ownSending: !config.email.managed,
     provider,
     domains: own?.verifiedDomains ?? [],
     canDeliver: delivers(provider),
@@ -160,6 +160,6 @@ export const requireDelivery = async (client: Db) => {
 
   throw fail(
     'EMAIL_NOT_CONFIGURED',
-    'Organization email isn’t set up: set it up in Settings › Organization email, or pick a Mail service connection',
+    'Workspace email isn’t set up: set it up in Settings › Workspace email, or pick a Mail service connection',
   );
 };

@@ -136,7 +136,8 @@
     },
     "add": {
       "_": "Add Company",
-      "create": "Create company"
+      "create": "Create company",
+      "lead": "Add company lead"
     },
     "saved": "Company details updated successfully.",
     "error": "Update Failed",
@@ -206,5 +207,23 @@
     "all-columns": "All",
     "history": "Past exports",
     "export-start": "Export"
+  },
+  "none": {
+    "customer": {
+      "title": "No customers yet",
+      "description": "The people you sell to and help. Add one, or import a file from the top of the page."
+    },
+    "lead": {
+      "title": "No leads yet",
+      "description": "People who may buy but have not yet. Turn one into a customer when they do."
+    },
+    "company": {
+      "title": "No companies yet",
+      "description": "The organizations your customers work for. Add one and link its people."
+    },
+    "company_lead": {
+      "title": "No company leads yet",
+      "description": "Organizations that may buy but have not yet."
+    }
   }
 }

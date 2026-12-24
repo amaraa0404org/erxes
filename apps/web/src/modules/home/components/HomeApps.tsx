@@ -9,7 +9,6 @@ import { pluginApps } from '~/modules/plugins/pluginConfig';
 import { usePluginSettingsLinks } from '~/modules/plugins/pluginSettingsLinks';
 import { pluginName, usePluginText } from '~/modules/plugins/pluginText';
 import { usePlugins } from '~/modules/plugins/usePlugins';
-import { usePlan } from '~/modules/saas/usePlan';
 import { DashboardWidgetCard, DashboardWidgetEmptyState } from './DashboardWidgetCard';
 
 const TILE =
@@ -28,18 +27,19 @@ const usePagelessPluginTiles = (): Tile[] => {
   const { plugins } = usePlugins();
   const text = usePluginText();
   const settingsLinks = usePluginSettingsLinks();
-  const pluginsPage = usePlan().data?.pluginsManaged ? undefined : paths.settings.plugins;
 
   return plugins
     .filter(
       ({ config, extends: extended }) =>
         (extended === undefined || extended === 'core') && pluginApps(config).length === 0,
     )
-    .map(({ remote, config, extends: extended }) => ({
+    .map(({ remote, plugin, config, extends: extended }) => ({
       id: `plugin:${remote}`,
       label: pluginName(text, config.name),
       icon: config.icon ?? IconApps,
-      to: settingsLinks.find((link) => link.remote === remote)?.to ?? pluginsPage,
+      to:
+        settingsLinks.find((link) => link.remote === remote)?.to ??
+        (plugin ? paths.marketplace.plugin(plugin) : paths.marketplace.root),
       kind: extended === 'core' ? 'core' : 'plugin',
     }));
 };

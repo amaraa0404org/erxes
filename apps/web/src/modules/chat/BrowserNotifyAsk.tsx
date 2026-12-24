@@ -26,7 +26,7 @@ export const BrowserNotifyAsk = () => {
   const [asked, setAsked] = useAtom(browserNotifyAskedState);
   const { settings, update } = useNotificationSettings();
   const title = t('browser-notify-title', 'Chat notifications');
-  const { permission, setBrowser } = useBrowserPermission(update, title);
+  const { permission, setBrowser } = useBrowserPermission(update.mutate, title);
 
   if (asked || !settings || !desktopSupported()) return null;
 

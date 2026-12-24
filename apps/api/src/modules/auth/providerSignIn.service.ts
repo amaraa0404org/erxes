@@ -17,21 +17,42 @@ import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { profileChanges } from '~/modules/users/userProfile';
-import { getSession, recordSignedIn, subdomainFromHost } from './auth.service';
+import { getSession, recordSignedIn, subdomainServed } from './auth.service';
 import { askProvider, providersOf } from './signInProviders';
 import { assertNotLockedOut, twoFactorChallenge } from './twoFactor.service';
 
 type Inputs = InferContractRouterInputs<typeof coreContract>['auth'];
 
-/**
- * The organisation a sign-in is for: named by the request, then the address, then
- * DEFAULT_SUBDOMAIN; with none of them, a self-hosted server's only organisation.
- */
-export const organizationOf = async (subdomain: string | undefined, host: string | undefined) => {
-  const named =
-    subdomain?.trim().toLowerCase() || subdomainFromHost(host) || config.auth.defaultSubdomain;
+/** How a sign-in screen names its organisation: by id (CORE_MULTI_ORG) or by subdomain. */
+interface Named {
+  organizationId?: string;
+  subdomain?: string;
+}
 
-  if (!named && config.saas.enabled) return undefined;
+/** The organisation named by id, read in its own scope: none when it doesn't exist or is deleted. */
+const organizationById = async (organizationId: string) => {
+  if (!config.auth.multiOrg) {
+    throw fail('NOT_ENABLED', 'Naming the organisation by id needs CORE_MULTI_ORG');
+  }
+
+  const [row] = await withOrg(organizationId, (tx) =>
+    tx.select({ id: organizations.id }).from(organizations).where(notDeleted).limit(1),
+  );
+
+  return row?.id;
+};
+
+/**
+ * The organisation a sign-in is for: named by id, then by subdomain. Without CORE_MULTI_ORG, then
+ * the address and DEFAULT_SUBDOMAIN; one address serves every organisation under it, so neither
+ * names one there. With none of them, a self-hosted server's only organisation.
+ */
+export const organizationOf = async (input: Named, host: string | undefined) => {
+  if (input.organizationId) return organizationById(input.organizationId);
+
+  const given = input.subdomain?.trim().toLowerCase();
+
+  const named = config.auth.multiOrg ? given : subdomainServed(given, host);
 
   const rows = await withSystem('sign-in discovery', (tx) =>
     tx
@@ -46,7 +67,7 @@ export const organizationOf = async (subdomain: string | undefined, host: string
 
 /** The sign-in screen's other ways in: the organisation's sign-in providers, by label. */
 export const listSignInProviders = async (input: Inputs['signInProviders'], host?: string) => {
-  const orgId = await organizationOf(input.subdomain, host);
+  const orgId = await organizationOf(input, host);
 
   const providers = orgId ? await providersOf(orgId) : [];
 
@@ -152,7 +173,7 @@ const recordFailure = (
  * one the first time. Two-factor members still owe the second step.
  */
 export const signInWithProvider = async (input: Inputs['signInWithProvider'], host?: string) => {
-  const orgId = await organizationOf(input.subdomain, host);
+  const orgId = await organizationOf(input, host);
 
   if (!orgId) throw fail('ORGANIZATION_REQUIRED', 'Sign in at your organisation address');
 

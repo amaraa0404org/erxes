@@ -181,7 +181,7 @@ const Overview = ({ sender, saved }: { sender: EmailSender; saved: EmailSettings
   );
 };
 
-/** The settings tab: SaaS shows erxes' sender, self-hosted its own; both list the Reply-To addresses. */
+/** The settings tab: managed email shows erxes' sender, otherwise your own; both list the Reply-To addresses. */
 const SettingsTab = ({ sender, saved }: { sender: EmailSender; saved: EmailSettings | null }) =>
   sender.ownSending ? (
     <div className="space-y-6">
@@ -256,7 +256,7 @@ const EmailPage = ({ sender, saved }: { sender: EmailSender; saved: EmailSetting
       <header className="flex flex-wrap items-start gap-4">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-semibold">{t('name.email', 'Organization email')}</h1>
+            <h1 className="text-xl font-semibold">{t('name.email', 'Workspace email')}</h1>
             <IntegrationStatusBadge
               status={{
                 state:
@@ -269,7 +269,7 @@ const EmailPage = ({ sender, saved }: { sender: EmailSender; saved: EmailSetting
           <p className="text-sm text-muted-foreground">
             {t(
               'catalog.email',
-              'Invitations, sign-in codes, notifications and whatever else erxes emails under your organization’s name. Websites, broadcasts and automations may send through a Mail service connection instead.',
+              'Invitations, sign-in codes, notifications and whatever else erxes emails under your workspace’s name. Websites, broadcasts and automations may send through a Mail service connection instead.',
             )}
           </p>
         </div>
@@ -313,7 +313,7 @@ export const EmailSettingsPage = () => {
           <AppBreadcrumb
             items={[
               {
-                label: t('name.email', 'Organization email'),
+                label: t('name.email', 'Workspace email'),
                 to: paths.settings.email,
                 icon: IconMail,
               },

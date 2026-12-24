@@ -29,8 +29,9 @@ import type { CustomProvider } from '~/envFields';
 import { lockedProvider, redactIdentity } from './locked';
 import { findModelsDevModel, listModelsDevModels } from './modelsDev';
 
-/** On SaaS the platform signs each workspace's Erxes AI key, so nobody connects one. */
-export const platformManaged = (provider: string) => config.saas.enabled && provider === 'erxes';
+/** With managed AI the platform signs each workspace's Erxes AI key, so nobody connects one. */
+export const platformManaged = (provider: string) =>
+  Boolean(config.erxes.aiToken) && provider === 'erxes';
 
 export const customProviderOf = (provider: string): CustomProvider | undefined =>
   config.assistant.customProviders.find((custom) => custom.id === provider);
@@ -43,7 +44,7 @@ const offeredProviders = (): readonly AssistantProvider[] => {
   if (locked) return [locked.id];
 
   return [
-    ...(config.saas.enabled ? ['erxes'] : BuiltinAssistantProvider.options),
+    ...(config.erxes.aiToken ? ['erxes'] : BuiltinAssistantProvider.options),
     ...config.assistant.customProviders.map((custom) => custom.id),
   ];
 };
@@ -330,6 +331,22 @@ export const modelsFor = (keys: RunEndpoint[]): MutableModels => {
 /** One model at the connection's address, for a request outside a conversation. */
 export const modelOf = (endpoint: Endpoint, id: string) =>
   catalogOf({ ...endpoint, models: [id] }).find((model) => model.id === id);
+
+/**
+ * The models erxes knows for `provider`, from its bundled catalog: no call to the provider, so
+ * a list without a key. Each id once, in the catalog's order.
+ */
+export const providerModels = (provider: AssistantProvider) => {
+  const seen = new Set<string>();
+
+  return catalogOf({ provider, baseUrl: '' }).flatMap(({ id, name }) => {
+    if (seen.has(id)) return [];
+
+    seen.add(id);
+
+    return [{ id, name: name || id }];
+  });
+};
 
 const MESSAGE_LIMIT = 200;
 

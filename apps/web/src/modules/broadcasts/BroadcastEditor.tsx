@@ -25,7 +25,7 @@ const useBlocked = (broadcast: Broadcast, missingAudience: boolean, undeliverabl
     broadcast.channel === 'email' && !broadcast.mailConnectionId ? broadcast.fromEmail : null,
   );
 
-  if (undeliverable) return t('blocked-email', 'Organization email isn’t set up');
+  if (undeliverable) return t('blocked-email', 'Workspace email isn’t set up');
 
   if (fromStale) return t('blocked-from', 'Its From address isn’t on a verified domain');
 

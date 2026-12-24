@@ -27,7 +27,7 @@ describe('approving the scopes a newer plugin version asks for', () => {
     return token.scope?.split(' ') ?? [];
   };
 
-  it('waits for the owner on Settings › Plugins without auto-install', async () => {
+  it('waits for the owner on the Marketplace without auto-install', async () => {
     // Installed again after asking for less, so it holds only that.
     await asking('2.0.0', ['notifications:write']);
     await t.owner().plugins.uninstall({ name: 'hr' });

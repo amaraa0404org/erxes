@@ -31,6 +31,29 @@ const owner = {
   password: 'Secret-pass1',
 };
 
+describe('first-run setup on a server with DEFAULT_SUBDOMAIN', () => {
+  useTestDatabase();
+
+  const server = useTestServer();
+
+  it('gives the organisation that subdomain, so its owner can sign in again', async () => {
+    const { defaultSubdomain } = config.auth;
+
+    config.auth.defaultSubdomain = 'main';
+
+    try {
+      expect(await server.client().auth.setup(owner)).toMatchObject({
+        organization: { name: 'Acme LLC', subdomain: 'main' },
+      });
+      expect(
+        await server.client().auth.signIn({ email: owner.email, password: owner.password }),
+      ).toMatchObject({ user: { email: 'owner@acme.mn' } });
+    } finally {
+      config.auth.defaultSubdomain = defaultSubdomain;
+    }
+  });
+});
+
 describe('first-run setup (/core/v1/setup)', () => {
   useTestDatabase();
 

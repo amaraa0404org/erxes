@@ -1,5 +1,7 @@
+import { ORG_QUERY } from '@erxes/core-contract/workspacePaths';
 import { decodeJwt } from 'jose';
 import { verifyAccessToken } from '~/http/accessToken';
+import { verifyAccountToken } from '~/http/accountToken';
 import { readCookies, SESSION_COOKIE } from '~/http/readCookies';
 
 /** The core that works for every organisation: the job queue, schedules, live updates. */
@@ -35,18 +37,37 @@ const claimedOrg = (token: string) => {
   }
 };
 
+/** The workspace a person's call names, as `requestedOrg` reads it in core. */
+const namedOrg = (request: Request) =>
+  request.headers.get('x-erxes-org')?.trim() ||
+  new URL(request.url).searchParams.get(ORG_QUERY)?.trim();
+
+interface Secrets {
+  jwtSecret: string;
+  signingKey: string;
+}
+
 /**
  * The core a request goes to: its organisation's for a member's session, so members who work
- * together share one. Only a session core signed names an organisation, so nobody starts cores by
- * making some up. Any other call (sign-in, webhooks, keys, plugins) goes to a public core, always
+ * together share one. A person's session goes to the workspace the call names, when it is one of
+ * theirs. Only a session core signed names an organisation, so nobody starts cores by making some
+ * up. Any other call (sign-in, webhooks, keys, plugins) goes to a public core, always
  * the same one for an organisation or an address. Core itself still checks who is calling.
  */
-export const coreFor = async (request: Request, jwtSecret: string) => {
+export const coreFor = async (request: Request, { jwtSecret, signingKey }: Secrets) => {
   const [, bearer] = /^Bearer (.+)$/i.exec(request.headers.get('authorization') ?? '') ?? [];
   const token = bearer ?? readCookies(request.headers.get('cookie') ?? '')[SESSION_COOKIE];
   const session = token ? await verifyAccessToken(token, jwtSecret) : undefined;
 
   if (session) return coreOfOrg(session.org);
+
+  const person = token && !bearer ? await verifyAccountToken(token, signingKey) : undefined;
+
+  if (person) {
+    const named = namedOrg(request);
+
+    return named && person.orgs.includes(named) ? coreOfOrg(named) : publicCore(person.sub);
+  }
 
   const org = token ? claimedOrg(token) : null;
 

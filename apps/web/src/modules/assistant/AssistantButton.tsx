@@ -1,12 +1,12 @@
-import { IconSparkles } from '@tabler/icons-react';
-import { Button } from 'erxes-ui';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { useAtom, useSetAtom } from 'jotai';
-import { useEffect } from 'react';
+import { useEffect, useId } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { useTranslation } from 'react-i18next';
 import { modShortcut } from '~/lib/platform';
 import { useCan } from '~/modules/auth/session';
 import { CoreTabTooltip } from '~/modules/navigation/CoreTabTooltip';
+import { AssistantPillFace, useAssistantPillClass } from './AssistantPill';
 import { assistantOpenState, assistantUnreadState, wantComposerFocus } from './assistantState';
 import { useOnAssistantPage } from './useOnAssistantPage';
 
@@ -29,7 +29,11 @@ const AssistantToggle = () => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
   const [open, setOpen] = useAtom(assistantOpenState);
   const [unread, setUnread] = useAtom(assistantUnreadState);
-  const onPage = useOnAssistantPage();
+  const personal = useWorkspaces()?.personal === true;
+  const onAssistantPage = useOnAssistantPage();
+  const onPage = !personal && onAssistantPage;
+  const pillClass = useAssistantPillClass();
+  const unreadId = useId();
 
   const toggle = () => {
     setUnread(false);
@@ -51,20 +55,25 @@ const AssistantToggle = () => {
     <CoreTabTooltip
       label={t('assistant-shortcut', 'Assistant ({{shortcut}})', { shortcut: ASSISTANT_SHORTCUT })}
     >
-      <Button
+      <button
         type="button"
-        size="icon"
-        variant="nav"
         aria-label={t('assistant', 'Assistant')}
         aria-expanded={open && !onPage}
         aria-controls="assistant-panel"
-        aria-description={unread ? t('assistant-unread', 'New reply') : undefined}
-        className="relative shrink-0"
+        aria-describedby={unread ? unreadId : undefined}
+        className={pillClass}
         onClick={toggle}
       >
-        <IconSparkles className="size-4" />
-        {unread && <span className="absolute top-1 right-1 size-1.5 rounded-full bg-primary" />}
-      </Button>
+        <AssistantPillFace />
+        {unread && (
+          <>
+            <span className="absolute top-0.5 right-0.5 size-2 rounded-full bg-primary ring-2 ring-sidebar group-data-[framed=true]/layout:ring-transparent" />
+            <span id={unreadId} hidden>
+              {t('assistant-unread', 'New reply')}
+            </span>
+          </>
+        )}
+      </button>
     </CoreTabTooltip>
   );
 };
@@ -72,7 +81,7 @@ const AssistantToggle = () => {
 export const AssistantButton = () => {
   const can = useCan();
   const setOpen = useSetAtom(assistantOpenState);
-  const allowed = can('assistant.chat');
+  const allowed = useWorkspaces()?.personal === true || can('assistant.chat');
 
   useEffect(() => {
     if (!allowed) setOpen(false);

@@ -39,7 +39,7 @@ export const MailConnectionSelect = ({
           <Select.Value />
         </Select.Trigger>
         <Select.Content>
-          <Select.Item value={ORGANIZATION}>{t('organization', 'Organization email')}</Select.Item>
+          <Select.Item value={ORGANIZATION}>{t('organization', 'Workspace email')}</Select.Item>
           {connections.map((row) => (
             <Select.Item key={row.id} value={row.id}>
               {row.name} · {row.fromEmail}

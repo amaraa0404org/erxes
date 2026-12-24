@@ -11,12 +11,12 @@ import { Button, buttonVariants, cn, IconTip, stored } from 'erxes-ui';
 import { useAtom } from 'jotai';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { z } from 'zod';
 import { AssistantAvatar } from '../AssistantAvatar';
 import { PERSONAL } from '../HistoryDialog';
 import { IconAction } from '../IconAction';
-import { useAssistantSettingsPath } from '../settingsPath';
+import { PersonalPageLink } from '~/modules/personal/personalLinks';
+import { useAssistantSettingsPath, useMemoryPath } from '../settingsPath';
 import { paths } from '~/lib/paths';
 import { ChatBrowser } from './ChatBrowser';
 
@@ -47,33 +47,34 @@ const RailLink = ({
 }) =>
   compact ? (
     <IconTip label={label}>
-      <Link
+      <PersonalPageLink
         to={to}
         aria-label={label}
         className={buttonVariants({ variant: 'ghost', tone: 'muted', size: 'icon' })}
       >
         <Icon />
-      </Link>
+      </PersonalPageLink>
     </IconTip>
   ) : (
-    <Link
+    <PersonalPageLink
       to={to}
       className={cn(buttonVariants({ variant: 'ghost', tone: 'muted' }), 'w-full justify-start')}
     >
       <Icon />
       {label}
-    </Link>
+    </PersonalPageLink>
   );
 
 const SettingsLinks = ({ compact }: { compact: boolean }) => {
   const { t } = useTranslation('assistant');
   const settingsPath = useAssistantSettingsPath();
+  const memoryPath = useMemoryPath(null);
 
   return (
     <>
       <RailLink
         compact={compact}
-        to={paths.settings.assistantMemory}
+        to={memoryPath}
         label={t('memory-and-skills', 'Memory & skills')}
         icon={IconBrain}
       />

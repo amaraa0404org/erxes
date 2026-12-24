@@ -8,21 +8,19 @@ import {
   requestOrgId,
   roles,
   runAs,
-  system,
   users,
   withOrg,
-  withSystem,
 } from '@erxes/core-db';
 import { effectivePermissions } from '~/modules/roles/roles.service';
-import { assertNotLockedOut, twoFactorChallenge } from './twoFactor.service';
+import { twoFactorChallenge } from './twoFactor.service';
 import { and, eq, sql } from 'drizzle-orm';
-import { atSubdomain, notDeleted } from '~/modules/organizations/live';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
-import { hashPassword, isCurrentPasswordHash, verifyPassword } from '~/lib/crypto';
+import { hashPassword, isCurrentPasswordHash } from '~/lib/crypto';
 import { asMember } from './account.service';
+import { type Account, checkAccount, type SignInScope } from './signInAccounts';
 
-const invalidCredentials = () => fail('INVALID_CREDENTIALS', 'Wrong email or password');
+type SignInInput = InferContractRouterInputs<typeof coreContract>['auth']['signIn'];
 
 /** `acme.erxes.io` → `acme`; plain hosts (localhost, IPs) name no organisation. */
 export const subdomainFromHost = (host?: string): string | undefined => {
@@ -36,86 +34,31 @@ export const subdomainFromHost = (host?: string): string | undefined => {
 };
 
 /**
- * The member with this email, in the named organisation or, with none named,
- * the only one that has it. Before the organisation is known: the one narrow
- * lookup across organisations (by email, at most two rows).
+ * The one organisation an address serves without CORE_MULTI_ORG: the subdomain given, then the
+ * address's, then DEFAULT_SUBDOMAIN. First-run setup names the organisation by it too, so the
+ * owner's next sign-in finds it.
  */
-const findAccount = async (email: string, subdomain: string | undefined) => {
-  const rows = await withSystem('sign-in discovery', (tx) =>
-    tx
-      .select({ user: users, organization: organizations })
-      .from(users)
-      .innerJoin(organizations, eq(organizations.id, users.orgId))
-      .where(
-        and(
-          sql`lower(${users.email}) = ${email}`,
-          eq(users.canSignIn, true),
-          // erxes support comes in only through erxes.io's link.
-          eq(users.isSupport, false),
-          subdomain ? atSubdomain(subdomain) : notDeleted,
-        ),
-      )
-      .limit(2),
-  );
+export const subdomainServed = (given: string | undefined, host: string | undefined) =>
+  given || subdomainFromHost(host) || config.auth.defaultSubdomain;
 
-  if (rows.length > 1) {
-    throw fail(
-      'ORGANIZATION_REQUIRED',
-      'This email belongs to several organisations: sign in at your organisation address',
-    );
-  }
-
-  return rows[0];
-};
-
-type Account = NonNullable<Awaited<ReturnType<typeof findAccount>>>;
-
-/** A failed sign-in goes in the audit log: the account's, or the organisation's for an unknown email. */
-const recordFailure = async (
-  match: Account | undefined,
-  valid: boolean,
-  email: string,
-  subdomain: string | undefined,
-) => {
-  if (match) {
-    await withOrg(match.user.orgId, (tx) =>
-      runAs(asMember(match.user), () =>
-        recordAudit(tx, {
-          action: 'auth.sign_in_failed',
-          targetType: 'user',
-          targetId: match.user.id,
-          targetLabel: match.user.email,
-          metadata: { reason: valid ? `account ${match.user.status}` : 'wrong password' },
-        }),
-      ),
-    );
-
-    return;
-  }
-
-  // An unknown email at a known organisation: worth seeing (guessing, typos).
-  if (subdomain) {
-    const [organization] = await withSystem('sign-in discovery', (tx) =>
-      tx
-        .select({ id: organizations.id })
-        .from(organizations)
-        .where(atSubdomain(subdomain))
-        .limit(1),
-    );
-
-    if (organization) {
-      await withOrg(organization.id, (tx) =>
-        runAs(system('sign-in'), () =>
-          recordAudit(tx, {
-            action: 'auth.sign_in_failed',
-            targetType: 'user',
-            targetLabel: email,
-            metadata: { reason: 'unknown email' },
-          }),
-        ),
-      );
+/**
+ * The organisation a sign-in names. CORE_MULTI_ORG: its id or subdomain as given, since one
+ * address serves every organisation. Otherwise `subdomainServed`.
+ */
+const scopeOf = (input: SignInInput, host: string | undefined): SignInScope => {
+  if (input.organizationId) {
+    if (!config.auth.multiOrg) {
+      throw fail('NOT_ENABLED', 'Signing in by organisation id needs CORE_MULTI_ORG');
     }
+
+    return { organizationId: input.organizationId };
   }
+
+  const given = input.subdomain?.trim().toLowerCase();
+
+  const subdomain = config.auth.multiOrg ? given : subdomainServed(given, host);
+
+  return subdomain ? { subdomain } : undefined;
 };
 
 /**
@@ -139,33 +82,14 @@ const upgradePasswordHash = async (user: Account['user'], password: string) => {
 };
 
 /**
- * Checks email + password in one organisation. The organisation comes from
- * the request, then the address, then DEFAULT_SUBDOMAIN; with none of them it
- * is the only organisation that has this email. Every failure answers the
- * same, so the response never tells whether an email exists.
+ * Checks email + password in one organisation (`scopeOf`). With none named, it is the only
+ * organisation that has this email. Every failure answers the same, so the response never tells
+ * whether an email exists.
  */
-export const signIn = async (
-  input: InferContractRouterInputs<typeof coreContract>['auth']['signIn'],
-  host?: string,
-) => {
+export const signIn = async (input: SignInInput, host?: string) => {
   const email = input.email.trim().toLowerCase();
 
-  const subdomain =
-    input.subdomain?.trim().toLowerCase() ||
-    subdomainFromHost(host) ||
-    config.auth.defaultSubdomain;
-
-  const match = await findAccount(email, subdomain);
-
-  if (match) await assertNotLockedOut(match.user.orgId, match.user.id);
-
-  const valid = await verifyPassword(input.password, match?.user.passwordHash ?? null);
-
-  if (!match || !valid || match.user.status !== 'active') {
-    await recordFailure(match, valid, email, subdomain);
-
-    throw invalidCredentials();
-  }
+  const match = await checkAccount(email, input.password, scopeOf(input, host));
 
   await upgradePasswordHash(match.user, input.password);
 

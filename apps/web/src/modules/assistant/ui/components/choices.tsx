@@ -50,9 +50,7 @@ const Checks = ({
             )
           }
         />
-        <Label htmlFor={`${id}-${at}`} variant="plain">
-          {option.label}
-        </Label>
+        <Label htmlFor={`${id}-${at}`}>{option.label}</Label>
       </div>
     ))}
   </div>
@@ -79,9 +77,7 @@ const Radios = ({
     {numbered(options).map(({ item: option, at }) => (
       <div key={option.value} className="flex items-center gap-2">
         <RadioGroup.Item id={`${id}-${at}`} value={option.value} />
-        <Label htmlFor={`${id}-${at}`} variant="plain">
-          {option.label}
-        </Label>
+        <Label htmlFor={`${id}-${at}`}>{option.label}</Label>
       </div>
     ))}
   </RadioGroup>

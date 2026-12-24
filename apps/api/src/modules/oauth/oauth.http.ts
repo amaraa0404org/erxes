@@ -2,7 +2,10 @@ import { organizations, users, withOrg } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
 import express, { type Request, type RequestHandler, type Response, Router } from 'express';
 import { z } from 'zod';
-import { sessionClaims } from '~/http/auth';
+import { orgBasePath } from '@erxes/core-contract';
+import { config } from '~/config';
+import { membersOfSession } from '~/http/auth';
+import { requestedOrg } from '~/http/requestedOrg';
 import { ISSUER, verifyJwt } from '~/lib/signing';
 import { actsNow } from '~/modules/supportAccess/onVisit';
 import { registerClient } from './oauthApps';
@@ -18,6 +21,7 @@ import {
   apiBaseOf,
   clientOf,
   newRedirectRefusal,
+  type OAuthClient,
   oauthError,
   param,
   ORG_APP_SCOPE,
@@ -42,18 +46,27 @@ const REPEATED = 'Send each parameter once, as text';
 /** Where web shows an app's request for the member to allow or refuse. */
 const CONSENT_PAGE = '/connect';
 
-/** The signed-in member behind the session cookie, if still valid. */
-const memberOfSession = async (req: Request) => {
-  const claims = await sessionClaims(req);
+/**
+ * The member an app would act as: the session's one, or the signed-in person's in the workspace
+ * they chose (`erxesOrg`) or the app belongs to. `choose` when they work in several and named none;
+ * `outsider` when they are signed in and not a member there.
+ */
+const memberOfSession = async (req: Request, client: OAuthClient) => {
+  const mine = await membersOfSession(req);
+  const orgId = client.kind === 'org' ? client.orgId : requestedOrg(req);
 
-  if (!claims) return null;
+  if (!orgId && mine.length > 1) return 'choose';
 
-  const [row] = await withOrg(claims.orgId, (tx) =>
+  const session = orgId ? mine.find((row) => row.orgId === orgId) : mine[0];
+
+  if (!session) return mine.length ? 'outsider' : null;
+
+  const [row] = await withOrg(session.orgId, (tx) =>
     tx
       .select({ user: users, subdomain: organizations.subdomain })
       .from(users)
       .innerJoin(organizations, eq(organizations.id, users.orgId))
-      .where(and(eq(users.id, claims.userId), actsNow(tx)))
+      .where(and(eq(users.id, session.userId), actsNow(tx)))
       .limit(1),
   );
 
@@ -61,7 +74,7 @@ const memberOfSession = async (req: Request) => {
     !row ||
     row.user.status !== 'active' ||
     !row.user.canSignIn ||
-    row.user.sessionVersion !== claims.sessionVersion
+    row.user.sessionVersion !== session.sessionVersion
   )
     return null;
 
@@ -86,15 +99,17 @@ oauthRouter.get('/authorize', async (req: Request, res: Response) => {
 
   if (!redirectUri) return oauthError(res, 400, 'invalid_request', 'redirect_uri is required');
 
-  const member = await memberOfSession(req);
+  const member = await memberOfSession(req, client);
+
+  if (member === 'choose') {
+    return res.redirect(302, `${CONSENT_PAGE}?next=${encodeURIComponent(req.originalUrl)}`);
+  }
+
+  if (member === 'outsider') return oauthError(res, 400, 'invalid_client', 'Unknown app');
 
   if (!member) {
     // Sign in first, then come back here.
     return res.redirect(302, `/?next=${encodeURIComponent(req.originalUrl)}`);
-  }
-
-  if (client.kind === 'org' && client.orgId !== member.user.orgId) {
-    return oauthError(res, 400, 'invalid_client', 'Unknown app');
   }
 
   const known = redirectAllowed(client, redirectUri, member.subdomain);
@@ -131,7 +146,9 @@ oauthRouter.get('/authorize', async (req: Request, res: Response) => {
       userId: user.id,
     });
 
-    return res.redirect(302, `${CONSENT_PAGE}?request=${encodeURIComponent(request)}`);
+    const page = config.auth.multiOrg ? `${orgBasePath(user.orgId)}${CONSENT_PAGE}` : CONSENT_PAGE;
+
+    return res.redirect(302, `${page}?request=${encodeURIComponent(request)}`);
   }
 
   const answer = await withOrg(user.orgId, async (tx) =>

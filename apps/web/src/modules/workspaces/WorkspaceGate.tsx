@@ -1,0 +1,178 @@
+import { lazyNamed } from '~/lib/lazyNamed';
+import { paths } from '~/lib/paths';
+import { useQuery } from '@tanstack/react-query';
+import { orpc, workspaceOrgId } from '@erxes/core-contract/client';
+import { Spinner } from 'erxes-ui';
+import { useAtomValue, useSetAtom } from 'jotai';
+import { type ReactNode, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router-dom';
+import { SessionProvider, useSession } from '~/modules/auth/session';
+import {
+  lastWorkspaceState,
+  useWorkspacesQuery,
+  type Workspaces,
+  WorkspacesContext,
+  workspaceHref,
+} from './workspaces';
+
+const WorkspaceChooser = lazyNamed(() => import('./WorkspaceChooser'), 'WorkspaceChooser');
+
+const FullPageSpinner = () => (
+  <div className="flex h-svh items-center justify-center">
+    <Spinner />
+  </div>
+);
+
+/** Loads `href` in place of this page: another organisation's app starts from a clean page. */
+const LoadPage = ({ href }: { href: string }) => {
+  useEffect(() => window.location.replace(href), [href]);
+
+  return <FullPageSpinner />;
+};
+
+/** The organisation this tab opened, offered first after the next sign-in. */
+const RememberWorkspace = ({ orgId }: { orgId: string }) => {
+  const setLast = useSetAtom(lastWorkspaceState);
+
+  useEffect(() => setLast(orgId), [orgId, setLast]);
+
+  return null;
+};
+
+const PersonalDefaults = ({ children }: { children: ReactNode }) => {
+  const session = useSession();
+  const { i18n } = useTranslation();
+  const profile = useQuery(orpc.personal.get.queryOptions({ retry: false, staleTime: 60000 }));
+  const language = profile.data?.language;
+
+  useEffect(() => {
+    if (language && language !== i18n.language) void i18n.changeLanguage(language);
+  }, [language, i18n]);
+
+  const merged =
+    !profile.isError && profile.data
+      ? {
+          ...session,
+          appearance: {
+            ...profile.data.appearance,
+            startPage: profile.data.appearance.startPage ?? session.appearance.startPage,
+          },
+        }
+      : session;
+
+  return <SessionProvider session={merged}>{children}</SessionProvider>;
+};
+
+const Scoped = ({
+  workspaces,
+  orgId,
+  children,
+}: {
+  workspaces: Workspaces;
+  orgId: string;
+  children: ReactNode;
+}) => {
+  const { t } = useTranslation('workspace', { keyPrefix: 'workspaces' });
+  const current = workspaces.organizations.find((workspace) => workspace.orgId === orgId);
+
+  // An address of an organisation this session doesn't work in names nothing about it.
+  if (!current)
+    return <WorkspaceChooser organizations={workspaces.organizations} notice={t('not-yours')} />;
+
+  return (
+    <WorkspacesContext value={{ ...workspaces, current }}>
+      <RememberWorkspace orgId={orgId} />
+      <PersonalDefaults>{children}</PersonalDefaults>
+    </WorkspacesContext>
+  );
+};
+
+/**
+ * A page outside every workspace: a link to one app page asks which workspace it is for;
+ * signing in goes where the person chose to land, the workspace used last unless they did.
+ */
+const Landing = ({ workspaces, path }: { workspaces: Workspaces; path: string }) => {
+  const location = useLocation();
+  const last = useAtomValue(lastWorkspaceState);
+  const atRoot = location.pathname === paths.home && !location.search && !location.hash;
+
+  const profile = useQuery(
+    orpc.personal.get.queryOptions({ enabled: atRoot, retry: false, staleTime: 60000 }),
+  );
+
+  if (atRoot && profile.isPending) return <FullPageSpinner />;
+
+  if (atRoot && profile.data) {
+    const { landing } = profile.data.appearance;
+    const lastUsed = workspaces.organizations.find(({ orgId }) => orgId === last);
+
+    if (landing === 'profile') return <LoadPage href={paths.personal.root} />;
+
+    if (landing === 'last' && lastUsed) return <LoadPage href={workspaceHref(lastUsed, path)} />;
+  }
+
+  return <WorkspaceChooser organizations={workspaces.organizations} path={path} />;
+};
+
+/** The person's own settings, which each workspace's settings lead to. */
+const PERSONAL_PAGES = new Map<string, string>([
+  [paths.settings.profile, paths.personal.root],
+  [paths.settings.security, paths.personal.security],
+  [paths.settings.notifications, paths.personal.preferences],
+  [paths.settings.appearance, paths.personal.preferences],
+  [paths.settings.assistantLook, paths.personal.assistant],
+  [paths.settings.assistantMemory, paths.personal.notes],
+]);
+
+const personalPageOf = ({ pathname, search }: { pathname: string; search: string }) =>
+  pathname === paths.assistant && !search ? paths.personal.assistant : PERSONAL_PAGES.get(pathname);
+
+/**
+ * Puts the signed-in app in an organisation. A person's own session (`personal`) works in all of
+ * theirs, each under `/o/<orgId>/`: an unscoped address opens the only one, or asks which,
+ * keeping the page it named. A member's session has one organisation and runs unscoped, and a
+ * scoped address loads its unscoped page.
+ */
+export const WorkspaceGate = ({ children }: { children: ReactNode }) => {
+  const query = useWorkspacesQuery();
+  const location = useLocation();
+  const path = `${location.pathname}${location.search}${location.hash}`;
+
+  if (query.isPending) return <FullPageSpinner />;
+
+  // Core can't list organisations: the session's own works as before, unscoped or scoped.
+  if (query.isError) return children;
+
+  const workspaces = query.data;
+
+  if (!workspaces.personal) {
+    if (workspaceOrgId) return <LoadPage href={path} />;
+
+    const home = workspaces.organizations.find(({ orgId }) => orgId === workspaces.homeOrgId);
+
+    return (
+      <WorkspacesContext value={{ ...workspaces, current: home ?? null }}>
+        {children}
+      </WorkspacesContext>
+    );
+  }
+
+  const personalPage = personalPageOf(location);
+
+  if (personalPage) return <LoadPage href={personalPage} />;
+
+  if (workspaceOrgId) {
+    return (
+      <Scoped workspaces={workspaces} orgId={workspaceOrgId}>
+        {children}
+      </Scoped>
+    );
+  }
+
+  const [only, another] = workspaces.organizations;
+
+  if (only && !another) return <LoadPage href={workspaceHref(only, path)} />;
+
+  return <Landing workspaces={workspaces} path={path} />;
+};

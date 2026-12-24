@@ -6,8 +6,9 @@ A request goes contract procedure → its policy in `ACCESS` (`src/http/policies
 `src/modules/<feature>/<feature>.router.ts` → service → row → the procedure's output schema, which
 picks the fields and turns Dates into ISO strings. Copy `modules/tags` for a new feature.
 `<feature>.http.ts` is only for Express routes the contract can't describe: byte and event streams,
-OAuth's token and revoke endpoints, and callbacks from outside services (payments, SaaS,
-automation webhooks).
+OAuth's token and revoke endpoints, and callbacks from outside services (payments,
+automation webhooks). Code that only one deployment needs is an extension (`src/extensions`,
+`docs/extensions.md`), never a flag in core.
 
 ## Rules
 
@@ -39,6 +40,10 @@ automation webhooks).
   fails the filter. A `withSystem` job that needs one organisation's rows runs that part in
   `withOrg(orgId, ...)`, which narrows the system scope until it returns. Only inserts under
   `withSystem` (setup, plugin installs, audit, jobs, notifications) name `orgId`.
+- A person's own data (`docs/personal-accounts.md`) is read and written inside `withAccount`.
+  Use `personOf(context)` from `src/modules/personal/session.ts` for personal routes.
+  The server resolves the account from the browser's session cookie. Core never reads an account id from input, the selected organisation, an email, a
+  key, an agent or a plugin.
 - A write and its audit entry share that transaction: `audited(run, entry)` in the router, or
   `recordAudit(tx, entry)` in the service. Core events go out in it too, with
   `publishCoreEvents(tx, ...)`. Both record the scope's caller.

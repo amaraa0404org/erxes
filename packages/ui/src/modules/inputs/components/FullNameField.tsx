@@ -33,13 +33,13 @@ const FullNameFieldProvider = ({
   return <FullNameFieldContext.Provider value={name}>{children}</FullNameFieldContext.Provider>;
 };
 
-/** The name `FullNameField` is editing, or "Unknown" when it is empty. */
-export const FullNameValue = () => {
+/** The name `FullNameField` is editing, or `empty` when it has none. */
+export const FullNameValue = ({ empty }: { empty?: string | null }) => {
   const { fullName } = useFullNameField();
   const { t } = useTranslation('ui', { keyPrefix: 'name' });
 
   if (fullName.replace(/\s/g, '').length === 0)
-    return <span className="text-accent-foreground">{t('unknown', 'Unknown')}</span>;
+    return <span className="text-accent-foreground">{empty || t('unknown', 'Unknown')}</span>;
 
   return fullName;
 };

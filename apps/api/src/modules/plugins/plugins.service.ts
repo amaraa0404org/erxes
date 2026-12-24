@@ -13,7 +13,8 @@ import {
 import { textArray } from '@erxes/plugin-sdk/filter';
 import { and, eq, sql } from 'drizzle-orm';
 import { config } from '~/config';
-import { PLUGIN_ACCESS_TYP } from '~/http/auth';
+import { planSource } from '~/extensions/extensions';
+import { PLUGIN_ACCESS_TYP } from '~/http/pluginAuth';
 import { fail } from '~/http/errors';
 import { randomToken, safeEqual, sha256 } from '~/lib/crypto';
 import { oneRow } from '~/lib/rows';
@@ -36,12 +37,12 @@ const PLUGIN_TOKEN_TTL_SECONDS = 15 * 60;
 const SECRET_OVERLAP_HOURS = 24;
 
 /**
- * With auto-install the deployment decides the plugins, and on SaaS the plan does, so a newer
+ * With auto-install the deployment decides the plugins, and with plans the plan does, so a newer
  * version's scopes are granted where it is installed, as an owner approving them on
- * Settings › Plugins would. Returns the installations it granted them.
+ * the Marketplace would. Returns the installations it granted them.
  */
 const approveNewScopes = async (tx: Db, plugin: string, manifest: PluginManifest) => {
-  if (!config.plugins.autoInstall && !config.saas.enabled) return [];
+  if (!config.plugins.autoInstall && !planSource()) return [];
 
   const scopes = requestedScopes({ manifest });
 
@@ -213,8 +214,8 @@ export const rotatePluginSecret = async (name: string) => {
 
 /** New organisations get every active plugin when auto-install is on (self-hosted, development). */
 export const installPluginsForNewOrganization = async (tx: Db, orgId: string) => {
-  // On SaaS the plan decides (`reconcilePlugins`), not the deployment.
-  if (!config.plugins.autoInstall || config.saas.enabled) return;
+  // Where there are plans, they decide (`reconcilePlugins`), not the deployment.
+  if (!config.plugins.autoInstall || planSource()) return;
 
   const rows = await tx.select().from(plugins).where(eq(plugins.status, 'active'));
 

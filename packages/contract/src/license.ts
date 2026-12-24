@@ -2,7 +2,7 @@ import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { isoDate } from './common';
 import { COMMON_ERRORS } from './errors';
-import { PluginAccess } from './saas';
+import { PluginAccess } from './plans';
 
 /** Where a self-hosted server's erxes license comes from. */
 export const LICENSE_SOURCES = [
@@ -14,7 +14,7 @@ export const LICENSE_SOURCES = [
 
 export const LicenseStatus = z.object({
   /** True on erxes.io: the plan decides what each plugin may do, and there is no license. */
-  saas: z.boolean(),
+  byPlan: z.boolean(),
   /** Where the license comes from; null when neither setting is there. */
   source: z.enum(LICENSE_SOURCES).nullable(),
   /** The license in force, verified with erxes' keys; null without one. */

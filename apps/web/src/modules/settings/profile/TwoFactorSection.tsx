@@ -59,9 +59,11 @@ interface Setup {
 
 /** Scan the QR code, then confirm with the first code from the app. */
 const SetupStep = ({
+  account,
   setup,
   onEnabled,
 }: {
+  account: boolean;
   setup: Setup;
   onEnabled: (codes: string[]) => void;
 }) => {
@@ -71,10 +73,12 @@ const SetupStep = ({
   const [code, setCode] = useState('');
 
   const enable = useMutation(
-    orpc.auth.twoFactorEnable.mutationOptions({
+    (account ? orpc.personal : orpc.auth).twoFactorEnable.mutationOptions({
       onSuccess: ({ recoveryCodes }) => {
         onEnabled(recoveryCodes);
-        void client.invalidateQueries({ queryKey: orpc.auth.me.key() });
+        void client.invalidateQueries({
+          queryKey: account ? orpc.personal.get.key() : orpc.auth.me.key(),
+        });
       },
       onError,
     }),
@@ -91,6 +95,7 @@ const SetupStep = ({
         <div className="flex gap-2">
           <Input
             text="otp"
+            autoComplete="one-time-code"
             className="w-32"
             inputMode="numeric"
             maxLength={6}
@@ -111,58 +116,85 @@ const SetupStep = ({
   );
 };
 
-/** With two-factor on: new recovery codes or turn it off, both behind the password. */
-const EnabledActions = ({ onCodes }: { onCodes: (codes: string[] | null) => void }) => {
+/** A person's proof: a code from their app, or a recovery code when the phone is lost. */
+const factorProof = (secret: string) =>
+  /^\d{6}$/.test(secret) ? { code: secret } : { recoveryCode: secret };
+
+/** Turning it off and new codes: a person proves it with their app, a member with a password. */
+const FACTOR_CALLS = {
+  person: {
+    disable: (secret: string) => orpc.personal.twoFactorDisable.call(factorProof(secret)),
+    renew: (secret: string) => orpc.personal.twoFactorRecoveryCodes.call(factorProof(secret)),
+  },
+  member: {
+    disable: (password: string) => orpc.auth.twoFactorDisable.call({ password }),
+    renew: (password: string) => orpc.auth.twoFactorRecoveryCodes.call({ password }),
+  },
+};
+
+/** With two-factor on: new recovery codes or turn it off, once the person proves it is them. */
+const EnabledActions = ({
+  onCodes,
+  account,
+}: {
+  account: boolean;
+  onCodes: (codes: string[] | null) => void;
+}) => {
   const { t } = useTranslation('settings', { keyPrefix: 'profile' });
   const { toast } = useToast();
   const client = useQueryClient();
   const onError = useTwoFactorError();
-  const [password, setPassword] = useState('');
+  const [secret, setSecret] = useState('');
+  const calls = FACTOR_CALLS[account ? 'person' : 'member'];
 
-  const disable = useMutation(
-    orpc.auth.twoFactorDisable.mutationOptions({
-      onSuccess: () => {
-        setPassword('');
-        onCodes(null);
-        void client.invalidateQueries({ queryKey: orpc.auth.me.key() });
-        toast({ title: t('two-factor-off', 'Two-factor sign-in is off') });
-      },
-      onError,
-    }),
-  );
+  const secretLabel = account
+    ? t('code-to-confirm', 'App code or recovery code')
+    : t('password-to-confirm', 'Your password');
 
-  const renew = useMutation(
-    orpc.auth.twoFactorRecoveryCodes.mutationOptions({
-      onSuccess: ({ recoveryCodes }) => {
-        setPassword('');
-        onCodes(recoveryCodes);
-      },
-      onError,
-    }),
-  );
+  const disable = useMutation({
+    mutationFn: calls.disable,
+    onSuccess: () => {
+      setSecret('');
+      onCodes(null);
+      void client.invalidateQueries({
+        queryKey: account ? orpc.personal.get.key() : orpc.auth.me.key(),
+      });
+      toast({ title: t('two-factor-off', 'Two-factor sign-in is off') });
+    },
+    onError,
+  });
+
+  const renew = useMutation({
+    mutationFn: calls.renew,
+    onSuccess: ({ recoveryCodes }) => {
+      setSecret('');
+      onCodes(recoveryCodes);
+    },
+    onError,
+  });
 
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Input
-        type="password"
+        type={account ? 'text' : 'password'}
         className="w-56"
-        autoComplete="current-password"
-        placeholder={t('password-to-confirm', 'Your password')}
-        aria-label={t('password-to-confirm', 'Your password')}
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
+        autoComplete={account ? 'one-time-code' : 'current-password'}
+        placeholder={secretLabel}
+        aria-label={secretLabel}
+        value={secret}
+        onChange={(event) => setSecret(event.target.value)}
       />
       <Button
         variant="outline"
-        disabled={!password || renew.isPending}
-        onClick={() => renew.mutate({ password })}
+        disabled={!secret.trim() || renew.isPending}
+        onClick={() => renew.mutate(secret.trim())}
       >
         {t('new-recovery-codes', 'New recovery codes')}
       </Button>
       <Button
         variant="outline"
-        disabled={!password || disable.isPending}
-        onClick={() => disable.mutate({ password })}
+        disabled={!secret.trim() || disable.isPending}
+        onClick={() => disable.mutate(secret.trim())}
       >
         {t('two-factor-disable', 'Turn off')}
       </Button>
@@ -172,8 +204,19 @@ const EnabledActions = ({ onCodes }: { onCodes: (codes: string[] | null) => void
 
 /** Profile › Two-factor sign-in: set up with an authenticator app, turn off, new recovery codes. */
 export const TwoFactorSection = () => {
-  const { t } = useTranslation('settings', { keyPrefix: 'profile' });
   const { user } = useSession();
+
+  return <FactorControls enabled={Boolean(user.totpEnabledAt)} />;
+};
+
+export const FactorControls = ({
+  enabled,
+  account = false,
+}: {
+  enabled: boolean;
+  account?: boolean;
+}) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'profile' });
   const onError = useTwoFactorError();
   const [setup, setSetup] = useState<Setup | null>(null);
   const [codes, setCodes] = useState<string[] | null>(null);
@@ -182,7 +225,7 @@ export const TwoFactorSection = () => {
     mutationFn: async () => {
       // The QR encoder loads when setup starts, beside the secret: settings pages don't carry it.
       const [{ secret, uri }, { toDataURL }] = await Promise.all([
-        orpc.auth.twoFactorSetup.call(),
+        (account ? orpc.personal : orpc.auth).twoFactorSetup.call(),
         import('qrcode'),
       ]);
 
@@ -197,26 +240,21 @@ export const TwoFactorSection = () => {
       <div className="flex items-center gap-2">
         <IconShieldLock className="size-5" />
         <span className="text-sm font-medium">{t('two-factor', 'Two-factor sign-in')}</span>
-        {user.totpEnabledAt ? (
+        {enabled ? (
           <Badge variant="success">{t('on', 'On')}</Badge>
         ) : (
           <Badge variant="secondary">{t('off', 'Off')}</Badge>
         )}
       </div>
-      <p className="text-sm text-muted-foreground">
-        {t(
-          'two-factor-description',
-          'After your password, erxes also asks for a code from an authenticator app (1Password, Google Authenticator, Authy …).',
-        )}
-      </p>
       {codes && <RecoveryCodes codes={codes} />}
-      {!user.totpEnabledAt && !setup && (
+      {!enabled && !setup && (
         <Button variant="outline" disabled={start.isPending} onClick={() => start.mutate()}>
           {t('two-factor-start', 'Set up')}
         </Button>
       )}
       {setup && (
         <SetupStep
+          account={account}
           setup={setup}
           onEnabled={(recoveryCodes) => {
             setCodes(recoveryCodes);
@@ -224,7 +262,7 @@ export const TwoFactorSection = () => {
           }}
         />
       )}
-      {user.totpEnabledAt && <EnabledActions onCodes={setCodes} />}
+      {enabled && <EnabledActions account={account} onCodes={setCodes} />}
     </div>
   );
 };

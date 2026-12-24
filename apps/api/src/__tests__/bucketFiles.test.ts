@@ -153,9 +153,9 @@ describe('files in the organisation’s own bucket', () => {
   });
 
   it('is not offered where the server decides the storage', async () => {
-    const saas = config.saas.enabled;
+    const driver = config.files.driver;
 
-    config.saas.enabled = true;
+    config.files.driver = 's3';
 
     try {
       expect(await t.owner().files.settings()).toMatchObject({ bucketAllowed: false });
@@ -164,7 +164,7 @@ describe('files in the organisation’s own bucket', () => {
         code: 'BUCKET_NOT_ALLOWED',
       });
     } finally {
-      config.saas.enabled = saas;
+      config.files.driver = driver;
     }
   });
 });

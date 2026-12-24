@@ -6,7 +6,7 @@ import { hmacSha256 } from '~/lib/crypto';
 import { fakeModel } from './fakeModel';
 import type { useTwoOrgs } from './support';
 
-const PLATFORM_TOKEN = 'erxes-io-platform-token-for-tests-0001';
+export const ERXES_AI_TOKEN = 'erxes-io-platform-token-for-tests-0001';
 
 const GatewayActor = z.strictObject({
   u: z.string().min(1).max(128).optional(),
@@ -19,7 +19,7 @@ const GatewayActor = z.strictObject({
 
 type GatewayActor = z.infer<typeof GatewayActor>;
 
-const signed = (message: string) => hmacSha256(PLATFORM_TOKEN, message, 'base64url');
+const signed = (message: string) => hmacSha256(ERXES_AI_TOKEN, message, 'base64url');
 
 const verified = (orgId: string, authorization: string | undefined) => {
   const [org, ...rest] = authorization?.match(/^Bearer ai_(.+)$/)?.[1]?.split('.') ?? [];
@@ -63,11 +63,11 @@ export const useErxesGateway = (t: ReturnType<typeof useTwoOrgs>, models: string
     served.models(models);
     gateway.current = { ...served, actors, lastActor: () => actors.at(-1) };
     Object.assign(config.assistant.endpoints, { erxes: served.url });
-    Object.assign(config.saas, { enabled: true, platformToken: PLATFORM_TOKEN });
+    config.erxes.aiToken = ERXES_AI_TOKEN;
   });
 
   afterAll(async () => {
-    Object.assign(config.saas, { enabled: false, platformToken: undefined });
+    config.erxes.aiToken = undefined;
     await gateway.current?.close();
   });
 

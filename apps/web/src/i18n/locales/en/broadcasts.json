@@ -1,4 +1,5 @@
 {
+  "personal-draft": "Help me write a {{channel}} broadcast. Ask me about the audience and the message.",
   "add-suppressions": "Add addresses",
   "add-suppressions-description": "No broadcast goes to these addresses.",
   "add-suppressions-submit": "Suppress",
@@ -22,7 +23,7 @@
   "blocked-audience": "Pick who gets it first",
   "blocked-body": "Write the message first",
   "blocked-subject": "Add a subject first",
-  "blocked-email": "Organization email isn’t set up",
+  "blocked-email": "Workspace email isn’t set up",
   "blocked-from": "Its From address isn’t on a verified domain",
   "body-email": "Message",
   "blocks": "Blocks",
@@ -90,7 +91,7 @@
   "no-phone": "{{count}} have no phone",
   "no-phone_one": "{{count}} has no phone",
   "opened": "Opened",
-  "pacing-halted": "Sending halted by the bounce rate: {{count}} copies wait. An admin must resume it in Settings › Organization email.",
+  "pacing-halted": "Sending halted by the bounce rate: {{count}} copies wait. An admin must resume it in Settings › Workspace email.",
   "pacing-limit": "Sending is paced: {{count}} held until {{when}}",
   "pause": "Pause",
   "phones": "Phone numbers",
@@ -100,7 +101,7 @@
     "firstName": "First name",
     "fullName": "Full name",
     "lastName": "Last name",
-    "organization": "Your organization",
+    "organization": "Your workspace",
     "phone": "Phone",
     "position": "Position"
   },
@@ -203,7 +204,7 @@
   "schedule": "Schedule",
   "schedule-at": "Send at",
   "schedule-confirm": "Schedule",
-  "schedule-hint": "{{zone}}, the organization’s time zone. The audience is fixed when it starts.",
+  "schedule-hint": "{{zone}}, the workspace’s time zone. The audience is fixed when it starts.",
   "schedule-too-soon": "Pick a time at least a minute from now.",
   "send-confirm": "Send “{{name}}” now?",
   "send-description": "It goes to {{formatted}} people and can’t be unsent.",
@@ -280,5 +281,7 @@
   "view": "Saved view",
   "view-pick": "Pick a saved view",
   "views-customers": "Customers",
-  "views-leads": "Leads"
+  "views-leads": "Leads",
+  "assistant-request": "Help me draft the {{channel}} broadcast “{{name}}” (id {{id}}). Read it, then ask me what it should say and who it is for.",
+  "draft-with-assistant": "Draft with assistant"
 }

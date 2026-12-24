@@ -17,7 +17,7 @@ import { randomToken, safeEqual, sha256 } from '~/lib/crypto';
 import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { invalidLink } from '~/modules/auth/tokens.service';
-import { appLink, sendEmail } from './email';
+import { appPageLink, sendEmail } from './email';
 
 const CONFIRM_DAYS = 7;
 
@@ -44,18 +44,18 @@ const isMemberEmail = async (client: Db, email: string) => {
 };
 
 /**
- * Why an address needs no link: self-hosted the installation answers for its
- * own sending; on SaaS a member's own address is the organisation's already.
- * Only another address on SaaS's shared provider is confirmed by a link.
+ * Why an address needs no link: an installation answers for its
+ * own sending; with managed email a member's own address is the organisation's already.
+ * Only another address on the shared provider is confirmed by a link.
  */
 const verifiedBy = async (client: Db, email: string) => {
-  if (!config.saas.enabled) return 'self-hosted';
+  if (!config.email.managed) return 'self-hosted';
 
   return (await isMemberEmail(client, email)) ? 'member' : null;
 };
 
 /**
- * Adds a Reply-To address, verified at once unless SaaS needs its link
+ * Adds a Reply-To address, verified at once unless it needs a link
  * (`verifiedBy`); asked again, a new link. A verified one stays.
  */
 export const addReplyTo = async (client: Db, email: string) => {
@@ -109,7 +109,7 @@ export const addReplyTo = async (client: Db, email: string) => {
   });
 
   const [org] = await client.select({ name: organizations.name }).from(organizations).limit(1);
-  const app = await appLink(client, '');
+  const app = await appPageLink(client, '');
 
   await sendEmail(
     client,
@@ -240,7 +240,7 @@ export const requireReplyTo = async (
 ) => {
   if (!email || (await isVerifiedReplyTo(client, email))) return;
 
-  const message = `${email} isn't a verified Reply-To address: add it in Settings › Organization email`;
+  const message = `${email} isn't a verified Reply-To address: add it in Settings › Workspace email`;
 
   throw fail('INVALID_INPUT', message, { issues: [{ path, message }] });
 };

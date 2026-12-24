@@ -22,9 +22,9 @@ export const zoneLabel = (zone: string) => {
   return offset ? `${city}, ${offset}` : city;
 };
 
-/** Every zone the browser knows, as "Asia/Ulaanbaatar (UTC+8)", `current` among them. */
+/** Every zone the browser knows, as "Asia/Ulaanbaatar (UTC+8)", `current` among them when set. */
 export const timeZoneOptions = (current: string): RegionOption[] =>
-  [...new Set([...timeZones(), current])].map((zone) => ({
+  [...new Set([...timeZones(), ...(current ? [current] : [])])].map((zone) => ({
     value: zone,
     label: zone === 'UTC' ? 'UTC' : `${zone.replace(/_/g, ' ')} (${offsetOf(zone)})`,
   }));

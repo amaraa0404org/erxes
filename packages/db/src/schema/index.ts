@@ -36,7 +36,9 @@ export * from './trash';
 
 export * from './auditStreams';
 
-export * from './saas';
+export * from './plans';
+
+export * from './extensions';
 
 export * from './views';
 
@@ -107,6 +109,10 @@ export * from './license';
 export * from './loyalty';
 
 export * from './publishedArtifacts';
+
+export * from './accounts';
+
+export * from './personal';
 
 export * from './chat';
 

@@ -67,7 +67,6 @@ const RoleList = ({ roles, onSelect }: { roles: Role[]; onSelect: (key: string) 
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-1">
           <h1 className="text-xl font-semibold">{t('title')}</h1>
-          <p className="text-sm text-muted-foreground">{t('intro')}</p>
         </div>
         {can('roles.manage') && (
           <Button onClick={() => onSelect('')}>

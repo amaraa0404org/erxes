@@ -15,6 +15,11 @@ import { pluginLabel } from '~/lib/members';
 import { savedOrderState, useSavedOrder } from '~/lib/savedOrder';
 import { OrgLogoIcon } from '~/modules/auth/components/Logo';
 import { usePlugins } from '~/modules/plugins/usePlugins';
+import {
+  CROSS_KEY,
+  forgetRefusedWorkspace,
+  type WorkspaceTarget,
+} from '~/modules/workspaces/crossWorkspace';
 
 /** `core` is erxes' own inbox; every plugin has one under its name. */
 export const CORE_INBOX = 'core';
@@ -29,10 +34,10 @@ export const useInboxOrder = () => useSavedOrder(inboxOrderState);
  * a pooler where live push isn't possible, so counts refresh every 30 seconds
  * and whenever the window regains focus.
  */
-export const useUnreadCounts = () => {
+export const useUnreadCounts = (enabled = true) => {
   const query = useQuery(
     orpc.notifications.unreadCount.queryOptions({
-      input: {},
+      input: enabled ? {} : skipToken,
       ...liveOptions(['inbox']),
       refetchOnWindowFocus: true,
     }),
@@ -79,23 +84,34 @@ export const useNotificationList = ({
   };
 };
 
-export const useNotificationActions = () => {
+/**
+ * Mark read or unread, and remove: in this tab's organisation, or in `target`'s, where the
+ * notification came from. Its lists and counts there, and every merged inbox, refresh.
+ */
+export const useNotificationActions = (target?: WorkspaceTarget) => {
   const client = useQueryClient();
   const { toast } = useToast();
+  const api = target?.api ?? orpc;
 
   const handlers = {
-    onSuccess: () => client.invalidateQueries({ queryKey: orpc.notifications.key() }),
-    onError: (error: Error) =>
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: api.notifications.key() });
+      await client.invalidateQueries({ queryKey: [[CROSS_KEY, 'inbox']] });
+    },
+    onError: (error: Error) => {
+      if (target && forgetRefusedWorkspace(client, target.orgId, error)) return;
+
       toast({
         variant: 'destructive',
         title: 'Could not update notifications',
         description: messageOf(error),
-      }),
+      });
+    },
   };
 
   return {
-    markRead: useMutation(orpc.notifications.markRead.mutationOptions(handlers)),
-    remove: useMutation(orpc.notifications.remove.mutationOptions(handlers)),
+    markRead: useMutation(api.notifications.markRead.mutationOptions(handlers)),
+    remove: useMutation(api.notifications.remove.mutationOptions(handlers)),
   };
 };
 
@@ -145,6 +161,9 @@ const configFor = (plugins: ReturnType<typeof usePlugins>['plugins'], source: st
       plugin.config.path.replace(/^\/+|\/+$/g, '').toLowerCase() === source,
   )?.config;
 
+/** erxes' own inbox, the one every organisation has. */
+export const CORE_INBOX_ENTRY: Inbox = { source: CORE_INBOX, label: 'erxes', icon: OrgLogoIcon };
+
 /**
  * Every inbox the member has, like Atlassian's per-product inboxes: erxes'
  * own first, then each plugin that notified them (or that they muted), in the order they
@@ -169,7 +188,7 @@ export const useInboxes = (): Inbox[] => {
   );
 
   return [
-    { source: CORE_INBOX, label: 'erxes', icon: OrgLogoIcon },
+    CORE_INBOX_ENTRY,
     ...sources.map((source) => {
       const config = configFor(plugins, source);
 

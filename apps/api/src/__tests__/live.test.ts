@@ -16,18 +16,11 @@ import { startWorkers, stopWorkers } from '~/modules/jobs/runner';
 import { liveHub } from '~/modules/live/hub';
 import { audienceOf, say } from './broadcasts.fixture';
 import { adminDb, useTestDatabase } from './db';
-import { heard, of, openStream, startLive } from './liveStream';
+import { aMinuteLater, heard, of, openStream, startLive } from './liveStream';
 import { settle } from './settle';
 import { useTwoOrgs } from './support';
 
 const Hello = z.object({ mode: z.enum(LIVE_MODES) });
-
-/** Two minutes on the clock, and the stream's once-a-minute check runs. */
-const aMinuteLater = () => {
-  vi.setSystemTime(Date.now() + 2 * 60_000);
-
-  return vi.advanceTimersByTimeAsync(60_000);
-};
 
 describe('live updates (/core/v1/stream)', () => {
   useTestDatabase();

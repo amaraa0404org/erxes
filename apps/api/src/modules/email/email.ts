@@ -1,3 +1,4 @@
+import { orgBasePath } from '@erxes/core-contract';
 import { type Db, newId, organizations, perHost, withOrg } from '@erxes/core-db';
 import { createTransport, type Transporter } from 'nodemailer';
 import { z } from 'zod';
@@ -20,7 +21,7 @@ interface Message {
   to: string;
   cc?: string[];
   replyTo?: string;
-  /** The sender's label: on SaaS it follows the organisation's name, self-hosted it is the name. */
+  /** The sender's label: with managed email it follows the organisation's name, otherwise it is the name. */
   fromName?: string;
   /**
    * Self-hosted, through its own provider: an address on a domain the provider verified
@@ -126,7 +127,7 @@ const logEmail = ({ deliveryId: _delivery, ...message }: Message, fromName: stri
   );
 };
 
-/** How an email goes out through a Mail service connection: from its address, on SaaS too. */
+/** How an email goes out through a Mail service connection: from its address, managed email or not. */
 const connectionRoute = async (orgId: string, connectionId: string) => {
   const { mail, transport } = await openMailConnection(orgId, connectionId);
   const { provider } = mail.server;
@@ -161,13 +162,13 @@ const connectionRoute = async (orgId: string, connectionId: string) => {
  * through that Mail service connection (`MailConnectionOff` while it isn't
  * active). Else Organization email: self-hosted, an organisation with its own
  * settings (Settings › Organization email) sends from its address through its
- * provider; the others, and every organisation on SaaS, through the server's
+ * provider; the others, and every organisation with managed email, through the server's
  * from `EMAIL_FROM`'s address under the organisation's name (`sender.ts`).
  */
 export const routeFor = async (orgId: string, connectionId?: string | null) => {
   if (connectionId) return connectionRoute(orgId, connectionId);
 
-  const own = config.saas.enabled ? null : await orgTransport(orgId);
+  const own = config.email.managed ? null : await orgTransport(orgId);
 
   if (own) {
     const { provider, configurationSet } = own.settings;
@@ -229,14 +230,39 @@ export const routeFor = async (orgId: string, connectionId?: string | null) => {
   };
 };
 
-/** A link into the scope's organisation (`withOrg`) in erxes: `APP_URL`, with its subdomain. */
-export const appLink = async (client: Db, path: string) => {
+/** The scope's organisation (`withOrg`): its id and subdomain. */
+const organizationHere = async (client: Db) => {
   const [organization] = await client
-    .select({ subdomain: organizations.subdomain })
+    .select({ id: organizations.id, subdomain: organizations.subdomain })
     .from(organizations)
     .limit(1);
 
+  return organization;
+};
+
+/**
+ * An address on the scope's organisation's erxes server (`withOrg`): `APP_URL`, with its
+ * subdomain. For core addresses (`/core/v1/…`) and origins; an app page is `appPageLink`.
+ */
+export const appLink = async (client: Db, path: string) => {
+  const organization = await organizationHere(client);
+
   return `${config.app.url.replace('{subdomain}', organization?.subdomain ?? '')}${path}`;
+};
+
+/**
+ * A link to app page `path` (`/reset-password?token=…`) in the scope's organisation. Under
+ * CORE_MULTI_ORG one address serves every organisation, so the page is under its `/o/<orgId>`
+ * at `APP_URL`; otherwise it is at the organisation's own address (`appLink`).
+ */
+export const appPageLink = async (client: Db, path: string) => {
+  if (!config.auth.multiOrg) return appLink(client, path);
+
+  const organization = await organizationHere(client);
+
+  if (!organization) throw new Error('appPageLink needs an organisation scope (withOrg)');
+
+  return `${config.app.url}${orgBasePath(organization.id)}${path}`;
 };
 
 /** A queued email, its row in the delivery log, and the Mail service connection it goes through. */

@@ -16,10 +16,10 @@ import { SESSION_COOKIE } from '~/http/readCookies';
  */
 
 /** A cookie older than this is renewed on the next request: one Set-Cookie per quarter hour. */
-const RENEW_AFTER_SECONDS = 15 * 60;
+export const RENEW_AFTER_SECONDS = 15 * 60;
 
 /** However active the member is, they sign in again 30 days after they last did. */
-const MAX_SESSION_SECONDS = 30 * 24 * 60 * 60;
+export const MAX_SESSION_SECONDS = 30 * 24 * 60 * 60;
 
 const accessSecret = () => new TextEncoder().encode(config.auth.jwtSecret);
 

@@ -15,6 +15,7 @@ const DEFAULT_APPEARANCE: Appearance = {
   frameColor: 'indigo',
   animate: true,
   startPage: null,
+  landing: 'last',
 };
 
 /** The member's choices with the defaults filled in, so a session without them still draws. */
@@ -25,13 +26,6 @@ export const useMemberAppearance = (): Appearance => ({
 
 /** On a narrow screen a frame would take room the page needs. */
 export const useNarrowScreen = () => useMediaQuery(NARROW);
-
-/** The layout the app draws: Default on a narrow screen, the member's choice once it is wide. */
-export const useShownLayout = (): Appearance['layout'] => {
-  const { layout } = useMemberAppearance();
-
-  return useNarrowScreen() ? 'default' : layout;
-};
 
 /**
  * The member's layout around the app, saved on their account so it follows them to every

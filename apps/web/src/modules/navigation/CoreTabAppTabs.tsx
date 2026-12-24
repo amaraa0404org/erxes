@@ -11,7 +11,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { cn, ContextMenu, TabButton, useSortList, useSortRoleDescription } from 'erxes-ui';
+import { cn, ContextMenu, useSortList, useSortRoleDescription } from 'erxes-ui';
 import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePointerSortSensors } from '~/lib/sortSensors';
@@ -23,6 +23,7 @@ import {
   TabCloseButton,
   TabIcon,
   TabMenu,
+  TabSurface,
   type TabMenuActions,
 } from './CoreTabAppTabParts';
 import { CoreTabTooltip } from './CoreTabTooltip';
@@ -54,7 +55,9 @@ const CoreTabAppTab = ({
   });
 
   const ref = useRef<HTMLDivElement | null>(null);
-  const closeLabel = t('close-tab', { page: app.label, defaultValue: `Close ${app.label}` });
+
+  const { label } = app;
+  const closeLabel = t('close-tab', { page: label, defaultValue: `Close ${label}` });
 
   useEffect(() => {
     if (active) ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -79,26 +82,17 @@ const CoreTabAppTab = ({
           role="tab"
           aria-selected={active}
           tabIndex={tabbable ? 0 : -1}
-          title={vertical ? undefined : app.label}
-          aria-label={vertical ? app.label : undefined}
+          title={vertical ? undefined : label}
+          aria-label={vertical ? label : undefined}
           data-active={active}
-          render={
-            // A rail has room for the icon only: a square pill, its label in a tooltip.
-            <TabButton
-              render={<div />}
-              variant={vertical ? 'pill' : 'raised'}
-              active={active}
-              dragging={isDragging}
-              className={cn('group/tab', vertical ? 'size-8 justify-center' : 'min-w-24 max-w-48')}
-            />
-          }
+          render={<TabSurface active={active} dragging={isDragging} />}
           onClick={onSelect}
           onKeyDown={(event) => handleTabKey(event, { onSelect, onClose, onKeyDown })}
         >
           <TabIcon icon={app.icon} active={active} dragging={isDragging} />
           {!vertical && (
             <>
-              <span className="min-w-0 flex-1 truncate">{app.label}</span>
+              <span className="min-w-0 flex-1 truncate">{label}</span>
               <TabCloseButton label={closeLabel} active={active} onClose={onClose} />
             </>
           )}
@@ -108,7 +102,46 @@ const CoreTabAppTab = ({
     </div>
   );
 
-  return vertical ? <CoreTabTooltip label={app.label}>{tab}</CoreTabTooltip> : tab;
+  return vertical ? <CoreTabTooltip label={label}>{tab}</CoreTabTooltip> : tab;
+};
+
+/** Dragging a tab along the list, by pointer or keyboard, reports the move. */
+const TabSorting = ({
+  tabs,
+  vertical,
+  onMove,
+  children,
+}: {
+  tabs: NavApp[];
+  vertical: boolean;
+  onMove: (fromId: string, toId: string) => void;
+  children: ReactNode;
+}) => {
+  const sensors = usePointerSortSensors();
+
+  const sortList = useSortList((id) => tabs.find((tab) => tab.id === id)?.label ?? String(id), {
+    pointer: true,
+  });
+
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    if (over && active.id !== over.id) onMove(String(active.id), String(over.id));
+  };
+
+  return (
+    <DndContext
+      {...sortList}
+      autoScroll={false}
+      collisionDetection={closestCenter}
+      modifiers={[
+        vertical ? restrictToVerticalAxis : restrictToHorizontalAxis,
+        restrictToParentElement,
+      ]}
+      sensors={sensors}
+      onDragEnd={handleDragEnd}
+    >
+      {children}
+    </DndContext>
+  );
 };
 
 /** Browser-like app tabs: click to switch, × or middle click to close, drag to reorder. */
@@ -136,40 +169,22 @@ export const CoreTabAppTabs = ({
   const listRef = useRef<HTMLDivElement | null>(null);
   const vertical = useCoreTabVertical();
 
-  const sensors = usePointerSortSensors();
-
-  const sortList = useSortList((id) => tabs.find((tab) => tab.id === id)?.label ?? String(id), {
-    pointer: true,
-  });
-
-  const handleDragEnd = ({ active, over }: DragEndEvent) => {
-    if (over && active.id !== over.id) onMove(String(active.id), String(over.id));
-  };
-
   const firstId = extraTab ? undefined : tabs[0]?.id;
   const tabbableId = tabs.some((tab) => tab.id === activeId) ? activeId : firstId;
   const count = tabs.length + (extraTab ? 1 : 0);
 
   return (
-    <DndContext
-      {...sortList}
-      autoScroll={false}
-      collisionDetection={closestCenter}
-      modifiers={[
-        vertical ? restrictToVerticalAxis : restrictToHorizontalAxis,
-        restrictToParentElement,
-      ]}
-      sensors={sensors}
-      onDragEnd={handleDragEnd}
-    >
+    <TabSorting tabs={tabs} vertical={vertical} onMove={onMove}>
       <div
         ref={listRef}
         role="tablist"
         aria-label={t('plugins', 'Apps')}
         aria-orientation={vertical ? 'vertical' : 'horizontal'}
         className={cn(
-          'hide-scroll flex flex-1 items-center gap-1',
-          vertical ? 'min-h-0 flex-col overflow-y-auto' : 'min-w-0 overflow-x-auto',
+          'hide-scroll flex-1 items-center gap-1',
+          vertical
+            ? 'flex min-h-0 flex-col overflow-y-auto'
+            : 'hidden min-w-0 overflow-x-auto sm:flex',
         )}
       >
         <SortableContext
@@ -194,6 +209,6 @@ export const CoreTabAppTabs = ({
         </SortableContext>
         {extraTab}
       </div>
-    </DndContext>
+    </TabSorting>
   );
 };

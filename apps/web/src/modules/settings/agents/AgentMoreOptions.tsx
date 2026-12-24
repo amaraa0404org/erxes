@@ -2,7 +2,7 @@ import type { AgentSettings } from '@erxes/core-contract';
 import { Collapsible } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useOffered } from '~/modules/assistant/providers';
-import { usePlan } from '~/modules/saas/usePlan';
+import { usePlan } from '~/modules/plan/usePlan';
 import { AgentOptions } from './AgentFields';
 
 const useOptionsSummary = (draft: AgentSettings, aiLocked: boolean | undefined) => {

@@ -1,3 +1,5 @@
+import { scopeCoreAddress } from 'erxes-ui/utils/workspace';
+
 /** A URL with a scheme (`https:`, `data:`, `blob:`) or a path on this site. */
 const ADDRESS = /^([a-z][a-z0-9+.-]*:|\/)/i;
 
@@ -7,7 +9,10 @@ const ADDRESS = /^([a-z][a-z0-9+.-]*:|\/)/i;
  * erxes 3.x keep its bare storage keys; core reads those in place at `read-file`.
  */
 export const readImage = (value?: string | null) => {
-  if (!value || ADDRESS.test(value)) return value ?? '';
+  if (!value) return '';
 
-  return `/core/v1/read-file?key=${encodeURIComponent(value)}`;
+  // On a page under `/o/<orgId>/` a core address names that organisation (`scopeCoreAddress`).
+  if (ADDRESS.test(value)) return scopeCoreAddress(value);
+
+  return scopeCoreAddress(`/core/v1/read-file?key=${encodeURIComponent(value)}`);
 };

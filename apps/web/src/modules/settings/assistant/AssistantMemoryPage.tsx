@@ -55,7 +55,7 @@ export const AssistantMemoryPage = () => {
         </PageHeader.Start>
       </PageHeader>
       <ScrollArea className="flex-1">
-        <div className="mx-auto max-w-3xl p-6">
+        <div className="mx-auto max-w-4xl p-6">
           <MemoryTabs />
         </div>
       </ScrollArea>

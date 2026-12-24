@@ -11,7 +11,7 @@ import { workTurnJob } from '~/modules/assistant/works/workJob';
 import { auditStreamJob, auditStreamsSchedule } from '~/modules/audit/streamDelivery';
 import { pollSchedule } from '~/modules/integrations/polls';
 import { subscriptionSync } from '~/modules/integrations/subscriptionSync';
-import { workspaceDeletionJob } from '~/modules/saas/deletion';
+import { workspaceDeletionJob } from '~/modules/organizations/deletion';
 import { resealSchedule } from '~/modules/secrets/vault';
 import { licenseSchedule } from '~/modules/license/activation';
 import { loyaltyDaily } from '~/modules/loyalty/daily';

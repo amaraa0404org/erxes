@@ -1,37 +1,13 @@
 import { z } from 'zod';
-import { Appearance, appearanceContract } from './authAppearance';
-import { base } from './authBase';
+import { appearanceContract } from './authAppearance';
+import { base, OrganizationId, Subdomain } from './authBase';
+import { Session } from './authSession';
+import { signInContract, SignInMethod } from './authSignIn';
 import { twoFactorContract } from './authTwoFactor';
 import { workspaceContract } from './authWorkspace';
 import { isoDate } from './common';
-import { ERRORS } from './errors';
-import { NewPassword, PluginName } from './values';
-import { Organization, OrganizationRegion } from './organizations';
-import { User } from './users';
-
-export const Session = z.object({
-  user: User,
-  organization: Organization,
-  /** What the member may do (actions); owners have every one. */
-  permissions: z.array(z.string()),
-  /** False until the member sets one: a SaaS owner arrives signed in from erxes.io without one. */
-  hasPassword: z.boolean(),
-  appearance: Appearance,
-});
-
-export type Session = z.infer<typeof Session>;
-
-/** A sign-in's answer: the session, or the second step two-factor members owe. */
-const SignedIn = z.union([
-  Session,
-  /** Two-factor sign-in: send a code with this challenge to `/auth/sign-in/2fa` (5 minutes). */
-  z.object({ twoFactorRequired: z.literal(true), challenge: z.string() }),
-]);
-
-/** Names the organisation where the address doesn't. */
-const Subdomain = z.string().trim().max(63).optional();
-
-const { EMAIL_REQUIRED, PLUGIN_UNREACHABLE, SIGN_IN_UNAVAILABLE } = ERRORS;
+import { NewPassword } from './values';
+import { OrganizationRegion } from './organizations';
 
 export const authContract = {
   setupStatus: base
@@ -39,9 +15,27 @@ export const authContract = {
       method: 'GET',
       path: '/setup',
       summary: 'Check whether setup is needed',
-      description: 'Whether this installation still needs its first organisation and owner',
+      description:
+        'Whether this installation still needs its first organisation and owner, and how people sign in to it',
     })
-    .output(z.object({ required: z.boolean() })),
+    .output(
+      z.object({
+        required: z.boolean(),
+        /** Anyone may sign up and create a workspace. */
+        registration: z.boolean(),
+        /** One address serves every workspace, and people sign in as themselves. */
+        multiOrg: z.boolean(),
+        /** What the sign-in screen offers. */
+        signIn: z.object({
+          password: z.boolean(),
+          /** A code emailed to the address (`personal.start`). */
+          emailCode: z.boolean(),
+          methods: z.array(SignInMethod),
+          /** Some emails sign in at their company: `signInAt` tells which. */
+          byEmail: z.boolean(),
+        }),
+      }),
+    ),
   setup: base
     .route({
       method: 'POST',
@@ -68,62 +62,19 @@ export const authContract = {
       }),
     )
     .output(Session),
-  signIn: base
-    .route({
-      method: 'POST',
-      path: '/auth/sign-in',
-      summary: 'Sign in with email and password',
-      description: 'Sets the session cookie',
-    })
-    .input(
-      z.object({
-        email: z.string().trim().check(z.email()).max(254),
-        password: z.string().min(1).max(200),
-        /** Needed only when the address does not name the organisation. */
-        subdomain: Subdomain,
-      }),
-    )
-    .output(SignedIn),
-  signInProviders: base
-    .route({
-      method: 'GET',
-      path: '/auth/sign-in/providers',
-      summary: 'List the ways to sign in besides email',
-      description:
-        "The organisation's sign-in providers, for the sign-in screen: plugins that check a member's login with another system (a company directory), each with the label to show. The organisation is the one `subdomain`, the address or DEFAULT_SUBDOMAIN names, else a self-hosted server's only one; none when that names none",
-    })
-    .input(z.object({ subdomain: Subdomain }))
-    .output(z.object({ providers: z.array(z.object({ plugin: z.string(), label: z.string() })) })),
-  signInWithProvider: base
-    .errors({ EMAIL_REQUIRED, PLUGIN_UNREACHABLE, SIGN_IN_UNAVAILABLE })
-    .route({
-      method: 'POST',
-      path: '/auth/sign-in/provider',
-      summary: 'Sign in through a sign-in provider',
-      description:
-        "Sets the session cookie. The plugin named checks the login and password with its system and says who the member is; core signs them in, the first time as a new member. 401 INVALID_CREDENTIALS, 400 SIGN_IN_UNAVAILABLE when the plugin can't sign members in here, 400 EMAIL_REQUIRED or 409 TAKEN when a new member has no email or another member has it, 502 PLUGIN_UNREACHABLE",
-    })
-    .input(
-      z.object({
-        plugin: PluginName,
-        /** What the member types to that system: a username or an email. */
-        login: z.string().trim().min(1).max(200),
-        password: z.string().min(1).max(200),
-        subdomain: Subdomain,
-      }),
-    )
-    .output(SignedIn),
   requestPasswordReset: base
     .route({
       method: 'POST',
       path: '/auth/password-reset',
       summary: 'Email a password reset link',
-      description: 'Always answers ok: it never tells whether an email has an account',
+      description:
+        'Always answers ok: it never tells whether an email has an account. With no organisation named, each organisation that has the email sends its own link',
     })
     .input(
       z.object({
         email: z.string().trim().check(z.email()).max(254),
-        subdomain: z.string().trim().max(63).optional(),
+        subdomain: Subdomain,
+        organizationId: OrganizationId,
       }),
     )
     .output(z.object({ ok: z.literal(true) })),
@@ -163,27 +114,7 @@ export const authContract = {
       }),
     )
     .output(Session),
-  signInTwoFactor: base
-    .route({
-      method: 'POST',
-      path: '/auth/sign-in/2fa',
-      summary: 'Sign in with a two-factor code',
-      description: "The sign-in's second step: an authenticator code, or a recovery code",
-    })
-    .input(
-      z
-        .object({
-          challenge: z.string().min(10).max(2000),
-          code: z
-            .string()
-            .trim()
-            .regex(/^\d{6}$/)
-            .optional(),
-          recoveryCode: z.string().trim().min(8).max(40).optional(),
-        })
-        .refine((value) => Boolean(value.code || value.recoveryCode), 'a code or a recovery code'),
-    )
-    .output(Session),
+  ...signInContract,
   ...twoFactorContract,
   ...workspaceContract,
   ...appearanceContract,

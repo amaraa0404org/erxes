@@ -16,7 +16,7 @@ import {
 } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
-import { memberOf } from '~/http/auth';
+import { memberOf } from '~/http/members';
 import type { Agent, AgentScope, UsedBy } from '~/modules/agents/agent';
 import { subagentTool } from '~/modules/agents/subagent';
 import { workspaceTools } from '~/modules/agents/workspace/workspaceTools';

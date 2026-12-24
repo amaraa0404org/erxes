@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { config } from '~/config';
 import { chat, textOf, userMessage } from './assistantChat';
 import { adminDb, useTestDatabase } from './db';
-import { useErxesGateway } from './erxesGateway';
+import { ERXES_AI_TOKEN, useErxesGateway } from './erxesGateway';
 import { connectProvider, fakeModel } from './fakeModel';
 import { useTwoOrgs } from './support';
 import { teamAgent } from './teamAgent';
@@ -21,7 +21,7 @@ const runFailureOf = (view: ConversationView) =>
     .object({ runFailure: z.object({ reason: z.string(), detail: z.string() }) })
     .safeParse(view.docs['pi.live']).data?.runFailure;
 
-describe('Erxes AI, the provider a SaaS workspace runs on without a key', () => {
+describe('Erxes AI, the provider a workspace runs on without a key of its own', () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
@@ -157,17 +157,17 @@ describe('Erxes AI, the provider a SaaS workspace runs on without a key', () => 
   });
 
   it('signs no platform key on a self-hosted server, where Erxes AI runs on a connected API key', async () => {
-    config.saas.enabled = false;
+    config.erxes.aiToken = undefined;
 
     try {
       expect((await t.member().assistant.providers({})).data).toEqual([]);
       expect((await t.member().assistant.models({})).data).toEqual([]);
     } finally {
-      config.saas.enabled = true;
+      config.erxes.aiToken = ERXES_AI_TOKEN;
     }
   });
 
-  it("is the only provider on SaaS, where the organisation's own keys stay unused", async () => {
+  it("is the only provider where the server manages AI: the organisation's own keys stay unused", async () => {
     const own = await fakeModel(OWN_KEY);
 
     Object.assign(config.assistant.endpoints, { openai: own.url });
@@ -180,7 +180,7 @@ describe('Erxes AI, the provider a SaaS workspace runs on without a key', () => 
       );
 
     try {
-      config.saas.enabled = false;
+      config.erxes.aiToken = undefined;
 
       const connection = await connectProvider(owner, OWN_KEY, 'openai');
 
@@ -194,7 +194,7 @@ describe('Erxes AI, the provider a SaaS workspace runs on without a key', () => 
         access: { areas: { products: 'read' } },
       });
 
-      config.saas.enabled = true;
+      config.erxes.aiToken = ERXES_AI_TOKEN;
 
       expect((await t.member().assistant.providers({})).data).toEqual([
         { provider: 'erxes', label: 'Erxes AI' },
@@ -242,7 +242,7 @@ describe('Erxes AI, the provider a SaaS workspace runs on without a key', () => 
       expect(gateway.chats().at(-1)?.model).toBe('anthropic/claude-sonnet-5.5');
       expect(own.chats()).toEqual([]);
 
-      config.saas.enabled = false;
+      config.erxes.aiToken = undefined;
 
       expect((await t.member().assistant.providers({})).data).toEqual([
         { provider: 'openai', label: 'OpenAI' },
@@ -253,12 +253,12 @@ describe('Erxes AI, the provider a SaaS workspace runs on without a key', () => 
       });
       expect(await aiTiles()).toContain('openai');
     } finally {
-      config.saas.enabled = true;
+      config.erxes.aiToken = ERXES_AI_TOKEN;
       await own.close();
     }
   });
 
-  it('saves an agent kept on an own-key provider on SaaS, and lets no agent pick one', async () => {
+  it('saves an agent kept on an own-key provider where AI is managed, and lets no agent pick one', async () => {
     const own = await fakeModel(OWN_KEY);
 
     Object.assign(config.assistant.endpoints, { openai: own.url });
@@ -266,7 +266,7 @@ describe('Erxes AI, the provider a SaaS workspace runs on without a key', () => 
     const owner = t.owner();
 
     try {
-      config.saas.enabled = false;
+      config.erxes.aiToken = undefined;
 
       await connectProvider(owner, OWN_KEY, 'openai', 'OpenAI for agents');
 
@@ -284,14 +284,14 @@ describe('Erxes AI, the provider a SaaS workspace runs on without a key', () => 
         access: { areas: { products: 'read' } },
       });
 
-      config.saas.enabled = true;
+      config.erxes.aiToken = ERXES_AI_TOKEN;
 
       const { provider, model, portalId, web, inTeam } = kept;
 
       await expect(
         owner.agents.update({
           id: kept.id,
-          name: 'Renamed on SaaS',
+          name: 'Renamed',
           instructions: 'Answer briefly.',
           provider,
           model,
@@ -299,7 +299,7 @@ describe('Erxes AI, the provider a SaaS workspace runs on without a key', () => 
           web,
           inTeam,
         }),
-      ).resolves.toMatchObject({ name: 'Renamed on SaaS', provider: 'openai', model: 'gpt-5.6' });
+      ).resolves.toMatchObject({ name: 'Renamed', provider: 'openai', model: 'gpt-5.6' });
       expect((await owner.agents.get({ id: kept.id })).runsOn).toEqual({
         provider: 'erxes',
         model: 'anthropic/claude-sonnet-5.5',
@@ -309,7 +309,7 @@ describe('Erxes AI, the provider a SaaS workspace runs on without a key', () => 
         owner.agents.update({ id: plain.id, provider: 'openai', model: 'gpt-5.6' }),
       ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
 
-      config.saas.enabled = false;
+      config.erxes.aiToken = undefined;
 
       expect(await owner.agents.get({ id: kept.id })).toMatchObject({
         provider: 'openai',
@@ -317,12 +317,12 @@ describe('Erxes AI, the provider a SaaS workspace runs on without a key', () => 
         runsOn: { provider: 'openai', model: 'gpt-5.6' },
       });
     } finally {
-      config.saas.enabled = true;
+      config.erxes.aiToken = ERXES_AI_TOKEN;
       await own.close();
     }
   });
 
-  it('keeps own-key AI connections out of every integration read on SaaS, and lists them self-hosted', async () => {
+  it('keeps own-key AI connections out of every integration read where AI is managed, and lists them elsewhere', async () => {
     const own = await fakeModel(OWN_KEY);
 
     Object.assign(config.assistant.endpoints, { openai: own.url });
@@ -337,7 +337,7 @@ describe('Erxes AI, the provider a SaaS workspace runs on without a key', () => 
     const notInPlan = { status: 402, code: 'NOT_IN_PLAN' };
 
     try {
-      config.saas.enabled = false;
+      config.erxes.aiToken = undefined;
 
       const { id } = await connectProvider(owner, OWN_KEY, 'openai', 'OpenAI listed');
 
@@ -345,7 +345,7 @@ describe('Erxes AI, the provider a SaaS workspace runs on without a key', () => 
       expect(await connectionIds()).toContain(id);
       expect((await owner.integrations.subscriptions({ key: 'openai' })).data).toEqual([]);
 
-      config.saas.enabled = true;
+      config.erxes.aiToken = ERXES_AI_TOKEN;
 
       expect(await connectionIds()).not.toContain(id);
       await expect(connectionIds('openai')).rejects.toMatchObject(notInPlan);
@@ -356,7 +356,7 @@ describe('Erxes AI, the provider a SaaS workspace runs on without a key', () => 
         owner.integrations.records({ key: 'openai', recordType: 'models' }),
       ).rejects.toMatchObject(notInPlan);
     } finally {
-      config.saas.enabled = true;
+      config.erxes.aiToken = ERXES_AI_TOKEN;
       await own.close();
     }
   });

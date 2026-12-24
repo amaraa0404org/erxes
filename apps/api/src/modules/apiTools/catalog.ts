@@ -20,10 +20,18 @@ export interface ApiProcedure {
 }
 
 /** Sign-in, of members and customers: kept from every agent with the credential guard below. */
-const SIGN_IN_GROUPS = new Set(['auth', 'customerAuth', 'customerAccount', 'oauthConsent']);
+const SIGN_IN_GROUPS = new Set([
+  'auth',
+  'customerAuth',
+  'customerAccount',
+  'oauthConsent',
+  'workspaces',
+  'profile',
+  'personal',
+]);
 
 /** Where people act themselves when nobody approves an agent's writes (`needsPerson`). */
-const PEOPLE_GROUPS = new Set(['assistant', 'saas', 'plugins']);
+const PEOPLE_GROUPS = new Set(['assistant', 'saas', 'extensions', 'plugins']);
 
 const AGENT_READ_PROCEDURES = new Set(['plugins.list']);
 

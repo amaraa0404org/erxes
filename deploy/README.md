@@ -161,12 +161,12 @@ Once a week, list the slowest queries in `pg_stat_statements` by `total_exec_tim
 A list that is slow under row level security usually needs an index that starts
 with `org_id`.
 
-## SaaS and self-hosted
+## One organisation or many
 
-|            | SaaS                                                                  | Self-hosted                                                        |
+|            | Many organisations                                                    | One organisation                                                   |
 | ---------- | --------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | Database   | Managed Postgres 18 or Patroni: a primary, one standby, PgBouncer     | The bundled `postgres` service, or the customer's own              |
-| Tenancy    | One database for all organisations, split by row level security       | Usually one organisation                                           |
+| Tenancy    | One database for all, split by row level security; `CORE_MULTI_ORG`   | The setup screen makes it                                          |
 | Backups    | Point-in-time recovery (WAL archive, 7–30 days); restore one monthly  | A nightly `pg_dump -Fc` copied off the host, plus volume snapshots |
 | Updates    | CI, staging restored from production, migrate Job, rolling deploy     | Pinned tags and the steps under Updating                           |
 | Monitoring | `postgres_exporter`: connections, replication lag, bloat, disk        | Slow-query log and a disk-full alert                               |

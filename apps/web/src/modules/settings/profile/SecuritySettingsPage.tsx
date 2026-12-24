@@ -19,6 +19,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { QueryState } from '~/components/QueryState';
+import { deviceOf } from '~/lib/device';
 import { isApiError, messageOf, orpc } from '@erxes/core-contract/client';
 import { useSession, useSessionQuery, useSignOutEverywhere } from '~/modules/auth/session';
 import { TwoFactorSection } from './TwoFactorSection';
@@ -121,7 +122,7 @@ const PasswordForm = () => {
       title={t('password', 'Password')}
       description={
         first
-          ? t('password-first', 'You sign in from erxes.io. Set a password to sign in here too.')
+          ? t('password-first', 'You sign in with another service. You can also set a password.')
           : t('password-description', 'Use a password you don’t use elsewhere.')
       }
     >
@@ -165,35 +166,6 @@ const PasswordForm = () => {
   );
 };
 
-/** "Chrome on macOS" from a user agent, enough to recognise a device. */
-const deviceOf = (agent: string | null) => {
-  if (!agent) return '—';
-
-  const browser = /Edg\//.test(agent)
-    ? 'Edge'
-    : /Chrome\//.test(agent)
-      ? 'Chrome'
-      : /Firefox\//.test(agent)
-        ? 'Firefox'
-        : /Safari\//.test(agent)
-          ? 'Safari'
-          : (agent.split(' ')[0] ?? agent);
-
-  const system = /Mac OS X/.test(agent)
-    ? 'macOS'
-    : /Windows/.test(agent)
-      ? 'Windows'
-      : /Android/.test(agent)
-        ? 'Android'
-        : /iPhone|iPad/.test(agent)
-          ? 'iOS'
-          : /Linux/.test(agent)
-            ? 'Linux'
-            : '';
-
-  return system ? `${browser} · ${system}` : browser;
-};
-
 /** Where and when I signed in; a failed attempt I don't recognise is worth a password change. */
 const SignIns = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'profile' });
@@ -227,7 +199,7 @@ const SignIns = () => {
                 <span className="flex-1">{deviceOf(entry.userAgent)}</span>
                 <span className="text-muted-foreground">{entry.ip ?? '—'}</span>
                 {!entry.success && <Badge variant="destructive">{t('failed', 'Failed')}</Badge>}
-                <span className="w-28 text-right text-muted-foreground">
+                <span className="min-w-28 whitespace-nowrap text-right text-muted-foreground">
                   <RelativeDateDisplay value={entry.createdAt} render={<span />}>
                     <RelativeDateDisplay.Value value={entry.createdAt} />
                   </RelativeDateDisplay>
@@ -263,6 +235,16 @@ const SignOutEverywhere = () => {
 };
 
 /** Settings › Password & security: the member's password, two-step sign-in and where they are signed in. */
+export const SecurityControls = () => (
+  <div className="grid gap-4">
+    <PasswordForm />
+    <section className="rounded-lg border bg-background p-5">
+      <TwoFactorSection />
+    </section>
+    <SignIns />
+  </div>
+);
+
 export const SecuritySettingsPage = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'profile' });
 
@@ -282,12 +264,8 @@ export const SecuritySettingsPage = () => {
         </PageHeader.Start>
       </PageHeader>
       <ScrollArea className="flex-1">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
-          <PasswordForm />
-          <section className="rounded-lg border bg-background p-5">
-            <TwoFactorSection />
-          </section>
-          <SignIns />
+        <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-6">
+          <SecurityControls />
         </div>
       </ScrollArea>
     </PageContainer>

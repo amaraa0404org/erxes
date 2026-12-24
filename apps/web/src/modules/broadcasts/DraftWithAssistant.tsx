@@ -1,14 +1,9 @@
 import type { Broadcast } from '@erxes/core-contract';
 import { IconSparkles } from '@tabler/icons-react';
 import { Button } from 'erxes-ui';
-import { useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import {
-  assistantAskState,
-  assistantOpenState,
-  newChatAction,
-} from '~/modules/assistant/assistantState';
-import { useCan } from '~/modules/auth/session';
+import { useAskAssistant } from '~/modules/assistant/useAskAssistant';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 
 /**
  * Opens the assistant on a new chat about this draft, after `prepare` saves the editor's
@@ -22,12 +17,10 @@ export const DraftWithAssistant = ({
   prepare: () => Promise<void>;
 }) => {
   const { t } = useTranslation('broadcasts');
-  const allowed = useCan()('assistant.chat');
-  const setAsk = useSetAtom(assistantAskState);
-  const setOpen = useSetAtom(assistantOpenState);
-  const newChat = useSetAtom(newChatAction);
+  const request = useAskAssistant();
+  const personal = useWorkspaces()?.personal;
 
-  if (!allowed || broadcast.status !== 'draft') return null;
+  if (!request || broadcast.status !== 'draft') return null;
 
   const ask = async () => {
     try {
@@ -37,15 +30,25 @@ export const DraftWithAssistant = ({
       return;
     }
 
-    newChat();
-    setAsk(
+    if (personal) {
+      request(
+        t(
+          'personal-draft',
+          'Help me write a {{channel}} broadcast. Ask me about the audience and the message.',
+          { channel: broadcast.channel },
+        ),
+      );
+
+      return;
+    }
+
+    request(
       t(
         'assistant-request',
         'Help me draft the {{channel}} broadcast “{{name}}” (id {{id}}). Read it, then ask me what it should say and who it is for.',
         { channel: broadcast.channel, name: broadcast.name, id: broadcast.id },
       ),
     );
-    setOpen(true);
   };
 
   return (

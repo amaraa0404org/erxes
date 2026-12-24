@@ -1,7 +1,7 @@
 import type { FileInfo } from '@erxes/core-contract';
 import { CORE_API_PREFIX } from '@erxes/core-contract';
 import type { FileStorageAdapter } from 'erxes-ui';
-import { isApiError, orpc } from '@erxes/core-contract/client';
+import { isApiError, orpc, scopeCoreAddress } from '@erxes/core-contract/client';
 
 /** Sends the bytes where core said, reporting progress (fetch can't). */
 const put = (
@@ -65,9 +65,12 @@ export const uploadFile = async (
   return orpc.files.complete.call({ id: pending.id });
 };
 
-/** A core file's stable address, for links and `<img src>` (it redirects to the stored bytes). */
+/**
+ * A core file's address for links and `<img src>` (it redirects to the stored bytes), naming
+ * this page's organisation on a page under `/o/<orgId>/`.
+ */
 export const fileDownloadUrl = (id: string) =>
-  `${CORE_API_PREFIX}/files/${encodeURIComponent(id)}/download`;
+  scopeCoreAddress(`${CORE_API_PREFIX}/files/${encodeURIComponent(id)}/download`);
 
 const FILE_URL = new RegExp(`^${CORE_API_PREFIX}/files/([^/?#]+)/download`);
 

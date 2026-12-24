@@ -24,7 +24,7 @@ export const ProfileSettingsPage = () => {
         </PageHeader.Start>
       </PageHeader>
       <ScrollArea className="flex-1">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
+        <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-6">
           <QueryState query={profile} className="py-12">
             {/* A newer profile (saved here or elsewhere) starts the form again from it. */}
             {(data) => <ProfileForm key={data.updatedAt} user={data} />}

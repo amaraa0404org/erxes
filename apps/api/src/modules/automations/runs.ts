@@ -13,7 +13,7 @@ import {
 } from '@erxes/core-db';
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { memberOf } from '~/http/auth';
+import { memberOf } from '~/http/members';
 import { withRunCause } from '~/lib/causation';
 import { logger } from '~/logger';
 import { publishCoreEvents } from '~/modules/events/events.service';

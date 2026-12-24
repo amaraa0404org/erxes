@@ -328,6 +328,12 @@ export const ACCESS = {
   'webhooks.rotateSecret': needs('webhooks.manage'),
   'webhooks.test': needs('webhooks.manage'),
   'webhooks.deliveries': needs('webhooks.manage'),
+
+  // The browser session's own: its organisations, and linking them (both members proved).
+  'workspaces.list': MEMBER,
+  // Billing decides by the member's role and the organisation's seats, which core vouches for.
+  'extensions.slots': MEMBER,
+  'extensions.prices': MEMBER,
   'webhooks.redeliver': needs('webhooks.manage'),
 
   'roles.list': MEMBER,

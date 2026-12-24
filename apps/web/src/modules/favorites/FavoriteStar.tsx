@@ -61,7 +61,7 @@ export const FavoriteStar = ({ appLabel }: { appLabel?: string }) => {
           render={
             <Button
               type="button"
-              size="icon"
+              size="icon-lg"
               variant="nav"
               aria-label={buttonLabel}
               aria-pressed={Boolean(current)}

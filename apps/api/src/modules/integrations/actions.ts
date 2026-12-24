@@ -13,7 +13,14 @@ import {
 import { getOrganization } from '~/modules/organizations/organizations.service';
 import { INVOICE_ACTIONS } from '~/modules/payments/invoiceActions';
 import { uses } from './connectable';
-import { allowsPersonal, callerMayUse, ownFirst, usable, withinReach } from './scopes';
+import {
+  allowsPersonal,
+  callerMayUse,
+  ensureNotPersonal,
+  ownFirst,
+  usable,
+  withinReach,
+} from './scopes';
 import { clientOf, connectionsWithSecret } from './connections';
 import {
   CONNECTION_FIELD,
@@ -75,6 +82,8 @@ export const connectionFor = async (tx: Db, integration: KeyedIntegration, reque
   const row = active.find((item) => item.id === preferred) ?? (requested ? null : active[0]);
 
   if (!row) {
+    await ensureNotPersonal(tx, requested);
+
     throw fail(
       'NOT_CONNECTED',
       requested

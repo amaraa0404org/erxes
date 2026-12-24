@@ -13,6 +13,20 @@ const productSettings = '/products/settings';
 
 export const paths = {
   home: '/',
+  register: '/sign-up',
+  personal: {
+    root: '/profile',
+    notifications: '/profile/notifications',
+    workspaces: '/profile/workspaces',
+    preferences: '/profile/preferences',
+    security: '/profile/security',
+    integrations: '/profile/integrations',
+    assistant: '/profile/assistant',
+    assistantThread: (threadId: string) => `/profile/assistant?thread=${id(threadId)}`,
+    notes: '/profile/memory',
+  },
+  /** Allowing an app to sign in as the member: core's OAuth sends the browser here. */
+  connect: '/connect',
   welcome: '/welcome',
   forgotPassword: '/forgot-password',
   resetPassword: '/reset-password',
@@ -21,6 +35,14 @@ export const paths = {
   /** A plugin's (or core app's) first page: `config.path` without slashes. */
   app: (path: string) => `/${path}`,
   notifications: '/notifications',
+  /** Plugins, and what a plan costs where an extension sells them. */
+  marketplace: {
+    root: '/marketplace',
+    plugin: (name: string) => `/marketplace?plugin=${id(name)}`,
+  },
+  /** An extension's page about the whole server. */
+  server: '/server',
+  serverPage: (extension: string, page: string) => `/server/${id(extension)}/${id(page)}`,
   assistant: '/assistant',
   assistantThread: (threadId: string) => `/assistant?thread=${id(threadId)}`,
   /** The live session of a temporary sub-agent a chat started. */
@@ -93,8 +115,8 @@ export const paths = {
     structure: '/settings/structure',
     exchangeRates: '/settings/exchange-rates',
     fileUpload: '/settings/file-upload',
-    plugins: '/settings/plugins',
-    plan: '/settings/plan',
+    /** Drawn by the extension that bills workspaces, where there is one. */
+    billing: '/settings/billing',
     license: '/settings/license',
     supportAccess: '/settings/support-access',
     recycleBin: '/settings/recycle-bin',

@@ -12,7 +12,7 @@ import {
 } from '@erxes/core-db';
 import { and, asc, eq, getTableColumns, gt, inArray, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { memberOf } from '~/http/auth';
+import { memberOf } from '~/http/members';
 import { fail } from '~/http/errors';
 import { keysetPage } from '~/lib/keyset';
 import { oneRow } from '~/lib/rows';

@@ -26,6 +26,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { saveFile } from '~/lib/files';
+import { openPersonalPage } from '~/modules/personal/personalLinks';
 import { useAssistantSettingsPath, useMemoryPath } from './settingsPath';
 import { threadMarkdown } from './exportMarkdown';
 import { useMayDelete } from './sharedChat';
@@ -209,7 +210,7 @@ const MemoryItem = ({ actsAs }: { actsAs: string | null }) => {
   const to = useMemoryPath(actsAs);
 
   return (
-    <DropdownMenu.Item onClick={() => void navigate(to)}>
+    <DropdownMenu.Item onClick={() => openPersonalPage(to, (path) => void navigate(path))}>
       <IconBrain />
       {t('memory-and-skills', 'Memory & skills')}
     </DropdownMenu.Item>

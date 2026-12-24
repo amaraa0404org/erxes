@@ -280,7 +280,7 @@ export const ApiKeysPage = () => {
                 )
               : t(
                   'intro',
-                  'Keys let other systems use erxes. A regular key works with data, a management key sets up the organization. A key never does more than the person who made it.',
+                  'Keys let other systems use erxes. A regular key works with data, a management key sets up the workspace. A key never does more than the person who made it.',
                 )}
         </span>
       </PageSubHeader>

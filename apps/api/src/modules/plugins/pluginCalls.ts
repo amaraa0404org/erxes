@@ -4,8 +4,8 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { signJwt } from '~/lib/signing';
 import { licenseAccess, stricter } from '~/modules/license/license';
-import { accessOf, planClaimsOf } from '~/modules/saas/access';
-import { entitlementsOf } from '~/modules/saas/entitlements';
+import { accessOf, planClaimsOf } from '~/modules/plans/access';
+import { entitlementsOf } from '~/modules/plans/entitlements';
 
 /** JOSE `typ` of a token for one plugin reading another plugin's API (`verifyPluginCall`). */
 const PLUGIN_CALL_TYP = 'erxes-plugin-call+jwt';

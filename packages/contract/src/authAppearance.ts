@@ -1,5 +1,6 @@
 import {
   APPEARANCE_FRAME_COLORS,
+  APPEARANCE_LANDINGS,
   APPEARANCE_LAYOUTS,
   APPEARANCE_NAV_POSITIONS,
   CORE_APP_PATHS,
@@ -11,6 +12,9 @@ import { AssistantPagePath } from './records';
 export const AppearanceLayout = z.enum(APPEARANCE_LAYOUTS);
 export const AppearanceNavPosition = z.enum(APPEARANCE_NAV_POSITIONS);
 export const AppearanceFrameColor = z.enum(APPEARANCE_FRAME_COLORS);
+export const AppearanceLanding = z.enum(APPEARANCE_LANDINGS);
+
+export type AppearanceLanding = z.infer<typeof AppearanceLanding>;
 
 export const CoreAppPath = z.enum(CORE_APP_PATHS);
 
@@ -54,9 +58,21 @@ export const Appearance = z.object({
   /** Whether an animated theme moves (aurora, snow, petals); off, its ground holds still. */
   animate: z.boolean().default(true),
   startPage: StartPage.nullable().default(null),
+  /** Where a multi-workspace person lands after signing in: chooser, last workspace, or Profile. */
+  landing: AppearanceLanding.default('last'),
 });
 
 export type Appearance = z.infer<typeof Appearance>;
+
+/** A change to an appearance: fields left out stay. */
+export const AppearanceChange = z.object({
+  layout: AppearanceLayout.optional(),
+  navPosition: AppearanceNavPosition.optional(),
+  frameColor: AppearanceFrameColor.optional(),
+  animate: z.boolean().optional(),
+  startPage: StartPage.nullable().optional(),
+  landing: AppearanceLanding.optional(),
+});
 
 /** The signed-in member's own appearance choices, kept on the account. */
 export const appearanceContract = {
@@ -68,14 +84,6 @@ export const appearanceContract = {
       description:
         'Change where the app tabs sit, the frame around the app and the app erxes opens on (startPage, null for Home); fields left out stay',
     })
-    .input(
-      z.object({
-        layout: AppearanceLayout.optional(),
-        navPosition: AppearanceNavPosition.optional(),
-        frameColor: AppearanceFrameColor.optional(),
-        animate: z.boolean().optional(),
-        startPage: StartPage.nullable().optional(),
-      }),
-    )
+    .input(AppearanceChange)
     .output(Appearance),
 };

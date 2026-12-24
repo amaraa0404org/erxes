@@ -2,6 +2,9 @@ import { env } from 'cloudflare:workers';
 import { configureDb, runtimeRole } from '@erxes/core-db';
 import { createApp } from '~/app';
 import { config } from '~/config';
+import { extensionJobs } from '~/extensions/jobs';
+import { useExtensions } from '~/extensions/extensions';
+import { extensionOf } from '~/extensions/loadExtensions';
 import { setBindings } from '~/lib/platform';
 import { loadSigningKeys } from '~/lib/signing';
 import { logger } from '~/logger';
@@ -15,6 +18,7 @@ import { liveHub } from '~/modules/live/hub';
 import { syncPluginSecrets } from '~/modules/plugins/plugins.service';
 import { argon2id } from './argon2';
 import { coreNamed } from './cores';
+import { EXTENSIONS } from './extensions';
 import { followRelay, startRelay } from './liveRelay';
 import { coreOfOrg } from './route';
 import { TunnelSocket } from './tunnelSocket';
@@ -33,6 +37,13 @@ setBindings({
   runner: () => env.RUNNER.get(env.RUNNER.newUniqueId()),
   resumeAgent: (conversation) => coreNamed(coreOfOrg(conversation.orgId)).resumeAgent(conversation),
 });
+
+useExtensions(
+  await Promise.all(Object.entries(EXTENSIONS).map(([name, module]) => extensionOf(name, module))),
+);
+
+/** Core's queues, and those of the extensions' schedules. */
+const QUEUES = [...JOBS, ...extensionJobs()];
 
 // Once for every core this process holds: what the app keeps for one, it keeps per host.
 createApp().listen(PORT);
@@ -59,7 +70,7 @@ const connect = () => {
 /** Starts a core that serves requests and runs the jobs the background core sends it. */
 const startServing = async () => {
   connect();
-  await joinJobs(JOBS);
+  await joinJobs(QUEUES);
 };
 
 /** What the background core does besides live updates. */
@@ -73,7 +84,7 @@ const startWork = async () => {
   }
 
   await syncPluginSecrets();
-  await startJobs(JOBS, {
+  await startJobs(QUEUES, {
     work: true,
     send: (orgId, name, job) => coreNamed(coreOfOrg(orgId)).runJob(name, job),
   });

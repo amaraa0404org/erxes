@@ -7,7 +7,7 @@ import { replyToToken } from './replyTo';
 import { settle } from './settle';
 import { useTwoOrgs } from './support';
 
-/** Who emails come from, and where replies may go (SaaS: erxes' address, the organisation's name). */
+/** Who emails come from, and where replies may go (managed email: erxes' address, the organisation's name). */
 describe('email sender and Reply-To', () => {
   useTestDatabase();
 
@@ -16,7 +16,7 @@ describe('email sender and Reply-To', () => {
   const serverAddress = /<([^>]+)>/.exec(config.email.from)?.[1] ?? config.email.from;
 
   afterEach(() => {
-    config.saas.enabled = false;
+    config.email.managed = false;
   });
 
   /** A test copy of a fresh draft broadcast, as the inbox gets it. */
@@ -45,8 +45,8 @@ describe('email sender and Reply-To', () => {
     await t.owner().emails.removeReplyTo({ id: row.id });
   });
 
-  it('SaaS: verifies a member’s own address at once and any other by the link sent to it', async () => {
-    config.saas.enabled = true;
+  it('managed email: verifies a member’s own address at once and any other by the link sent to it', async () => {
+    config.email.managed = true;
 
     const own = await t.owner().emails.addReplyTo({ email: 'owner@acme.mn' });
 
@@ -146,7 +146,7 @@ describe('email sender and Reply-To', () => {
     });
   });
 
-  it('SaaS: erxes’ address, the organisation’s name first, and no sending of its own', async () => {
+  it('managed email: erxes’ address, the organisation’s name first, and no sending of its own', async () => {
     // Saved while self-hosted; a server that can't be reached, so mail through it would fail.
     await t.owner().emails.saveSettings({
       provider: 'smtp',
@@ -157,7 +157,7 @@ describe('email sender and Reply-To', () => {
       smtpSecure: false,
       username: '',
     });
-    config.saas.enabled = true;
+    config.email.managed = true;
 
     expect(await t.owner().emails.sender({})).toMatchObject({
       address: serverAddress,

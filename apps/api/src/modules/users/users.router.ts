@@ -10,7 +10,7 @@ import {
 } from '~/modules/users/users.service';
 import { setUserDisabled } from '~/modules/users/userStatus.service';
 import { addMember, allowSignIn, stopSignIn } from '~/modules/users/withoutSignIn.service';
-import { scoped } from '~/orpc';
+import { scoped, unscoped } from '~/orpc';
 
 export const usersRouter = {
   list: scoped.users.list.handler(({ input }) => listUsers(db(), input)),
@@ -41,7 +41,7 @@ export const usersRouter = {
     ),
   ),
   update: scoped.users.update.handler(({ input: { id, ...changes } }) => updateUser(id, changes)),
-  setPassword: scoped.users.setPassword.handler(({ input }) =>
+  setPassword: unscoped.users.setPassword.handler(({ input }) =>
     setUserPassword(input.id, input.password),
   ),
   disable: scoped.users.disable.handler(({ input }) => setUserDisabled(input.id, true)),

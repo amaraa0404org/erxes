@@ -90,12 +90,12 @@ export const rampOf = async (client: Db, lock = false): Promise<RampRow> => {
 };
 
 /**
- * Whether the ramp can measure and may be turned off. SaaS: always on.
+ * Whether the ramp can measure and may be turned off. Managed email: always on.
  * Self-hosted: an organisation sending through its own SendGrid or SES may
  * turn it off; an SMTP server reports no bounces, so there it is off.
  */
 export const rampMode = async (client: Db) => {
-  const [own] = config.saas.enabled
+  const [own] = config.email.managed
     ? []
     : await client.select({ provider: emailSettings.provider }).from(emailSettings).limit(1);
 
@@ -103,7 +103,7 @@ export const rampMode = async (client: Db) => {
 
   return {
     provider,
-    measured: config.saas.enabled || provider !== 'smtp',
+    measured: config.email.managed || provider !== 'smtp',
     canTurnOff: own?.provider === 'sendgrid' || own?.provider === 'ses',
   };
 };

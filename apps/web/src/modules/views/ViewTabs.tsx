@@ -18,6 +18,7 @@ import { Button, DropdownMenu, TabButton, useConfirm, useToast, IconTip } from '
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { messageOf } from '@erxes/core-contract/client';
+import { shareableAddress } from '~/modules/workspaces/workspaces';
 import { ViewDialog } from './ViewControls';
 import { viewHref } from './viewLinks';
 import { useCanShareViews, useViewMutations, useViewState } from './useViews';
@@ -47,7 +48,7 @@ const useCopyViewLink = (recordType: ViewListType) => {
   const { toast } = useToast();
 
   return (view: View) =>
-    navigator.clipboard.writeText(`${window.location.origin}${viewHref(recordType, view)}`).then(
+    navigator.clipboard.writeText(shareableAddress(viewHref(recordType, view))).then(
       () => toast({ title: t('link-copied'), description: t('link-copied-description') }),
       (error: unknown) =>
         toast({
