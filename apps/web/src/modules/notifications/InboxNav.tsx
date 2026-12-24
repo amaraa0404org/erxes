@@ -3,10 +3,10 @@ import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifi
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { IconInbox } from '@tabler/icons-react';
-import { cn, useSortList } from 'erxes-ui';
+import { cn, Select, useSortList } from 'erxes-ui';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { usePointerSortSensors } from '~/lib/sortSensors';
 import { CORE_INBOX, type Inbox, useInboxOrder } from './useNotifications';
@@ -80,6 +80,36 @@ const SortableInboxLink = (props: InboxLinkProps) => {
   );
 };
 
+/** On a phone, where `InboxNav` would take half the page: the same inboxes in a list to pick from. */
+export const InboxSelect = ({ inboxes, source }: { inboxes: Inbox[]; source?: string }) => {
+  const { t } = useTranslation('common', { keyPrefix: 'notifications' });
+  const navigate = useNavigate();
+  const all = t('all-inboxes', 'All inboxes');
+
+  return (
+    <Select
+      value={source ?? ''}
+      onValueChange={(next) =>
+        void navigate(next ? paths.notificationSource(next) : paths.notifications)
+      }
+    >
+      <Select.Trigger className="w-full" aria-label={t('inboxes', 'Inboxes')}>
+        <Select.Value>
+          {inboxes.find((inbox) => inbox.source === source)?.label ?? all}
+        </Select.Value>
+      </Select.Trigger>
+      <Select.Content>
+        <Select.Item value="">{all}</Select.Item>
+        {inboxes.map((inbox) => (
+          <Select.Item key={inbox.source} value={inbox.source}>
+            {inbox.label}
+          </Select.Item>
+        ))}
+      </Select.Content>
+    </Select>
+  );
+};
+
 /** All inboxes, then one per source with its unread count; drag a plugin's to reorder. */
 export const InboxNav = ({
   inboxes,
@@ -109,7 +139,7 @@ export const InboxNav = ({
 
   return (
     <nav
-      className="flex w-56 shrink-0 flex-col gap-0.5 border-r bg-sidebar p-2"
+      className="hidden w-56 shrink-0 flex-col gap-0.5 border-r bg-sidebar p-2 md:flex"
       aria-label={t('inboxes', 'Inboxes')}
     >
       <Link to={paths.notifications} className={navLinkClassName(!source)}>

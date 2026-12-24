@@ -50,7 +50,7 @@ export interface PluginMember {
    */
   bundles: string[];
   /**
-   * erxes support on a visit (SaaS): an owner for a few hours. Refuse what would
+   * erxes support on a visit: an owner for a few hours. Refuse what would
    * outlast the visit (credentials, webhooks, forwarding to an address) when it
    * is `true`. Verified tokens always set it; members made by hand (tests) may not.
    */

@@ -113,7 +113,7 @@ export const resumeSending = async (client: Db, reason: string) => {
 
 /**
  * Turns the ramp off or on (audited). Only self-hosted, sending through its
- * own SendGrid or SES: on SaaS it is always on; an SMTP server reports no
+ * own SendGrid or SES: with managed email it is always on; an SMTP server reports no
  * bounces to measure. Off, held emails go out now.
  */
 export const setRamp = async (client: Db, enabled: boolean) => {

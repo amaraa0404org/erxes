@@ -87,7 +87,7 @@ const storeAnswer = (orgId: string, name: string, answer: Plan) =>
     ) {
       await runAs(system('plan read'), () =>
         recordAudit(tx, {
-          action: 'saas.entitlements_changed',
+          action: 'plan.changed',
           targetType: 'organization',
           targetId: orgId,
           targetLabel: name,

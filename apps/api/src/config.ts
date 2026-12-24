@@ -278,7 +278,7 @@ export const config = {
     /**
      * Install every plugin in every organisation (new plugins once, new
      * organisations at creation). On for self-hosted and development; off
-     * where the SaaS side decides what each organisation has.
+     * where a plan decides what each organisation has.
      */
     autoInstall: env.PLUGINS_AUTO_INSTALL ?? env.CORE_SETUP !== false,
   },

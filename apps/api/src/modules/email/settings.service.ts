@@ -85,8 +85,8 @@ const secretFor = (client: Db, input: EmailSettingsInput, before: EmailSettingsR
 };
 
 /**
- * SaaS sends every organisation's emails through erxes' provider from its
- * address; an organisation's own provider is self-hosted (and white-label) only.
+ * Managed email sends every organisation's emails through the server's provider from its
+ * address; an organisation's own provider works only without it.
  */
 const ownSendingAllowed = () => {
   if (config.email.managed)

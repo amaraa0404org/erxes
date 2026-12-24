@@ -208,7 +208,7 @@ export const pluginSession = async (name: string) => {
 
   if (!plugin) throw fail('NOT_INSTALLED', `${name} is not installed in this organisation`);
 
-  // SaaS: the plugin's tier and bundles here (gate Plus/Pro features) and whether it may change anything.
+  // On a plan: the plugin's tier and bundles here (gate Plus/Pro features) and whether it may change anything.
   const plan = await entitlementsOf(orgId);
   const planAccess = accessOf(plan, name);
 

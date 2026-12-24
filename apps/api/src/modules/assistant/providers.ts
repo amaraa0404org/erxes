@@ -29,7 +29,7 @@ import type { CustomProvider } from '~/envFields';
 import { lockedProvider, redactIdentity } from './locked';
 import { findModelsDevModel, listModelsDevModels } from './modelsDev';
 
-/** On SaaS the platform signs each workspace's Erxes AI key, so nobody connects one. */
+/** With managed AI the platform signs each workspace's Erxes AI key, so nobody connects one. */
 export const platformManaged = (provider: string) =>
   Boolean(config.erxes.aiToken) && provider === 'erxes';
 

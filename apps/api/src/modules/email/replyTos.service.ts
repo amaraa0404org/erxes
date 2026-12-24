@@ -44,9 +44,9 @@ const isMemberEmail = async (client: Db, email: string) => {
 };
 
 /**
- * Why an address needs no link: self-hosted the installation answers for its
- * own sending; on SaaS a member's own address is the organisation's already.
- * Only another address on SaaS's shared provider is confirmed by a link.
+ * Why an address needs no link: an installation answers for its
+ * own sending; with managed email a member's own address is the organisation's already.
+ * Only another address on the shared provider is confirmed by a link.
  */
 const verifiedBy = async (client: Db, email: string) => {
   if (!config.email.managed) return 'self-hosted';
@@ -55,7 +55,7 @@ const verifiedBy = async (client: Db, email: string) => {
 };
 
 /**
- * Adds a Reply-To address, verified at once unless SaaS needs its link
+ * Adds a Reply-To address, verified at once unless it needs a link
  * (`verifiedBy`); asked again, a new link. A verified one stays.
  */
 export const addReplyTo = async (client: Db, email: string) => {

@@ -17,9 +17,9 @@ const cleanLabel = (label: string | undefined) =>
     .slice(0, 80) || undefined;
 
 /**
- * The name an email goes out under. SaaS: the organisation's name leads and
+ * The name an email goes out under. Managed email: the organisation's name leads and
  * the message's label follows it (`MSM Group · Marketing`), so no organisation
- * sends under another's. Self-hosted: the label, else the organisation's name.
+ * sends under another's. Otherwise: the label, else the organisation's name.
  */
 const senderName = (organization: string, label: string | undefined) => {
   const clean = cleanLabel(label);
@@ -61,7 +61,7 @@ export const ownFrom = async (
 });
 
 /**
- * The From of an email through a Mail service connection, on SaaS too: it is the
+ * The From of an email through a Mail service connection, managed or not: it is the
  * organisation's own account, so the label, else the connection's name, else the
  * organisation's, and always the connection's address.
  */
@@ -96,7 +96,7 @@ const domainOf = (address: string) => address.slice(address.lastIndexOf('@') + 1
 /**
  * Whether the organisation may send from the address: its settings' own, or
  * any on a domain its provider verified. Only its own provider (self-hosted)
- * vouches for domains; on SaaS and through the server's, nothing else.
+ * vouches for domains; managed or through the server's, nothing else.
  */
 export const isAllowedFrom = async (client: Db, address: string) => {
   const own = await ownSettings(client);

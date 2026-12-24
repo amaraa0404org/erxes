@@ -181,7 +181,7 @@ const Overview = ({ sender, saved }: { sender: EmailSender; saved: EmailSettings
   );
 };
 
-/** The settings tab: SaaS shows erxes' sender, self-hosted its own; both list the Reply-To addresses. */
+/** The settings tab: managed email shows erxes' sender, otherwise your own; both list the Reply-To addresses. */
 const SettingsTab = ({ sender, saved }: { sender: EmailSender; saved: EmailSettings | null }) =>
   sender.ownSending ? (
     <div className="space-y-6">

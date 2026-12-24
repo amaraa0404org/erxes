@@ -17,7 +17,7 @@ import { PersonalPageLink } from '~/modules/personal/personalLinks';
 import { useSession } from '~/modules/auth/session';
 import { useWorkspaceTargets } from '~/modules/workspaces/useWorkspaceTargets';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
-import { InboxNav } from './InboxNav';
+import { InboxNav, InboxSelect } from './InboxNav';
 import { NotificationList } from './NotificationList';
 import { type NotificationTab, NotificationTabs } from './NotificationTabs';
 import {
@@ -110,6 +110,9 @@ export const NotificationsPage = () => {
       <div className="flex min-h-0 flex-1">
         <InboxNav inboxes={inboxes} source={source} count={count} bySource={bySource} />
         <div className="flex min-w-0 flex-1 flex-col">
+          <div className="border-b p-2 md:hidden">
+            <InboxSelect inboxes={inboxes} source={source} />
+          </div>
           <PageSubHeader variant="flush" className="items-center">
             <NotificationTabs
               value={tab}

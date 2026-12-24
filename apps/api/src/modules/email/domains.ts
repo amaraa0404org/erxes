@@ -77,7 +77,7 @@ const askProvider = async (settings: EmailSettingsRow, secret: string) => {
 /**
  * Asks the organisation's own provider which domains it may send from and
  * keeps the answer on its settings. Calls out: no transaction is held meanwhile.
- * Null without settings of its own (SaaS, or the server's sending).
+ * Null without settings of its own (managed, or the server's sending).
  */
 export const checkDomains = async (orgId: string) => {
   const own = await withOrg(orgId, ownSettingsAndSecret);

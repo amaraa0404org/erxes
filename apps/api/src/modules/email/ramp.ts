@@ -90,7 +90,7 @@ export const rampOf = async (client: Db, lock = false): Promise<RampRow> => {
 };
 
 /**
- * Whether the ramp can measure and may be turned off. SaaS: always on.
+ * Whether the ramp can measure and may be turned off. Managed email: always on.
  * Self-hosted: an organisation sending through its own SendGrid or SES may
  * turn it off; an SMTP server reports no bounces, so there it is off.
  */

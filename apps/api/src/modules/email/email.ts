@@ -21,7 +21,7 @@ interface Message {
   to: string;
   cc?: string[];
   replyTo?: string;
-  /** The sender's label: on SaaS it follows the organisation's name, self-hosted it is the name. */
+  /** The sender's label: with managed email it follows the organisation's name, otherwise it is the name. */
   fromName?: string;
   /**
    * Self-hosted, through its own provider: an address on a domain the provider verified
@@ -127,7 +127,7 @@ const logEmail = ({ deliveryId: _delivery, ...message }: Message, fromName: stri
   );
 };
 
-/** How an email goes out through a Mail service connection: from its address, on SaaS too. */
+/** How an email goes out through a Mail service connection: from its address, managed email or not. */
 const connectionRoute = async (orgId: string, connectionId: string) => {
   const { mail, transport } = await openMailConnection(orgId, connectionId);
   const { provider } = mail.server;
@@ -162,7 +162,7 @@ const connectionRoute = async (orgId: string, connectionId: string) => {
  * through that Mail service connection (`MailConnectionOff` while it isn't
  * active). Else Organization email: self-hosted, an organisation with its own
  * settings (Settings › Organization email) sends from its address through its
- * provider; the others, and every organisation on SaaS, through the server's
+ * provider; the others, and every organisation with managed email, through the server's
  * from `EMAIL_FROM`'s address under the organisation's name (`sender.ts`).
  */
 export const routeFor = async (orgId: string, connectionId?: string | null) => {

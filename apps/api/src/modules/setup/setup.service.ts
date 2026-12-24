@@ -47,7 +47,7 @@ export const runSetup = async (
   host?: string,
 ) => {
   if (!config.setup.enabled) {
-    throw fail('SETUP_DISABLED', 'Organisations are created by the erxes SaaS service here');
+    throw fail('SETUP_DISABLED', 'Workspaces are not created from this page on this server');
   }
 
   const passwordHash = await hashPassword(input.password);

@@ -37,7 +37,7 @@ const PLUGIN_TOKEN_TTL_SECONDS = 15 * 60;
 const SECRET_OVERLAP_HOURS = 24;
 
 /**
- * With auto-install the deployment decides the plugins, and on SaaS the plan does, so a newer
+ * With auto-install the deployment decides the plugins, and with plans the plan does, so a newer
  * version's scopes are granted where it is installed, as an owner approving them on
  * the Marketplace would. Returns the installations it granted them.
  */

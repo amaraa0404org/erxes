@@ -23,7 +23,7 @@ const jsonOf = (text: string): unknown => {
 
 /**
  * A self-hosted organisation's own provider settings, for its own address
- * (`…/:orgId`); none on SaaS, where every email goes through the server's.
+ * (`…/:orgId`); none with managed email, where every email goes through the server's.
  */
 const ownSettings = async (req: Request) => {
   const { orgId } = Params.parse(req.params);
