@@ -52,10 +52,6 @@ export const ProfileStep = ({
           autoComplete="new-password"
           value={password}
           onChange={setPassword}
-          hint={t(
-            'password-optional-hint',
-            'Leave it empty to sign in with a code we email you each time.',
-          )}
           error={weak && submitted && rule}
         />
         <ErrorLine error={register.error} />

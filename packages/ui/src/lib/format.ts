@@ -93,6 +93,7 @@ export const formatter = (language: string) => {
       new Intl.NumberFormat(language, {
         style: 'currency',
         currency,
+        currencyDisplay: 'narrowSymbol',
         trailingZeroDisplay: 'stripIfInteger',
       }).format(value),
   };

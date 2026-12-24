@@ -11,7 +11,7 @@ import { ownModel, personalNotesOf } from './vault';
 type Messages = (typeof personalThreads.$inferSelect)['messages'];
 
 /** A workspace whose Erxes AI may answer the person, as its member. */
-export interface PayingWorkspace {
+interface PayingWorkspace {
   orgId: string;
   userId: string;
 }
