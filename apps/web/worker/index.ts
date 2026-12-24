@@ -1,6 +1,6 @@
 type Env = {
-  /** Core's API: scheme and host, no path. */
-  CORE_API_URL: string;
+  /** Core's API, through the tunnel beside it: it has no public address. */
+  CORE: { fetch: (request: Request) => Promise<Response> };
   /** The build's files. */
   ASSETS: { fetch: (url: URL) => Promise<Response> };
 };
@@ -14,7 +14,7 @@ const isCore = (path: string) =>
   path.startsWith('/.well-known/oauth-');
 
 /** The request as core gets it: from the visitor's address, at the host the browser used. */
-const toCore = (request: Request, url: URL, coreUrl: string) => {
+const toCore = (request: Request, url: URL) => {
   const headers = new Headers(request.headers);
 
   // Cloudflare's word for who is calling; what the caller says in X-Forwarded-For is dropped.
@@ -22,8 +22,9 @@ const toCore = (request: Request, url: URL, coreUrl: string) => {
   headers.set('x-forwarded-host', url.host);
   headers.set('x-forwarded-proto', url.protocol.slice(0, -1));
 
-  // A redirect is the browser's to follow.
-  return new Request(new URL(`${url.pathname}${url.search}`, coreUrl), {
+  // The binding knows core's address and port, and takes http from the URL. A redirect is the
+  // browser's to follow.
+  return new Request(new URL(`${url.pathname}${url.search}`, 'http://core'), {
     ...(request.body && { body: request.body, duplex: 'half' }),
     method: request.method,
     headers,
@@ -40,7 +41,7 @@ export default {
   fetch: async (request: Request, env: Env) => {
     const url = new URL(request.url);
 
-    if (isCore(url.pathname)) return fetch(toCore(request, url, env.CORE_API_URL));
+    if (isCore(url.pathname)) return env.CORE.fetch(toCore(request, url));
 
     // A script of an older build is gone, and index.html in its place would be cached as that script.
     if (url.pathname.startsWith('/static/')) return new Response(null, { status: 404 });

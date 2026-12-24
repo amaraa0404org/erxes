@@ -25,8 +25,17 @@ const core = createServer((req, res) => {
   });
 });
 
+let coreUrl = '';
+
 const env = {
-  CORE_API_URL: '',
+  /** Like Cloudflare's binding: the stand-in's address, whatever host the URL has. */
+  CORE: {
+    fetch: (request: Request) => {
+      const { pathname, search } = new URL(request.url);
+
+      return fetch(new Request(new URL(`${pathname}${search}`, coreUrl), request));
+    },
+  },
   ASSETS: { fetch: async (url: URL) => new Response(`file ${url.pathname}`) },
 };
 
@@ -39,7 +48,7 @@ beforeAll(async () => {
 
   if (!address || typeof address === 'string') throw new Error('the stand-in has no port');
 
-  env.CORE_API_URL = `http://127.0.0.1:${address.port}`;
+  coreUrl = `http://127.0.0.1:${address.port}`;
 });
 
 afterAll(() => {

@@ -3,12 +3,14 @@
   "name": "__name__-plugin",
   "main": "api/src/worker.ts",
   "compatibility_date": "2026-12-01",
-  "compatibility_flags": ["nodejs_compat"],
+  // The second lets it call core through the web Worker when both are on one account.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   // The bundler otherwise takes pino's browser build, which pino-http cannot use.
   "alias": { "pino": "./api/node_modules/pino/pino.js" },
   // The UI remote, at /ui (`pnpm worker:build`).
   "assets": { "directory": ".assets" },
-  // `wrangler hyperdrive create __name__-plugin --connection-string=<DATA_URL>` prints the id.
+  // `wrangler hyperdrive create __name__-plugin --caching-disabled …` prints the id. A cached answer
+  // could be old, or another organisation's.
   "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "00000000000000000000000000000000" }],
   "vars": { "NODE_ENV": "production" },
   // CORE_URL, PUBLIC_URL and the other plain settings are set in the dashboard, secrets with

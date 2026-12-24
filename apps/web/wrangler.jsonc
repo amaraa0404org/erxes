@@ -4,7 +4,7 @@
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "dist", "binding": "ASSETS" },
-  // CORE_API_URL is set in the dashboard.
-  "keep_vars": true,
+  // Core's API through the tunnel: `wrangler vpc service create` prints the id (deploy/README.md).
+  "vpc_services": [{ "binding": "CORE", "service_id": "01a2a767-728c-7b02-a4c0-0799803ed202" }],
   "observability": { "enabled": true },
 }

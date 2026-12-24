@@ -59,15 +59,22 @@ deploy/smoke.sh http://localhost:8080   # on an empty install only (it runs setu
 Core's API, `compute` and Postgres stay on the server: jobs, live updates and agents need a
 process that keeps running. The rest runs on Workers.
 
-- **Web** (`apps/web/wrangler.jsonc`): set `CORE_API_URL` in the dashboard, then
+- **Tunnel**: `wrangler tunnel create erxes`, and run `cloudflared` on the containers' network. It
+  needs no public hostname: only this account's Workers reach what the next step names.
+- **VPC services**: one for core, one for Postgres, which needs `ssl=on`. `--cert-verification-mode
+  disabled` takes a self-signed certificate; in production give its CA instead.
+  ```sh
+  wrangler vpc service create erxes-core --type http --http-port 3400 --ipv4 <api> --tunnel-id <id>
+  wrangler vpc service create erxes-postgres --type tcp --tcp-port 5432 --app-protocol postgresql \
+    --ipv4 <postgres> --tunnel-id <id>
+  ```
+- **Web**: put core's service id in `apps/web/wrangler.jsonc`, then
   `pnpm --filter @erxes/web worker:deploy`. The Worker serves the UI and forwards `/core`, in place
-  of the `ui` container.
-- Give core a hostname in the web's own Cloudflare zone, through a Cloudflare Tunnel whose
-  `cloudflared` runs beside the API. The API believes `X-Forwarded-For` only from a private address,
-  and its sign-in limits count by it. Before going live, sign in and check that core records your
-  own address, not Cloudflare's.
-- **Plugins**: each plugin's `wrangler.jsonc` and `pnpm worker:deploy`. Hyperdrive reaches Postgres
-  through the same tunnel, with one configuration per plugin role; an account has 100.
+  of the `ui` container. Finish core's first-run setup before this: until then anyone can.
+- **Plugins**: each plugin's `README.md`. Hyperdrive reaches Postgres through its VPC service, with
+  one configuration per plugin role. Create it with `--caching-disabled`: a saved answer could be
+  old, or another organisation's.
+- Starting a plugin takes more than the 10 ms of CPU the free Workers plan gives a request.
 
 ## Updating
 
