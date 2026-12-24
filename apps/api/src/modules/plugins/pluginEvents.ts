@@ -13,7 +13,7 @@ import { isAddressed } from '~/modules/events/addressed';
 import type { EventConsumer } from '~/modules/events/consumers';
 import { defineJob } from '~/modules/jobs/jobs';
 import { matchesPattern } from '~/modules/webhooks/webhooks.service';
-import { activeInstallation, deliverToPlugin } from './pluginDelivery';
+import { activeInstallation, deliverToPlugin, manifestParts } from './pluginDelivery';
 
 type EventRow = typeof events.$inferSelect;
 
@@ -163,7 +163,7 @@ export const pluginEventsConsumer: EventConsumer = {
       .select({
         plugin: pluginInstallations.plugin,
         scopes: pluginInstallations.grantedScopes,
-        manifest: plugins.manifest,
+        manifest: manifestParts('api', 'subscriptions'),
       })
       .from(pluginInstallations)
       .innerJoin(plugins, eq(plugins.name, pluginInstallations.plugin))
