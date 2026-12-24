@@ -44,6 +44,7 @@ const Channel = ({
  */
 const useBrowserChannel = (onChange: (change: ChannelChange) => void) => {
   const { t } = useTranslation('common', { keyPrefix: 'notifications.settings' });
+
   const { permission, setBrowser: toggleBrowser } = useBrowserPermission(
     onChange,
     t('browser', 'Browser'),

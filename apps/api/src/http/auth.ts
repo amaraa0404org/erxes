@@ -1,13 +1,4 @@
-import {
-  type Caller,
-  db,
-  type Db,
-  enterScope,
-  pluginInstallations,
-  plugins,
-  withOrg,
-} from '@erxes/core-db';
-import { eq } from 'drizzle-orm';
+import { type Caller, type Db, enterScope, withOrg } from '@erxes/core-db';
 import type { NextFunction, Request, Response } from 'express';
 import { decodeProtectedHeader } from 'jose';
 import { z } from 'zod';
@@ -15,14 +6,14 @@ import { readCookies, SESSION_COOKIE } from '~/http/cookies';
 import { publicPaths, recordKeyDenial } from '~/http/access';
 import { fail } from '~/http/errors';
 import type { KeyDecision } from '@erxes/core-contract';
-import { accessClaimsOf, renewSession } from '~/http/session';
+import { accessClaimsOf, renewSession, signInEndsAt } from '~/http/session';
 import { verifyJwt } from '~/lib/signing';
 import { apiKeyOfToken, isApiKey, markKeyUsed, orgAppOf } from '~/modules/apiKeys/apiKeys.service';
 import { keyCaller } from '~/modules/apiKeys/keyCaller';
 import { resolveMemberChat } from '~/http/memberChat';
+import { PLUGIN_ACCESS_TYP, resolvePlugin } from '~/http/pluginAuth';
 import { memberOf } from '~/http/members';
 import { MEMBER_CHAT_TYP } from '~/modules/plugins/memberChat';
-import { requestedScopes } from '~/modules/plugins/requestedScopes';
 import { livePortal } from '~/modules/customerAuth/customerPortals';
 import { portalClaimsOfCall } from '~/modules/customerAuth/portalCalls';
 import { customerOfToken } from '~/modules/customerAuth/customerSessions';
@@ -36,7 +27,8 @@ declare global {
       /** The member token's session version (the live stream ends when it changes). */
       sessionVersion?: number;
       sessionId?: string;
-      sessionExpiresAt?: Date;
+      /** When the sign-in itself ends: past the cookie's next expiry, which renews with use. */
+      sessionEndsAt?: Date;
     }
   }
 }
@@ -47,9 +39,6 @@ const unauthorized = () => fail('UNAUTHORIZED', 'Sign in to continue');
 
 /** Paths under /core/v1 that work without being signed in (public in the access map). */
 const PUBLIC_PATHS = new Set([...publicPaths(), '/openapi.json', '/.well-known/jwks.json']);
-
-/** JOSE `typ` of plugin access tokens (`POST /plugins/token`). */
-export const PLUGIN_ACCESS_TYP = 'erxes-plugin-access+jwt';
 
 export const ORG_APP_ACCESS_TYP = 'erxes-app-access+jwt';
 
@@ -239,8 +228,9 @@ const resolveMember = async (
 
   if (!claims || !member) throw unauthorized();
 
-  const expiration = cookie ? await renewSession(req, res, claims) : claims.exp;
-  req.sessionExpiresAt = new Date(expiration * 1000);
+  if (cookie) await renewSession(req, res, claims);
+
+  req.sessionEndsAt = new Date((cookie ? signInEndsAt(claims) : claims.exp) * 1000);
 
   // Only the browser session works in linked organisations (X-Erxes-Org).
   if (cookie)
@@ -262,92 +252,6 @@ const resolveMember = async (
   req.log.setBindings({ orgId: claims.org, actorId: member.userId });
 
   return { caller: member, orgId: claims.org };
-};
-
-const PluginClaims = z.object({
-  sub: z.string(),
-  org: z.string().optional(),
-  scope: z.string().optional(),
-});
-
-/**
- * Scopes the owner granted after the token was issued that the plugin still asks for. Read
- * only when the installation grants more than the token carries, so most requests skip it.
- */
-const grantedSince = async (plugin: string, granted: string[], carried: Set<string>) => {
-  const newer = granted.filter((scope) => !carried.has(scope));
-
-  if (newer.length === 0) return [];
-
-  const [row] = await db()
-    .select({ manifest: plugins.manifest })
-    .from(plugins)
-    .where(eq(plugins.name, plugin))
-    .limit(1);
-
-  const requested = new Set(row ? requestedScopes(row) : []);
-
-  return newer.filter((scope) => requested.has(scope));
-};
-
-/**
- * A plugin token (`POST /plugins/token`), checked on every request against
- * the registry and the organisation's installation: disabling a plugin or
- * uninstalling it cuts it off at once, and a scope the owner approved after
- * the token was issued works at once. A token without an organisation is the
- * plugin's own (its manifest only).
- */
-const resolvePlugin = async (req: Request, token: string): Promise<Resolved> => {
-  const claims = await verifyJwt(token, PluginClaims, {
-    typ: PLUGIN_ACCESS_TYP,
-    audience: AUDIENCE,
-  }).catch(() => null);
-
-  if (!claims) throw unauthorized();
-
-  const [plugin] = await db()
-    .select({ status: plugins.status })
-    .from(plugins)
-    .where(eq(plugins.name, claims.sub))
-    .limit(1);
-
-  if (plugin?.status !== 'active') throw unauthorized();
-
-  const { org } = claims;
-
-  if (!org) {
-    req.log.setBindings({ actorId: claims.sub });
-
-    return { caller: { type: 'plugin', plugin: claims.sub, scopes: [] }, orgId: null };
-  }
-
-  const [installation] = await withOrg(org, (tx) =>
-    tx
-      .select({
-        status: pluginInstallations.status,
-        grantedScopes: pluginInstallations.grantedScopes,
-      })
-      .from(pluginInstallations)
-      .where(eq(pluginInstallations.plugin, claims.sub))
-      .limit(1),
-  );
-
-  if (installation?.status !== 'active') throw unauthorized();
-
-  const granted = new Set(installation.grantedScopes);
-  const carried = (claims.scope ?? '').split(' ').filter((scope) => granted.has(scope));
-  const since = await grantedSince(claims.sub, installation.grantedScopes, new Set(carried));
-
-  req.log.setBindings({ orgId: org, actorId: claims.sub });
-
-  return {
-    caller: {
-      type: 'plugin',
-      plugin: claims.sub,
-      scopes: [...carried, ...since],
-    },
-    orgId: org,
-  };
 };
 
 const bearerOf = (req: Request) => {

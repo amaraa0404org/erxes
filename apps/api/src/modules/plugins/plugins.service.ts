@@ -13,7 +13,7 @@ import {
 import { textArray } from '@erxes/plugin-sdk/filter';
 import { and, eq, sql } from 'drizzle-orm';
 import { config } from '~/config';
-import { PLUGIN_ACCESS_TYP } from '~/http/auth';
+import { PLUGIN_ACCESS_TYP } from '~/http/pluginAuth';
 import { fail } from '~/http/errors';
 import { randomToken, safeEqual, sha256 } from '~/lib/crypto';
 import { oneRow } from '~/lib/rows';

@@ -128,6 +128,45 @@ const CoreTabAppTab = ({
   return vertical ? <CoreTabTooltip label={label}>{tab}</CoreTabTooltip> : tab;
 };
 
+/** Dragging a tab along the list, by pointer or keyboard, reports the move. */
+const TabSorting = ({
+  tabs,
+  vertical,
+  onMove,
+  children,
+}: {
+  tabs: AppTab[];
+  vertical: boolean;
+  onMove: (fromId: string, toId: string) => void;
+  children: ReactNode;
+}) => {
+  const sensors = usePointerSortSensors();
+
+  const sortList = useSortList((id) => tabs.find((tab) => tab.id === id)?.label ?? String(id), {
+    pointer: true,
+  });
+
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    if (over && active.id !== over.id) onMove(String(active.id), String(over.id));
+  };
+
+  return (
+    <DndContext
+      {...sortList}
+      autoScroll={false}
+      collisionDetection={closestCenter}
+      modifiers={[
+        vertical ? restrictToVerticalAxis : restrictToHorizontalAxis,
+        restrictToParentElement,
+      ]}
+      sensors={sensors}
+      onDragEnd={handleDragEnd}
+    >
+      {children}
+    </DndContext>
+  );
+};
+
 /** Browser-like app tabs: click to switch, × or middle click to close, drag to reorder. */
 export const CoreTabAppTabs = ({
   tabs,
@@ -153,32 +192,12 @@ export const CoreTabAppTabs = ({
   const listRef = useRef<HTMLDivElement | null>(null);
   const vertical = useCoreTabVertical();
 
-  const sensors = usePointerSortSensors();
-
-  const sortList = useSortList((id) => tabs.find((tab) => tab.id === id)?.label ?? String(id), {
-    pointer: true,
-  });
-
-  const handleDragEnd = ({ active, over }: DragEndEvent) => {
-    if (over && active.id !== over.id) onMove(String(active.id), String(over.id));
-  };
-
   const firstId = extraTab ? undefined : tabs[0]?.id;
   const tabbableId = tabs.some((tab) => tab.id === activeId) ? activeId : firstId;
   const count = tabs.length + (extraTab ? 1 : 0);
 
   return (
-    <DndContext
-      {...sortList}
-      autoScroll={false}
-      collisionDetection={closestCenter}
-      modifiers={[
-        vertical ? restrictToVerticalAxis : restrictToHorizontalAxis,
-        restrictToParentElement,
-      ]}
-      sensors={sensors}
-      onDragEnd={handleDragEnd}
-    >
+    <TabSorting tabs={tabs} vertical={vertical} onMove={onMove}>
       <div
         ref={listRef}
         role="tablist"
@@ -213,6 +232,6 @@ export const CoreTabAppTabs = ({
         </SortableContext>
         {extraTab}
       </div>
-    </DndContext>
+    </TabSorting>
   );
 };
