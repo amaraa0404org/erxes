@@ -25,6 +25,8 @@ export class Core extends DurableObject {
   private started: Promise<Started> | null = null;
   /** The relay that sends this core live updates, while it asks for them. */
   private relay: string | null = null;
+  /** The calls waiting for the next alarm to follow live updates. */
+  private asked: PromiseWithResolvers<void> | null = null;
   /** The background core's deploy, which cron keeps the latest. */
   private latest = env.VERSION.timestamp;
 
@@ -68,7 +70,7 @@ export class Core extends DurableObject {
   /** Runs `fn` in a core that follows live updates, and ticks while it has work. */
   private serve<T>(fn: (server: Server) => T | Promise<T>) {
     return this.run(async ({ server, relay }) => {
-      if (!relay && !this.relay) await this.listen(server);
+      if (!relay && !this.relay) await this.askToListen();
 
       return fn(server);
     });
@@ -87,12 +89,37 @@ export class Core extends DurableObject {
     this.ctx.abort('a newer deploy');
   }
 
-  private async listen(server: Server) {
-    const followed = await server.followRelay(this.host.name, this.relay);
+  /**
+   * Follows live updates from the alarm. Cloudflare allows 16 calls in a chain and counts a core's
+   * calls from the newest one it got: following from inside a job would put the background core's
+   * next jobs deeper each time. An alarm starts a new chain.
+   */
+  private async askToListen() {
+    this.asked ??= Promise.withResolvers();
 
-    this.relay = followed?.relay ?? null;
-    this.latest = followed?.version ?? this.latest;
-    await this.ctx.storage.setAlarm(Date.now() + TICK_MS);
+    const { promise } = this.asked;
+
+    await this.ctx.storage.setAlarm(Date.now());
+
+    return promise;
+  }
+
+  /** Only the alarm calls it. */
+  private async listen(server: Server) {
+    try {
+      const followed = await server.followRelay(this.host.name, this.relay);
+
+      this.relay = followed?.relay ?? null;
+      this.latest = followed?.version ?? this.latest;
+      await this.ctx.storage.setAlarm(Date.now() + TICK_MS);
+      this.asked?.resolve();
+    } catch (error) {
+      this.asked?.reject(error);
+
+      throw error;
+    } finally {
+      this.asked = null;
+    }
   }
 
   override fetch(request: Request) {
@@ -113,7 +140,7 @@ export class Core extends DurableObject {
     await this.renew(this.latest);
 
     await this.run(async ({ server }) => {
-      if (server.isBusy()) await this.listen(server);
+      if (this.asked || server.isBusy()) await this.listen(server);
       else this.relay = null;
     });
   }
