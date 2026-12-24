@@ -31,7 +31,7 @@
     "APP_URL": "https://erxes-web.amaraaamka0404.workers.dev",
     "FILES_STORAGE": "cloudflare",
     // Where core runs: the region nearest to Postgres (Durable Objects' location hints).
-    "CORE_LOCATION": "apac",
+    "CORE_LOCATION": "apac-ne",
   },
   "observability": { "enabled": true },
 }
