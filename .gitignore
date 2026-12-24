@@ -15,5 +15,8 @@ data/
 e2e/test-results/
 e2e/playwright-report/
 
+# wrangler dev's local state
+.wrangler/
+
 # Throwaway scripts (AGENTS.md)
 .scratch/

@@ -13,7 +13,10 @@
     "check:rls": "bash tools/check-rls.sh",
     "dev:api": "pnpm --filter @__id__/api dev",
     "dev:ui": "pnpm --filter @__id__/ui dev",
-    "image:context": "pnpm build && rm -rf .runtime && pnpm --filter @__id__/api deploy --prod .runtime"
+    "image:context": "pnpm build && rm -rf .runtime && pnpm --filter @__id__/api deploy --prod .runtime",
+    "worker:build": "pnpm --filter @__id__/ui build && rm -rf .assets && mkdir .assets && cp -r ui/dist .assets/ui && cp api/ui-headers.txt .assets/_headers",
+    "worker:dev": "wrangler dev --port 3399",
+    "worker:deploy": "pnpm worker:build && pnpm --filter @__id__/api release && wrangler deploy --var VERSION:$(git rev-parse --short=12 HEAD)"
   },
   "devDependencies": {
     "@erxes/lint": "__lintVersion__",
@@ -22,7 +25,8 @@
     "react-doctor": "__reactDoctorVersion__",
     "tsrs": "0.25.0-ts7.1.0-beta",
     "typescript": "7.0.2",
-    "vite-plus": "catalog:"
+    "vite-plus": "catalog:",
+    "wrangler": "^4.177.0"
   },
   "engines": {
     "node": ">=26"

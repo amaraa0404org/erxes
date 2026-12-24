@@ -172,6 +172,7 @@ export const scaffold = async (targetDir: string, options: ScaffoldOptions) => {
   const { names, migrateFrom } = options;
 
   const tokens = new Map([
+    ['__name__', names.name],
     ['__id__', names.id],
     ['__Pascal__', names.pascal],
     ['__title__', names.title],

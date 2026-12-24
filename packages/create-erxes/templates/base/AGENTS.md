@@ -18,6 +18,11 @@ oRPC and Drizzle. `ui/` is the Module Federation remote web loads. Read the
   run in `ui/`, explains a React Doctor hit.
 - Other gates: `vp run test` on real Postgres via `DATA_TEST_URL`,
   `pnpm check:rls`, `pnpm build`. `vp run fix` formats and fixes lint.
+- It runs on Cloudflare Workers (`wrangler.jsonc`, `api/src/worker.ts`) or as a container
+  (`Dockerfile`). `pnpm worker:deploy` builds the UI, applies migrations, registers with core and
+  publishes; its `DATA_URL` is Postgres itself, not Hyperdrive. On a Worker a request may not use
+  a socket another request opened, so connect to Postgres only through `api/src/db/pool.ts`, and
+  put work that outlives its request in a job.
 - Core finds the plugin by these names, so they stay fixed: plugin `__id__`,
   remote `__id___ui` exposing `./config` and `./__id__`, pages under `/__id__/*`.
 - Every table, index and constraint starts with `__id___`, and every table has

@@ -75,6 +75,7 @@ export const exceptions = [
       'knip.ts',
       '**/{tsdown,playwright}.config.ts',
       'apps/web/rsbuild.config.ts',
+      'apps/web/worker/index.ts',
       'packages/db/drizzle.config.ts',
       'tools/lint/core.ts',
       'packages/lint/src/{shadcn,*/index}.ts',
