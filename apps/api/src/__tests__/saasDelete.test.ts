@@ -1,8 +1,17 @@
-import { auditLogs, files, organizations, paymentInvoices, users, withOrg } from '@erxes/core-db';
+import {
+  auditCheckpoints,
+  auditLogs,
+  files,
+  organizations,
+  paymentInvoices,
+  users,
+  withOrg,
+} from '@erxes/core-db';
 import { eq, sql, type SQL } from 'drizzle-orm';
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
+import { signAuditCheckpoints } from '~/modules/audit/checkpoints';
 import { localPath } from '~/modules/files/diskStorage';
 import { adminDb, useTestDatabase } from './db';
 import { setUpHr } from './hrPlugin';
@@ -23,6 +32,9 @@ const leftOf = async (orgId: string) => ({
   ),
   users: await rows(sql`select 1 from ${users} where ${users.orgId} = ${orgId}`),
   audit: await rows(sql`select 1 from ${auditLogs} where ${auditLogs.orgId} = ${orgId}`),
+  checkpoints: await rows(
+    sql`select 1 from ${auditCheckpoints} where ${auditCheckpoints.orgId} = ${orgId}`,
+  ),
   invoices: await rows(
     sql`select 1 from ${paymentInvoices} where ${paymentInvoices.orgId} = ${orgId}`,
   ),
@@ -83,9 +95,17 @@ describe('SaaS: erxes.io deletes a workspace', { timeout: 300_000 }, () => {
     fileKey = file?.key ?? '';
     expect(existsSync(localPath(fileKey))).toBe(true);
 
+    await withOrg(t.ids.org, (tx) => signAuditCheckpoints(tx));
+
     const before = await leftOf(t.ids.org);
 
-    expect(before).toMatchObject({ organization: 1, employees: 1, invoices: 1, dataSchema: 1 });
+    expect(before).toMatchObject({
+      organization: 1,
+      checkpoints: 1,
+      employees: 1,
+      invoices: 1,
+      dataSchema: 1,
+    });
     expect(before.audit).toBeGreaterThan(0);
   });
 
@@ -188,6 +208,7 @@ describe('SaaS: erxes.io deletes a workspace', { timeout: 300_000 }, () => {
       organization: 0,
       users: 0,
       audit: 0,
+      checkpoints: 0,
       invoices: 0,
       employees: 0,
       dataSchema: 0,
