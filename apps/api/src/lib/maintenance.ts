@@ -1,5 +1,5 @@
-import { withSystem } from '@erxes/core-db';
-import { sql } from 'drizzle-orm';
+import { usedTokens, withSystem } from '@erxes/core-db';
+import { lt, sql } from 'drizzle-orm';
 import { config } from '~/config';
 import { logger } from '~/logger';
 import { recoverReplies } from '~/modules/assistant/replyAlerts';
@@ -18,7 +18,7 @@ import { storage } from '~/modules/files/storage';
 import { pruneCustomerNotifications } from '~/modules/customerNotifications/customerNotifications.service';
 import { pruneAccountCodes } from '~/modules/personal/codes';
 import { pruneNotifications } from '~/modules/notifications/inbox.service';
-import { refreshAllEntitlements } from '~/modules/saas/entitlements';
+import { refreshAllEntitlements } from '~/modules/plans/entitlements';
 import { defineSchedule } from '~/modules/jobs/jobs';
 import { purgeExpiredTrash } from '~/modules/trash/trash.service';
 import { sweepRemovedRecords } from '~/modules/dataExtensions/hostRecords';
@@ -31,7 +31,7 @@ const HOUR = 60 * 60 * 1000;
 
 /**
  * Unfinished uploads, the assistant's old result files, old audit entries, read notifications, webhook
- * deliveries and old events, the recycle bin and SaaS entitlements. Each
+ * deliveries and old events, the recycle bin and every organisation's plan. Each
  * step spans organisations (a system scope of its own) and is idempotent.
  */
 const cleanup = async () => {
@@ -80,6 +80,9 @@ const cleanup = async () => {
   await sweepRemovedRecords();
   // Read-only plugins past their grace period turn off here.
   await refreshAllEntitlements();
+  await withSystem('cleanup: used links', (tx) =>
+    tx.delete(usedTokens).where(lt(usedTokens.expiresAt, sql`now()`)),
+  );
   await withSystem('cleanup: deletion counters', (tx) =>
     tx.execute(sql`delete from core_deletion_counters where bucket < now() - interval '1 day'`),
   );

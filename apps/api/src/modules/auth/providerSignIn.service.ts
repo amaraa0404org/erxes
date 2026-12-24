@@ -56,8 +56,6 @@ export const organizationOf = async (input: Named, host: string | undefined) => 
     ? given
     : given || subdomainFromHost(host) || config.auth.defaultSubdomain;
 
-  if (!named && config.saas.enabled) return undefined;
-
   const rows = await withSystem('sign-in discovery', (tx) =>
     tx
       .select({ id: organizations.id })

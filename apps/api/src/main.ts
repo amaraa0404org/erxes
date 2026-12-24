@@ -4,6 +4,7 @@ import { blockedIndexFunctions, closeDb, configureDb, runtimeRole } from '@erxes
 import { createApp } from '~/app';
 import { config } from '~/config';
 import { useExtensions } from '~/extensions/extensions';
+import { extensionJobs } from '~/extensions/jobs';
 import { loadExtensions } from '~/extensions/loadExtensions';
 import { migrateAsOwner } from '~/lib/migrateDb';
 import { stopServing } from '~/lib/shutdown';
@@ -61,7 +62,7 @@ const start = async () => {
   }
 
   await syncPluginSecrets();
-  await startJobs(JOBS, { work: true });
+  await startJobs([...JOBS, ...extensionJobs()], { work: true });
 
   // A new activation key takes effect now, not at the next daily fetch. It waits on erxes.io, so the
   // API starts without it; a failure keeps the last license and says why in Settings › License.

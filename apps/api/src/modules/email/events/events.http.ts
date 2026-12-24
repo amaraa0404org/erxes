@@ -28,7 +28,7 @@ const jsonOf = (text: string): unknown => {
 const ownSettings = async (req: Request) => {
   const { orgId } = Params.parse(req.params);
 
-  if (config.saas.enabled) return null;
+  if (config.email.managed) return null;
 
   const [settings] = await withOrg(orgId, (tx) => tx.select().from(emailSettings).limit(1));
 

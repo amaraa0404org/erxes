@@ -30,7 +30,8 @@ import { lockedProvider, redactIdentity } from './locked';
 import { findModelsDevModel, listModelsDevModels } from './modelsDev';
 
 /** On SaaS the platform signs each workspace's Erxes AI key, so nobody connects one. */
-export const platformManaged = (provider: string) => config.saas.enabled && provider === 'erxes';
+export const platformManaged = (provider: string) =>
+  Boolean(config.erxes.aiToken) && provider === 'erxes';
 
 export const customProviderOf = (provider: string): CustomProvider | undefined =>
   config.assistant.customProviders.find((custom) => custom.id === provider);
@@ -43,7 +44,7 @@ const offeredProviders = (): readonly AssistantProvider[] => {
   if (locked) return [locked.id];
 
   return [
-    ...(config.saas.enabled ? ['erxes'] : BuiltinAssistantProvider.options),
+    ...(config.erxes.aiToken ? ['erxes'] : BuiltinAssistantProvider.options),
     ...config.assistant.customProviders.map((custom) => custom.id),
   ];
 };

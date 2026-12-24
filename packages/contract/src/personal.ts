@@ -4,6 +4,7 @@ import { base } from './authBase';
 import { personalTwoFactorContract } from './authTwoFactor';
 import { Id, isoDate } from './common';
 import { ERRORS } from './errors';
+import { ServerPage } from './extensions';
 import { personalAccountRoutes } from './personalAccount';
 import { PersonalProfile, ProfileChange } from './personalProfile';
 import { personalSignInRoutes } from './personalSignIn';
@@ -22,7 +23,10 @@ const identity = PersonalProfile.extend({
   hasPassword: z.boolean(),
   twoFactor: z.boolean(),
   canCreate: z.boolean(),
+  /** This server bills workspaces: each has a Billing page. */
   billingEnabled: z.boolean(),
+  /** Pages about the whole server this person may open. */
+  serverPages: z.array(ServerPage),
   organizations: z.array(Workspace),
   /** Workspaces with this email whose member has two-factor sign-in there: `unlock` each once. */
   locked: z.array(z.object({ orgId: Id, name: z.string(), ticket: z.string() })),

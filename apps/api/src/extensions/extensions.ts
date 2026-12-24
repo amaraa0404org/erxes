@@ -2,7 +2,7 @@ import type { Extension, SignInMethod } from '@erxes/extension';
 import { inTurn } from '~/lib/inTurn';
 import { configuredSignIn } from './configuredSignIn';
 
-const METHOD_ID = /^[a-z][a-z0-9-]{0,39}$/;
+const NAME = /^[a-z][a-z0-9-]{0,39}$/;
 
 let loaded: Extension[] = [];
 
@@ -16,21 +16,59 @@ export const signInMethod = (id: string) => signInMethods().find((method) => met
 
 export const extensions = (): readonly Extension[] => loaded;
 
+/** What decides each workspace's plugins; null when every workspace has them all. */
+export const planSource = () => loaded.find((extension) => extension.plans)?.plans ?? null;
+
+const assertNames = (what: string, names: string[]) => {
+  const wrong = names.find((name, index) => !NAME.test(name) || names.indexOf(name) !== index);
+
+  if (wrong !== undefined) {
+    throw new Error(
+      `${what} "${wrong}": use lowercase letters, digits and dashes, and each name once`,
+    );
+  }
+};
+
+const check = (list: Extension[]) => {
+  assertNames(
+    'extension',
+    list.map((extension) => extension.name),
+  );
+  assertNames(
+    'sign-in method',
+    signInMethods().map((method) => method.id),
+  );
+
+  for (const { name, web, jobs } of list) {
+    assertNames(
+      `${name}'s page`,
+      (web?.pages ?? []).map((page) => page.path),
+    );
+    assertNames(
+      `${name}'s job`,
+      (jobs ?? []).map((job) => job.name),
+    );
+  }
+
+  const planners = list.filter((extension) => extension.plans).map((extension) => extension.name);
+
+  if (planners.length > 1) {
+    throw new Error(`${planners.join(' and ')} both decide plans: a server has one plan source`);
+  }
+};
+
 /** What this server runs with besides core, once at startup before it takes requests. */
 export const useExtensions = (list: Extension[]) => {
   const before = loaded;
 
   loaded = list;
 
-  const ids = signInMethods().map((method) => method.id);
-  const wrong = ids.find((id, index) => !METHOD_ID.test(id) || ids.indexOf(id) !== index);
-
-  if (wrong !== undefined) {
+  try {
+    check(list);
+  } catch (error) {
     loaded = before;
 
-    throw new Error(
-      `sign-in method "${wrong}": ids are lowercase letters, digits and dashes, each used once`,
-    );
+    throw error;
   }
 };
 

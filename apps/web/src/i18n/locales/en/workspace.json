@@ -155,7 +155,6 @@
     "from-activation": "Fetched every day from erxes.io with this server's activation key.",
     "plugins": "Plugins that need it",
     "no-plugins": "No plugin installed here needs an erxes license.",
-    "saas": "On erxes.io your plan decides what each plugin may do: see Settings › Plan.",
     "access": {
       "full": "Full",
       "warning": "Warning",
@@ -164,35 +163,11 @@
     }
   },
   "plan": {
-    "past-due": "payment retrying",
-    "canceling": "ends at the end of the period",
-    "read-only-until": "read-only until {{date}}, then off",
-    "not-installed": "not installed",
-    "title": "Plan",
-    "manage": "Manage on erxes.io",
-    "self-hosted": "No plan: this installation is self-hosted",
-    "self-hosted-description": "Every plugin and feature is available.",
-    "intro": "Plugins are bought on erxes.io, one subscription for the workspace: each plugin at Starter, Plus or Pro, alone or in a bundle.",
-    "disabled": "This workspace is disabled on erxes.io ({{status}}).",
-    "plugins": "Plugins",
-    "no-plugins": "No plugins yet: add them on erxes.io.",
-    "checked": "Checked with erxes.io",
-    "banner-disabled": "This workspace is disabled on erxes.io.",
-    "banner-read-only": "{{plugins}} left your plan: read-only until {{date}}, then turned off. Buy it again to keep using it.",
-    "banner-past-due": "The payment for {{plugins}} didn't go through; erxes.io is retrying. Update your card to keep them.",
-    "see-plan": "See your plan",
-    "tier": {
-      "free": "Free",
-      "starter": "Starter",
-      "plus": "Plus",
-      "pro": "Pro"
-    },
-    "access": {
-      "full": "Full",
-      "warning": "Needs attention",
-      "read_only": "Read-only",
-      "off": "Off"
-    }
+    "banner-read-only": "{{plugins}} left your plan: read-only until {{date}}, then turned off. Add it again to keep using it.",
+    "banner-past-due": "The payment for {{plugins}} didn't go through and is being retried. Update your card to keep them.",
+    "banner-closed": "This workspace is closed: nobody can work in it.",
+    "open-marketplace": "Open Marketplace",
+    "open-billing": "Open Billing"
   },
   "roles": {
     "builtin": {
@@ -321,9 +296,17 @@
     "home": "Home",
     "invite": "Invite people",
     "settings": "Workspace settings",
-    "billing": "Plan & billing",
+    "billing": "Billing",
     "leave": "Leave workspace",
     "leave-title": "Leave {{name}}?",
-    "leave-help": "You lose access at once, and need a new invitation to come back."
+    "leave-help": "You lose access at once, and need a new invitation to come back.",
+    "marketplace": "Marketplace"
+  },
+  "extension": {
+    "unavailable": "This part can’t load right now",
+    "retry": "Try again"
+  },
+  "billing": {
+    "title": "Billing"
   }
 }

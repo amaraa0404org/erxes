@@ -76,7 +76,8 @@
     "chat-mentions_one": "Chat, {{count}} mention",
     "chat-mentions_other": "Chat, {{count}} mentions",
     "chat-unread": "Unread messages",
-    "back": "Back"
+    "back": "Back",
+    "marketplace": "Marketplace"
   },
   "core-modules": {
     "contacts": "Contacts"
@@ -135,7 +136,6 @@
     "audit-log": "Audit log",
     "notifications": "Notifications",
     "event-delivery": "Event delivery",
-    "plugins": "Plugins",
     "roles": "Roles",
     "webhooks": "Webhooks",
     "portals": "Portals",
@@ -145,7 +145,6 @@
     "payments": "Payments",
     "loyalty-programs": "Loyalty programmes",
     "recycle-bin": "Recycle bin",
-    "plan": "Plan",
     "license": "License",
     "lead-stages": "Lead stages",
     "settings": "Settings",
@@ -162,8 +161,9 @@
     "channels": "Channels & payments",
     "ai": "AI",
     "data": "Data",
-    "plan-billing": "Billing",
-    "assistant-memory": "Memory & skills"
+    "assistant-memory": "Memory & skills",
+    "billing": "Billing",
+    "marketplace": "Marketplace"
   },
   "connect": {
     "title": "Allow {{app}} to use erxes as you?",

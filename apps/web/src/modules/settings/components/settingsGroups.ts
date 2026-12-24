@@ -1,6 +1,6 @@
 import {
   type Icon,
-  IconApps,
+  IconBuildingStore,
   IconAward,
   IconBellCog,
   IconBox,
@@ -36,8 +36,10 @@ import {
 import { useTranslation } from 'react-i18next';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
-import { usePlan } from '~/modules/saas/usePlan';
-import { useBillingEnabled, useWorkspaces } from '~/modules/workspaces/workspaces';
+import { usePlan } from '~/modules/plan/usePlan';
+import { useSupportAvailable } from '~/modules/plan/useSupportAvailable';
+import { useBillingEnabled } from '~/modules/extensions/useExtensionSlots';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { useMayOpenIntegrations } from '../integrations/catalog';
 
 const PAGES = paths.settings;
@@ -81,25 +83,27 @@ const useAccountGroup = (): Entry[] => {
 
 const useWorkspaceGroup = (): Entry[] => {
   const t = useWords();
-  const can = useCan();
+
   const plan = usePlan().data;
   const billing = useBillingEnabled();
+  const supported = useSupportAvailable();
 
   return [
     { name: t('general'), to: PAGES.general, icon: IconSettings },
-    billing && { name: t('plan-billing'), to: PAGES.billing, icon: IconCreditCard },
-    plan?.saas === true && !billing && { name: t('plan'), to: PAGES.plan, icon: IconCreditCard },
-    plan?.pluginsManaged === false && { name: t('plugins'), to: PAGES.plugins, icon: IconApps },
-    plan?.saas === false &&
-      !billing && { name: t('license'), to: PAGES.license, icon: IconCertificate },
+    { name: t('marketplace'), to: paths.marketplace.root, icon: IconBuildingStore },
+    billing && { name: t('billing'), to: PAGES.billing, icon: IconCreditCard },
+    plan?.saas === false && {
+      name: t('license'),
+      to: PAGES.license,
+      icon: IconCertificate,
+    },
     { name: t('exchange-rates'), to: PAGES.exchangeRates, icon: IconCurrencyDollar },
     { name: t('file-upload'), to: PAGES.fileUpload, icon: IconCloudUpload },
-    plan?.saas === true &&
-      can('support.manage') && {
-        name: t('support-access'),
-        to: PAGES.supportAccess,
-        icon: IconLifebuoy,
-      },
+    supported && {
+      name: t('support-access'),
+      to: PAGES.supportAccess,
+      icon: IconLifebuoy,
+    },
   ];
 };
 

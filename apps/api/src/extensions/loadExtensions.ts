@@ -1,7 +1,8 @@
-import { type Extension, type ExtensionModule, oidcSignIn } from '@erxes/extension';
+import type { Extension, ExtensionModule } from '@erxes/extension';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
+import { extensionTools } from './tools';
 
 const NamedExtension = z.custom<Extension>(
   (value) => z.object({ name: z.string().min(1) }).safeParse(value).success,
@@ -18,7 +19,7 @@ const loadExtension = async (file: string) => {
   const given = module.data?.extension;
 
   const made = NamedExtension.safeParse(
-    typeof given === 'function' ? await given({ oidcSignIn }) : given,
+    typeof given === 'function' ? await given(extensionTools) : given,
   );
 
   if (!made.success) {

@@ -13,7 +13,9 @@ import {
 } from '@tabler/icons-react';
 import { cn, Sidebar } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
+import type { PropsWithChildren } from 'react';
 import { useTranslation } from 'react-i18next';
+import { serverPageIcon, serverPageTitle } from '~/modules/extensions/serverPages';
 import { Link, useLocation } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { useWorkspaceUnreadCounts } from '~/modules/notifications/workspaceNotifications';
@@ -92,6 +94,15 @@ const ProfileNavItem = ({
   );
 };
 
+const NavGroup = ({ label, children }: PropsWithChildren<{ label: string }>) => (
+  <Sidebar.Group variant="compact">
+    <Sidebar.GroupLabel>{label}</Sidebar.GroupLabel>
+    <Sidebar.GroupContent>
+      <Sidebar.Menu>{children}</Sidebar.Menu>
+    </Sidebar.GroupContent>
+  </Sidebar.Group>
+);
+
 /** Back to the workspace used last, or the first one; none without a workspace. */
 const BackToWorkspace = ({ person }: { person: PersonalIdentity }) => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
@@ -142,7 +153,7 @@ const SidebarIdentity = ({ person }: { person: PersonalIdentity }) => {
 
 /** Profile's sidebar: back to a workspace, personal identity card, then account, tools and workspaces. */
 export const ProfileSidebar = ({ person }: { person: PersonalIdentity }) => {
-  const { t } = useTranslation('personal');
+  const { t, i18n } = useTranslation('personal');
   const hasWorkspace = person.organizations.length > 0;
   const { total: unreadCount } = useWorkspaceUnreadCounts(useWorkspaceTargets());
 
@@ -166,17 +177,24 @@ export const ProfileSidebar = ({ person }: { person: PersonalIdentity }) => {
       <Sidebar.Separator />
       <Sidebar.Content>
         {PROFILE_GROUPS.map(({ group, pages }) => (
-          <Sidebar.Group key={group} variant="compact">
-            <Sidebar.GroupLabel>{t(group)}</Sidebar.GroupLabel>
-            <Sidebar.GroupContent>
-              <Sidebar.Menu>
-                {pages.map(({ to, key, icon }) => (
-                  <ProfileNavItem key={to} to={to} name={t(key)} icon={icon} count={badgeFor(to)} />
-                ))}
-              </Sidebar.Menu>
-            </Sidebar.GroupContent>
-          </Sidebar.Group>
+          <NavGroup key={group} label={t(group)}>
+            {pages.map(({ to, key, icon }) => (
+              <ProfileNavItem key={to} to={to} name={t(key)} icon={icon} count={badgeFor(to)} />
+            ))}
+          </NavGroup>
         ))}
+        {person.serverPages.length > 0 && (
+          <NavGroup label={t('group-server')}>
+            {person.serverPages.map((page) => (
+              <ProfileNavItem
+                key={`${page.extension}/${page.path}`}
+                to={paths.serverPage(page.extension, page.path)}
+                name={serverPageTitle(page, i18n.language)}
+                icon={serverPageIcon}
+              />
+            ))}
+          </NavGroup>
+        )}
       </Sidebar.Content>
     </>
   );

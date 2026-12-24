@@ -21,7 +21,7 @@ const HOLDER_PAGES: Record<VaultHolding['holder'], string> = {
   webhook: paths.settings.webhooks,
   'audit-stream': paths.settings.auditLog,
   'two-step': paths.settings.teamMembers,
-  plugin: paths.settings.plugins,
+  plugin: paths.marketplace.root,
 };
 
 const ROW =

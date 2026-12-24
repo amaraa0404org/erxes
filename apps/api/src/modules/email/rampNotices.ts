@@ -106,7 +106,7 @@ export const noticeResumed = (client: Db, reason: string) =>
  * sees it; saving a key, or removing the settings, clears the claim.
  */
 export const noticeMissingEventsKey = async (client: Db) => {
-  if (config.saas.enabled) return;
+  if (config.email.managed) return;
 
   const [own] = await client.select().from(emailSettings).limit(1);
 

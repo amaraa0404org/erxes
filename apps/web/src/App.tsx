@@ -184,7 +184,9 @@ const Screen = () => {
 
   if (
     !workspaceOrgId &&
-    (pathname === paths.personal.root || pathname.startsWith(paths.personal.root + '/'))
+    [paths.personal.root, paths.server].some(
+      (root) => pathname === root || pathname.startsWith(`${root}/`),
+    )
   )
     return <PersonalScreen page={profilePage} />;
 

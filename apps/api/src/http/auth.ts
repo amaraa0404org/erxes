@@ -54,7 +54,7 @@ const typOf = (token: string) => {
 };
 
 /** Calls that set the session cookie, or change what it signs in: only from erxes' own pages. */
-const SIGNS_IN = /^\/(personal\/|auth\/sign-in)/;
+const SIGNS_IN = /^\/(personal\/|auth\/sign-in|x\/)/;
 
 /** Signed file links: the link itself is the permission. */
 const isSignedFilePath = (path: string) => path.startsWith('/files/signed/');
@@ -293,6 +293,13 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
   const bearer = bearerOf(req);
   const typ = bearer ? typOf(bearer) : undefined;
   const target = requestedOrg(req);
+
+  // An extension's page about the whole server: the person, in no workspace.
+  if (config.auth.multiOrg && req.path.startsWith('/x/') && !bearer && !target) {
+    await signedInPerson(req, res);
+
+    return next();
+  }
 
   // Nobody else's token works on the customer's own routes.
   const resolved = /^\/portal\/me(\/|$)/.test(req.path)

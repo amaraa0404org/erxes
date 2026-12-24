@@ -23,6 +23,7 @@ const NotificationsPage = lazyNamed(() => import('./Notifications'), 'Notificati
 const PreferencesPage = lazyNamed(() => import('./Preferences'), 'PreferencesPage');
 const IntegrationsPage = lazyNamed(() => import('./Connections'), 'IntegrationsPage');
 const MemoryPage = lazyNamed(() => import('./Memory'), 'MemoryPage');
+const ServerPage = lazyNamed(() => import('~/modules/extensions/ServerPage'), 'ServerPage');
 
 const p = paths.personal;
 
@@ -32,7 +33,6 @@ const p = paths.personal;
  */
 const workspacesOf = (person: PersonalIdentity): WorkspaceState => ({
   personal: true,
-  billingEnabled: person.billingEnabled,
   // As `workspaces.list` names it for a person: their first workspace, so tabs stay theirs.
   homeOrgId: person.organizations[0]?.orgId ?? '',
   organizations: person.organizations,
@@ -58,6 +58,10 @@ const ProfileRoutes = ({ person }: { person: PersonalIdentity }) => (
     <Route path={p.assistant} element={<AssistantPage person={person} />} />
     <Route path={p.notes} element={<MemoryPage />} />
     <Route path={p.workspaces} element={<WorkspacesPage person={person} />} />
+    <Route
+      path={`${paths.server}/:extension/:page`}
+      element={<ServerPage pages={person.serverPages} />}
+    />
     <Route path="*" element={<Navigate to={p.root} replace />} />
   </Routes>
 );

@@ -226,7 +226,7 @@ describe('a plugin without a page of its own', () => {
       ]),
     ).toEqual([
       ['Tms', '/tms'],
-      ['Pms', '/settings/plugins'],
+      ['Pms', '/marketplace'],
     ]);
 
     unmount();

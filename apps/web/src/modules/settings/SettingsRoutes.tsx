@@ -4,17 +4,13 @@ import { paths } from '~/lib/paths';
 import { i18n } from '~/i18n';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { NotFoundPage } from '~/modules/app/NotFoundPage';
-import { usePlan } from '~/modules/saas/usePlan';
-import { useBillingEnabled } from '~/modules/workspaces/workspaces';
 import { RecordPage } from '~/modules/side-panel/RecordPage';
 import { AuditLogPage } from './audit-log/AuditLogPage';
 import { EventDeliveryPage } from './event-delivery/EventDeliveryPage';
 import { FileUploadSettingsPage } from './file-upload/FileUploadSettingsPage';
 import { GeneralSettingsPage } from './general/GeneralSettingsPage';
-import { PluginsSettingsPage } from './plugins/PluginsSettingsPage';
 import { WebhooksSettingsPage } from './webhooks/WebhooksSettingsPage';
 import { LicensePage } from './license/LicensePage';
-import { PlanPage } from './plan/PlanPage';
 import { RecycleBinPage } from './recycle-bin/RecycleBinPage';
 import { SettingsLayout } from './SettingsLayout';
 
@@ -132,7 +128,7 @@ const LoyaltyProgramPage = lazyNamed(
   'ProgramPage',
 );
 
-// billing-ui's remote loads with the page, the first time it opens.
+// An extension's build loads with the page, the first time it opens.
 const BillingPage = lazyNamed(() => import('./billing/BillingPage'), 'BillingPage');
 
 const EmailSettingsPage = lazyNamed(() => import('./email/EmailSettingsPage'), 'EmailSettingsPage');
@@ -152,23 +148,6 @@ const IntegrationPage = lazyNamed(
   'IntegrationPage',
 );
 
-/** Settings › Plugins, unless the deployment installs and approves plugins itself. */
-const PluginsRoute = () => {
-  const plan = usePlan().data;
-
-  if (plan?.pluginsManaged) return <Navigate to={paths.settings.general} replace />;
-
-  return <PluginsSettingsPage />;
-};
-
-/** Settings › Plan, or Plan & billing where billing is set up: old Plan links land there. */
-const PlanRoute = () =>
-  useBillingEnabled() ? <Navigate to={paths.settings.billing} replace /> : <PlanPage />;
-
-/** Settings › Plan & billing; where billing isn't set up, the plan as before. */
-const BillingRoute = () =>
-  useBillingEnabled() ? <BillingPage /> : <Navigate to={paths.settings.plan} replace />;
-
 /** Everything under `/settings/*` (mount as `<Route path="settings/*" element={<SettingsRoutes />} />`). */
 export const SettingsRoutes = () => (
   <Routes>
@@ -184,7 +163,7 @@ export const SettingsRoutes = () => (
       <Route path="mcp" element={<McpPage />} />
       <Route path="api-keys/new" element={<KeyEditorPage />} />
       <Route path="api-keys/:id" element={<KeyEditorPage />} />
-      <Route path="plugins" element={<PluginsRoute />} />
+
       <Route path="roles" element={<RolesSettingsPage />} />
       <Route path="structure" element={<StructurePage />} />
       <Route path="exchange-rates" element={<ExchangeRatesPage />} />
@@ -204,8 +183,8 @@ export const SettingsRoutes = () => (
         element={<RecordPage contentType={CONNECTION_CONTENT_TYPE} />}
       />
       <Route path="recycle-bin" element={<RecycleBinPage />} />
-      <Route path="plan" element={<PlanRoute />} />
-      <Route path="billing" element={<BillingRoute />} />
+
+      <Route path="billing" element={<BillingPage />} />
       <Route path="license" element={<LicensePage />} />
       <Route path="support-access" element={<SupportAccessPage />} />
       <Route path="notifications" element={<NotificationSettingsPage />} />

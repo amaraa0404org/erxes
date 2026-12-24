@@ -209,13 +209,6 @@
   "authorizedApps": "Authorized apps",
   "authorizedAppsHelp": "External OAuth and MCP apps granted access by your account across workspaces.",
   "noAuthorizedApps": "No external apps are currently authorized.",
-  "billingSeatsOf": "{{used}}/{{total}} seats",
-  "billingSeatsUsed": "{{count}} seats",
-  "billingSuspended": "Suspended",
-  "billingReadOnly": "Read-only",
-  "billingPastDue": "Past due",
-  "billingOverLimit": "Over seat limit",
-  "openBilling": "Billing for {{name}}",
   "leave": "Leave workspace",
   "spaceActions": "More for {{name}}",
   "spaceSettings": "Workspace settings",
@@ -233,5 +226,7 @@
   "methodNotConnected": "Not connected",
   "methodDisconnectHelp": "You can’t sign in with {{label}} until you connect it again.",
   "activityMethodConnected": "Sign-in method connected",
-  "activityMethodRemoved": "Sign-in method disconnected"
+  "activityMethodRemoved": "Sign-in method disconnected",
+  "spaceBilling": "Billing",
+  "group-server": "Server"
 }

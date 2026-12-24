@@ -1,16 +1,8 @@
-import {
-  emailRamps,
-  emailSettings,
-  newId,
-  pluginInstallations,
-  suppressions,
-  withOrg,
-} from '@erxes/core-db';
+import { emailRamps, emailSettings, newId, suppressions, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
 import { loggedEmails } from '~/modules/email/email';
-import { forgetEntitlements } from '~/modules/saas/entitlements';
 import { saveSecret } from '~/modules/secrets/vault';
 import { adminDb, useTestDatabase } from './db';
 import { useEmailRamp } from './emailRamp.fixture';
@@ -24,7 +16,7 @@ describe('email sending ramp', { timeout: 240_000 }, () => {
   const { resetAcme, logged, measured, deliveryTo, nextDay } = t;
 
   afterEach(() => {
-    config.saas.enabled = false;
+    config.email.managed = false;
   });
 
   it('holds the email past the day’s limit and sends it in the next window', async () => {
@@ -218,18 +210,12 @@ describe('email sending ramp', { timeout: 240_000 }, () => {
   });
 
   it('may be turned off only self-hosted with its own SendGrid or SES', async () => {
-    config.saas.enabled = true;
+    config.email.managed = true;
     await expect(t.owner().emails.setRamp({ enabled: false })).rejects.toMatchObject({
       status: 402,
       code: 'NOT_IN_PLAN',
     });
-    config.saas.enabled = false;
-    // SaaS read the organisation's plan, which has no plugins here: hr comes back.
-    await adminDb()
-      .update(pluginInstallations)
-      .set({ status: 'active', statusReason: null })
-      .where(eq(pluginInstallations.orgId, t.ids.org));
-    forgetEntitlements(t.ids.org);
+    config.email.managed = false;
 
     // Through the server's sending (the log driver here), the ramp can't be turned off.
     await expect(t.owner().emails.setRamp({ enabled: false })).rejects.toMatchObject({

@@ -2,7 +2,7 @@ import type { IntegrationStatus } from '@erxes/core-contract';
 import { type Db, integrationConnections } from '@erxes/core-db';
 import { fieldsOf } from '@erxes/plugin-sdk/integrations';
 import { sql } from 'drizzle-orm';
-import { config } from '~/config';
+
 import { invoiceGatewayId, payingPlugins } from '~/modules/payments/gateways.service';
 import { INTEGRATION_ACTIONS } from './actions';
 import { isBank } from './banks';
@@ -43,19 +43,14 @@ const connectionStatus = (active: number | undefined, appSet: boolean): Integrat
 const ownAppSet = async (client: Db, key: string, oauth: { client: string | null } | null) =>
   oauth?.client === 'organization' || (key === 'github' && (await ownApp(client)) !== null);
 
-/** Connected while the platform signs its key; it needs the platform token set. */
-const managedStatus = (): IntegrationStatus => ({
-  state: config.saas.platformToken ? 'connected' : 'attention',
-  count: null,
-});
-
 const statusOf = async (
   client: Db,
   integration: Integration,
   counts: Map<string, number>,
   oauth: { client: string | null } | null,
 ) => {
-  if (managedHere(integration)) return managedStatus();
+  // The platform signs its key, so there is nothing to connect.
+  if (managedHere(integration)) return { state: 'connected' as const, count: null };
 
   if (integration.status) return integration.status(client);
 

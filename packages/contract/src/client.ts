@@ -64,6 +64,24 @@ const coreClient = (orgId: string | null): ContractRouterClient<typeof coreContr
  */
 const client: ContractRouterClient<typeof coreContract> = coreClient(workspaceOrgId);
 
+/**
+ * `fetch` to an extension's own addresses in core (`/core/v1/x/<extension>`), for its components:
+ * signed in as this page's member, in this page's organisation.
+ */
+export const extensionFetch =
+  (extension: string) =>
+  (path: string, init: RequestInit = {}) => {
+    const headers = new Headers(init.headers);
+
+    if (workspaceOrgId) headers.set(ORG_HEADER, workspaceOrgId);
+
+    return globalThis.fetch(`${CORE_API_PREFIX}/x/${extension}${path}`, {
+      ...init,
+      headers,
+      credentials: 'same-origin',
+    });
+  };
+
 /** The React Query helpers for core's procedures, as `orpc` and `workspaceOrpc` give them. */
 export type CoreQueryUtils = RouterUtils<typeof client>;
 

@@ -12,7 +12,7 @@ import { signOutSupport, visitInProgress } from './onVisit';
 const ACTIVE_MAX = 50;
 
 /** erxes support can come in: SaaS, with erxes.io's keys. */
-export const supportAvailable = () => config.saas.enabled && config.saas.supportKeys.length > 0;
+export const supportAvailable = () => config.erxes.supportKeys.length > 0;
 
 /** Whether erxes support may enter (on unless an owner turned it off). */
 export const supportAccessSettings = async (client: Db) => {

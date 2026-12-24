@@ -85,7 +85,8 @@
       "reports": "Тайлан",
       "objects": "Объектууд",
       "settings": "Тохиргоо"
-    }
+    },
+    "marketplace": "Маркетплэйс"
   },
   "core-modules": {
     "contacts": "Харилцагчид"
@@ -144,7 +145,6 @@
     "audit-log": "Аудитын бүртгэл",
     "notifications": "Мэдэгдэл",
     "event-delivery": "Үйл явдлын хүргэлт",
-    "plugins": "Плагинууд",
     "roles": "Үүргүүд",
     "webhooks": "Вэбхүүк",
     "portals": "Порталууд",
@@ -154,7 +154,6 @@
     "payments": "Төлбөр",
     "loyalty-programs": "Лоялти хөтөлбөрүүд",
     "recycle-bin": "Хогийн сав",
-    "plan": "Багц",
     "license": "Лиценз",
     "lead-stages": "Үе шатууд",
     "settings": "Тохиргоо",
@@ -172,7 +171,8 @@
     "channels": "Суваг ба төлбөр",
     "ai": "AI",
     "data": "Өгөгдөл",
-    "plan-billing": "Төлбөр"
+    "billing": "Төлбөр",
+    "marketplace": "Маркетплэйс"
   },
   "connect": {
     "title": "{{app}}-д таны нэрээр erxes ашиглахыг зөвшөөрөх үү?",

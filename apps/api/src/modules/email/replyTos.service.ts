@@ -49,7 +49,7 @@ const isMemberEmail = async (client: Db, email: string) => {
  * Only another address on SaaS's shared provider is confirmed by a link.
  */
 const verifiedBy = async (client: Db, email: string) => {
-  if (!config.saas.enabled) return 'self-hosted';
+  if (!config.email.managed) return 'self-hosted';
 
   return (await isMemberEmail(client, email)) ? 'member' : null;
 };

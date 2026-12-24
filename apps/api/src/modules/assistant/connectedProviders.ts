@@ -154,7 +154,7 @@ const erxesAiKey = (
     ? `ai_${orgId}.${payload}.${hmacSha256(token, `erxes-ai:${orgId}.${payload}`, 'base64url')}`
     : `ai_${orgId}.${hmacSha256(token, `erxes-ai:${orgId}`, 'base64url')}`;
 
-  const baseUrl = config.assistant.endpoints.erxes ?? `${config.saas.platformUrl}/api/ai/v1`;
+  const baseUrl = config.assistant.endpoints.erxes ?? `${config.erxes.url}/api/ai/v1`;
 
   return {
     provider: 'erxes',
@@ -171,7 +171,7 @@ export const erxesAiKeyFor = async (
   orgId: string,
   options?: KeyOptions,
 ): Promise<ProviderKey | null> => {
-  const token = config.saas.platformToken;
+  const token = config.erxes.aiToken;
 
   if (!offers('erxes') || !platformManaged('erxes') || !token) return null;
 

@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { ownPage } from '~/lib/nextPage';
 import { paths } from '~/lib/paths';
 
-/** The session's organisations: `personal`, `billingEnabled`, `homeOrgId` and `organizations`. */
+/** The session's organisations: `personal`, `homeOrgId` and `organizations`. */
 export type Workspaces = Awaited<ReturnType<typeof orpc.workspaces.list.call>>;
 
 export type Workspace = Workspaces['organizations'][number];
@@ -29,9 +29,6 @@ export const WorkspacesContext = createContext<WorkspaceState | null>(null);
 
 /** The session's organisations, or null when core didn't answer (the app then works as one). */
 export const useWorkspaces = () => useContext(WorkspacesContext);
-
-/** Whether Settings shows Plan & billing for this organisation. */
-export const useBillingEnabled = () => useWorkspaces()?.billingEnabled ?? false;
 
 /** The organisation picked last, offered first after sign-in. A preference, never access. */
 export const lastWorkspaceState = stored<string | null>({
@@ -91,9 +88,9 @@ export const workspaceHref = ({ orgId, signIn }: Workspace, path?: string) => {
 };
 
 /**
- * Where a switch from `path` lands in another organisation: Plan & billing stays on Plan &
- * billing, everything else opens the organisation's home, since a record id from one
- * organisation means nothing in another.
+ * Where a switch from `path` lands in another organisation: Billing stays on Billing,
+ * everything else opens the organisation's home, since a record id from one organisation
+ * means nothing in another.
  */
 export const switchTarget = (path: string) =>
   path.startsWith(paths.settings.billing) ? paths.settings.billing : paths.home;

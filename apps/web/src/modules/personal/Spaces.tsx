@@ -2,6 +2,7 @@ import type { PersonalIdentity } from '@erxes/core-contract';
 import {
   IconBuilding,
   IconBuildingCommunity,
+  IconCreditCard,
   IconDots,
   IconLogout,
   IconPlus,
@@ -17,7 +18,6 @@ import { WorkspaceBadge } from '~/modules/workspaces/WorkspaceBadge';
 import { openWorkspace, workspaceHref } from '~/modules/workspaces/workspaces';
 import { PlainLink } from './personalLinks';
 import { ProfileCard, ProfileSection } from './ProfileSection';
-import { WorkspaceBillingBadge } from './WorkspaceBillingBadge';
 
 type Membership = PersonalIdentity['organizations'][number];
 
@@ -31,7 +31,7 @@ const SpaceRow = ({
 }) => {
   const { t } = useTranslation('personal');
   const { ask, leaving } = useLeaveWorkspace(useRefreshWorkspaces());
-  const { orgId, userId, name, role } = membership;
+  const { name, role } = membership;
 
   return (
     <li className="flex flex-wrap items-center gap-3 p-4 sm:px-5">
@@ -40,7 +40,7 @@ const SpaceRow = ({
         <span className="truncate text-sm font-semibold">{name}</span>
         <span className="text-xs text-muted-foreground">{role}</span>
       </span>
-      {billingEnabled && <WorkspaceBillingBadge orgId={orgId} userId={userId} name={name} />}
+
       <a
         href={workspaceHref(membership)}
         className={buttonVariants({ variant: 'outline', size: 'sm' })}
@@ -68,6 +68,14 @@ const SpaceRow = ({
             <IconSettings />
             {t('spaceSettings')}
           </DropdownMenu.LinkItem>
+          {billingEnabled && (
+            <DropdownMenu.LinkItem
+              render={<PlainLink to={workspaceHref(membership, paths.settings.billing)} />}
+            >
+              <IconCreditCard />
+              {t('spaceBilling')}
+            </DropdownMenu.LinkItem>
+          )}
           <DropdownMenu.Item variant="destructive" onClick={() => ask(membership)}>
             <IconLogout />
             {t('leave')}

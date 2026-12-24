@@ -1,4 +1,5 @@
 import {
+  IconBuildingStore,
   IconChevronDown,
   IconCreditCard,
   IconHome,
@@ -20,7 +21,8 @@ import { BarButton } from '~/modules/navigation/CoreTabControls';
 import { CoreTabTooltip } from '~/modules/navigation/CoreTabTooltip';
 import { useLeaveWorkspace } from './useLeaveWorkspace';
 import { WorkspaceBadge } from './WorkspaceBadge';
-import { useBillingEnabled, useWorkspaces, type WorkspaceState } from './workspaces';
+import { useBillingEnabled } from '~/modules/extensions/useExtensionSlots';
+import { useWorkspaces, type WorkspaceState } from './workspaces';
 
 const WorkspacesSheet = lazyNamed(() => import('./WorkspacesSheet'), 'WorkspacesSheet');
 
@@ -100,6 +102,10 @@ export const WorkspaceMenu = () => {
         <DropdownMenu.LinkItem render={<Link to={paths.settings.general} />}>
           <IconSettings />
           {t('settings')}
+        </DropdownMenu.LinkItem>
+        <DropdownMenu.LinkItem render={<Link to={paths.marketplace.root} />}>
+          <IconBuildingStore />
+          {t('marketplace')}
         </DropdownMenu.LinkItem>
         {billing && (
           <DropdownMenu.LinkItem render={<Link to={paths.settings.billing} />}>

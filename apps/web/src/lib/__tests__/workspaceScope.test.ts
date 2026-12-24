@@ -7,7 +7,7 @@ const clientAt = async (pathname: string) => {
   vi.stubGlobal('window', { location: new URL(`https://erxes.example${pathname}`) });
 
   const requests: Request[] = [];
-  const workspaces = { enabled: true, billingEnabled: false, homeOrgId: 'home', organizations: [] };
+  const workspaces = { enabled: true, homeOrgId: 'home', organizations: [] };
 
   vi.stubGlobal(
     'fetch',
@@ -39,7 +39,7 @@ describe('organisation scope of a page', () => {
   });
 
   it('sends no organisation from an unscoped page, so the session’s own answers', async () => {
-    const { client, requests } = await clientAt('/settings/plan');
+    const { client, requests } = await clientAt('/settings/billing');
 
     expect(client.workspaceOrgId).toBeNull();
 

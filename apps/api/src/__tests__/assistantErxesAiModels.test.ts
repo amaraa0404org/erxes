@@ -4,7 +4,7 @@ import { useTestDatabase } from './db';
 import { useErxesGateway } from './erxesGateway';
 import { useTwoOrgs } from './support';
 
-describe('the Erxes AI models a SaaS workspace can pick', () => {
+describe('the Erxes AI models a workspace can pick', () => {
   useTestDatabase();
 
   const t = useTwoOrgs();

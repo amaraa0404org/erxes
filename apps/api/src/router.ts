@@ -46,7 +46,8 @@ import { trashRouter } from '~/modules/trash/trash.router';
 import { rolesRouter } from '~/modules/roles/roles.router';
 import { pluginsRouter } from '~/modules/plugins/plugins.router';
 import { organizationsRouter } from '~/modules/organizations/organizations.router';
-import { saasRouter } from '~/modules/saas/saas.router';
+import { saasRouter } from '~/modules/plans/plans.router';
+import { extensionsRouter } from '~/extensions/slots.router';
 import { usersRouter } from '~/modules/users/users.router';
 import { transferRouter } from '~/modules/transfer/transfer.router';
 import { leadsRouter } from '~/modules/leads/leads.router';
@@ -123,6 +124,7 @@ export const coreRouter = unscoped.router({
   plugins: pluginsRouter,
   organizations: organizationsRouter,
   saas: saasRouter,
+  extensions: extensionsRouter,
   users: usersRouter,
   transfer: transferRouter,
   leads: leadsRouter,

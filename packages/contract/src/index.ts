@@ -192,7 +192,9 @@ export * from './roles';
 
 export * from './license';
 
-export * from './saas';
+export * from './plans';
+
+export * from './extensions';
 
 export * from './search';
 

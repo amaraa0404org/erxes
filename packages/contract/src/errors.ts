@@ -42,8 +42,8 @@ export const ERRORS = {
   OWNER_ONLY: { status: 403 },
   OWN_ROLE: { status: 403 },
   OWN_ACCOUNT: { status: 403 },
-  ORGANIZATION_DISABLED: { status: 403, data: z.object({ manageUrl: z.string().nullable() }) },
-  NOT_IN_PLAN: { status: 402, data: z.object({ manageUrl: z.string().nullable() }).optional() },
+  ORGANIZATION_DISABLED: { status: 403 },
+  NOT_IN_PLAN: { status: 402 },
   READ_ONLY: { status: 402 },
   TOO_MANY_REQUESTS: { status: 429 },
   // Open `/core/v1/stream` connections past the member's limit.
@@ -255,20 +255,12 @@ export const ERRORS = {
   // A config's purchases and sales are read only once its eBarimt user is linked at ITC.
   EBARIMT_ITC_NOT_LINKED: { status: 409 },
 
-  // erxes.io: workspaces and sign-in links (saas.http.ts).
-  OWNER_REQUIRED: { status: 400 },
+  // Every workspace on the server, as an extension manages them (`workspaces.service.ts`).
   /** The workspace was deleted: restore it before changing it. */
   WORKSPACE_DELETED: { status: 409 },
   /** Its purge has started (or is due): it can no longer be restored. */
   RESTORE_TOO_LATE: { status: 409 },
-  TOKEN_USED: { status: 400 },
   NOT_A_MEMBER: { status: 403 },
-
-  // Workspaces' billing (workspaces.ts).
-  /** Billing isn't set up here, or didn't answer. */
-  BILLING_UNAVAILABLE: { status: 503 },
-  /** Billing refused the operation: its message, and its HTTP status. */
-  BILLING_REFUSED: { status: 400, data: z.object({ status: z.int() }) },
 
   // Plugins, organisations, roles.
   INVALID_CLIENT: { status: 401 },

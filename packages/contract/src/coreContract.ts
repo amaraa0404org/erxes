@@ -61,7 +61,8 @@ import { portalAuthContract } from './portalKeys';
 import { portalContactContract } from './portalContact';
 import { customerAccountImportRoutes } from './customerAccountImports';
 import { customerAccountsContract, portalsContract } from './portals';
-import { saasContract } from './saas';
+import { saasContract } from './plans';
+import { extensionsContract } from './extensions';
 import { supportAccessContract } from './supportAccess';
 import { viewsContract } from './views';
 import { transferContract } from './transfer';
@@ -106,6 +107,7 @@ export type CoreContract = {
   emailTemplates: typeof emailTemplatesContract;
   sms: typeof smsContract;
   events: typeof eventsContract;
+  extensions: typeof extensionsContract;
   exchangeRates: typeof exchangeRatesContract;
   files: typeof filesContract;
   leads: typeof leadsContract;
@@ -183,6 +185,7 @@ export const coreContract: CoreContract = {
   emailTemplates: emailTemplatesContract,
   sms: smsContract,
   events: eventsContract,
+  extensions: extensionsContract,
   exchangeRates: exchangeRatesContract,
   files: filesContract,
   leads: leadsContract,

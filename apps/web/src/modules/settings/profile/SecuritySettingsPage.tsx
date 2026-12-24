@@ -122,7 +122,7 @@ const PasswordForm = () => {
       title={t('password', 'Password')}
       description={
         first
-          ? t('password-first', 'You sign in from erxes.io. Set a password to sign in here too.')
+          ? t('password-first', 'You sign in with another service. You can also set a password.')
           : t('password-description', 'Use a password you don’t use elsewhere.')
       }
     >

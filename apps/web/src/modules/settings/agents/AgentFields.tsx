@@ -13,7 +13,7 @@ import { cn, Form, IconTip, Input, Label, Select, Switch, Textarea, useFormat } 
 import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOffered } from '~/modules/assistant/providers';
-import { usePlan } from '~/modules/saas/usePlan';
+import { usePlan } from '~/modules/plan/usePlan';
 
 const DEFAULT = 'default';
 
@@ -235,7 +235,9 @@ export const AgentOptions = ({ draft, used, onChange }: FieldsProps & { used: nu
           icon={IconSparkles}
           label={t('model', 'Model')}
           tip={
-            plan.saas ? undefined : t('model-tip', 'Runs on the AI keys in Settings › Integrations')
+            plan.aiManaged
+              ? undefined
+              : t('model-tip', 'Runs on the AI keys in Settings › Integrations')
           }
         >
           <div className="w-64 max-w-full">

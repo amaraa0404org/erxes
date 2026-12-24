@@ -117,7 +117,7 @@ export const resumeSending = async (client: Db, reason: string) => {
  * bounces to measure. Off, held emails go out now.
  */
 export const setRamp = async (client: Db, enabled: boolean) => {
-  if (config.saas.enabled)
+  if (config.email.managed)
     throw fail('NOT_IN_PLAN', 'Sending through erxes is always paced by the sending ramp');
 
   if (!(await rampMode(client)).canTurnOff) {

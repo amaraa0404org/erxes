@@ -11,7 +11,7 @@ describe('email templates', () => {
   const t = useTwoOrgs();
 
   afterEach(() => {
-    config.saas.enabled = false;
+    config.email.managed = false;
   });
 
   it('keeps messages under one name each, for the organisation only', async () => {
@@ -58,8 +58,8 @@ describe('email templates', () => {
     });
   });
 
-  it('come with SaaS too', async () => {
-    config.saas.enabled = true;
+  it('come with managed email too', async () => {
+    config.email.managed = true;
 
     const { id } = await t.owner().emailTemplates.create({ name: 'SaaS', content: say('Hi') });
 

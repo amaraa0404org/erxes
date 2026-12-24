@@ -148,7 +148,7 @@ export const pluginServers = (
 
 /**
  * Installs each plugin in the e2e organisation and grants the scopes and reads its manifest asks
- * for, as the owner would in Settings › Plugins. A plugin registers its manifest once its API is
+ * for, as the owner would in the Marketplace. A plugin registers its manifest once its API is
  * up, so a refusal is retried for a while.
  */
 export const installPlugins = async (

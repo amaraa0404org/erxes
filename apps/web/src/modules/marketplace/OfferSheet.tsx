@@ -1,0 +1,121 @@
+import { IconArrowRight, IconShieldCheck } from '@tabler/icons-react';
+import { Button, buttonVariants, Sheet, useFormat } from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { useCan } from '~/modules/auth/session';
+import { MadeFor, OfferBadges, OfferMark } from './OfferParts';
+import type { Offer } from './offers';
+import { PluginScopes } from './PluginScopes';
+import { usePluginChange } from './usePluginChange';
+
+/** How the plugin stands in the plan, in a sentence; nothing while all is well. */
+const usePlanNote = ({ plan, plugin, needsPlan }: Offer) => {
+  const { t } = useTranslation('marketplace');
+  const fmt = useFormat();
+
+  if (plan?.readOnlyUntil) return t('read-only-until', { date: fmt.date(plan.readOnlyUntil) });
+
+  if (needsPlan) return t('not-in-plan');
+
+  if (plan?.status === 'past_due') return t('past-due-help');
+
+  if (plan?.status === 'canceling') return t('canceling');
+
+  return plugin.installation?.statusReason ?? null;
+};
+
+/** Adding, approving and removing, for whoever manages plugins. */
+const Changes = ({ offer: { plugin, title, actions } }: { offer: Offer }) => {
+  const { t } = useTranslation('marketplace');
+  const { pending, install, askToUninstall } = usePluginChange(plugin, title);
+
+  return (
+    <>
+      {actions.includes('uninstall') && (
+        <Button variant="ghost" disabled={pending} onClick={askToUninstall}>
+          {t('uninstall')}
+        </Button>
+      )}
+      {actions.includes('approve') && (
+        <Button disabled={pending} onClick={install}>
+          <IconShieldCheck />
+          {t('approve')}
+        </Button>
+      )}
+      {actions.includes('install') && (
+        <Button disabled={pending} onClick={install}>
+          {t('install')}
+        </Button>
+      )}
+    </>
+  );
+};
+
+/** One plugin: what it does, what it may do in the workspace, and adding or removing it. */
+export const OfferSheet = ({
+  offer,
+  onSeePlans,
+  onClose,
+}: {
+  offer: Offer;
+  /** Null where no extension sells plans here. */
+  onSeePlans: (() => void) | null;
+  onClose: () => void;
+}) => {
+  const { t } = useTranslation('marketplace');
+  const manages = useCan()('plugins.manage');
+  const { plugin, title, description, installed, needsPlan, opens } = offer;
+  const note = usePlanNote(offer);
+
+  return (
+    <Sheet open onOpenChange={(open) => !open && onClose()}>
+      <Sheet.View size="lg">
+        <Sheet.Header>
+          <Sheet.Title>{title}</Sheet.Title>
+          <Sheet.Close />
+        </Sheet.Header>
+        <Sheet.Content>
+          <div className="space-y-6">
+            <div className="flex items-start gap-3">
+              <OfferMark offer={offer} />
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <OfferBadges offer={offer} />
+                  {plugin.manifest?.version && (
+                    <span className="text-xs text-muted-foreground">
+                      {t('version', { version: plugin.manifest.version })}
+                    </span>
+                  )}
+                </div>
+                {description && <p className="text-sm">{description}</p>}
+                <MadeFor offer={offer} />
+              </div>
+            </div>
+            {note && (
+              <p className="rounded-lg border bg-muted/50 p-3 text-sm text-muted-foreground">
+                {note}
+              </p>
+            )}
+            <PluginScopes plugin={plugin} />
+            {!manages && !installed && (
+              <p className="text-sm text-muted-foreground">{t('ask-owner')}</p>
+            )}
+          </div>
+        </Sheet.Content>
+        <Sheet.Footer>
+          {manages && <Changes offer={offer} />}
+          {needsPlan && onSeePlans && <Button onClick={onSeePlans}>{t('see-plans')}</Button>}
+          {opens && (
+            <Link
+              to={opens}
+              className={buttonVariants({ variant: plugin.needsApproval ? 'outline' : 'default' })}
+            >
+              {t('open')}
+              <IconArrowRight />
+            </Link>
+          )}
+        </Sheet.Footer>
+      </Sheet.View>
+    </Sheet>
+  );
+};

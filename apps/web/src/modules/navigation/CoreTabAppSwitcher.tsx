@@ -1,5 +1,7 @@
-import { IconLayoutGrid } from '@tabler/icons-react';
-import { Button, cn, Popover } from 'erxes-ui';
+import { IconBuildingStore, IconLayoutGrid } from '@tabler/icons-react';
+import { Button, buttonVariants, cn, Popover } from 'erxes-ui';
+import { Link } from 'react-router-dom';
+import { paths } from '~/lib/paths';
 import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { lazyNamed } from '~/lib/lazyNamed';
@@ -113,6 +115,14 @@ export const CoreTabAppSwitcher = ({
           activeId={activeId}
           onSelect={select}
         />
+        <Link
+          to={paths.marketplace.root}
+          onClick={() => setOpen(false)}
+          className={cn(buttonVariants({ variant: 'nav' }), 'mt-1.5 w-full justify-start')}
+        >
+          <IconBuildingStore />
+          {t('marketplace')}
+        </Link>
       </Popover.Content>
     </Popover>
   );

@@ -1,0 +1,187 @@
+import {
+  entitlements,
+  newId,
+  organizations,
+  runAs,
+  system,
+  type Transaction,
+  users,
+  withOrg,
+  withSystem,
+} from '@erxes/core-db';
+import type { WorkspaceRow, Workspaces, WorkspaceSearch, WorkspaceStatus } from '@erxes/extension';
+import { and, asc, eq, gt, ilike, ne, or, type SQL, sql } from 'drizzle-orm';
+import { fail, fromDatabase } from '~/http/errors';
+import { recordAudit } from '~/modules/audit/audit.service';
+import { forgetEntitlements, refreshEntitlements } from '~/modules/plans/entitlements';
+import { restoreWorkspace, startWorkspaceDeletion } from './deletion';
+import { insertOrganization } from './organizations.service';
+
+const PAGE = 50;
+const PAGE_MAX = 200;
+
+/** Who signs in. Members kept on the team without sign-in take no seat, nor does erxes support. */
+const seated = and(
+  ne(users.status, 'disabled'),
+  eq(users.isSupport, false),
+  eq(users.canSignIn, true),
+);
+
+export const seatCount = async (tx: Transaction) => {
+  const [row] = await tx
+    .select({ members: sql<number>`count(*)::int` })
+    .from(users)
+    .where(seated);
+
+  return row?.members ?? 0;
+};
+
+const noSuchWorkspace = () => fail('NOT_FOUND', 'No such workspace');
+
+/** An address another workspace has is TAKEN, as members' own requests answer it. */
+const taken = (error: unknown) => {
+  throw fromDatabase(error);
+};
+
+const ownerEmail = sql<string | null>`(
+  select ${users.email} from ${users}
+  where ${users.orgId} = ${organizations.id} and ${users.role} = 'owner' and ${users.isSupport} = false
+  order by ${users.createdAt} limit 1
+)`;
+
+const seats = sql<number>`(
+  select count(*)::int from ${users} where ${users.orgId} = ${organizations.id} and ${seated}
+)`;
+
+const rowsWhere = async (where: SQL | undefined, limit: number): Promise<WorkspaceRow[]> => {
+  const rows = await withSystem('every workspace', (tx) =>
+    tx
+      .select({
+        orgId: organizations.id,
+        name: organizations.name,
+        subdomain: organizations.subdomain,
+        status: sql<WorkspaceStatus>`coalesce(${entitlements.orgStatus}, 'active')`,
+        ownerEmail,
+        seats,
+        createdAt: organizations.createdAt,
+        deletedAt: organizations.deletedAt,
+        purgeAt: organizations.purgeAt,
+      })
+      .from(organizations)
+      .leftJoin(entitlements, eq(entitlements.orgId, organizations.id))
+      .where(where)
+      .orderBy(asc(organizations.id))
+      .limit(limit),
+  );
+
+  return rows.map((row) => ({
+    ...row,
+    createdAt: row.createdAt.toISOString(),
+    deletedAt: row.deletedAt?.toISOString() ?? null,
+    purgeAt: row.purgeAt?.toISOString() ?? null,
+  }));
+};
+
+const matching = (search: string) => {
+  const like = `%${search.replace(/[\\%_]/g, String.raw`\$&`)}%`;
+
+  return or(
+    ilike(organizations.name, like),
+    ilike(organizations.subdomain, like),
+    eq(organizations.id, search),
+    sql`exists (select 1 from ${users} where ${users.orgId} = ${organizations.id} and ${users.role} = 'owner' and ${users.email} ilike ${like})`,
+  );
+};
+
+const list = async ({ search, after, limit }: WorkspaceSearch = {}) => {
+  const size = Math.min(limit ?? PAGE, PAGE_MAX);
+  const term = search?.trim();
+
+  const found = await rowsWhere(
+    and(term ? matching(term) : undefined, after ? gt(organizations.id, after) : undefined),
+    size + 1,
+  );
+
+  const rows = found.slice(0, size);
+
+  return { rows, next: found.length > size ? (rows.at(-1)?.orgId ?? null) : null };
+};
+
+const get = async (orgId: string) => (await rowsWhere(eq(organizations.id, orgId), 1))[0] ?? null;
+
+const create: Workspaces['create'] = async ({ name, subdomain, country, owner }) => {
+  const { organization } = await withSystem('new workspace', async (tx) => {
+    const made = await insertOrganization(tx, {
+      name,
+      country,
+      subdomain: subdomain ?? `org-${newId().toLowerCase()}`,
+      owner,
+    });
+
+    await withOrg(made.organization.id, (scoped) =>
+      runAs(system('server console'), () =>
+        recordAudit(scoped, {
+          action: 'organization.created',
+          targetType: 'organization',
+          targetId: made.organization.id,
+          targetLabel: name,
+        }),
+      ),
+    );
+
+    return made;
+  }).catch(taken);
+
+  return { orgId: organization.id };
+};
+
+/** Opens or closes a workspace. One waiting to be removed opens only by restoring it. */
+const setStatus = async (orgId: string, status: WorkspaceStatus) => {
+  await runAs(system('server console'), () =>
+    withOrg(orgId, async (tx) => {
+      const [org] = await tx.select().from(organizations).for('update').limit(1);
+
+      if (!org) throw noSuchWorkspace();
+
+      if (org.deletedAt) {
+        throw fail('WORKSPACE_DELETED', 'The workspace was deleted: restore it first');
+      }
+
+      const [before] = await tx.select().from(entitlements).limit(1);
+
+      if ((before?.orgStatus ?? 'active') === status) return;
+
+      await tx
+        .insert(entitlements)
+        .values({ orgId, orgStatus: status })
+        .onConflictDoUpdate({ target: entitlements.orgId, set: { orgStatus: status } });
+
+      await recordAudit(tx, {
+        action: 'organization.status_changed',
+        targetType: 'organization',
+        targetId: orgId,
+        targetLabel: org.name,
+        changes: { status: [before?.orgStatus ?? 'active', status] },
+      });
+    }),
+  );
+  forgetEntitlements(orgId);
+};
+
+/** Every workspace on this server, as an extension manages them (`ExtensionTools.workspaces`). */
+export const allWorkspaces: Workspaces = {
+  list,
+  get,
+  create,
+  setStatus,
+  remove: async (orgId, { now } = { now: false }) => {
+    if (!(await startWorkspaceDeletion(orgId, { now }))) throw noSuchWorkspace();
+  },
+  restore: (orgId) => restoreWorkspace(orgId).catch(taken),
+  refreshPlan: async (orgId) => {
+    if (!(await get(orgId))) throw noSuchWorkspace();
+
+    forgetEntitlements(orgId);
+    await refreshEntitlements(orgId);
+  },
+};

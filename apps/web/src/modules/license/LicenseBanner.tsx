@@ -17,7 +17,7 @@ export const LicenseBanner = () => {
   const { data } = useLicense();
   const now = useMinuteClock();
 
-  if (!data || data.saas || !data.plugins.length) return null;
+  if (!data || data.byPlan || !data.plugins.length) return null;
 
   const named = (access: string) =>
     data.plugins.filter((plugin) => plugin.access === access).map((plugin) => plugin.title);

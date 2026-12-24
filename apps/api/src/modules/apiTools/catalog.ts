@@ -31,7 +31,7 @@ const SIGN_IN_GROUPS = new Set([
 ]);
 
 /** Where people act themselves when nobody approves an agent's writes (`needsPerson`). */
-const PEOPLE_GROUPS = new Set(['assistant', 'saas', 'plugins']);
+const PEOPLE_GROUPS = new Set(['assistant', 'saas', 'extensions', 'plugins']);
 
 const AGENT_READ_PROCEDURES = new Set(['plugins.list']);
 

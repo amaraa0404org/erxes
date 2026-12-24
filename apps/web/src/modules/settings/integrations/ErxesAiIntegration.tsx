@@ -3,13 +3,13 @@ import { buttonVariants } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { paths } from '~/lib/paths';
 import { DetourLink } from '~/modules/navigation/returnTrip';
-import { usePlan } from '~/modules/saas/usePlan';
+import { useBillingEnabled } from '~/modules/extensions/useExtensionSlots';
 import type { Integration } from './catalog';
 import { IntegrationLayout, OverviewSection, useIntegrationTab } from './IntegrationLayout';
 
 const Overview = ({ integration }: { integration: Integration }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations.erxes-ai' });
-  const manageUrl = usePlan().data?.manageUrl;
+  const billing = useBillingEnabled();
   const active = integration.status.state === 'connected';
 
   return (
@@ -19,7 +19,7 @@ const Overview = ({ integration }: { integration: Integration }) => {
           {active
             ? t(
                 'managed-active',
-                'Erxes AI comes with your erxes.io workspace. The assistant and AI employees run on it, with no API key to add.',
+                'Erxes AI comes with this workspace. The assistant and AI employees run on it, with no API key to add.',
               )
             : t('managed-unavailable', 'Erxes AI is not available right now.')}
         </p>
@@ -33,23 +33,22 @@ const Overview = ({ integration }: { integration: Integration }) => {
           <IconSparkles />
           {t('model-link', 'Assistant model')}
         </DetourLink>
-        {manageUrl && (
-          <a
-            href={manageUrl}
-            target="_blank"
-            rel="noreferrer"
+        {billing && (
+          <DetourLink
+            to={paths.settings.billing}
+            back={integration.name}
             className={buttonVariants({ variant: 'outline' })}
           >
             <IconCreditCard />
             {t('credits-link', 'Billing and credits')}
-          </a>
+          </DetourLink>
         )}
       </div>
     </div>
   );
 };
 
-/** Erxes AI on SaaS: the platform holds its key, so the page explains it instead of a Connect form. */
+/** Erxes AI where the server holds its key: the page explains it instead of a Connect form. */
 export const ErxesAiIntegration = ({ integration }: { integration: Integration }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations' });
   const [tab, setTab] = useIntegrationTab('overview');

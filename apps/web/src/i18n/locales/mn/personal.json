@@ -209,13 +209,6 @@
   "authorizedApps": "Зөвшөөрсөн аппууд",
   "authorizedAppsHelp": "Ажлын орчнуудад таны зөвшөөрсөн гадаад OAuth болон MCP аппууд.",
   "noAuthorizedApps": "Одоогоор зөвшөөрсөн гадаад апп байхгүй.",
-  "billingSeatsOf": "{{used}}/{{total}} суудал",
-  "billingSeatsUsed": "{{count}} суудал",
-  "billingSuspended": "Түр зогссон",
-  "billingReadOnly": "Зөвхөн унших",
-  "billingPastDue": "Хугацаа хэтэрсэн",
-  "billingOverLimit": "Суудлын хязгаар хэтэрсэн",
-  "openBilling": "{{name}}-н төлбөр тооцоо",
   "leave": "Ажлын орчноос гарах",
   "spaceActions": "{{name}} нэмэлт үйлдэл",
   "spaceSettings": "Ажлын орчны тохиргоо",
@@ -233,5 +226,7 @@
   "methodNotConnected": "Холбоогүй",
   "methodDisconnectHelp": "Дахин холбох хүртэл {{label}}-ээр нэвтрэх боломжгүй.",
   "activityMethodConnected": "Нэвтрэх арга холбогдсон",
-  "activityMethodRemoved": "Нэвтрэх арга салгагдсан"
+  "activityMethodRemoved": "Нэвтрэх арга салгагдсан",
+  "spaceBilling": "Төлбөр",
+  "group-server": "Сервер"
 }

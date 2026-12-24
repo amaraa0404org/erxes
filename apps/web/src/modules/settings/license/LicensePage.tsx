@@ -15,6 +15,7 @@ import {
   useFormat,
 } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { Navigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { useMinuteClock } from '~/lib/useMinuteClock';
 import { useCan } from '~/modules/auth/session';
@@ -205,13 +206,8 @@ export const LicensePage = () => {
             <p className="py-12 text-center text-sm text-destructive-text">{messageOf(error)}</p>
           ) : isLoading || !data ? (
             <Spinner area="lg" />
-          ) : data.saas ? (
-            <p className="py-12 text-center text-sm text-muted-foreground">
-              {t(
-                'saas',
-                'On erxes.io your plan decides what each plugin may do: see Settings › Plan.',
-              )}
-            </p>
+          ) : data.byPlan ? (
+            <Navigate to={paths.marketplace.root} replace />
           ) : (
             <License status={data} />
           )}

@@ -89,7 +89,7 @@ const secretFor = (client: Db, input: EmailSettingsInput, before: EmailSettingsR
  * address; an organisation's own provider is self-hosted (and white-label) only.
  */
 const ownSendingAllowed = () => {
-  if (config.saas.enabled)
+  if (config.email.managed)
     throw fail(
       'NOT_IN_PLAN',
       'Emails go out from erxes’ address under your workspace’s name; replies go to your Reply-To addresses',

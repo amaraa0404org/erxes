@@ -3423,6 +3423,18 @@
       }
     }
   },
+  "extensions": {
+    "slots": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/extensions/slots"
+        }
+      }
+    }
+  },
   "exchangeRates": {
     "list": {
       "~orpc": {
@@ -5871,16 +5883,6 @@
         "route": {
           "method": "GET",
           "path": "/workspaces"
-        }
-      }
-    },
-    "billing": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/workspaces/billing"
         }
       }
     }

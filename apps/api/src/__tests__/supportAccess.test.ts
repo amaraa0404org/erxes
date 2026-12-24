@@ -4,7 +4,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
 import { READ_CONTACTS } from './apiKeySupport';
 import { useTestDatabase } from './db';
-import { useSaas } from './saasSupport';
 import { useTwoOrgs } from './support';
 
 const KID = 'erxes-io-2026';
@@ -25,7 +24,7 @@ describe('erxes support visits', { timeout: 300_000 }, () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
-  const saas = useSaas(t);
+
   let signingKey: CryptoKey;
   let strangerKey: CryptoKey;
 
@@ -35,12 +34,12 @@ describe('erxes support visits', { timeout: 300_000 }, () => {
 
     signingKey = pair.privateKey;
     strangerKey = (await generateKeyPair('ES256')).privateKey;
-    saas.enable();
-    config.saas.supportKeys = [{ kty: 'EC', crv: 'P-256', kid: KID, x, y }];
+
+    config.erxes.supportKeys = [{ kty: 'EC', crv: 'P-256', kid: KID, x, y }];
   });
 
   afterAll(() => {
-    config.saas.supportKeys = [];
+    config.erxes.supportKeys = [];
   });
 
   /** erxes.io's "Open as support" link, as global-profile signs it. */
@@ -62,7 +61,7 @@ describe('erxes support visits', { timeout: 300_000 }, () => {
 
   /** Follows the link into Acme: where it sends the admin, and their browser. */
   const open = async (token: string) => {
-    const response = await fetch(t.url(`/core/v1/saas/support-login?token=${token}`), {
+    const response = await fetch(t.url(`/core/v1/support-login?token=${token}`), {
       redirect: 'manual',
       headers: { 'x-forwarded-host': 'acme.os.erxes.io' },
     });

@@ -110,7 +110,7 @@ export const config = {
   setup: {
     /**
      * First-run setup (create the first organisation and owner from the UI)
-     * while the database has none. Off where the SaaS side creates organisations.
+     * while the database has none. Off where organisations are made another way.
      */
     enabled: env.CORE_SETUP ?? true,
   },
@@ -185,6 +185,11 @@ export const config = {
     smtpUrl: env.EMAIL_SMTP_URL,
     from: env.EMAIL_FROM ?? 'erxes <no-reply@erxes.io>',
     /**
+     * Every organisation sends through this server's provider, under its name, from addresses it
+     * proved, with a ramp that protects the shared reputation. Off: each may set up its own.
+     */
+    managed: env.EMAIL_MANAGED ?? false,
+    /**
      * Sign-in, invitation and password reset emails an organisation may send
      * an hour to addresses no delivery proved yet, while its sending ramp is on.
      */
@@ -227,38 +232,16 @@ export const config = {
         ? { url: env.META_RELAY_URL, key: env.META_RELAY_KEY }
         : null,
   },
-  /**
-   * SaaS (erxes.io): core reads each organisation's plugins, tiers and
-   * bundles from its Stripe customer and enforces them. Off: self-hosted,
-   * every plugin at its top tier, nothing to check.
-   */
-  saas: {
-    enabled: env.SAAS ?? false,
-    /** erxes.io, where a refused sign-in link goes back to. */
-    platformUrl: env.SAAS_PLATFORM_URL,
-    /** erxes.io → core's /saas/* (PLATFORM_API_TOKEN there). */
-    platformToken: env.SAAS_PLATFORM_TOKEN,
-    /** Reads erxes.io's Stripe account: customers, subscriptions, products. */
-    stripe: { key: env.SAAS_STRIPE_SECRET_KEY, url: 'https://api.stripe.com/v1' },
-    /** erxes.io's sign-in hand-off key (its SAAS_JWT_TOKEN_SECRET, HS256). */
-    handoffSecret: env.SAAS_JWT_TOKEN_SECRET,
-    /** Days a plugin that left the plan stays read-only before it is turned off. */
-    graceDays: env.SAAS_GRACE_DAYS,
-    /** erxes.io's public keys for "Open as support" links (ES256, by `kid`); none: nobody enters. */
+  /** erxes.io, whose services this server may use: its AI, licenses and support. */
+  erxes: {
+    url: env.ERXES_URL,
+    /** Erxes AI for every organisation on the server's own account; unset: each connects its own. */
+    aiToken: env.ASSISTANT_ERXES_TOKEN,
+    /** The keys that sign "Open as support" links (ES256, by `kid`); none: nobody enters. */
     supportKeys: env.SUPPORT_LOGIN_JWKS,
-    /** Where owners manage the subscription; `{subdomain}` is replaced. */
-    billingUrl: env.SAAS_BILLING_URL ?? 'https://erxes.io/organizations',
   },
   /**
-   * Plan & billing (`workspaces.billing`): erxes billing's API and the HS256 secret core signs
-   * its one-minute member assertions with. Both set: billing is on, self-hosted too.
-   */
-  billing: {
-    url: env.BILLING_API_URL,
-    secret: env.BILLING_SHARED_SECRET,
-  },
-  /**
-   * Self-hosted: the erxes license (`ERXES_LICENSE`, a JWT erxes signs) and erxes' public keys
+   * The erxes license (`ERXES_LICENSE`, a JWT erxes signs) and erxes' public keys
    * that verify it, built into core (`ERXES_LICENSE_KEYS`). A plugin whose manifest says
    * `requiresLicense` runs only where the license names it; every other plugin runs regardless.
    * With `activationKey` instead, core fetches the license from erxes.io (`issuer`) every day.
@@ -267,7 +250,7 @@ export const config = {
     token: env.ERXES_LICENSE,
     keys: ERXES_LICENSE_KEYS,
     activationKey: env.ERXES_ACTIVATION_KEY,
-    issuer: env.SAAS_PLATFORM_URL,
+    issuer: env.ERXES_URL,
   },
   /** The build this is, as a self-hosted server reports it to erxes.io. */
   version: env.VERSION ?? 'dev',

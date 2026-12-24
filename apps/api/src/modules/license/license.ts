@@ -10,6 +10,7 @@ import {
 import { createLocalJWKSet, jwtVerify } from 'jose';
 import { z } from 'zod';
 import { config } from '~/config';
+import { planSource } from '~/extensions/extensions';
 import { logger } from '~/logger';
 
 const log = logger.child({ component: 'license' });
@@ -137,7 +138,7 @@ export const licenseAccess = async (
   manifest: Pick<StoredPluginManifest, 'requiresLicense'> | null | undefined,
   now = new Date(),
 ): Promise<PluginAccess> => {
-  if (config.saas.enabled || !manifest?.requiresLicense) return 'full';
+  if (planSource() || !manifest?.requiresLicense) return 'full';
 
   const license = await currentLicense();
 

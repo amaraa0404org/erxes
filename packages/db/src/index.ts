@@ -100,6 +100,7 @@ export {
   integrationSubscriptions,
   paymentInvoices,
   entitlements,
+  extensionValues,
   favorites,
   views,
   imports,

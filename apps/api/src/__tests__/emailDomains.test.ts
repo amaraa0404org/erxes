@@ -52,7 +52,7 @@ describe('email From on verified domains', () => {
   });
 
   afterEach(async () => {
-    config.saas.enabled = false;
+    config.email.managed = false;
     await t.owner().emails.removeSettings({});
   });
 
@@ -181,8 +181,8 @@ describe('email From on verified domains', () => {
     await owner.broadcasts.remove({ id: draft.id });
   });
 
-  it('offers no domain on SaaS, where emails go out from erxes’ address', async () => {
-    config.saas.enabled = true;
+  it('offers no domain where the server manages email: it goes out from erxes’ address', async () => {
+    config.email.managed = true;
 
     expect((await t.owner().emails.sender({})).domains).toEqual([]);
     await expect(

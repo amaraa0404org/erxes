@@ -13,7 +13,9 @@ describe('switching organisation', () => {
 
   it('opens an organisation’s page under its own prefix', () => {
     expect(workspaceAddress('org-a')).toBe('/o/org-a/');
-    expect(workspaceAddress('org-a', '/settings/plan?x=1#y')).toBe('/o/org-a/settings/plan?x=1#y');
+    expect(workspaceAddress('org-a', '/settings/billing?x=1#y')).toBe(
+      '/o/org-a/settings/billing?x=1#y',
+    );
   });
 
   it('never carries a link off the app or into another organisation', () => {

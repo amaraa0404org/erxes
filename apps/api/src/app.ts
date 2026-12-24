@@ -36,8 +36,9 @@ import { signInMethodsRouter } from '~/modules/auth/signInMethods.http';
 import { githubAppRouter } from '~/modules/integrations/githubApp.http';
 import { pluginPublicRouter } from '~/modules/plugins/pluginPublic.http';
 import { coreApi, openApiDocument } from '~/rpc';
-import { saasLogin, saasRouter } from '~/modules/saas/saas.http';
-import { standingGuard } from '~/modules/saas/saas.service';
+import { extensionsRouter } from '~/extensions/extensions.http';
+import { standingGuard } from '~/modules/plans/plans.service';
+import { supportLogin } from '~/modules/supportAccess/supportLogin';
 import { legacyFilesRouter } from './modules/files/legacyFiles.http';
 
 const REQUEST_ID = /^[\w.:-]{8,100}$/;
@@ -173,10 +174,11 @@ export const createApp = (log: Logger = logger): Express => {
   app.use(CUSTOMER_CODE_PATHS, limit.customerCode);
   app.use('/core/v1/portal/contact', limit.portalContact);
 
-  // The SaaS control plane's own door: signed over the raw body, so before JSON parsing and member authentication.
-  // erxes.io's door and sign-in hand-off (its own token; also at the path old erxes used).
-  app.use('/core/v1/saas', limit.token, saasRouter);
-  app.get('/gateway/pl\\:core/core-login', limit.token, saasLogin);
+  // The server's own extensions: their calls keep their raw bodies, and they sign people in themselves.
+  app.use('/core/v1', extensionsRouter(limit.pluginPublic));
+
+  // erxes support opening a workspace with a link erxes.io signed.
+  app.get('/core/v1/support-login', limit.token, supportLogin);
 
   // erxes 3.x file links (`<api>/read-file?key=`), at its path and core's: no sign-in, as in 3.x.
   app.use(['/core/v1', '/gateway'], legacyFilesRouter);

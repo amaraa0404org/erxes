@@ -1,9 +1,18 @@
 import type { oidcSignIn } from './oidc';
+import type { Plans } from './plans';
 import type { SignInMethod } from './signIn';
+import type { ExtensionWeb, Visitor } from './web';
+import type { Workspaces } from './workspaces';
 
 export * from './oidc';
 
+export * from './plans';
+
 export * from './signIn';
+
+export * from './web';
+
+export * from './workspaces';
 
 /** A person about to get an account: their email is proved. */
 export interface NewPerson {
@@ -17,6 +26,7 @@ export interface NewPerson {
  * Hooks run inside requests: answer quickly, and throw only for a real fault.
  */
 export interface Extension {
+  /** Lowercase letters, digits and dashes: part of its addresses, `/core/v1/x/<name>`. */
   name: string;
   /** More ways to sign in, on the sign-in page in this order. */
   signIn?: SignInMethod[];
@@ -40,11 +50,36 @@ export interface Extension {
       method: string | null;
     }) => Promise<string | null>;
   };
+  /** Which plugins each workspace has. One extension at most. */
+  plans?: Plans;
+  /** Answers `/core/v1/x/<name>/…` for signed-in people; the request's path starts after the name. */
+  fetch?: (request: Request, visitor: Visitor) => Promise<Response>;
+  /** Answers `/core/v1/x/<name>/public/…` for anyone: another service's webhooks. Check who calls. */
+  publicFetch?: (request: Request) => Promise<Response>;
+  /** Work on a schedule, once per occurrence for the whole deployment. */
+  jobs?: { name: string; cron: string; run: () => Promise<unknown> }[];
+  web?: ExtensionWeb;
+}
+
+/** A few values an extension keeps in core's database. Anything larger wants its own. */
+export interface ExtensionStore {
+  get: (key: string) => Promise<unknown>;
+  set: (key: string, value: unknown) => Promise<void>;
+  delete: (key: string) => Promise<void>;
+  /** Every value whose key starts with `prefix`, by key; 1000 at most. */
+  list: (prefix: string) => Promise<{ key: string; value: unknown }[]>;
 }
 
 /** What core gives an extension to build with. */
 export interface ExtensionTools {
   oidcSignIn: typeof oidcSignIn;
+  workspaces: Workspaces;
+  /** The values kept under this extension's name. */
+  store: (extension: string) => ExtensionStore;
+  log: {
+    info: (facts: Record<string, unknown>, message: string) => void;
+    warn: (facts: Record<string, unknown>, message: string) => void;
+  };
 }
 
 /** What a server's extension file exports as `extension`: the extension, or how to make it. */

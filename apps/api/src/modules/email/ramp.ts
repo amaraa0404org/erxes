@@ -95,7 +95,7 @@ export const rampOf = async (client: Db, lock = false): Promise<RampRow> => {
  * turn it off; an SMTP server reports no bounces, so there it is off.
  */
 export const rampMode = async (client: Db) => {
-  const [own] = config.saas.enabled
+  const [own] = config.email.managed
     ? []
     : await client.select({ provider: emailSettings.provider }).from(emailSettings).limit(1);
 
@@ -103,7 +103,7 @@ export const rampMode = async (client: Db) => {
 
   return {
     provider,
-    measured: config.saas.enabled || provider !== 'smtp',
+    measured: config.email.managed || provider !== 'smtp',
     canTurnOff: own?.provider === 'sendgrid' || own?.provider === 'ses',
   };
 };

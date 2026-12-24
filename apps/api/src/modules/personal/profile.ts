@@ -1,7 +1,7 @@
 import type { ProfileChange } from '@erxes/core-contract';
 import { accountLogins, accounts, type Transaction, withAccount } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
-import { config } from '~/config';
+import { billingEnabled, serverPages } from '~/extensions/web';
 import { fail } from '~/http/errors';
 import { linkChanges } from '../users/userProfile';
 import { recordAccountEvent } from './activity';
@@ -41,7 +41,12 @@ export const identity = async (person: Person) => {
     hasPassword: login.passwordHash !== null,
     twoFactor: login.factor?.lastStep != null,
     canCreate: registrationOpen(),
-    billingEnabled: Boolean(config.billing.url && config.billing.secret),
+    billingEnabled: billingEnabled(),
+    serverPages: await serverPages({
+      email: login.email,
+      fullName: profile.fullName,
+      workspace: null,
+    }),
     organizations: await workspacesOf(person),
     locked,
     methods,

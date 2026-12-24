@@ -55,7 +55,7 @@ const toTeam = async (who = 'Store') => {
   await vi.waitFor(() => expect(heading()).toBe('Invite your team'));
 };
 
-describe('a SaaS owner arriving with a password', () => {
+describe('an owner arriving with a password', () => {
   it('picks the language first, then fills a profile of one name field and the theme', async () => {
     await render();
 
@@ -83,13 +83,15 @@ describe('a SaaS owner arriving with a password', () => {
   });
 });
 
-describe('a self-hosted member without a password', () => {
-  it('sets a password first', async () => {
+describe('an owner without a password on a server without plans', () => {
+  it('sets one in the same guided flow', async () => {
     stubbed.hasPassword = false;
     state.saas = false;
     await render();
 
-    await vi.waitFor(() => expect(text()).toContain('Set your password'));
+    await vi.waitFor(() => expect(heading()).toBe('Choose your language'));
+    await click('Continue');
+    await vi.waitFor(() => expect(heading()).toBe('Set your password'));
     expect(document.querySelectorAll('input[type="password"]')).toHaveLength(2);
   });
 });
@@ -228,7 +230,7 @@ describe('the owner’s five screens', () => {
 });
 
 describe('the last screen', () => {
-  it('offers neither Connect AI nor Set up with AI to a SaaS owner without AI', async () => {
+  it('offers neither Connect AI nor Set up with AI to an owner whose plan has no AI', async () => {
     await render();
     await toTeam();
 

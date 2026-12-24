@@ -168,7 +168,7 @@ const connectionRoute = async (orgId: string, connectionId: string) => {
 export const routeFor = async (orgId: string, connectionId?: string | null) => {
   if (connectionId) return connectionRoute(orgId, connectionId);
 
-  const own = config.saas.enabled ? null : await orgTransport(orgId);
+  const own = config.email.managed ? null : await orgTransport(orgId);
 
   if (own) {
     const { provider, configurationSet } = own.settings;

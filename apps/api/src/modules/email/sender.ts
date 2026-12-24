@@ -24,7 +24,7 @@ const cleanLabel = (label: string | undefined) =>
 const senderName = (organization: string, label: string | undefined) => {
   const clean = cleanLabel(label);
 
-  if (!config.saas.enabled) return clean ?? organization;
+  if (!config.email.managed) return clean ?? organization;
 
   return clean && clean.toLowerCase() !== organization.toLowerCase()
     ? `${organization} · ${clean}`
@@ -76,7 +76,7 @@ export const connectionFrom = async (
 
 /** The organisation's own settings, as `routeFor` picks them: self-hosted only. */
 const ownSettings = async (client: Db) => {
-  if (config.saas.enabled) return null;
+  if (config.email.managed) return null;
 
   const [own] = await client
     .select({
@@ -134,8 +134,8 @@ export const getSender = async (client: Db) => {
   return {
     address: own?.fromEmail ?? serverAddress(),
     name: own?.fromName || organization,
-    nameLocked: config.saas.enabled,
-    ownSending: !config.saas.enabled,
+    nameLocked: config.email.managed,
+    ownSending: !config.email.managed,
     provider,
     domains: own?.verifiedDomains ?? [],
     canDeliver: delivers(provider),

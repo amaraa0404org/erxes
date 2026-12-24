@@ -25,7 +25,6 @@ const NORTHWIND = {
 
 const LINKED: WorkspaceState = {
   personal: true,
-  billingEnabled: false,
   homeOrgId: TUUL.orgId,
   organizations: [TUUL, NORTHWIND],
   current: TUUL,

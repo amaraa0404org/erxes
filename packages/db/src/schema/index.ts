@@ -36,7 +36,9 @@ export * from './trash';
 
 export * from './auditStreams';
 
-export * from './saas';
+export * from './plans';
+
+export * from './extensions';
 
 export * from './views';
 

@@ -30,10 +30,7 @@ const SECRETS = [
   'EMAIL_SMTP_URL',
   'GOOGLE_SIGN_IN_CLIENT_SECRET',
   'OIDC_CLIENT_SECRET',
-  'SAAS_PLATFORM_TOKEN',
-  'SAAS_JWT_TOKEN_SECRET',
-  'SAAS_STRIPE_SECRET_KEY',
-  'BILLING_SHARED_SECRET',
+  'ASSISTANT_ERXES_TOKEN',
   'S3_ACCESS_KEY_ID',
   'S3_SECRET_ACCESS_KEY',
   'CLOUDFLARE_ACCESS_KEY_ID',
@@ -114,6 +111,7 @@ const Env = z
     EMAIL_DRIVER: optional(z.enum(EMAIL_DRIVERS)),
     EMAIL_SMTP_URL: text,
     EMAIL_FROM: text,
+    EMAIL_MANAGED: flag,
     SENDGRID_WEBHOOK_PUBLIC_KEY: text,
     SES_CONFIGURATION_SET: text,
     SES_EVENTS_TOPIC_ARNS: list,
@@ -130,6 +128,7 @@ const Env = z
     ASSISTANT_KIMI_CODE_URL: overrideUrl,
     ASSISTANT_GROK_URL: overrideUrl,
     ASSISTANT_ERXES_URL: overrideUrl,
+    ASSISTANT_ERXES_TOKEN: text,
     ASSISTANT_TYPESAFE_URL: overrideUrl,
     ASSISTANT_CUSTOM_PROVIDERS: customProviders,
     ASSISTANT_FIREBASE_CREDENTIALS: text,
@@ -152,15 +151,8 @@ const Env = z
     META_RELAY_URL: overrideUrl,
     META_RELAY_KEY: optional(z.string().min(16)),
 
-    SAAS: flag,
-    SAAS_PLATFORM_URL: baseUrl('https://erxes.io'),
-    SAAS_PLATFORM_TOKEN: text,
-    SAAS_JWT_TOKEN_SECRET: text,
-    SAAS_GRACE_DAYS: positive(7),
-    SAAS_BILLING_URL: text,
-    SAAS_STRIPE_SECRET_KEY: text,
-    BILLING_API_URL: overrideUrl,
-    BILLING_SHARED_SECRET: optional(z.string().min(32)),
+    // erxes.io, for its AI, licenses and support.
+    ERXES_URL: baseUrl('https://erxes.io'),
     // erxes.io's public keys for "Open as support" links: a JSON array of P-256 JWKs with `kid`.
     SUPPORT_LOGIN_JWKS: supportJwks,
     // Self-hosted: the erxes license (a JWT) given by hand, or the server's activation key, with
@@ -264,13 +256,6 @@ const Env = z
     }
   })
   .superRefine((env, ctx) => {
-    if (env.SAAS && ((env.SAAS_PLATFORM_TOKEN?.length ?? 0) < 32 || !env.SAAS_STRIPE_SECRET_KEY)) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'SAAS=true needs SAAS_PLATFORM_TOKEN (≥ 32 characters) and SAAS_STRIPE_SECRET_KEY',
-      });
-    }
-
     if (!env.META_APP_ID !== !env.META_APP_SECRET) {
       ctx.addIssue({ code: 'custom', message: 'Set META_APP_ID and META_APP_SECRET together' });
     }

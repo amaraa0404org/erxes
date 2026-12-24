@@ -1,9 +1,7 @@
 import { caller, organizations, requestOrgId, roles, users, withOrg } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
-import { config } from '~/config';
 import { httpOf, unscoped } from '~/orpc';
 import { workspacesOf } from '../personal/membership';
-import { runBilling } from './billing.service';
 
 /** A member session's one workspace. */
 const ownWorkspace = async () => {
@@ -32,10 +30,8 @@ export const workspacesRouter = {
 
     return {
       personal: Boolean(person),
-      billingEnabled: Boolean(config.billing.url && config.billing.secret),
       homeOrgId: rows.find((row) => !row.signIn)?.orgId ?? '',
       organizations: rows,
     };
   }),
-  billing: unscoped.workspaces.billing.handler(({ input }) => runBilling(input)),
 };

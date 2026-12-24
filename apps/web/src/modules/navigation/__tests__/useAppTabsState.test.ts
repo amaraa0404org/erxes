@@ -21,7 +21,6 @@ describe('personal tabs', () => {
   it('belong to the session’s home member', () => {
     const state = {
       personal: true,
-      billingEnabled: false,
       homeOrgId: 'tuul',
       organizations: [
         { orgId: 'tuul', name: 'Tuul', role: 'Owner', userId: 'u-ana', signIn: null },
