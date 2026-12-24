@@ -75,11 +75,16 @@ export class Core extends DurableObject {
   }
 
   /**
-   * Stops, so that the next call starts it on the code of the `latest` deploy. Cloudflare leaves a
+   * Stops, and starts at once on the code of the `latest` deploy. Cloudflare leaves a
    * core that is never idle on the code it started with.
    */
-  private renew(latest: string) {
-    if (Date.parse(latest) > Date.parse(env.VERSION.timestamp)) this.ctx.abort('a newer deploy');
+  private async renew(latest: string) {
+    if (Date.parse(latest) <= Date.parse(env.VERSION.timestamp)) return;
+
+    await this.ctx.storage.setAlarm(Date.now());
+    // Stopping drops what isn't stored yet.
+    await this.ctx.storage.sync();
+    this.ctx.abort('a newer deploy');
   }
 
   private async listen(server: Server) {
@@ -105,7 +110,7 @@ export class Core extends DurableObject {
     // Stopped since, with nothing to go on with: the next call starts it.
     if (!this.started) return;
 
-    this.renew(this.latest);
+    await this.renew(this.latest);
 
     await this.run(async ({ server }) => {
       if (server.isBusy()) await this.listen(server);
@@ -116,7 +121,7 @@ export class Core extends DurableObject {
   /** Starts the background core, or keeps it running; `latest` is the deploy cron runs. */
   async wake(latest = env.VERSION.timestamp) {
     await this.ctx.storage.setAlarm(Date.now() + TICK_MS);
-    this.renew(latest);
+    await this.renew(latest);
     await this.run(() => undefined);
   }
 

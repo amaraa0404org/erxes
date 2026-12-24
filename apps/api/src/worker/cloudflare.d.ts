@@ -5,7 +5,11 @@ declare module 'cloudflare:workers' {
 
   interface DurableObjectState {
     readonly id: { readonly name?: string };
-    readonly storage: { setAlarm: (time: number) => Promise<void> };
+    readonly storage: {
+      setAlarm: (time: number) => Promise<void>;
+      /** Waits until everything written is stored. */
+      sync: () => Promise<void>;
+    };
     /** Ends the object, and what it still runs. */
     abort: (reason?: string) => void;
   }
