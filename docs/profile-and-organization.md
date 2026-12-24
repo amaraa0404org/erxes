@@ -15,9 +15,9 @@ for the existing dependencies, migration rules and checks needed before rollout.
 | Recovery                | A neutral confirmation and a single-use link                                        | The intended account, without exposing other memberships |
 | Last workspace lost     | Profile and ways to join or create another workspace                                | Private settings and access to independent personal data |
 
-Use the avatar and gear for the person, the workspace name for the organization, and the
-app grid for installed products. A Profile page should not inherit the branding, plan banner,
-plugin widgets or onboarding checklist of the last organization visited. Changing a personal
+Use the avatar for Profile, the workspace name to switch organizations, the adjacent gear
+for workspace settings and the app grid for installed products. Keep the last organization's
+branding, plan banner, plugin widgets and onboarding checklist out of Profile. Changing a personal
 preference should never require asking a workspace owner for permission.
 
 Keep the name of the acting identity visible when someone connects a provider, changes a
@@ -28,18 +28,18 @@ organization's copy of a record or retry using another identity.
 ## What stays with you
 
 You sign in to a personal account. Open **Profile** from the top bar at `/profile`, even
-before choosing a workspace. The gear opens your settings. The workspace menu offers
-**Organization settings** for the selected organization. Both destinations name whose
-settings you are editing. Opening a workspace in another tab leaves the first tab alone.
+before choosing a workspace. The workspace menu offers a settings shortcut for each
+organization. Both destinations name whose settings you are editing. Opening a workspace
+in another tab leaves the first tab alone.
 
-| Area           | Profile                                                                                   | Organization                                                                                                                            |
-| -------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Identity       | Name, avatar, sign-in and recovery, MFA, sessions, linked memberships and invitations     | Membership, work address, job title, department, role, access policy, directory and SSO requirements                                    |
-| Preferences    | Language, theme, layout, record opening, notification delivery and per-workspace mutes    | Shared defaults, required notices and organization email                                                                                |
-| Integrations   | Your connected accounts, personal API credentials, OAuth grants and connectors            | Shared service accounts, organization OAuth apps, webhooks, app installations, event subscriptions and service credentials              |
-| AI             | Personal assistant, chats, appearance, model, personal memory, skills and connected tools | AI employees, their instructions, memory, skills, models, allowed tools, automation, usage and budgets                                  |
-| Administration | Your organizations and the role you hold in each                                          | General, members, roles, structure, files, exchange rates, plan and billing, license, support, recycle bin, payments, loyalty and audit |
-| Extensions     | Personal tool preferences and grants                                                      | Data model, plugins and their settings, portals, API access, MCP server and event delivery                                              |
+| Area           | Profile                                                                                   | Organization                                                                                                                   |
+| -------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Identity       | Name, avatar, sign-in and recovery, MFA, sessions, linked memberships and invitations     | Membership, work address, job title, department, role, access policy, directory and SSO requirements                           |
+| Preferences    | Language, theme, layout, record opening, notification delivery and per-workspace mutes    | Shared defaults, required notices and organization email                                                                       |
+| Integrations   | Your connected accounts, personal API credentials, OAuth grants and connectors            | Shared service accounts, organization OAuth apps, webhooks, app installations, event subscriptions and service credentials     |
+| AI             | Personal assistant, chats, appearance, model, personal memory, skills and connected tools | AI employees, their instructions, memory, skills, models, allowed tools, automation, usage and budgets                         |
+| Administration | Your organizations and the role you hold in each                                          | General, members, roles, structure, files, exchange rates, plan and billing, support, recycle bin, payments, loyalty and audit |
+| Extensions     | Personal tool preferences and grants                                                      | Data model, plugins and their settings, portals, API access, MCP server and event delivery                                     |
 
 ## What the top bar does
 

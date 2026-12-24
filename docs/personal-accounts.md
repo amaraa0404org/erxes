@@ -1,14 +1,17 @@
 # Personal accounts in erxes core
 
-Open the gear or avatar for **Profile**. The workspace menu next to the logo opens
-**Organization settings**. Use **Profile → Workspaces** to create, link or open a
-workspace. These features run in core with the billing component in workspace settings.
+Personal accounts, workspace switching and the personal assistant are part of erxes core.
+Enterprise Edition is a separate project.
+
+Open **Profile** from your avatar. Use **Profile → Workspaces** to create, link or
+open a workspace. The gear beside the workspace name opens **Workspace settings**
+for that organization. Core loads **Plan & billing** there from the billing service.
 
 ## Start and verify
 
 1. Migrate the database with `pnpm db:migrate` and grant the runtime role as usual.
-   Migrations 0195 through 0198 add account tables, login grants and authenticator
-   state. They leave organization membership IDs, business records and credentials in place.
+   Migration `0207_personal_accounts_and_profile` adds account tables, login grants and authenticator
+   state. It leaves organization membership IDs, business records and credentials in place.
 2. Set `CORE_MULTI_ORG=true` and a single `APP_URL` without a subdomain template.
    Set `CORE_ACCOUNT_REGISTRATION=true` only on installations accepting registration
    and workspace creation. This also requires `CORE_SETUP` and completed installation.
@@ -99,8 +102,8 @@ keeping the database intact. Restore both feature branches to resume.
 ## Further rollout checks
 
 The [design](profile-and-organization.md) and [dependency inventory](account-refactor.md)
-also cover planned work. Personal avatar storage, automated migration of old credentials,
-verified registration email, and conversion of MFA or directory-managed member logins
-remain open. Plugin search, desktop delivery and the full notifications page operate
-in the current workspace. The bell polls other workspaces. Recheck each plugin's
+also cover planned work. Automated migration of old credentials, verified registration
+email and conversion of MFA or directory-managed member logins remain open.
+Profile notifications and the bell can show multiple workspaces. Plugin search and
+desktop delivery operate in the current workspace. Recheck each plugin's
 permission and data-sharing policy before enabling cross-workspace actions.
