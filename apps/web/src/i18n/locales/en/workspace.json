@@ -165,7 +165,6 @@
   "plan": {
     "banner-read-only": "{{plugins}} left your plan: read-only until {{date}}, then turned off. Add it again to keep using it.",
     "banner-past-due": "The payment for {{plugins}} didn't go through and is being retried. Update your card to keep them.",
-    "banner-closed": "This workspace is closed: nobody can work in it.",
     "open-marketplace": "Open Marketplace",
     "open-billing": "Open Billing"
   },
@@ -308,5 +307,11 @@
   },
   "billing": {
     "title": "Billing"
+  },
+  "closed": {
+    "title": "This workspace is closed",
+    "help": "Nobody can work in it for now. Everything in it is kept. Ask whoever runs this server to open it again.",
+    "help-billing": "Nobody can work in it for now. Everything in it is kept. See Billing for what is due, or contact support.",
+    "open-billing": "Open Billing"
   }
 }

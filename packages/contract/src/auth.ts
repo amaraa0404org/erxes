@@ -31,6 +31,8 @@ export const authContract = {
           /** A code emailed to the address (`personal.start`). */
           emailCode: z.boolean(),
           methods: z.array(SignInMethod),
+          /** Some emails sign in at their company: `signInAt` tells which. */
+          byEmail: z.boolean(),
         }),
       }),
     ),

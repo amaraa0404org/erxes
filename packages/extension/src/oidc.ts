@@ -73,7 +73,9 @@ export const oidcSignIn = (options: OidcOptions): RedirectSignIn => {
     id: options.id,
     label: options.label,
     icon: options.icon,
-    claims: (email) => domains.has(email.split('@')[1]?.toLowerCase() ?? ''),
+    claims: domains.size
+      ? (email) => domains.has(email.split('@')[1]?.toLowerCase() ?? '')
+      : undefined,
     start: async ({ redirectUri, state, email }) => {
       const verifier = oidc.randomPKCECodeVerifier();
       const nonce = oidc.randomNonce();

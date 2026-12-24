@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
 import { useExtensions } from '~/extensions/extensions';
 import { codeAt, currentStep } from '~/modules/auth/totp';
+import { allWorkspaces } from '~/modules/organizations/workspaces.service';
 import { adminDb, useTestDatabase } from './db';
 import { fakeOidc, type FakePerson } from './fakeOidc';
 import { signUp, verifyEmail } from './people';
@@ -78,6 +79,7 @@ describe('signing in through another service', () => {
       password: true,
       emailCode: true,
       methods: [{ id: 'google', kind: 'redirect', label: 'Google', icon: null, loginLabel: null }],
+      byEmail: false,
     });
 
     const { page, session } = await through(NARA, { query: '?next=/o/abc/contacts' });
@@ -119,6 +121,23 @@ describe('signing in through another service', () => {
 
     expect(other.session).toBe('');
     expect(other.page.query.problem).toContain('another Google account');
+  });
+
+  it('lets in the owner of a workspace made for them, under their own name', async () => {
+    const { orgId } = await allWorkspaces.create({
+      name: 'Gobi',
+      owner: { email: 'saraa@example.test' },
+    });
+
+    const { session } = await through({
+      sub: 'google-saraa',
+      email: 'saraa@example.test',
+      name: 'Saraa',
+    });
+
+    const { user } = await t.server.browser(session).inOrg(orgId).auth.me({});
+
+    expect(user).toMatchObject({ fullName: 'Saraa', role: 'owner' });
   });
 
   it('trusts no email the service did not check', async () => {
@@ -207,7 +226,13 @@ describe('signing in through another service', () => {
       },
     ]);
 
-    expect((await t.server.client().auth.setupStatus({})).signIn.methods).toEqual([]);
+    const api = t.server.client();
+
+    expect((await api.auth.setupStatus({})).signIn).toMatchObject({ methods: [], byEmail: true });
+    expect((await api.auth.signInAt({ email: PAT_ACME.email })).redirect).toContain(
+      '/core/v1/sign-in/google?email=',
+    );
+    expect((await api.auth.signInAt({ email: NARA.email })).redirect).toBeNull();
 
     // Signed in already: the workspace that asks for it says who, so nobody types their email twice.
     const { session } = await through({ sub: 'google-pat', email: PAT_ACME.email });

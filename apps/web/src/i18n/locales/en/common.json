@@ -294,7 +294,8 @@
     "invite-code-hint": "We'll email you a code to check that it's you.",
     "invite-subtitle-plain": "{{email}} is invited.",
     "preview-new": "2 new",
-    "password-optional-hint": "Leave it empty to sign in with a code we email you each time."
+    "password-optional-hint": "Leave it empty to sign in with a code we email you each time.",
+    "company-signs-in": "You sign in at your company, without a password here."
   },
   "notification": {
     "wrap-messages": "Wrap long messages",

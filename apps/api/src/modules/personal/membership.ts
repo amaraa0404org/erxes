@@ -1,5 +1,6 @@
 import {
   accountMembers,
+  accounts,
   organizations,
   roles,
   type Transaction,
@@ -120,6 +121,29 @@ const dropEnded = (tx: Transaction, accountId: string) =>
       ),
     );
 
+/** A member added by an email alone gets the name and picture the person goes by. */
+const nameMember = async (tx: Transaction, accountId: string, member: Member) => {
+  const [person] = await tx
+    .select({
+      fullName: accounts.fullName,
+      firstName: accounts.firstName,
+      lastName: accounts.lastName,
+      avatarUrl: accounts.avatarUrl,
+    })
+    .from(accounts)
+    .where(eq(accounts.id, accountId))
+    .limit(1);
+
+  if (!person?.fullName) return;
+
+  await withOrg(member.orgId, (scoped) =>
+    scoped
+      .update(users)
+      .set({ ...person, avatarUrl: sql`coalesce(${users.avatarUrl}, ${person.avatarUrl})` })
+      .where(and(eq(users.id, member.id), isNull(users.fullName))),
+  );
+};
+
 /** Makes the member the person's, whoever's it was: only after they proved it is theirs. */
 export const attach = async (tx: Transaction, accountId: string, member: Member) => {
   await dropEnded(tx, accountId);
@@ -135,6 +159,7 @@ export const attach = async (tx: Transaction, accountId: string, member: Member)
       target: [accountMembers.orgId, accountMembers.userId],
       set: { accountId, sessionVersion: member.sessionVersion },
     });
+  await nameMember(tx, accountId, member);
 };
 
 export const UNLOCK = { typ: 'erxes-account-unlock+jwt', audience: 'erxes-account' };

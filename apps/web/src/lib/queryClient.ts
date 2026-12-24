@@ -18,15 +18,20 @@ export const recheckSession = () =>
  * yours" on a page under `/o/<orgId>/` (the session check itself excepted): the session check
  * then shows sign-in or the organisation's end.
  */
-const onSignedOut = (error: Error, queryHash?: string) => {
+const onRefused = (error: Error, queryHash?: string) => {
+  // Closed while somebody works in it: the plan's next answer shows that instead of the page.
+  if (isApiError(error, 'ORGANIZATION_DISABLED')) {
+    void queryClient.invalidateQueries({ queryKey: orpc.saas.plan.key() });
+  }
+
   const ended = isSignedOut(error) || isApiError(error, 'WORKSPACE_UNAVAILABLE');
 
   if (ended && queryHash !== hashKey(SESSION_KEY)) void recheckSession();
 };
 
 export const queryClient: QueryClient = new QueryClient({
-  queryCache: new QueryCache({ onError: (error, query) => onSignedOut(error, query.queryHash) }),
-  mutationCache: new MutationCache({ onError: (error) => onSignedOut(error) }),
+  queryCache: new QueryCache({ onError: (error, query) => onRefused(error, query.queryHash) }),
+  mutationCache: new MutationCache({ onError: (error) => onRefused(error) }),
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } },
 });
 

@@ -31,6 +31,7 @@ export const signInOptions = () => ({
       icon: method.icon ?? null,
       loginLabel: method.kind === 'password' ? (method.loginLabel ?? null) : null,
     })),
+  byEmail: signInMethodsWork() && signInMethods().some((method) => method.claims),
 });
 
 /** Signs in with a login and password this server's own code checks. */

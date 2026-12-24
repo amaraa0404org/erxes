@@ -17,11 +17,8 @@ const useNotice = (plan: SubscriptionInfo | undefined) => {
   const fmt = useFormat();
   const now = useMinuteClock();
 
-  if (!plan) return null;
-
-  if (plan.organizationStatus !== 'active') {
-    return { severe: true, message: t('banner-closed'), to: 'billing' as const };
-  }
+  // A closed workspace says so in place of its pages (ClosedWorkspace).
+  if (!plan || plan.organizationStatus !== 'active') return null;
 
   const readOnly = plan.plugins.filter((plugin) => plugin.access === 'read_only');
   const [first] = readOnly;
@@ -49,8 +46,8 @@ const useNotice = (plan: SubscriptionInfo | undefined) => {
 };
 
 /**
- * One line above every page when the workspace is closed (red), a plugin is read-only after
- * leaving the plan (red) or a payment is being retried (amber). Nothing otherwise.
+ * One line above every page when a plugin is read-only after leaving the plan (red) or a payment
+ * is being retried (amber). Nothing otherwise.
  */
 export const PlanBanner = () => {
   const { t } = useTranslation('workspace', { keyPrefix: 'plan' });

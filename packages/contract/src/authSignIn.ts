@@ -59,6 +59,16 @@ export const signInContract = {
       }),
     )
     .output(z.union([SignedIn, PersonSignedIn, EmailToConfirm, SignInElsewhere])),
+  signInAt: base
+    .route({
+      method: 'GET',
+      path: '/auth/sign-in/at',
+      summary: 'Where an email signs in',
+      description:
+        'For a server whose `setupStatus` says `byEmail`: `redirect` when the email signs in at its company, to ask for no password; null for every other email, known here or not',
+    })
+    .input(z.object({ email: z.string().trim().check(z.email()).max(254) }))
+    .output(z.object({ redirect: z.string().nullable() })),
   signInWithMethod: base
     .errors({ SIGN_IN_UNAVAILABLE })
     .route({

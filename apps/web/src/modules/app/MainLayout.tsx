@@ -1,9 +1,11 @@
 import { ListViewsProvider } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
 import { type PropsWithChildren, Suspense } from 'react';
+import { useMatch } from 'react-router-dom';
 import { PageOutlet } from '~/components/CrashBoundary';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { useLiveUpdates } from '~/lib/live';
+import { paths } from '~/lib/paths';
 import { useMemberAppearance } from '~/modules/appearance/useAppearance';
 import { AssistantHost } from '~/modules/assistant/AssistantHost';
 import { pickingState } from '~/modules/assistant/pickerSession';
@@ -14,8 +16,10 @@ import { usePluginTranslations } from '~/modules/plugins/pluginText';
 import { CoreTab } from '~/modules/navigation/CoreTab';
 import { CoreTabUserMenu } from '~/modules/navigation/CoreTabUserMenu';
 import { LicenseBanner } from '~/modules/license/LicenseBanner';
+import { ClosedWorkspace } from '~/modules/plan/ClosedWorkspace';
 import { PlanBanner } from '~/modules/plan/PlanBanner';
 import { SupportBanner } from '~/modules/plan/SupportBanner';
+import { useIsClosed } from '~/modules/plan/usePlan';
 import { useSettingsReturn } from '~/modules/settings/components/settingsReturn';
 import { PanelRecordOpener } from '~/modules/side-panel/PanelRecordOpener';
 import { SidePanelLayout } from '~/modules/side-panel/SidePanelLayout';
@@ -62,6 +66,14 @@ const PageProviders = ({ children }: PropsWithChildren) => (
   </ListViewsProvider>
 );
 
+/** The open page; of a closed workspace only Billing, where it may be opened again. */
+const Page = () => {
+  const closed = useIsClosed();
+  const onBilling = useMatch(paths.settings.billing) !== null;
+
+  return closed && !onBilling ? <ClosedWorkspace /> : <PageOutlet />;
+};
+
 /** The open page with the panels beside it: what the page picker selects parts of. */
 const PageArea = () => (
   <div
@@ -75,7 +87,7 @@ const PageArea = () => (
         className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background outline-none print:block print:overflow-visible"
       >
         <PageProviders>
-          <PageOutlet />
+          <Page />
         </PageProviders>
       </main>
       <div className="contents print:hidden">

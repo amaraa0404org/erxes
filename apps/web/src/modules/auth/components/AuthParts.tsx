@@ -54,12 +54,29 @@ export const OrDivider = () => {
 };
 
 /** The form's button, its spinner while the server answers. */
-export const SubmitButton = ({ pending, children }: { pending: boolean; children: ReactNode }) => (
-  <Button type="submit" size="lg" className="w-full" disabled={pending}>
-    {pending && <Spinner size="sm" />}
-    {children}
-  </Button>
-);
+export const SubmitButton = ({
+  pending,
+  takesFocus = false,
+  children,
+}: {
+  pending: boolean;
+  /** The field the cursor was in just went away: Enter goes on from here. */
+  takesFocus?: boolean;
+  children: ReactNode;
+}) => {
+  const ref = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (takesFocus && document.activeElement === document.body) ref.current?.focus();
+  }, [takesFocus]);
+
+  return (
+    <Button ref={ref} type="submit" size="lg" className="w-full" disabled={pending}>
+      {pending && <Spinner size="sm" />}
+      {children}
+    </Button>
+  );
+};
 
 /** A quiet action under a form: another way, or back. */
 export const TextButton = ({
@@ -160,6 +177,7 @@ export const AuthField = ({
   label,
   value,
   onChange,
+  onBlur,
   type = 'text',
   autoComplete,
   code,
@@ -171,6 +189,7 @@ export const AuthField = ({
   label: string;
   value: string;
   onChange: (value: string) => void;
+  onBlur?: () => void;
   type?: string;
   autoComplete?: string;
   /** A one-time code: digits on a phone's keyboard, spaced and centred. */
@@ -193,6 +212,7 @@ export const AuthField = ({
     'aria-invalid': Boolean(error),
     'aria-describedby': error || hint ? messageId : undefined,
     onChange: (event: ChangeEvent<HTMLInputElement>) => onChange(event.target.value),
+    onBlur,
   };
 
   return (

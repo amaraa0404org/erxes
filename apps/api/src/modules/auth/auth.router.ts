@@ -103,6 +103,9 @@ export const authRouter = {
 
     return finishSignIn(context, await signIn(input, httpOf(context).req.get('host')));
   }),
+  signInAt: unscoped.auth.signInAt.handler(async ({ input }) => ({
+    redirect: (await elsewhere(input.email))?.redirect ?? null,
+  })),
   signInWithMethod: unscoped.auth.signInWithMethod.handler(({ input, context }) =>
     signInWithMethod(context, input),
   ),

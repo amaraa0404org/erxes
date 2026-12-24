@@ -54,7 +54,7 @@ const Ways = ({
 
 /** The email form this server takes: with a password, or with a code alone. */
 const emailWay = (signIn: SetupStatus['signIn'], steps: SignInSteps, label: string) => {
-  if (signIn.password) return <PasswordSignIn steps={steps} emailCode={signIn.emailCode} />;
+  if (signIn.password) return <PasswordSignIn steps={steps} signIn={signIn} />;
 
   return signIn.emailCode ? <EmailStep label={label} onSent={steps.toCode} /> : null;
 };

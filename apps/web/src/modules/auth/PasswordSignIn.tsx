@@ -8,8 +8,9 @@ import { paths } from '~/lib/paths';
 import { AuthField, AuthForm, ErrorLine, SubmitButton } from './components/AuthParts';
 import { useEmailCode } from './EmailStep';
 import { isEmail } from './emailAddress';
-import { useSignedIn } from './session';
-import type { SignInSteps } from './signInFlow';
+import { type SetupStatus, useSignedIn } from './session';
+import { leaveToSignIn, type SignInSteps } from './signInFlow';
+import { useCompanyOf } from './useCompanyOf';
 
 /** The code instead of a password, sent to the email already typed. */
 const CodeInstead = ({
@@ -42,17 +43,49 @@ const CodeInstead = ({
   );
 };
 
+/** The password, and the way out for someone who forgot it. */
+const PasswordField = ({
+  value,
+  onChange,
+  missing,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  missing: boolean;
+}) => {
+  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+
+  return (
+    <AuthField
+      label={t('password')}
+      type="password"
+      autoComplete="current-password"
+      value={value}
+      onChange={onChange}
+      error={missing && t('enter-your-password')}
+      aside={
+        <Link
+          to={paths.forgotPassword}
+          className="text-xs font-medium text-primary-text hover:underline"
+        >
+          {t('forgot-password')}
+        </Link>
+      }
+    />
+  );
+};
+
 /**
- * Email and password. Where each organisation has its own members, an email several of them have
- * asks for the organisation's address too.
+ * Email and password. An email that signs in at its company is asked for no password. Where each
+ * organisation has its own members, an email several of them have asks for the organisation's
+ * address too.
  */
 export const PasswordSignIn = ({
   steps,
-  emailCode,
+  signIn: { emailCode, byEmail },
 }: {
   steps: SignInSteps;
-  /** The server can also email a code. */
-  emailCode: boolean;
+  signIn: SetupStatus['signIn'];
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'auth' });
   const signedIn = useSignedIn();
@@ -60,6 +93,7 @@ export const PasswordSignIn = ({
   const [password, setPassword] = useState('');
   const [subdomain, setSubdomain] = useState('');
   const [submitted, setSubmitted] = useState<'code' | 'password' | null>(null);
+  const company = useCompanyOf(email, byEmail);
 
   const signIn = useMutation(
     orpc.auth.signIn.mutationOptions({
@@ -70,8 +104,13 @@ export const PasswordSignIn = ({
 
   const needsOrganization = subdomain !== '' || isApiError(signIn.error, 'ORGANIZATION_REQUIRED');
 
-  const submit = (event: SubmitEvent) => {
+  const submit = async (event: SubmitEvent) => {
     event.preventDefault();
+
+    const elsewhere = await company.ask();
+
+    if (elsewhere) return leaveToSignIn(elsewhere);
+
     setSubmitted('password');
 
     if (!isEmail(email) || !password) return;
@@ -81,7 +120,7 @@ export const PasswordSignIn = ({
 
   return (
     <div className="grid gap-3">
-      <AuthForm onSubmit={submit} className="grid gap-5">
+      <AuthForm onSubmit={(event) => void submit(event)} className="grid gap-5">
         <AuthField
           label={t('email')}
           type="email"
@@ -89,24 +128,17 @@ export const PasswordSignIn = ({
           placeholder={t('email-example', 'name@company.com')}
           value={email}
           onChange={setEmail}
+          onBlur={company.leave}
+          hint={company.redirect && t('company-signs-in')}
           error={submitted !== null && !isEmail(email) && t('email-invalid')}
         />
-        <AuthField
-          label={t('password')}
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={setPassword}
-          error={submitted === 'password' && !password && t('enter-your-password')}
-          aside={
-            <Link
-              to={paths.forgotPassword}
-              className="text-xs font-medium text-primary-text hover:underline"
-            >
-              {t('forgot-password')}
-            </Link>
-          }
-        />
+        {!company.redirect && (
+          <PasswordField
+            value={password}
+            onChange={setPassword}
+            missing={submitted === 'password' && !password}
+          />
+        )}
         {needsOrganization && (
           <AuthField
             label={t('organization-address', 'Workspace address')}
@@ -117,9 +149,11 @@ export const PasswordSignIn = ({
           />
         )}
         <ErrorLine error={signIn.error} />
-        <SubmitButton pending={signIn.isPending}>{t('sign-in')}</SubmitButton>
+        <SubmitButton pending={signIn.isPending} takesFocus={company.redirect !== null}>
+          {company.redirect ? t('continue') : t('sign-in')}
+        </SubmitButton>
       </AuthForm>
-      {emailCode && (
+      {emailCode && !company.redirect && (
         <CodeInstead email={email} steps={steps} onMissing={() => setSubmitted('code')} />
       )}
     </div>

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { useSession } from '~/modules/auth/session';
+import { useIsClosed } from '~/modules/plan/usePlan';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
 
 /**
@@ -11,8 +12,10 @@ import { useWorkspaces } from '~/modules/workspaces/workspaces';
 export const useNeedsOnboarding = () => {
   const { user } = useSession();
   const hasAccount = useWorkspaces()?.personal ?? false;
+  // Nothing can be set up while it is closed.
+  const closed = useIsClosed();
 
-  return !user.onboardedAt && (!hasAccount || user.role === 'owner');
+  return !closed && !user.onboardedAt && (!hasAccount || user.role === 'owner');
 };
 
 export const OnboardingGuard = ({ children }: { children: ReactNode }) => {
