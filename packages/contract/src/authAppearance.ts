@@ -59,7 +59,7 @@ export const Appearance = z.object({
   animate: z.boolean().default(true),
   startPage: StartPage.nullable().default(null),
   /** Where a multi-workspace person lands after signing in: chooser, last workspace, or Profile. */
-  landing: AppearanceLanding.default('choose'),
+  landing: AppearanceLanding.default('last'),
 });
 
 export type Appearance = z.infer<typeof Appearance>;

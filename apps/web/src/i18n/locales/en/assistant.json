@@ -118,7 +118,7 @@
   "gone": "This conversation was deleted.",
   "close-tab-short": "Close tab",
   "working": "Working on it…",
-  "no-provider": "Connect an AI provider in Integrations to start. Everyone in the organization uses it.",
+  "no-provider": "Connect an AI provider in Integrations to start. Everyone in the workspace uses it.",
   "no-provider-ask": "Ask an admin to connect an AI provider in Integrations.",
   "connect-provider": "Connect an AI provider",
   "erxes-ai-unavailable": "Erxes AI is not available right now",
@@ -217,7 +217,13 @@
       "app": "App",
       "unknown": "Not available here",
       "github-org": "Connect in Settings"
-    }
+    },
+    "company-placeholder": "Choose a company…",
+    "customer-placeholder": "Choose a customer…",
+    "plan": "Plan",
+    "product-placeholder": "Choose a product…",
+    "step-of": "Step {{step}} of {{steps}}",
+    "tag-placeholder": "Choose a tag…"
   },
   "steps_one": "{{count}} step",
   "steps_other": "{{count}} steps",
@@ -421,7 +427,7 @@
     "status-active": "Active",
     "status-needs-auth": "Needs sign-in",
     "status-disabled": "Off",
-    "scope-org": "Organization",
+    "scope-org": "Workspace",
     "scope-personal": "Personal",
     "signed-in_one": "{{name}} is connected: {{count}} tool",
     "signed-in_other": "{{name}} is connected: {{count}} tools",
@@ -431,7 +437,7 @@
   "settings": {
     "model-title": "Model",
     "model-label": "Default model",
-    "workspace-provider": "Connect a provider in this organization’s Integrations for AI employees and automations.",
+    "workspace-provider": "Connect a provider in this workspace’s Integrations for AI employees and automations.",
     "workspace-model": "AI employees use this workspace default. Choose your own assistant model in Profile.",
     "model-help": "New chats and AI employees start on it. Members can switch in a chat.",
     "model-automatic": "Automatic",
@@ -554,5 +560,6 @@
     "automate-tag": "Tag new customers as New when they are added",
     "automate-notify": "Notify me when a company is added",
     "automate-explain": "Explain what our automations do"
-  }
+  },
+  "expand": "Open as a page"
 }

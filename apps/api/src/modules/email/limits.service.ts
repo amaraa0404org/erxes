@@ -122,7 +122,7 @@ export const setRamp = async (client: Db, enabled: boolean) => {
 
   if (!(await rampMode(client)).canTurnOff) {
     const message =
-      'Only an organisation sending through its own SendGrid or Amazon SES can turn the ramp off';
+      'Only a workspace sending through its own SendGrid or Amazon SES can turn the ramp off';
 
     throw fail('INVALID_INPUT', message, { issues: [{ path: ['enabled'], message }] });
   }

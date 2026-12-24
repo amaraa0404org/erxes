@@ -28,6 +28,8 @@ const SECRETS = [
   'CORE_ENCRYPTION_KEYS_RETIRED',
   'CORE_PLUGIN_KEYS',
   'EMAIL_SMTP_URL',
+  'GOOGLE_SIGN_IN_CLIENT_SECRET',
+  'OIDC_CLIENT_SECRET',
   'SAAS_PLATFORM_TOKEN',
   'SAAS_JWT_TOKEN_SECRET',
   'SAAS_STRIPE_SECRET_KEY',
@@ -86,6 +88,17 @@ const Env = z
     CORE_SESSION_HOURS: positive(12),
     CORE_MULTI_ORG: flag,
     CORE_ACCOUNT_REGISTRATION: flag,
+    // Other ways to sign in: Google, any OpenID Connect provider, and code of your own.
+    SIGN_IN_PASSWORD: flag,
+    GOOGLE_SIGN_IN_CLIENT_ID: text,
+    GOOGLE_SIGN_IN_CLIENT_SECRET: text,
+    OIDC_ISSUER: optional(z.url()),
+    OIDC_CLIENT_ID: text,
+    OIDC_CLIENT_SECRET: text,
+    OIDC_LABEL: text,
+    OIDC_TRUST_EMAIL: flag,
+    OIDC_DOMAINS: list,
+    ERXES_EXTENSIONS: list,
     DEFAULT_SUBDOMAIN: optional(z.string().toLowerCase()),
     FAILED_SIGN_IN_ALERT: positive(10),
     CORE_SIGNING_KEY: text,
@@ -220,18 +233,41 @@ const Env = z
     }
   })
   .superRefine((env, ctx) => {
-    if (env.SAAS && ((env.SAAS_PLATFORM_TOKEN?.length ?? 0) < 32 || !env.SAAS_STRIPE_SECRET_KEY)) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'SAAS=true needs SAAS_PLATFORM_TOKEN (≥ 32 characters) and SAAS_STRIPE_SECRET_KEY',
-      });
-    }
-
     if (env.CORE_MULTI_ORG && env.APP_URL.includes('{subdomain}')) {
       ctx.addIssue({
         code: 'custom',
         message:
           'CORE_MULTI_ORG serves every organisation at one address: set APP_URL to it, without {subdomain}',
+      });
+    }
+
+    if (env.CORE_MULTI_ORG && env.NODE_ENV === 'production' && !env.EMAIL_SMTP_URL) {
+      ctx.addIssue({
+        code: 'custom',
+        message:
+          'CORE_MULTI_ORG proves each person by a code sent to their email: set EMAIL_SMTP_URL',
+      });
+    }
+
+    if (!env.GOOGLE_SIGN_IN_CLIENT_ID !== !env.GOOGLE_SIGN_IN_CLIENT_SECRET) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Set GOOGLE_SIGN_IN_CLIENT_ID and GOOGLE_SIGN_IN_CLIENT_SECRET together',
+      });
+    }
+
+    if (new Set([!env.OIDC_ISSUER, !env.OIDC_CLIENT_ID, !env.OIDC_CLIENT_SECRET]).size > 1) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Set OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET together',
+      });
+    }
+  })
+  .superRefine((env, ctx) => {
+    if (env.SAAS && ((env.SAAS_PLATFORM_TOKEN?.length ?? 0) < 32 || !env.SAAS_STRIPE_SECRET_KEY)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'SAAS=true needs SAAS_PLATFORM_TOKEN (≥ 32 characters) and SAAS_STRIPE_SECRET_KEY',
       });
     }
 

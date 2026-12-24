@@ -7,6 +7,8 @@ import { CrashBoundary } from '~/components/CrashBoundary';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
 import { FramedShell } from '~/modules/app/FramedShell';
+import { PersonUserMenu } from '~/modules/navigation/CoreTabUserMenu';
+import { WorkspaceRail } from '~/modules/workspaces/WorkspaceRail';
 import { type WorkspaceState, WorkspacesContext } from '~/modules/workspaces/workspaces';
 import { AccountPage } from './Account';
 import { PersonalTopBar } from './PersonalTopBar';
@@ -25,11 +27,11 @@ const MemoryPage = lazyNamed(() => import('./Memory'), 'MemoryPage');
 const p = paths.personal;
 
 /**
- * The person's organisations as the top bar reads them on Profile: linked organisations on,
- * every one of them reachable, none of them this page's.
+ * The person's organisations as the rail and the bar read them on Profile: every one of them
+ * reachable, none of them this page's.
  */
 const workspacesOf = (person: PersonalIdentity): WorkspaceState => ({
-  enabled: true,
+  personal: true,
   billingEnabled: person.billingEnabled,
   // As `workspaces.list` names it for a person: their first workspace, so tabs stay theirs.
   homeOrgId: person.organizations[0]?.orgId ?? '',
@@ -73,6 +75,7 @@ export const ProfilePage = ({ person }: { person: PersonalIdentity }) => {
     <WorkspacesContext value={workspacesOf(person)}>
       <FramedShell
         appearance={person.appearance}
+        rail={<WorkspaceRail account={<PersonUserMenu person={person} />} />}
         renderBar={(place) => <PersonalTopBar person={person} {...place} />}
       >
         <main

@@ -18,13 +18,7 @@ import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { hashPassword, isCurrentPasswordHash } from '~/lib/crypto';
 import { asMember } from './account.service';
-import {
-  type Account,
-  checkAccount,
-  invalidCredentials,
-  matchAccounts,
-  type SignInScope,
-} from './signInAccounts';
+import { type Account, checkAccount, type SignInScope } from './signInAccounts';
 
 type SignInInput = InferContractRouterInputs<typeof coreContract>['auth']['signIn'];
 
@@ -84,30 +78,13 @@ const upgradePasswordHash = async (user: Account['user'], password: string) => {
 
 /**
  * Checks email + password in one organisation (`scopeOf`). With none named, it is the only
- * organisation that has this email; under CORE_MULTI_ORG, the only one this password opens, and
- * when it opens several, the answer lists just those to choose from by `organizationId`. Every
- * failure answers the same, so the response never tells whether an email exists.
+ * organisation that has this email. Every failure answers the same, so the response never tells
+ * whether an email exists.
  */
 export const signIn = async (input: SignInInput, host?: string) => {
   const email = input.email.trim().toLowerCase();
-  const scope = scopeOf(input, host);
 
-  const accounts = config.auth.multiOrg
-    ? await matchAccounts(email, input.password, scope)
-    : [await checkAccount(email, input.password, scope)];
-
-  if (accounts.length > 1) {
-    return {
-      organizationRequired: true as const,
-      organizations: accounts
-        .map(({ organization }) => organization)
-        .toSorted((a, b) => a.name.localeCompare(b.name)),
-    };
-  }
-
-  const [match] = accounts;
-
-  if (!match) throw invalidCredentials();
+  const match = await checkAccount(email, input.password, scopeOf(input, host));
 
   await upgradePasswordHash(match.user, input.password);
 

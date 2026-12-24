@@ -92,7 +92,7 @@ const ownSendingAllowed = () => {
   if (config.saas.enabled)
     throw fail(
       'NOT_IN_PLAN',
-      'Emails go out from erxes’ address under your organisation’s name; replies go to your Reply-To addresses',
+      'Emails go out from erxes’ address under your workspace’s name; replies go to your Reply-To addresses',
     );
 };
 
@@ -209,7 +209,7 @@ export const sendTest = async (to: string | undefined) => {
     template: 'message',
     data: {
       subject: 'Test email from erxes',
-      body: 'This is a test email. Your organisation’s emails are sent this way.',
+      body: 'This is a test email. Your workspace’s emails are sent this way.',
     },
   });
 

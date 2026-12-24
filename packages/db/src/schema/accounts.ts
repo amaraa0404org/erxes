@@ -3,12 +3,7 @@ import {
   ASSISTANT_AVATAR_COLORS,
   ASSISTANT_AVATAR_EXPRESSIONS,
 } from '../assistantEnums';
-import {
-  ACCOUNT_EVENT_ACTIONS,
-  ACCOUNT_MEMBER_KINDS,
-  LANGUAGES,
-  type NOTIFICATION_DELIVERIES,
-} from '../enums';
+import { ACCOUNT_EVENT_ACTIONS, LANGUAGES, type NOTIFICATION_DELIVERIES } from '../enums';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -27,8 +22,8 @@ import { organizations } from './organizations';
 import { type AppearanceChoices } from './users';
 
 /**
- * A person's own account: their profile and preferences, apart from any organisation. Members
- * reach it through `accountMembers`, never by email. Row level security shows a row only to a
+ * A person's own account: their profile and preferences, apart from any organisation. They sign
+ * in to it (`accountLogins`) and work in the workspaces `accountMembers` lists. Row level security shows a row only to a
  * transaction working for that account (`withAccount`, `app.account_id`); system work sees all.
  * It has no `org_id`, so losing a workspace leaves it in place.
  */
@@ -101,11 +96,9 @@ export const accounts = pgTable(
 );
 
 /**
- * Which members reach which account. A member gets its `own` account on first use; a linked
- * member may be given another's account (`joined`) by an explicit share. Either holds only at
- * `sessionVersion`: a reset, disable or enable of the member ends it, and changes made from
- * the member's own session (a password change, two-factor sign-in, sign-out everywhere) carry it
- * over. An account has at most one member per organisation.
+ * The workspaces a person works in: their member in each. A membership holds only at
+ * `sessionVersion`, so disabling the member or resetting their sign-in there ends it at once; it
+ * comes back when the person, whose email is proved, signs in again and the member is active.
  */
 export const accountMembers = pgTable(
   'account_members',
@@ -113,19 +106,14 @@ export const accountMembers = pgTable(
     orgId: orgIdColumn(),
     userId: text().notNull(),
     accountId: text().notNull(),
-    kind: text({ enum: ACCOUNT_MEMBER_KINDS }).notNull(),
     sessionVersion: integer().notNull(),
     createdAt: createdAt(),
   },
   (table) => [
-    primaryKey({
-      columns: [table.orgId, table.userId, table.kind],
-      name: 'core_account_members_pkey',
-    }),
+    primaryKey({ columns: [table.orgId, table.userId], name: 'core_account_members_pkey' }),
     uniqueIndex('core_account_members_org_account_key').on(table.orgId, table.accountId),
-    // An account's members, read across organisations by system work.
+    // A person's memberships, read across organisations by system work.
     index('core_account_members_account_idx').on(table.accountId),
-    check('core_account_members_kind_check', inList(table.kind, ACCOUNT_MEMBER_KINDS)),
     foreignKey({
       columns: [table.orgId],
       foreignColumns: [organizations.id],
@@ -140,8 +128,8 @@ export const accountMembers = pgTable(
 );
 
 /**
- * A personal account's own log: what changed and which member did it, never the values. Its
- * organisation id is plain text, so the entry outlives the workspace. Append-only.
+ * A personal account's own log: what changed and from where, never the values.
+ * Append-only.
  */
 export const accountEvents = pgTable(
   'account_events',
@@ -149,8 +137,6 @@ export const accountEvents = pgTable(
     id: text().primaryKey(),
     accountId: accountIdColumn(),
     action: text({ enum: ACCOUNT_EVENT_ACTIONS }).notNull(),
-    actorOrgId: text(),
-    actorUserId: text(),
     metadata: jsonb().$type<Record<string, unknown>>().default({}).notNull(),
     createdAt: createdAt(),
   },

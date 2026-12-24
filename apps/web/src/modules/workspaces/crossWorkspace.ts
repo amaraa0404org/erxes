@@ -54,7 +54,7 @@ const personalWorkspaceTargets = (
  * off or a session core couldn't list works as before.
  */
 export const workspaceTargetsOf = (state: WorkspaceState | null): WorkspaceTarget[] | null => {
-  if (!state?.enabled) return null;
+  if (!state?.personal) return null;
 
   const { current } = state;
 

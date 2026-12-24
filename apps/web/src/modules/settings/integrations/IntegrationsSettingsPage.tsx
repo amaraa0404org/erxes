@@ -61,7 +61,7 @@ const Heading = ({ search, onSearch }: { search: string; onSearch: (q: string) =
             <p className="text-sm text-muted-foreground">
               {t(
                 'intro',
-                'Connect the services your organization works with. Each one runs for all your plugins.',
+                'Connect the services your workspace works with. Each one runs for all your plugins.',
               )}
             </p>
           </>
@@ -158,7 +158,7 @@ const Integrations = () => {
 export const IntegrationsSettingsPage = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations' });
   const can = useCan();
-  const orgOnly = useWorkspaces()?.enabled === true;
+  const orgOnly = useWorkspaces()?.personal === true;
   const mcp = orgOnly ? can('assistant.manage') : can('assistant.chat');
 
   if (!useMayOpenIntegrations()) return <Navigate to={paths.settings.root} replace />;

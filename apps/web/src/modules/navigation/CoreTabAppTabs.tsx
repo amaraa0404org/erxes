@@ -15,8 +15,7 @@ import { cn, ContextMenu, useSortList, useSortRoleDescription } from 'erxes-ui';
 import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePointerSortSensors } from '~/lib/sortSensors';
-import { WorkspaceMark } from '~/modules/workspaces/crossWorkspaceScope';
-import type { AppTab } from './useAppTabs';
+import type { NavApp } from './apps';
 import {
   focusTabByKey,
   handleTabKey,
@@ -30,23 +29,6 @@ import {
 import { CoreTabTooltip } from './CoreTabTooltip';
 import { useCoreTabVertical } from './coreTabSide';
 
-/**
- * A tab's text. Another workspace's tab shows its mark and short label, and reads its full
- * `label` ("Settings in Tuul"), so what is seen stays part of what is read.
- */
-const TabLabel = ({ app, label }: { app: AppTab; label: string }) =>
-  app.workspace ? (
-    <>
-      <WorkspaceMark name={app.workspace.name} />
-      <span aria-hidden className="min-w-0 flex-1 truncate">
-        {app.label}
-      </span>
-      <span className="sr-only">{label}</span>
-    </>
-  ) : (
-    <span className="min-w-0 flex-1 truncate">{app.label}</span>
-  );
-
 const CoreTabAppTab = ({
   app,
   active,
@@ -56,7 +38,7 @@ const CoreTabAppTab = ({
   onKeyDown,
   ...menu
 }: TabMenuActions & {
-  app: AppTab;
+  app: NavApp;
   active: boolean;
   /** The one tab Tab stops on: the active one, else the first (Settings has no app tab). */
   tabbable: boolean;
@@ -65,7 +47,6 @@ const CoreTabAppTab = ({
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
-  const { t: tw } = useTranslation('crossWorkspace');
   const vertical = useCoreTabVertical();
 
   const { attributes, isDragging, listeners, setNodeRef, transform, transition } = useSortable({
@@ -75,11 +56,7 @@ const CoreTabAppTab = ({
 
   const ref = useRef<HTMLDivElement | null>(null);
 
-  // Another organisation's tab says where it opens.
-  const label = app.workspace
-    ? tw('tab-in', '{{page}} in {{name}}', { page: app.label, name: app.workspace.name })
-    : app.label;
-
+  const { label } = app;
   const closeLabel = t('close-tab', { page: label, defaultValue: `Close ${label}` });
 
   useEffect(() => {
@@ -115,7 +92,7 @@ const CoreTabAppTab = ({
           <TabIcon icon={app.icon} active={active} dragging={isDragging} />
           {!vertical && (
             <>
-              <TabLabel app={app} label={label} />
+              <span className="min-w-0 flex-1 truncate">{label}</span>
               <TabCloseButton label={closeLabel} active={active} onClose={onClose} />
             </>
           )}
@@ -135,7 +112,7 @@ const TabSorting = ({
   onMove,
   children,
 }: {
-  tabs: AppTab[];
+  tabs: NavApp[];
   vertical: boolean;
   onMove: (fromId: string, toId: string) => void;
   children: ReactNode;
@@ -178,11 +155,11 @@ export const CoreTabAppTabs = ({
   onMove,
   extraTab,
 }: {
-  tabs: AppTab[];
+  tabs: NavApp[];
   activeId?: string;
   /** A tab after the apps', open now, so it is the one Tab stops on. */
   extraTab?: ReactNode;
-  onSelect: (app: AppTab) => void;
+  onSelect: (app: NavApp) => void;
   onClose: (id: string) => void;
   onCloseOthers: (id: string) => void;
   onCloseToRight: (id: string) => void;

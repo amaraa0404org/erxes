@@ -18,7 +18,7 @@ export const DraftWithAssistant = ({
 }) => {
   const { t } = useTranslation('broadcasts');
   const request = useAskAssistant();
-  const personal = useWorkspaces()?.enabled;
+  const personal = useWorkspaces()?.personal;
 
   if (!request || broadcast.status !== 'draft') return null;
 

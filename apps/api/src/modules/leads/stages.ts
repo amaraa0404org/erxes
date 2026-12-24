@@ -17,7 +17,7 @@ export const findStage = async (client: Db, id: string) => {
   const [stage] = await client.select().from(leadStages).where(eq(leadStages.id, id)).limit(1);
 
   if (!stage)
-    throw fail('INVALID_LEAD_STAGE', 'Not a lead stage of this organisation', {
+    throw fail('INVALID_LEAD_STAGE', 'Not a lead stage of this workspace', {
       stageId: id,
     });
 

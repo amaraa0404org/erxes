@@ -2,6 +2,8 @@
 -- them. A tenant_key names the column the table's core_tenant policy keys on.
 insert into no_org_id (table_name, tenant_key, reason) values
   ('core_account_logins', null, 'Account sign-in before selecting a workspace. Forced account RLS.'),
+  ('core_account_identities', null, 'A person at Google or another sign-in method. Forced account RLS.'),
+  ('core_account_codes', null, 'Emailed sign-in codes, before any account exists: system work only.'),
   ('core_personal_connections', null, 'Personal grants protected by account RLS.'),
   ('core_personal_notes', null, 'Private memory and skills protected by account RLS.'),
   ('core_personal_threads', null, 'Personal chats protected by account RLS.'),

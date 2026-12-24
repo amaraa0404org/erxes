@@ -3,62 +3,35 @@ import { and, eq, like, or } from 'drizzle-orm';
 import { type Request, Router } from 'express';
 import { z } from 'zod';
 import { config } from '~/config';
-import { readCookies, SESSION_COOKIE } from '~/http/cookies';
+import { personOfCookie } from '~/http/accountSession';
+import { sessionClaims } from '~/http/auth';
 import { fail, notFound } from '~/http/errors';
 import { memberOf } from '~/http/members';
-import { accessClaimsOf } from '~/http/session';
 import { storage } from '../files/storage';
-import { resolveMyAccount } from '../profile/personalAccount';
 import { AVATAR_PREFIX } from './avatar';
-import { accessible, accountCookie, legacyPerson } from './session';
+import { membershipsOf } from './membership';
 
 const AccountId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
+/** Whose photo the caller may see: their own, and their teammates' in these organisations. */
 const callerAccess = async (
   req: Request,
 ): Promise<{ accountId: string | null; orgIds: string[] }> => {
-  const cookie = readCookies(req.headers.cookie)[SESSION_COOKIE] ?? '';
-  const header = req.headers.authorization ?? '';
-  const bearer = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
-  const token = cookie || bearer;
+  const person = await personOfCookie(req);
 
-  if (!token) throw fail('UNAUTHORIZED', 'Sign in to continue');
+  if (person) {
+    const spaces = await membershipsOf(person.accountId);
 
-  const claims = await accessClaimsOf(token);
-
-  if (claims) {
-    const member = await memberOf(claims.org, claims.sub, claims.sv);
-
-    if (!member) throw fail('UNAUTHORIZED', 'Sign in to continue');
-
-    const home = { orgId: claims.org, userId: claims.sub, sessionVersion: claims.sv };
-
-    if (config.auth.multiOrg) {
-      const person = await legacyPerson(home);
-
-      if (person) {
-        const spaces = await accessible(person);
-
-        return { accountId: person.accountId, orgIds: spaces.map((space) => space.orgId) };
-      }
-    }
-
-    const own = await resolveMyAccount(home);
-
-    return { accountId: own.accountId, orgIds: [claims.org] };
+    return { accountId: person.accountId, orgIds: spaces.map((space) => space.orgId) };
   }
 
-  if (cookie) {
-    const person = await accountCookie(cookie);
+  const claims = await sessionClaims(req, { bearer: true });
 
-    if (person) {
-      const spaces = await accessible(person);
-
-      return { accountId: person.accountId, orgIds: spaces.map((space) => space.orgId) };
-    }
+  if (!claims || !(await memberOf(claims.orgId, claims.userId, claims.sessionVersion))) {
+    throw fail('UNAUTHORIZED', 'Sign in to continue');
   }
 
-  throw fail('UNAUTHORIZED', 'Sign in to continue');
+  return { accountId: null, orgIds: [claims.orgId] };
 };
 
 const sharedWithOrg = async (targetAccountId: string, orgIds: string[]) => {

@@ -5,16 +5,7 @@ import { z } from 'zod';
 import type { WorkspaceState } from '~/modules/workspaces/workspaces';
 
 /** An open tab: an app in the organisation it was opened in. */
-const TabEntry = z.object({
-  orgId: z.string(),
-  appId: z.string(),
-  /** Shown while the tab's organisation is another than the page's, whose apps aren't loaded. */
-  label: z.string().max(120),
-  /** The app's first path segment, where it opens the first time. */
-  appPath: z.string().max(120),
-});
-
-export type TabEntry = z.infer<typeof TabEntry>;
+const TabEntry = z.object({ orgId: z.string(), appId: z.string() });
 
 /** An app path inside an organisation: never another site or another organisation's prefix. */
 const AppPath = z
@@ -35,9 +26,9 @@ export type PersonalTabs = z.infer<typeof PersonalTabs>;
 const EMPTY: PersonalTabs = { owner: '', tabs: [], last: {} };
 
 /**
- * The person's open tabs, kept for the account (`erxes:account:`), not for one organisation, so
- * they stay open when the workspace changes. Each tab names its organisation. Only the owner
- * reads them: another person signing in on this browser starts with none.
+ * The person's open tabs in each of their organisations, kept for the account
+ * (`erxes:account:`). Only the owner reads them: another person signing in on this browser
+ * starts with none.
  */
 const personalTabsState = stored({
   key: 'erxes:account:tabs',
@@ -79,13 +70,9 @@ export const revalidateTabs = (
   return { owner, tabs, last: Object.fromEntries(last) };
 };
 
-/** A tab's id in the bar: the app's own in this page's organisation, app and organisation elsewhere. */
-export const tabIdOf = (entry: Pick<TabEntry, 'orgId' | 'appId'>, here: string) =>
-  entry.orgId === here ? entry.appId : `${entry.appId}@${entry.orgId}`;
-
 /** The organisations the session verified, when linked organisations are on. */
 const allowedOf = (state: WorkspaceState | null) =>
-  state?.enabled ? new Set(state.organizations.map(({ orgId }) => orgId)) : null;
+  state?.personal ? new Set(state.organizations.map(({ orgId }) => orgId)) : null;
 
 /**
  * The person's tabs as this page may use them (`revalidateTabs`), and a setter that writes back

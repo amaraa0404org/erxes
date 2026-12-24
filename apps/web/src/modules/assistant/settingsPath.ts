@@ -10,7 +10,7 @@ import { useWorkspaces } from '~/modules/workspaces/workspaces';
  */
 export const useAssistantSettingsPath = () => {
   const manages = useCan()('assistant.manage');
-  const personal = useWorkspaces()?.enabled === true;
+  const personal = useWorkspaces()?.personal === true;
 
   if (manages) return paths.settings.assistantModel;
 
@@ -23,7 +23,7 @@ export const useAssistantSettingsPath = () => {
  */
 export const useMemoryPath = (actsAs: string | null) => {
   const manages = useCan()('assistant.manage');
-  const personal = useWorkspaces()?.enabled === true;
+  const personal = useWorkspaces()?.personal === true;
 
   const agents = useQuery({
     ...orpc.agents.list.queryOptions(),

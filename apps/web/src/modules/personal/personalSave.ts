@@ -24,7 +24,7 @@ export const usePersonalSave = () => {
 export const useChangeLanguage = () => {
   const { i18n } = useTranslation();
   const save = usePersonalSave();
-  const personal = useWorkspaces()?.enabled === true;
+  const personal = useWorkspaces()?.personal === true;
 
   return (value: string) => {
     const language = LANGUAGES.find(({ code }) => code === value)?.code;

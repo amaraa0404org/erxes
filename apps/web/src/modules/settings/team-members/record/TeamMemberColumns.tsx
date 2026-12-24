@@ -94,8 +94,7 @@ const NameCell = ({ user }: { user: User }) => {
   );
 };
 
-/** Invitation status: verified once the member can sign in; deactivated members and those who
- * don't sign in say so. */
+/** Invited until they join, then active; deactivated members and those who don't sign in say so. */
 const InvitationStatusCell = ({ user, t }: { user: User; t: TFunction }) => (
   <RecordTableInlineCell>
     {user.status === 'disabled' ? (
@@ -105,8 +104,8 @@ const InvitationStatusCell = ({ user, t }: { user: User; t: TFunction }) => (
     ) : !user.canSignIn ? (
       <Badge variant="muted">{t('no-sign-in', 'No sign-in')}</Badge>
     ) : (
-      <Badge variant={user.status === 'invited' ? 'destructive' : 'success'}>
-        {user.status === 'invited' ? t('not-verified') : t('verified', 'Verified')}
+      <Badge variant={user.status === 'invited' ? 'warning' : 'success'}>
+        {user.status === 'invited' ? t('status-invited') : t('active', 'Active')}
       </Badge>
     )}
   </RecordTableInlineCell>

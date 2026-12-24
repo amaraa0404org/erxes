@@ -1,14 +1,16 @@
+import type { PersonalIdentity } from '@erxes/core-contract';
 import { useQuery, QueryClientProvider } from '@tanstack/react-query';
 import { Button, Spinner, Toaster } from 'erxes-ui';
 import { useQueryState } from 'nuqs';
 import { NuqsAdapter } from 'nuqs/adapters/react-router/v7';
-import { Suspense } from 'react';
+import { type ReactNode, Suspense, useEffect } from 'react';
 import { I18nextProvider } from 'react-i18next';
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { CrashBoundary } from '~/components/CrashBoundary';
 import { orpc, workspaceOrgId, isApiError, messageOf } from '@erxes/core-contract/client';
 import { paths } from '~/lib/paths';
 import { lazyNamed } from '~/lib/lazyNamed';
+import { nextPageQuery } from '~/lib/nextPage';
 import { queryClient } from '~/lib/queryClient';
 import { ThemeEffect } from '~/modules/app/ThemeEffect';
 import {
@@ -17,6 +19,7 @@ import {
   useSessionQuery,
   useSetupStatus,
 } from '~/modules/auth/session';
+import { isAuthorizeRequest } from '~/modules/workspaces/authorizeRequest';
 import { WorkspaceGate } from '~/modules/workspaces/WorkspaceGate';
 import { routerBasename } from '~/modules/workspaces/workspaces';
 import { i18n } from './i18n';
@@ -36,7 +39,31 @@ const WorkspaceUnavailable = lazyNamed(
   'WorkspaceUnavailable',
 );
 
-const RegisterPage = lazyNamed(() => import('~/modules/auth/RegisterPage'), 'RegisterPage');
+const WorkspaceChooser = lazyNamed(
+  () =>
+    import('~/modules/workspaces/WorkspaceChooser').then((module) => ({
+      WorkspaceChooser: module.WorkspaceChooser,
+    })),
+  'WorkspaceChooser',
+);
+
+const FirstWorkspacePage = lazyNamed(
+  () => import('~/modules/workspaces/FirstWorkspacePage'),
+  'FirstWorkspacePage',
+);
+
+const ConnectWorkspacePage = lazyNamed(
+  () => import('~/modules/workspaces/ConnectWorkspacePage'),
+  'ConnectWorkspacePage',
+);
+
+const SignUpPage = lazyNamed(() => import('~/modules/auth/SignUpPage'), 'SignUpPage');
+
+const RecoverAccountPage = lazyNamed(
+  () => import('~/modules/auth/RecoverAccountPage'),
+  'RecoverAccountPage',
+);
+
 const ProfilePage = lazyNamed(() => import('~/modules/personal/ProfilePage'), 'ProfilePage');
 const SetupPage = lazyNamed(() => import('~/modules/auth/SetupPage'), 'SetupPage');
 
@@ -104,22 +131,22 @@ const SignedOut = () => {
 
   if (setup.data.required) return <SetupPage />;
 
+  const { registration, multiOrg } = setup.data;
+
   return (
     <Routes>
-      <Route path={paths.forgotPassword} element={<ForgotPasswordPage />} />
-      {setup.data.registration && <Route path={paths.register} element={<RegisterPage />} />}
       <Route
-        path="*"
-        element={
-          <SignInPage registration={setup.data.registration} multiOrg={setup.data.multiOrg} />
-        }
+        path={paths.forgotPassword}
+        element={multiOrg ? <RecoverAccountPage /> : <ForgotPasswordPage />}
       />
+      {registration && <Route path={paths.register} element={<SignUpPage setup={setup.data} />} />}
+      <Route path="*" element={<SignInPage setup={setup.data} />} />
     </Routes>
   );
 };
 
-/** Signed in → the app; signed out → sign-in. */
-const PersonalScreen = () => {
+/** A page of the person's own, outside every workspace, once they are signed in. */
+const PersonalScreen = ({ page }: { page: (person: PersonalIdentity) => ReactNode }) => {
   const query = useQuery(
     orpc.personal.get.queryOptions({ retry: false, refetchOnWindowFocus: 'always' }),
   );
@@ -128,13 +155,26 @@ const PersonalScreen = () => {
 
   if (isSignedOut(query.error)) return <SignedOut />;
 
-  if (isApiError(query.error, 'NOT_ENABLED')) return <a href={paths.home}>Open erxes</a>;
+  // A server of one organisation has no personal accounts: its member's profile is in Settings.
+  if (isApiError(query.error, 'NOT_ENABLED')) {
+    return <Navigate to={paths.settings.profile} replace />;
+  }
 
   if (query.isError)
     return <FullScreenError error={query.error} onRetry={() => void query.refetch()} />;
 
-  return <ProfilePage person={query.data} />;
+  return page(query.data);
 };
+
+const profilePage = (person: PersonalIdentity) => <ProfilePage person={person} />;
+
+/** In no workspace yet: the first one. In some that this page can't open unasked: pick one. */
+const workspacesPage = (person: PersonalIdentity) =>
+  person.organizations.length ? (
+    <WorkspaceChooser organizations={person.organizations} />
+  ) : (
+    <FirstWorkspacePage person={person} />
+  );
 
 const Screen = () => {
   const { pathname } = useLocation();
@@ -143,15 +183,33 @@ const Screen = () => {
     !workspaceOrgId &&
     (pathname === paths.personal.root || pathname.startsWith(paths.personal.root + '/'))
   )
-    return <PersonalScreen />;
+    return <PersonalScreen page={profilePage} />;
 
   return <WorkspaceScreen />;
+};
+
+/** An app's request, from a person in several workspaces: which one it gets. */
+const connectPage = (next: string) => (person: PersonalIdentity) => (
+  <ConnectWorkspacePage person={person} next={next} />
+);
+
+/** Signed in on the way to "Sign in with erxes": on to the app that asked. */
+const AuthorizeScreen = ({ next }: { next: string }) => {
+  const { pathname } = useLocation();
+  // Core came back to ask which workspace the app gets.
+  const choosing = !workspaceOrgId && pathname === paths.connect;
+
+  useEffect(() => {
+    if (!choosing) window.location.assign(next);
+  }, [choosing, next]);
+
+  return choosing ? <PersonalScreen page={connectPage(next)} /> : <FullScreenSpinner />;
 };
 
 const WorkspaceScreen = () => {
   const { pathname } = useLocation();
   const session = useSessionQuery();
-  const [next] = useQueryState('next');
+  const [next] = useQueryState('next', nextPageQuery.next);
 
   if (LINK_PAGES.has(pathname)) return <LinkPage pathname={pathname} />;
 
@@ -160,19 +218,13 @@ const WorkspaceScreen = () => {
   if (isSignedOut(session.error)) return <SignedOut />;
 
   if (isApiError(session.error, 'WORKSPACE_UNAVAILABLE'))
-    return workspaceOrgId ? <WorkspaceUnavailable /> : <PersonalScreen />;
+    return workspaceOrgId ? <WorkspaceUnavailable /> : <PersonalScreen page={workspacesPage} />;
 
   if (session.isError) {
     return <FullScreenError error={session.error} onRetry={() => void session.refetch()} />;
   }
 
-  // Signed in on the way to "Sign in with erxes": continue to the app that asked.
-
-  if (next?.startsWith('/core/v1/oauth/authorize?')) {
-    window.location.assign(next);
-
-    return <FullScreenSpinner />;
-  }
+  if (isAuthorizeRequest(next)) return <AuthorizeScreen next={next} />;
 
   return (
     <SessionProvider session={session.data}>

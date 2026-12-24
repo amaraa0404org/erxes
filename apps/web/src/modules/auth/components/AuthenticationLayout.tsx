@@ -1,85 +1,60 @@
+import { LANGUAGES, Select } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SplitFrame } from '~/components/SplitFrame';
 import { useSetupStatus } from '../session';
-import { Logo } from './Logo';
-import { Polygons } from './Polygons';
+import { WorkspacesPreview } from './WorkspacesPreview';
 
-/** The dark half of the sign-in screen. */
-export const AuthBanner = () => {
+/** What erxes is, beside the form on a wide screen. */
+const Pitch = () => {
   const { t } = useTranslation('common', { keyPrefix: 'auth' });
-
   const multiOrg = useSetupStatus(true).data?.multiOrg;
 
   return (
-    // Dark in both themes: the foreground colour in light, the background in dark.
-    <div className="relative z-10 hidden h-dvh overflow-hidden bg-foreground lg:block lg:w-5/12 dark:bg-sidebar">
-      <Polygons />
-      <div className="flex h-full w-full flex-col items-center justify-center text-primary-foreground">
-        <div className="absolute top-7">
-          <Logo />
-        </div>
-        <div className="flex max-w-125 flex-col justify-center gap-4 px-10">
-          <h1 className="text-2xl font-semibold tracking-tight leading-tight text-background dark:text-foreground">
-            {multiOrg ? t('workspace-title', 'One account. Every workspace.') : t('banner-title')}
-          </h1>
-          <p className="text-lg font-medium leading-6 text-background/70 dark:text-muted-foreground">
-            {multiOrg
-              ? t(
-                  'workspace-description',
-                  'Switch teams without signing in again. Your assistant, preferences and personal connections stay with you.',
-                )
-              : t('banner-description')}
-          </p>
-        </div>
+    <div className="flex w-full max-w-sm flex-col gap-8">
+      {/* White in both themes: the backdrop behind it is dark blue in both. */}
+      <div className="grid gap-2 text-white">
+        <p className="text-2xl leading-tight font-semibold tracking-tight text-balance">
+          {multiOrg ? t('workspace-title') : t('banner-title')}
+        </p>
+        <p className="text-sm leading-relaxed text-white/85">
+          {multiOrg ? t('workspace-description') : t('banner-description')}
+        </p>
       </div>
+      <WorkspacesPreview />
     </div>
   );
 };
 
-/** The form half of the sign-in screen. */
-export const AuthenticationLayout = ({ children }: { children: ReactNode }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+/** The page's language, before anybody signs in. */
+const LanguagePicker = () => {
+  const { t, i18n } = useTranslation('organization');
+  const current = LANGUAGES.find(({ code }) => code === i18n.language) ?? LANGUAGES[0];
 
   return (
-    <div className="relative flex h-dvh flex-1 flex-col overflow-y-auto overflow-x-hidden auth-backdrop py-8 lg:w-7/12 lg:flex-none">
-      <div className="relative m-auto flex w-full max-w-md flex-col gap-8 px-1 sm:px-6">
-        <div className="absolute inset-0 hidden sm:block">
-          <Polygons
-            variant="light"
-            className="absolute -top-37/200 left-1/2 w-17/10 -translate-x-1/2"
-          />
-        </div>
-        <Logo className="relative mx-auto h-10 text-primary-text lg:hidden" />
-        <div className="relative">
-          <div className="overflow-hidden rounded-xl bg-sidebar shadow-xl">
-            <div className="-mx-px h-full w-auto space-y-6 rounded-b-xl border border-t-0 bg-background p-6 pt-8">
-              {children}
-            </div>
-            <div className="m-0 flex w-full flex-col space-y-1 px-0 py-5 text-muted-foreground">
-              <span className="text-center text-sm">{t('accept-terms-prefix')}</span>
-              <span className="inline-flex justify-center gap-1 text-center text-sm">
-                <a
-                  className="font-medium text-primary-text hover:underline"
-                  href="https://erxes.io/legal/terms"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {t('terms-of-use')}
-                </a>
-                {t('and')}
-                <a
-                  className="font-medium text-primary-text hover:underline"
-                  href="https://erxes.io/legal/privacy"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {t('privacy-policy')}
-                </a>
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <Select value={current.code} onValueChange={(code) => void i18n.changeLanguage(code)}>
+      <Select.Trigger
+        aria-label={t('language')}
+        className="col-start-2 row-start-1 w-auto justify-self-end @3xl:col-start-3"
+      >
+        <Select.Value>{current.label}</Select.Value>
+      </Select.Trigger>
+      <Select.Content>
+        {LANGUAGES.map(({ code, label }) => (
+          <Select.Item key={code} value={code}>
+            {label}
+          </Select.Item>
+        ))}
+      </Select.Content>
+    </Select>
   );
 };
+
+/** A page outside the app: what it asks for, and erxes beside it. */
+export const AuthenticationLayout = ({ children }: { children: ReactNode }) => (
+  <SplitFrame aside={<Pitch />} header={<LanguagePicker />}>
+    <main className="m-auto flex w-full max-w-sm flex-col gap-7 px-4 py-10 sm:px-0">
+      {children}
+    </main>
+  </SplitFrame>
+);

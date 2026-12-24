@@ -1,34 +1,22 @@
-import { cn } from 'erxes-ui';
 import type { ComponentProps } from 'react';
-import { useCoreTabVertical } from './coreTabSide';
-import { barControl, capsuleSegment } from './coreTabStyles';
-
-/** How wide a capsule's half is across a bar: an icon, a chevron, or a badge with its name. */
-const SEGMENT_WIDTHS = {
-  icon: 'w-8',
-  chevron: 'w-6 sm:w-7',
-  label: 'min-w-8 px-1.5 sm:px-2',
-} as const;
+import { cn } from 'erxes-ui';
+import { barControl } from './coreTabStyles';
 
 /**
- * A half of a `CoreTabCapsule`, as a plain button: a trigger renders it, so menus and popovers
- * open from it with their own props. In a rail each half is a 32px square.
+ * A plain button of the bar, 32px high: menus and sheets open from it with their own props.
+ * `named` holds words beside its picture; without, it is a square.
  */
-export const CapsuleSegment = ({
-  width,
+export const BarButton = ({
+  named = false,
   className,
   ...props
-}: ComponentProps<'button'> & { width: keyof typeof SEGMENT_WIDTHS }) => {
-  const vertical = useCoreTabVertical();
-
-  return (
-    <button
-      type="button"
-      {...props}
-      className={cn(capsuleSegment(vertical), !vertical && SEGMENT_WIDTHS[width], className)}
-    />
-  );
-};
+}: ComponentProps<'button'> & { named?: boolean }) => (
+  <button
+    type="button"
+    {...props}
+    className={barControl(cn(named ? 'px-1.5 sm:px-2' : 'w-8', className))}
+  />
+);
 
 /**
  * The app launcher's button: a 32px square, or with `labelled` from `sm` up its icon and name,
@@ -39,9 +27,5 @@ export const LauncherButton = ({
   className,
   ...props
 }: ComponentProps<'button'> & { labelled: boolean }) => (
-  <button
-    type="button"
-    {...props}
-    className={barControl(cn(labelled ? 'w-8 sm:w-auto sm:px-2.5' : 'w-8', className))}
-  />
+  <BarButton {...props} className={cn(labelled ? 'w-8 sm:w-auto sm:px-2.5' : 'w-8', className)} />
 );

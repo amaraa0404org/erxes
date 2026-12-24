@@ -51,9 +51,6 @@ export const IdentityHero = ({ person }: { person: PersonalIdentity }) => {
             <AvatarUploader avatarUrl={person.avatarUrl} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={person.independent ? 'default' : 'secondary'}>
-              {person.independent ? t('signInIndependent') : t('signInWorkspace')}
-            </Badge>
             <Link
               to={paths.personal.security}
               className={cn(

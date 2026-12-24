@@ -144,7 +144,7 @@ export const SearchResults = ({
   const elsewhere = useWorkspaceSearch(q, reach.others);
   const needle = text.trim().toLowerCase();
   // With linked organisations the person's own pages are a search away too.
-  const personal = useWorkspaces()?.enabled === true;
+  const personal = useWorkspaces()?.personal === true;
 
   const matchingApps = reach.here
     ? apps.filter((app) => appLabel(app).toLowerCase().includes(needle))

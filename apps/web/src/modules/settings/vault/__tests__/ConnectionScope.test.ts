@@ -13,11 +13,18 @@ vi.mock('~/modules/auth/session', () => ({
   useCan: () => (action: string) => permissions.granted.includes(action),
 }));
 
-const TUUL = { orgId: 'tuul', name: 'Tuul', role: 'Owner', userId: 'u-ana' };
-const NORTHWIND = { orgId: 'northwind', name: 'Northwind', role: 'Member', userId: 'u-nw' };
+const TUUL = { orgId: 'tuul', name: 'Tuul', role: 'Owner', userId: 'u-ana', signIn: null };
+
+const NORTHWIND = {
+  orgId: 'northwind',
+  name: 'Northwind',
+  role: 'Member',
+  userId: 'u-nw',
+  signIn: null,
+};
 
 const LINKED: WorkspaceState = {
-  enabled: true,
+  personal: true,
   billingEnabled: false,
   homeOrgId: TUUL.orgId,
   organizations: [TUUL, NORTHWIND],

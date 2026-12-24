@@ -14,7 +14,7 @@ import { useOnAssistantPage } from './useOnAssistantPage';
  * own assistant, whose panel opens with the question ready to send.
  */
 export const useAskAssistant = () => {
-  const personal = useWorkspaces()?.enabled;
+  const personal = useWorkspaces()?.personal;
   const allowed = useCan()('assistant.chat') || personal;
   const onPage = useOnAssistantPage();
   const setAsk = useSetAtom(assistantAskState);

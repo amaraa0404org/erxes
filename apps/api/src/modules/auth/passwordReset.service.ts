@@ -16,7 +16,6 @@ import { atSubdomain, notDeleted } from '~/modules/organizations/live';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { appPageLink, sendEmail } from '~/modules/email/email';
 import { hashPassword } from '~/lib/crypto';
-import { recoverAccount } from '../personal/login';
 import { asMember } from './account.service';
 import { invalidLink, issue, redeem, RESET_MINUTES } from './tokens.service';
 
@@ -35,8 +34,9 @@ export const requestPasswordReset = async (input: ResetRequest) => {
     throw fail('NOT_ENABLED', 'Naming the organisation by id needs CORE_MULTI_ORG');
   }
 
-  if (config.auth.multiOrg && !input.subdomain && !organizationId && (await recoverAccount(email)))
-    return { ok: true as const };
+  if (config.auth.multiOrg && !input.subdomain && !organizationId) {
+    throw fail('NOT_ENABLED', 'People here reset their password with an emailed code');
+  }
 
   const lookup = (tx: Transaction) =>
     tx

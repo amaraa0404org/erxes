@@ -13,24 +13,20 @@ import { accountIdColumn, inList, pgTable } from '../table';
 import { accounts } from './accounts';
 import { createdAt, updatedAt } from './common';
 
-/** A personal login is independent of every employer's directory and team record. */
+/** How a person signs in: apart from every employer's directory and team record. */
 export const accountLogins = pgTable(
   'account_logins',
   {
     accountId: accountIdColumn().primaryKey(),
     email: text().notNull(),
-    passwordHash: text().notNull(),
-    /** One-way, versioned grants. A password reset in a workspace never opens this account. */
-    grants: jsonb()
-      .$type<{ orgId: string; userId: string; version: number }[]>()
-      .default([])
-      .notNull(),
+    /** When the person last proved they read this mailbox; null for an address never proved. */
+    emailVerifiedAt: timestamp({ withTimezone: true }),
+    /** Null for a person who signs in with a code, Google or another method only. */
+    passwordHash: text(),
     /** Sealed authenticator secret and one-use recovery code digests. */
     factor: jsonb().$type<{ sealed: string; lastStep: number | null; codes: string[] }>(),
     failedChecks: integer().notNull().default(0),
     blockedUntil: timestamp({ withTimezone: true }),
-    resetHash: text(),
-    resetExpires: timestamp({ withTimezone: true }),
     sessionVersion: integer().notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -44,6 +40,47 @@ export const accountLogins = pgTable(
     }).onDelete('cascade'),
   ],
 );
+
+/**
+ * Who a person is at a sign-in method (Google, a company's own provider): `subject` never changes
+ * there, while the email may. One person per subject, and one subject per method for a person.
+ */
+export const accountIdentities = pgTable(
+  'account_identities',
+  {
+    id: text().primaryKey(),
+    accountId: accountIdColumn(),
+    method: text().notNull(),
+    subject: text().notNull(),
+    email: text().notNull(),
+    createdAt: createdAt(),
+    lastUsedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('core_account_identities_method_subject_key').on(table.method, table.subject),
+    uniqueIndex('core_account_identities_account_method_key').on(table.accountId, table.method),
+    foreignKey({
+      columns: [table.accountId],
+      foreignColumns: [accounts.id],
+      name: 'core_account_identities_account_id_fkey',
+    }).onDelete('cascade'),
+  ],
+);
+
+/**
+ * The one live code emailed to an address, to sign in or sign up. It exists before any account
+ * does, so it belongs to no one: only system work reads it.
+ */
+export const accountCodes = pgTable('account_codes', {
+  email: text().primaryKey(),
+  codeHash: text().notNull(),
+  tries: integer().notNull().default(0),
+  /** Codes sent since `windowStartedAt`: an address gets only so many an hour. */
+  sent: integer().notNull().default(1),
+  windowStartedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  sentAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  expiresAt: timestamp({ withTimezone: true }).notNull(),
+});
 
 /** Each grant is encrypted for its account. Tenant jobs have no account scope. */
 export const personalConnections = pgTable(

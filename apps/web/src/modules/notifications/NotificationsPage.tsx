@@ -29,7 +29,7 @@ import {
 const PageActions = ({ source, unread }: { source?: string; unread: number }) => {
   const { t } = useTranslation('common', { keyPrefix: 'notifications' });
   const { markRead } = useNotificationActions();
-  const personal = useWorkspaces()?.enabled === true;
+  const personal = useWorkspaces()?.personal === true;
 
   return (
     <PageHeader.End>

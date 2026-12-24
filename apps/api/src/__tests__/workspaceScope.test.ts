@@ -1,11 +1,11 @@
-import { users } from '@erxes/core-db';
+import { accountCodes, accountMembers, newId, users } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
-import { hashPassword } from '~/lib/crypto';
 import { adminDb, currentToken, useTestDatabase } from './db';
-import { PAT_ACME, PAT_GLOBEX, SAM_INITECH, useWorkspaces } from './workspaces.fixture';
+import { emailedCode } from './people';
+import { PAT_ACME, PAT_GLOBEX, useWorkspaces } from './workspaces.fixture';
 
-describe('working in a linked organisation (X-Erxes-Org)', () => {
+describe('working in one of my workspaces (X-Erxes-Org)', () => {
   useTestDatabase();
 
   const t = useWorkspaces();
@@ -13,7 +13,7 @@ describe('working in a linked organisation (X-Erxes-Org)', () => {
   const globexOwner = () => t.server.client({ user: t.ids.globexOwner, org: t.ids.globex });
 
   it("keeps each organisation's records apart", async () => {
-    const pat = await t.linkedPat();
+    const pat = await t.patEverywhere();
     const globex = pat.inOrg(t.ids.globex);
 
     await pat.api.tags.create({ type: 'customer', name: 'acme-only' });
@@ -28,7 +28,7 @@ describe('working in a linked organisation (X-Erxes-Org)', () => {
   });
 
   it("acts with the member's own role there, as it is now", async () => {
-    const pat = await t.linkedPat();
+    const pat = await t.patEverywhere();
     const globex = pat.inOrg(t.ids.globex);
 
     // An owner at Acme, a member at Globex.
@@ -44,8 +44,8 @@ describe('working in a linked organisation (X-Erxes-Org)', () => {
     await expect(globex.webhooks.list({})).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
   });
 
-  it('refuses organisations the session is not linked to, never falling back', async () => {
-    const pat = await t.linkedPat();
+  it('refuses organisations the session is not in, never falling back', async () => {
+    const pat = await t.patEverywhere();
 
     await expect(pat.inOrg(t.ids.initech).auth.me({})).rejects.toMatchObject({
       status: 403,
@@ -81,7 +81,7 @@ describe('working in a linked organisation (X-Erxes-Org)', () => {
   });
 
   it('ends at once when the member there is disabled, and an enable does not revive it', async () => {
-    const pat = await t.linkedPat();
+    const pat = await t.patEverywhere();
     const globex = pat.inOrg(t.ids.globex);
 
     await globexOwner().users.disable({ id: t.ids.patGlobex });
@@ -91,84 +91,79 @@ describe('working in a linked organisation (X-Erxes-Org)', () => {
     await globexOwner().users.enable({ id: t.ids.patGlobex });
     await expect(globex.auth.me({})).rejects.toMatchObject({ code: 'WORKSPACE_UNAVAILABLE' });
 
-    // Proving it again restores it; the home session never stopped working.
-    await pat.api.workspaces.link({ ...PAT_GLOBEX, currentPassword: PAT_ACME.password });
+    // Proving that email again restores it; Acme never stopped working.
+    await adminDb().delete(accountCodes);
+    await pat.api.personal.start({ email: PAT_GLOBEX.email });
+    await pat.api.personal.claim({ email: PAT_GLOBEX.email, code: emailedCode(PAT_GLOBEX.email) });
     await expect(globex.auth.me({})).resolves.toMatchObject({ user: { id: t.ids.patGlobex } });
     await expect(pat.api.auth.me({})).resolves.toMatchObject({ user: { id: t.ids.patAcme } });
   });
 
-  it('requires fresh proof in both directions after an administrator resets a password', async () => {
-    const pat = await t.linkedPat();
-    const reset = t.server.browser();
-    const password = 'Changed-by-admin-1';
+  it('comes back by itself when the member with my own email is enabled again', async () => {
+    const pat = await t.pat();
+    const id = newId();
 
-    await globexOwner().users.setPassword({ id: t.ids.patGlobex, password });
+    await adminDb().insert(users).values({
+      id,
+      orgId: t.ids.globex,
+      email: PAT_ACME.email,
+      role: 'member',
+      status: 'active',
+    });
 
     try {
-      await reset.api.auth.signIn({ email: PAT_GLOBEX.email, password });
-      expect((await reset.api.workspaces.list({})).organizations).toHaveLength(1);
-      await expect(reset.inOrg(t.ids.acme).auth.me({})).rejects.toMatchObject({
-        code: 'WORKSPACE_UNAVAILABLE',
-      });
+      const names = async () =>
+        (await pat.api.personal.get({})).organizations.map((row) => row.name);
 
-      const linked = await reset.api.workspaces.link({
-        ...SAM_INITECH,
-        organizationId: t.ids.initech,
-        currentPassword: password,
-      });
-
-      expect(linked.organizations.map((row) => row.orgId)).toEqual([t.ids.globex, t.ids.initech]);
-      await expect(pat.inOrg(t.ids.globex).auth.me({})).rejects.toMatchObject({
-        code: 'WORKSPACE_UNAVAILABLE',
-      });
+      // Added to a workspace by its admin: there on the next look, with nothing to accept.
+      expect(await names()).toEqual(['Acme', 'Globex']);
+      await globexOwner().users.disable({ id });
+      expect(await names()).toEqual(['Acme']);
+      await globexOwner().users.enable({ id });
+      expect(await names()).toEqual(['Acme', 'Globex']);
     } finally {
-      await globexOwner().users.setPassword({ id: t.ids.patGlobex, password: PAT_GLOBEX.password });
+      await adminDb().delete(accountMembers).where(eq(accountMembers.userId, id));
+      await adminDb().update(users).set({ email: 'pat-two@globex.mn' }).where(eq(users.id, id));
     }
   });
 
-  it('ends when the member there signs out everywhere, keeping the home sign-in', async () => {
-    const pat = await t.linkedPat();
+  it('leaves the password and sign-out of a person to their own account', async () => {
+    const pat = await t.patEverywhere();
     const globex = pat.inOrg(t.ids.globex);
-    const cookie = pat.cookie();
 
-    await globex.auth.signOutEverywhere({});
-    expect(pat.cookie()).toBe(cookie);
-    await expect(globex.auth.me({})).rejects.toMatchObject({ code: 'WORKSPACE_UNAVAILABLE' });
-    await expect(pat.api.auth.me({})).resolves.toMatchObject({ user: { id: t.ids.patAcme } });
+    await expect(globex.auth.signOutEverywhere({})).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    await expect(
+      globex.auth.changePassword({
+        currentPassword: PAT_GLOBEX.password,
+        newPassword: 'Globex-pass-2',
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    // Nor may an admin there choose the password of someone's own account.
+    await expect(
+      globexOwner().users.setPassword({ id: t.ids.patGlobex, password: 'Changed-by-admin-1' }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
   });
 
-  it('keeps the link and the home cookie when the member changes a password there', async () => {
-    const pat = await t.linkedPat();
-    const globex = pat.inOrg(t.ids.globex);
-    const cookie = pat.cookie();
-    const direct = t.server.browser();
-
-    await direct.api.auth.signIn(PAT_GLOBEX);
-    await globex.auth.changePassword({
-      currentPassword: PAT_GLOBEX.password,
-      newPassword: 'Globex-pass-2',
-    });
-
-    expect(pat.cookie()).toBe(cookie);
-    await expect(globex.auth.me({})).resolves.toMatchObject({ user: { id: t.ids.patGlobex } });
-    await expect(pat.api.auth.me({})).resolves.toMatchObject({ user: { id: t.ids.patAcme } });
-
-    // The Globex member's other sessions ended.
-    await expect(direct.api.auth.me({})).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
-
-    await adminDb()
-      .update(users)
-      .set({ passwordHash: await hashPassword(PAT_GLOBEX.password) })
-      .where(eq(users.id, t.ids.patGlobex));
-  });
-
-  it('ends every tab when the home member signs out everywhere', async () => {
-    const pat = await t.linkedPat();
+  it('ends every tab when the person signs out on every device', async () => {
+    const pat = await t.patEverywhere();
     const cookie = pat.cookie();
 
-    await pat.api.auth.signOutEverywhere({});
+    await pat.api.personal.endSessions({});
     await expect(t.server.browser(cookie).inOrg(t.ids.globex).auth.me({})).rejects.toMatchObject({
       code: 'UNAUTHORIZED',
     });
+  });
+
+  it('keeps a session named for one organisation in that one', async () => {
+    const pat = await t.patAtAcme();
+
+    expect(await pat.api.workspaces.list({})).toMatchObject({
+      personal: false,
+      organizations: [{ orgId: t.ids.acme, userId: t.ids.patAcme }],
+    });
+    await expect(pat.inOrg(t.ids.globex).auth.me({})).rejects.toMatchObject({
+      code: 'WORKSPACE_UNAVAILABLE',
+    });
+    await expect(pat.api.personal.get({})).rejects.toMatchObject({ status: 401 });
   });
 });

@@ -32,6 +32,7 @@ import { appHooksRouter } from '~/modules/integrations/appHooks.http';
 import { oauthCallbackRouter } from '~/modules/integrations/oauth.http';
 import { mcpOAuthRouter } from '~/modules/mcpClient/oauth.http';
 import { personalAvatarRouter } from '~/modules/personal/avatar.http';
+import { signInMethodsRouter } from '~/modules/auth/signInMethods.http';
 import { githubAppRouter } from '~/modules/integrations/githubApp.http';
 import { pluginPublicRouter } from '~/modules/plugins/pluginPublic.http';
 import { coreApi, openApiDocument } from '~/rpc';
@@ -131,10 +132,13 @@ const registerAgents = () => {
 };
 
 const SIGN_IN_PATHS = [
+  '/core/v1/personal/start',
+  '/core/v1/personal/verify',
+  '/core/v1/personal/ticket',
   '/core/v1/personal/register',
   '/core/v1/personal/2fa',
-  '/core/v1/personal/reset',
-  '/core/v1/personal/link',
+  '/core/v1/personal/claim',
+  '/core/v1/personal/unlock',
   '/core/v1/personal/password',
   '/core/v1/personal/workspace',
   '/core/v1/auth/sign-in',
@@ -142,7 +146,6 @@ const SIGN_IN_PATHS = [
   '/core/v1/setup',
   '/core/v1/auth/password-reset',
   '/core/v1/auth/invitation',
-  '/core/v1/workspaces/link',
   '/core/v1/email/reply-tos/confirm',
 ];
 
@@ -187,6 +190,9 @@ export const createApp = (log: Logger = logger): Express => {
   app.use('/core/v1', automationHooksRouter(limit.automationHooks));
 
   app.use('/core/v1', appHooksRouter(limit.appHooks));
+
+  // Signing in with Google, or another method, on its own page and back.
+  app.use('/core/v1/sign-in', limit.signInMethod, signInMethodsRouter);
 
   app.use('/core/v1', oauthCallbackRouter, githubAppRouter, mcpOAuthRouter);
 

@@ -18,8 +18,9 @@ import { livePortal } from '~/modules/customerAuth/customerPortals';
 import { portalClaimsOfCall } from '~/modules/customerAuth/portalCalls';
 import { customerOfToken } from '~/modules/customerAuth/customerSessions';
 import { config } from '~/config';
-import { accountCookie, accountMember, legacyPerson } from '~/modules/personal/session';
-import { linkedMemberOf, requestedOrg, workspaceUnavailable } from '~/http/linkedOrg';
+import { personOfCookie, personSessionEndsAt, renewAccountSession } from '~/http/accountSession';
+import { requestedOrg, workspaceUnavailable } from '~/http/requestedOrg';
+import { accessible, enterWorkspace } from '~/modules/personal/membership';
 
 declare global {
   namespace Express {
@@ -51,6 +52,9 @@ const typOf = (token: string) => {
     return undefined;
   }
 };
+
+/** Calls that set the session cookie, or change what it signs in: only from erxes' own pages. */
+const SIGNS_IN = /^\/(personal\/|auth\/sign-in)/;
 
 /** Signed file links: the link itself is the permission. */
 const isSignedFilePath = (path: string) => path.startsWith('/files/signed/');
@@ -201,6 +205,21 @@ const resolveOrgApp = async (req: Request, token: string): Promise<Resolved> => 
   return { caller: who, orgId: claims.org };
 };
 
+/** The person whose account this browser is signed in to; their cookie is renewed with use. */
+const signedInPerson = async (req: Request, res: Response) => {
+  const person = await personOfCookie(req);
+
+  if (!person) throw unauthorized();
+
+  await renewAccountSession(req, res, person);
+
+  req.personal = person;
+  req.sessionId = person.sessionId;
+  req.sessionEndsAt = new Date(personSessionEndsAt(person) * 1000);
+
+  return person;
+};
+
 const resolveMember = async (
   req: Request,
   res: Response,
@@ -219,9 +238,9 @@ const resolveMember = async (
   const claims = await accessClaimsOf(token);
 
   if (!claims && cookie) {
-    const person = await accountCookie(cookie);
+    const person = await signedInPerson(req, res);
 
-    if (person) return accountMember(req, person, target);
+    return enterWorkspace(req, person, target);
   }
 
   const member = claims && (await memberOf(claims.org, claims.sub, claims.sv));
@@ -231,21 +250,6 @@ const resolveMember = async (
   if (cookie) await renewSession(req, res, claims);
 
   req.sessionEndsAt = new Date((cookie ? signInEndsAt(claims) : claims.exp) * 1000);
-
-  // Only the browser session works in linked organisations (X-Erxes-Org).
-  if (cookie)
-    req.homeSession = { orgId: claims.org, userId: claims.sub, sessionVersion: claims.sv };
-
-  if (cookie && target && target !== claims.org) {
-    const linked = await linkedMemberOf({ orgId: claims.org, userId: claims.sub }, target);
-
-    if (!linked) throw workspaceUnavailable();
-
-    req.sessionVersion = linked.sessionVersion;
-    req.log.setBindings({ orgId: target, actorId: linked.member.userId, homeOrgId: claims.org });
-
-    return { caller: linked.member, orgId: target };
-  }
 
   req.sessionVersion = claims.sv;
   req.sessionId = claims.sid;
@@ -266,27 +270,18 @@ const bearerOf = (req: Request) => {
  * in scope (`caller()`, `scopedOrgId()` from `@erxes/core-db`).
  */
 export const authenticate = async (req: Request, res: Response, next: NextFunction) => {
-  if (
-    req.path.startsWith('/personal/') ||
-    req.path === '/auth/sign-in' ||
-    req.path === '/auth/sign-in/2fa'
-  ) {
-    if (isCrossSiteWrite(req)) throw fail('CROSS_SITE', 'Cross-site request blocked');
+  if (SIGNS_IN.test(req.path) && isCrossSiteWrite(req)) {
+    throw fail('CROSS_SITE', 'Cross-site request blocked');
   }
 
-  if (req.path.startsWith('/personal/') && !PUBLIC_PATHS.has(req.path)) {
+  if (req.path.startsWith('/personal/')) {
     if (!config.auth.multiOrg) throw fail('NOT_ENABLED', 'Personal accounts are disabled');
-    const token = readCookies(req.headers.cookie)[SESSION_COOKIE];
 
-    if (!token || req.headers.authorization) throw unauthorized();
-    const claims = await accessClaimsOf(token);
+    if (PUBLIC_PATHS.has(req.path)) return next();
 
-    const person = claims
-      ? await legacyPerson({ orgId: claims.org, userId: claims.sub, sessionVersion: claims.sv })
-      : await accountCookie(token);
+    if (req.headers.authorization) throw unauthorized();
 
-    if (!person) throw unauthorized();
-    req.personal = person;
+    await signedInPerson(req, res);
 
     return next();
   }
@@ -312,8 +307,7 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
             ? await resolveApiKey(req, bearer)
             : await resolveMember(req, res, bearer, target);
 
-  // A membership can have no password. A personal session must never turn it into a
-  // separate login, change the member's second factor or revoke its own grant.
+  // The person's account holds their password and second factor, not their member here.
   if (
     req.personal &&
     (req.path === '/auth/password' ||
@@ -358,17 +352,12 @@ export const mcpCallerOf = async (
   return { caller: { ...member, via: 'mcp' }, orgId: claims.org };
 };
 
-/** Only sign-out also accepts a member bearer. OAuth and live streams require the cookie. */
-export const sessionClaims = async (
-  req: Request,
-  options?: { signOut: true },
-): Promise<{ userId: string; orgId: string; sessionVersion: number; sessionId: string } | null> => {
+/** The member token a browser holds; `bearer` also takes one sent as a bearer. */
+export const sessionClaims = async (req: Request, options?: { bearer: true }) => {
   const token =
-    readCookies(req.headers.cookie)[SESSION_COOKIE] || (options?.signOut && bearerOf(req));
+    readCookies(req.headers.cookie)[SESSION_COOKIE] || (options?.bearer && bearerOf(req));
 
-  if (!token) return null;
-
-  const claims = await accessClaimsOf(token);
+  const claims = token ? await accessClaimsOf(token) : null;
 
   return (
     claims && {
@@ -378,4 +367,22 @@ export const sessionClaims = async (
       sessionId: claims.sid,
     }
   );
+};
+
+/**
+ * The members this browser's session acts as, outside the API (a service's redirect back, an
+ * app's sign-in): the person's in every workspace they can open, or the one member session's.
+ */
+export const membersOfSession = async (req: Request) => {
+  const person = await personOfCookie(req);
+
+  if (person) {
+    const rows = await accessible(person);
+
+    return rows.map(({ orgId, userId, version }) => ({ orgId, userId, sessionVersion: version }));
+  }
+
+  const claims = await sessionClaims(req);
+
+  return claims ? [claims] : [];
 };

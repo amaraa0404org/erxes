@@ -10,10 +10,9 @@ export interface Identity {
   avatarUrl?: string | null;
 }
 
-/** In the person's capsule, on the member's lone button, and at the head of the menu. */
+/** On the button that opens the account menu, and at the menu's head. */
 const AVATAR_SIZES = {
-  bar: 'size-5 text-3xs',
-  member: 'size-6 text-xs',
+  bar: 'size-6 text-xs',
   menu: 'size-9 text-sm',
 } as const;
 

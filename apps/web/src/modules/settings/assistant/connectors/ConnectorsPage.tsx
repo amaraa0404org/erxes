@@ -97,7 +97,7 @@ export const ConnectorsPage = () => {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<McpServer | null>(null);
 
-  const orgOnly = useWorkspaces()?.enabled;
+  const orgOnly = useWorkspaces()?.personal;
 
   if (!can('assistant.chat') || (orgOnly && !can('assistant.manage')))
     return <Navigate to={paths.settings.root} replace />;

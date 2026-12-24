@@ -15,7 +15,7 @@ const DEFAULT_APPEARANCE: Appearance = {
   frameColor: 'indigo',
   animate: true,
   startPage: null,
-  landing: 'choose',
+  landing: 'last',
 };
 
 /** The member's choices with the defaults filled in, so a session without them still draws. */

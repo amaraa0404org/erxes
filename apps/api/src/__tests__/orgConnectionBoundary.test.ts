@@ -156,7 +156,7 @@ describe('Organisation integrations under CORE_MULTI_ORG', { timeout: 300_000 },
       code: 'INVALID_AUTOMATION',
       data: {
         problems: expect.arrayContaining([
-          "Step issue uses a member's personal GitHub connection: connect GitHub for the organisation in Settings › Integrations and pick that connection",
+          "Step issue uses a member's personal GitHub connection: connect GitHub for the workspace in Settings › Integrations and pick that connection",
         ]) as unknown,
       },
     });

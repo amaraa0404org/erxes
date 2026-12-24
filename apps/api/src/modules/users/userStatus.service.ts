@@ -10,7 +10,7 @@ import { asPlugin } from './withoutSignIn.service';
 /** Disables or enables `target`: either way their sessions end. */
 const applyDisabled = async (tx: Db, target: UserRow, disabled: boolean) => {
   if (disabled && target.role === 'owner' && (await otherActiveOwners(tx, target.id)) === 0) {
-    throw fail('LAST_OWNER', 'The organisation must keep an active owner');
+    throw fail('LAST_OWNER', 'The workspace must keep an active owner');
   }
 
   // Enabling returns a member to where they were: someone invited who never

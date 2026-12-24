@@ -1,14 +1,14 @@
 import { currencyOfCountry, NewPassword } from '@erxes/core-contract';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Form, Input, Spinner } from 'erxes-ui';
+import { Form, Input } from 'erxes-ui';
 import { useForm, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { CountrySelect, CurrencySelect } from '~/components/RegionSelect';
 import { isApiError, messageOf, orpc } from '@erxes/core-contract/client';
 import { useSignedIn } from '~/modules/auth/session';
-import { AuthForm, AuthShell } from './components/AuthParts';
+import { AuthForm, AuthShell, SubmitButton } from './components/AuthParts';
 
 type Translate = (key: string, defaultValue: string) => string;
 
@@ -18,7 +18,7 @@ const setupSchema = (t: Translate) =>
       organizationName: z
         .string()
         .trim()
-        .min(1, t('organization-required', 'Enter the organization name'))
+        .min(1, t('organization-required', 'Enter the workspace name'))
         .max(100),
       country: z.string(),
       currency: z.string(),
@@ -162,7 +162,7 @@ const useSetup = () => {
   return useMutation(
     orpc.auth.setup.mutationOptions({
       onSuccess: (session) => {
-        client.setQueryData(orpc.auth.setupStatus.queryKey(), { required: false });
+        void client.invalidateQueries({ queryKey: orpc.auth.setupStatus.key() });
         signedIn(session);
       },
       onError: (error) => {
@@ -210,27 +210,24 @@ export const SetupPage = () => {
   return (
     <AuthShell
       title={t('title', 'Set up erxes')}
-      subtitle={t('subtitle', 'Create your organization and its owner account to get started.')}
+      subtitle={t('subtitle', 'Create your workspace and its owner account to get started.')}
     >
       <Form {...form}>
-        <AuthForm onSubmit={(event) => void onSubmit(event)} className="mx-auto grid w-full gap-5">
+        <AuthForm onSubmit={(event) => void onSubmit(event)} className="grid gap-5">
           <Field
             name="organizationName"
-            label={t('organization', 'Organization name')}
+            label={t('organization', 'Workspace name')}
             autoComplete="organization"
             required
           />
           <RegionFields />
           <OwnerFields />
           {setup.isError && (
-            <p role="alert" className="text-center text-sm text-destructive-text">
+            <p role="alert" className="text-sm text-destructive-text">
               {messageOf(setup.error)}
             </p>
           )}
-          <Button type="submit" className="h-8" disabled={setup.isPending}>
-            {setup.isPending && <Spinner size="sm" />}
-            {t('submit', 'Create organization')}
-          </Button>
+          <SubmitButton pending={setup.isPending}>{t('submit', 'Create workspace')}</SubmitButton>
         </AuthForm>
       </Form>
     </AuthShell>

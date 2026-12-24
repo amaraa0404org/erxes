@@ -4,10 +4,11 @@ import { buttonVariants, forgetWorkspaceStorage } from 'erxes-ui';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AuthShell } from '~/modules/auth/components/AuthParts';
+import { AccountFooter } from './WorkspaceChooser';
 
 /**
- * Core refused this tab's organisation (`WORKSPACE_UNAVAILABLE`): the link or the member there
- * was revoked. What the browser kept for it goes, and the member picks another organisation.
+ * Core refused this tab's workspace (`WORKSPACE_UNAVAILABLE`): the person isn't a member there,
+ * or no longer. What the browser kept for it goes, and they pick another.
  */
 export const WorkspaceUnavailable = () => {
   const { t } = useTranslation('workspace', { keyPrefix: 'workspaces' });
@@ -17,16 +18,11 @@ export const WorkspaceUnavailable = () => {
   }, []);
 
   return (
-    <AuthShell
-      title={t('unavailable-title', 'This workspace isn’t available')}
-      subtitle={t(
-        'unavailable-subtitle',
-        'Your access there ended or its link was removed. Your other workspaces still work.',
-      )}
-    >
-      <a href={paths.personal.workspaces} className={buttonVariants()}>
-        {t('open-yours', 'Open your workspaces')}
+    <AuthShell title={t('unavailable-title')} subtitle={t('unavailable-subtitle')}>
+      <a href={paths.home} className={buttonVariants({ size: 'lg' })}>
+        {t('open-yours')}
       </a>
+      <AccountFooter />
     </AuthShell>
   );
 };

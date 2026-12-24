@@ -1,10 +1,16 @@
 import { useMutation } from '@tanstack/react-query';
-import { Button, Spinner } from 'erxes-ui';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { orpc } from '@erxes/core-contract/client';
-import { AuthField, AuthForm, ErrorLine } from './components/AuthParts';
-import { paths } from '~/lib/paths';
+import {
+  AuthField,
+  AuthForm,
+  AuthHeading,
+  ErrorLine,
+  SubmitButton,
+  TextButton,
+} from './components/AuthParts';
+import { enterAsPerson } from './signInFlow';
 import { useSignedIn } from './session';
 
 /** The sign-in's second step: the app's 6-digit code, or a recovery code. */
@@ -18,11 +24,8 @@ export const TwoFactorStep = ({ challenge, onBack }: { challenge: string; onBack
   const verify = useMutation(
     orpc.auth.signInTwoFactor.mutationOptions({
       onSuccess: (answer) => {
-        if ('personal' in answer) {
-          if (window.location.pathname.endsWith(paths.resetPassword))
-            window.location.assign(paths.personal.root);
-          else window.location.reload();
-        } else signedIn(answer);
+        if ('personal' in answer) enterAsPerson();
+        else signedIn(answer);
       },
     }),
   );
@@ -39,38 +42,41 @@ export const TwoFactorStep = ({ challenge, onBack }: { challenge: string; onBack
   };
 
   return (
-    // A new key per kind of code, so the cursor moves into the field again when it switches.
-    <AuthForm key={String(recovery)} onSubmit={submit} className="mx-auto grid w-full gap-4">
-      <AuthField
-        label={
+    <>
+      <AuthHeading
+        title={t('second-title', 'One more step')}
+        subtitle={
           recovery
-            ? t('recovery-code', 'Recovery code')
-            : t('app-code', 'Code from your authenticator app')
-        }
-        value={code}
-        autoComplete="one-time-code"
-        code={recovery ? 'text' : 'digits'}
-        onChange={(value) => setCode(recovery ? value : value.replace(/\D/g, '').slice(0, 6))}
-        error={
-          submitted &&
-          incomplete &&
-          (recovery
-            ? t('recovery-code-required', 'Enter a recovery code')
-            : t('app-code-required', 'Enter the 6 digits from the app'))
+            ? t('second-recovery-subtitle', 'Use one of the recovery codes you saved.')
+            : t('second-subtitle', 'Open your authenticator app and type the code it shows.')
         }
       />
-      <ErrorLine error={verify.error} />
-      <Button type="submit" className="h-8" disabled={verify.isPending}>
-        {verify.isPending && <Spinner size="sm" />}
-        {t('verify', 'Verify')}
-      </Button>
-      <div className="flex justify-between text-sm text-muted-foreground">
-        <button type="button" className="hover:underline" onClick={onBack}>
-          {t('back', 'Back')}
-        </button>
-        <button
-          type="button"
-          className="hover:underline"
+      {/* A new key per kind of code, so the cursor moves into the field again when it switches. */}
+      <AuthForm key={String(recovery)} onSubmit={submit} className="grid gap-5">
+        <AuthField
+          label={
+            recovery
+              ? t('recovery-code', 'Recovery code')
+              : t('app-code', 'Code from your authenticator app')
+          }
+          value={code}
+          autoComplete="one-time-code"
+          code={recovery ? 'text' : 'digits'}
+          onChange={(value) => setCode(recovery ? value : value.replace(/\D/g, '').slice(0, 6))}
+          error={
+            submitted &&
+            incomplete &&
+            (recovery
+              ? t('recovery-code-required', 'Enter a recovery code')
+              : t('app-code-required', 'Enter the 6 digits from the app'))
+          }
+        />
+        <ErrorLine error={verify.error} />
+        <SubmitButton pending={verify.isPending}>{t('verify', 'Verify')}</SubmitButton>
+      </AuthForm>
+      <div className="flex justify-between gap-3">
+        <TextButton onClick={onBack}>{t('back', 'Back')}</TextButton>
+        <TextButton
           onClick={() => {
             setRecovery(!recovery);
             setCode('');
@@ -80,8 +86,8 @@ export const TwoFactorStep = ({ challenge, onBack }: { challenge: string; onBack
           {recovery
             ? t('use-app', 'Use the app instead')
             : t('use-recovery', 'Use a recovery code')}
-        </button>
+        </TextButton>
       </div>
-    </AuthForm>
+    </>
   );
 };

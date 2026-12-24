@@ -3,21 +3,6 @@
   "in": "In {{name}}",
   "mark-failed": "Some workspaces were not marked read",
   "scope": "Workspace",
-  "tab-in": "{{page}} in {{name}}",
   "no-notifications": "No workspace notifications yet",
-  "no-notifications-description": "Join or create a workspace to get updates here.",
-  "open-workspace": "Open a workspace",
-  "last-used": "Last used",
-  "manage-workspaces": "Manage workspaces",
-  "workspaces": "Workspaces",
-  "personal-trigger": "Workspaces. Switch workspace",
-  "switch": "Switch workspace",
-  "trigger": "{{initials}} {{name}}, {{role}}. Switch workspace",
-  "find": "Find a workspace",
-  "no-match": "No workspace matches. Ask an admin there to invite you.",
-  "no-others": "No other workspaces yet. Create or link one in Manage workspaces.",
-  "switch-to": "Switch to",
-  "current": "Current",
-  "settings": "Settings",
-  "settings-for": "Settings for {{name}}"
+  "no-notifications-description": "Join or create a workspace to get updates here."
 }

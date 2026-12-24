@@ -108,7 +108,7 @@ const useAddFlow = (onOpenChange: (open: boolean) => void) => {
   const { toast } = useToast();
   const [url, setUrl] = useState('');
   const [name, setName] = useState('');
-  const orgOnly = useWorkspaces()?.enabled;
+  const orgOnly = useWorkspaces()?.personal;
   const [scope, setScope] = useState<IntegrationScope>(orgOnly ? 'org' : 'personal');
   const [auth, setAuth] = useState<AuthDraft>(() => emptyAuth('none'));
   const probe = useProbe((result) => setAuth(emptyAuth(result.auth)));
@@ -173,7 +173,7 @@ export const AddConnectorSheet = ({
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
   const ids = { url: useId(), name: useId() };
   const manages = useCan()('assistant.manage');
-  const orgOnly = useWorkspaces()?.enabled === true;
+  const orgOnly = useWorkspaces()?.personal === true;
   const scopes: IntegrationScope[] = manages ? ['personal', 'org'] : ['personal'];
   const flow = useAddFlow(onOpenChange);
   const { url, setUrl, name, setName, scope, setScope, auth, setAuth } = flow.fields;

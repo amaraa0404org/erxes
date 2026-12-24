@@ -1,14 +1,5 @@
 import type { CursorQuery, UserFields } from '@erxes/core-contract';
-import {
-  accountLogins,
-  caller,
-  db,
-  type Db,
-  requestOrgId,
-  users,
-  withOrg,
-  withSystem,
-} from '@erxes/core-db';
+import { accountMembers, caller, db, type Db, requestOrgId, users, withOrg } from '@erxes/core-db';
 import { and, eq, ilike, inArray, ne, or, type SQL, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { diffRows } from '~/lib/changes';
@@ -170,7 +161,7 @@ const checkUserChange = async (
     target.status === 'active' &&
     (await otherActiveOwners(tx, target.id)) === 0
   ) {
-    throw fail('LAST_OWNER', 'The organisation must keep an active owner');
+    throw fail('LAST_OWNER', 'The workspace must keep an active owner');
   }
 };
 
@@ -286,19 +277,6 @@ export const setUserPassword = async (id: string, password: string) => {
   const orgId = requestOrgId();
   const passwordHash = await hashPassword(password);
 
-  const personalRows = await withSystem('check personal account grants', (sys) =>
-    sys
-      .select({ grants: accountLogins.grants })
-      .from(accountLogins)
-      .where(sql`${accountLogins.grants} @> ${JSON.stringify([{ orgId, userId: id }])}::jsonb`),
-  );
-
-  const personalVersions = new Set(
-    personalRows.flatMap((row) =>
-      row.grants.filter((g) => g.orgId === orgId && g.userId === id).map((g) => g.version),
-    ),
-  );
-
   return withOrg(orgId, (tx) =>
     manageMember(
       tx,
@@ -312,7 +290,18 @@ export const setUserPassword = async (id: string, password: string) => {
           throw fail('NOT_ALLOWED', 'They don’t sign in: let them sign in first');
         }
 
-        if (personalVersions.has(target.sessionVersion)) {
+        const [person] = await tx
+          .select({ accountId: accountMembers.accountId })
+          .from(accountMembers)
+          .where(
+            and(
+              eq(accountMembers.userId, id),
+              eq(accountMembers.sessionVersion, target.sessionVersion),
+            ),
+          )
+          .limit(1);
+
+        if (person) {
           throw fail(
             'NOT_ALLOWED',
             'This member signs in with a personal account and manages their password in Profile',
@@ -338,7 +327,7 @@ export const setUserPassword = async (id: string, password: string) => {
           userIds: [id],
           kind: 'core.user.password_set',
           title: 'Your password was changed by an admin',
-          body: 'If you did not ask for this, contact an owner of your organisation.',
+          body: 'If you did not ask for this, contact an owner of your workspace.',
           priority: 'high',
           entityType: 'user',
           entityId: id,

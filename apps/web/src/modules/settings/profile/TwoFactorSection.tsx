@@ -115,7 +115,23 @@ const SetupStep = ({
   );
 };
 
-/** With two-factor on: new recovery codes or turn it off, both behind the password. */
+/** A person's proof: a code from their app, or a recovery code when the phone is lost. */
+const factorProof = (secret: string) =>
+  /^\d{6}$/.test(secret) ? { code: secret } : { recoveryCode: secret };
+
+/** Turning it off and new codes: a person proves it with their app, a member with a password. */
+const FACTOR_CALLS = {
+  person: {
+    disable: (secret: string) => orpc.personal.twoFactorDisable.call(factorProof(secret)),
+    renew: (secret: string) => orpc.personal.twoFactorRecoveryCodes.call(factorProof(secret)),
+  },
+  member: {
+    disable: (password: string) => orpc.auth.twoFactorDisable.call({ password }),
+    renew: (password: string) => orpc.auth.twoFactorRecoveryCodes.call({ password }),
+  },
+};
+
+/** With two-factor on: new recovery codes or turn it off, once the person proves it is them. */
 const EnabledActions = ({
   onCodes,
   account,
@@ -127,54 +143,57 @@ const EnabledActions = ({
   const { toast } = useToast();
   const client = useQueryClient();
   const onError = useTwoFactorError();
-  const [password, setPassword] = useState('');
+  const [secret, setSecret] = useState('');
+  const calls = FACTOR_CALLS[account ? 'person' : 'member'];
 
-  const disable = useMutation(
-    (account ? orpc.personal : orpc.auth).twoFactorDisable.mutationOptions({
-      onSuccess: () => {
-        setPassword('');
-        onCodes(null);
-        void client.invalidateQueries({
-          queryKey: account ? orpc.personal.get.key() : orpc.auth.me.key(),
-        });
-        toast({ title: t('two-factor-off', 'Two-factor sign-in is off') });
-      },
-      onError,
-    }),
-  );
+  const secretLabel = account
+    ? t('code-to-confirm', 'App code or recovery code')
+    : t('password-to-confirm', 'Your password');
 
-  const renew = useMutation(
-    (account ? orpc.personal : orpc.auth).twoFactorRecoveryCodes.mutationOptions({
-      onSuccess: ({ recoveryCodes }) => {
-        setPassword('');
-        onCodes(recoveryCodes);
-      },
-      onError,
-    }),
-  );
+  const disable = useMutation({
+    mutationFn: calls.disable,
+    onSuccess: () => {
+      setSecret('');
+      onCodes(null);
+      void client.invalidateQueries({
+        queryKey: account ? orpc.personal.get.key() : orpc.auth.me.key(),
+      });
+      toast({ title: t('two-factor-off', 'Two-factor sign-in is off') });
+    },
+    onError,
+  });
+
+  const renew = useMutation({
+    mutationFn: calls.renew,
+    onSuccess: ({ recoveryCodes }) => {
+      setSecret('');
+      onCodes(recoveryCodes);
+    },
+    onError,
+  });
 
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Input
-        type="password"
+        type={account ? 'text' : 'password'}
         className="w-56"
-        autoComplete="current-password"
-        placeholder={t('password-to-confirm', 'Your password')}
-        aria-label={t('password-to-confirm', 'Your password')}
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
+        autoComplete={account ? 'one-time-code' : 'current-password'}
+        placeholder={secretLabel}
+        aria-label={secretLabel}
+        value={secret}
+        onChange={(event) => setSecret(event.target.value)}
       />
       <Button
         variant="outline"
-        disabled={!password || renew.isPending}
-        onClick={() => renew.mutate({ password })}
+        disabled={!secret.trim() || renew.isPending}
+        onClick={() => renew.mutate(secret.trim())}
       >
         {t('new-recovery-codes', 'New recovery codes')}
       </Button>
       <Button
         variant="outline"
-        disabled={!password || disable.isPending}
-        onClick={() => disable.mutate({ password })}
+        disabled={!secret.trim() || disable.isPending}
+        onClick={() => disable.mutate(secret.trim())}
       >
         {t('two-factor-disable', 'Turn off')}
       </Button>

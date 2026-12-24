@@ -1,5 +1,6 @@
 import { caller, db, type Db, newId, users } from '@erxes/core-db';
 import { inArray, sql } from 'drizzle-orm';
+import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
@@ -48,7 +49,18 @@ const announceInvites = async (tx: Db, rows: UserRow[]) => {
   );
 };
 
+/**
+ * People with an account of their own sign in with it everywhere, so nobody else sets a password
+ * for them: with one, a member would also be active in a workspace they never agreed to join.
+ */
+const assertInvitable = (entries: InviteInput[]) => {
+  if (config.auth.multiOrg && entries.some((entry) => entry.password !== undefined)) {
+    throw fail('NOT_ENABLED', 'People sign in with their own account: invite without a password');
+  }
+};
+
 export const inviteUser = async (client: Db, input: InviteInput) => {
+  assertInvitable([input]);
   await assertAssignable(client, input.role);
 
   const values = await inviteValues(input);
@@ -62,6 +74,7 @@ export const inviteUser = async (client: Db, input: InviteInput) => {
 
 /** Several invitations in one go: all are created, or none (409 names the taken emails). */
 export const inviteUsers = async (entries: InviteInput[]) => {
+  assertInvitable(entries);
   await assertAssignable(
     db(),
     entries.map((entry) => entry.role),

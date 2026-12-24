@@ -1254,36 +1254,6 @@
         }
       }
     },
-    "signIn": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/auth/sign-in"
-        }
-      }
-    },
-    "signInProviders": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "GET",
-          "path": "/auth/sign-in/providers"
-        }
-      }
-    },
-    "signInWithProvider": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/auth/sign-in/provider"
-        }
-      }
-    },
     "requestPasswordReset": {
       "~orpc": {
         "errorMap": {},
@@ -1321,6 +1291,46 @@
         "route": {
           "method": "POST",
           "path": "/auth/invitation/accept"
+        }
+      }
+    },
+    "signIn": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/auth/sign-in"
+        }
+      }
+    },
+    "signInWithMethod": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/auth/sign-in/method"
+        }
+      }
+    },
+    "signInProviders": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/auth/sign-in/providers"
+        }
+      }
+    },
+    "signInWithProvider": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/auth/sign-in/provider"
         }
       }
     },
@@ -5864,26 +5874,6 @@
         }
       }
     },
-    "link": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/workspaces/link"
-        }
-      }
-    },
-    "unlink": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/workspaces/unlink"
-        }
-      }
-    },
     "billing": {
       "~orpc": {
         "errorMap": {},
@@ -5933,6 +5923,86 @@
         "route": {
           "method": "POST",
           "path": "/personal/2fa/recovery-codes"
+        }
+      }
+    },
+    "start": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/start"
+        }
+      }
+    },
+    "verify": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/verify"
+        }
+      }
+    },
+    "ticket": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/ticket"
+        }
+      }
+    },
+    "register": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/register"
+        }
+      }
+    },
+    "password": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/password"
+        }
+      }
+    },
+    "disconnectMethod": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/sign-in-methods/disconnect"
+        }
+      }
+    },
+    "claim": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/claim"
+        }
+      }
+    },
+    "unlock": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/unlock"
         }
       }
     },
@@ -6046,26 +6116,6 @@
         }
       }
     },
-    "register": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/personal/register"
-        }
-      }
-    },
-    "reset": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/personal/reset"
-        }
-      }
-    },
     "get": {
       "~orpc": {
         "errorMap": {},
@@ -6086,16 +6136,6 @@
         }
       }
     },
-    "password": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/personal/password"
-        }
-      }
-    },
     "create": {
       "~orpc": {
         "errorMap": {},
@@ -6113,26 +6153,6 @@
         "route": {
           "method": "POST",
           "path": "/personal/join"
-        }
-      }
-    },
-    "link": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/personal/link"
-        }
-      }
-    },
-    "unlink": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/personal/unlink"
         }
       }
     },
@@ -6263,48 +6283,6 @@
         "route": {
           "method": "POST",
           "path": "/personal/send"
-        }
-      }
-    }
-  },
-  "profile": {
-    "get": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "GET",
-          "path": "/profile"
-        }
-      }
-    },
-    "update": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "PATCH",
-          "path": "/profile"
-        }
-      }
-    },
-    "share": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/profile/share"
-        }
-      }
-    },
-    "unshare": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/profile/unshare"
         }
       }
     }

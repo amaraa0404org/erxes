@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
 import { sha256 } from '~/lib/crypto';
 import { adminDb, useTestDatabase } from './db';
-import { useProfiles } from './profile.fixture';
-import { PAT_ACME, SAM_INITECH } from './workspaces.fixture';
+import { signUp } from './people';
+import { SAM_INITECH, useWorkspaces } from './workspaces.fixture';
 
 const TINY_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7Z0s0AAAAASUVORK5CYII=',
@@ -20,7 +20,7 @@ const login = {
 
 describe('personal profile parity & cross-org lifecycle', () => {
   useTestDatabase();
-  const t = useProfiles();
+  const t = useWorkspaces();
   const registration = config.auth.registration;
 
   beforeEach(() => {
@@ -32,7 +32,7 @@ describe('personal profile parity & cross-org lifecycle', () => {
   });
 
   it('syncs identity details, links, notification categories and startup choices across workspaces', async () => {
-    const pat = await t.linkedPat();
+    const pat = await t.patEverywhere();
 
     await pat.api.personal.update({
       fullName: 'Pat Dorj',
@@ -74,7 +74,7 @@ describe('personal profile parity & cross-org lifecycle', () => {
     const owner = await t.patAtAcme();
     const person = t.server.browser();
     const email = 'avatar-user@example.test';
-    await person.api.personal.register({ ...login, email });
+    await signUp(person.api, { ...login, email });
     await owner.api.users.invite({ email });
     await person.api.personal.acceptInvitation({ organizationId: t.ids.acme });
 
@@ -144,7 +144,7 @@ describe('personal profile parity & cross-org lifecycle', () => {
     const owner = await t.patAtAcme();
     const person = t.server.browser();
     const email = 'activity-user@example.test';
-    await person.api.personal.register({ ...login, email });
+    await signUp(person.api, { ...login, email });
     await owner.api.users.invite({ email });
     await person.api.personal.acceptInvitation({ organizationId: t.ids.acme });
 
@@ -185,7 +185,7 @@ describe('personal profile parity & cross-org lifecycle', () => {
 
     const person = t.server.browser();
     const email = 'invitee@example.test';
-    await person.api.personal.register({ ...login, email });
+    await signUp(person.api, { ...login, email });
 
     await acmeOwner.api.users.invite({ email });
     await globexOwner.api.users.invite({ email });
@@ -221,7 +221,7 @@ describe('personal profile parity & cross-org lifecycle', () => {
   });
 
   it('lists and revokes authorized OAuth apps across accessible workspaces', async () => {
-    const pat = await t.linkedPat();
+    const pat = await t.patEverywhere();
     const clientId = newId();
     const familyId = newId();
 
@@ -274,6 +274,5 @@ describe('personal profile parity & cross-org lifecycle', () => {
 
     // Clean up global oauth client row
     await adminDb().delete(oauthClients).where(eq(oauthClients.id, clientId));
-    expect(PAT_ACME.email).toBe('pat@acme.mn');
   });
 });

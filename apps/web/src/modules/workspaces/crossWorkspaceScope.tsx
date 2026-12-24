@@ -8,7 +8,7 @@ import { workspaceInitials, workspaceTone } from './workspaces';
  * An organisation's initials in a small square, tinted as its badge is: the mark beside a
  * result, a tab or a notification from it.
  */
-export const WorkspaceMark = ({ name, className }: { name: string; className?: string }) => (
+const WorkspaceMark = ({ name, className }: { name: string; className?: string }) => (
   <span
     aria-hidden
     className={cn(

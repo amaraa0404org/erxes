@@ -19,7 +19,7 @@ export const appearanceQuery = () =>
   orpc.assistant.appearance.queryOptions({ staleTime: Number.POSITIVE_INFINITY });
 
 const useAppearance = (): AssistantAppearance => {
-  const personal = useWorkspaces()?.enabled === true;
+  const personal = useWorkspaces()?.personal === true;
   const org = useQuery({ ...appearanceQuery(), enabled: !personal });
 
   const profile = useQuery(

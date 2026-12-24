@@ -3,11 +3,9 @@ import { users, withOrg } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import type { MemberSettings } from '../notifications/delivery';
-import { mergeLinks } from '../profile/profile.service';
-import { splitFullName } from '../users/userProfile';
-import { accessible, type personOf } from './session';
-
-type Person = ReturnType<typeof personOf>;
+import { linkChanges, splitFullName } from '../users/userProfile';
+import { membershipsOf } from './membership';
+import type { Person } from './session';
 
 type IdentityFields = Pick<
   ProfileChange,
@@ -119,7 +117,7 @@ export const applyPatchToMember = (orgId: string, userId: string, input: SyncPat
 
     if (input.description !== undefined) set.description = input.description?.trim() || null;
 
-    if (input.links) set.links = mergeLinks(row.links, input.links);
+    if (input.links) set.links = linkChanges(input.links, row.links ?? {});
 
     if (wantsDelivery) set.notificationSettings = mergedSettings(row.notificationSettings, input);
 
@@ -135,40 +133,10 @@ export const applyPatchToMember = (orgId: string, userId: string, input: SyncPat
 /** Syncs personal profile changes across every currently accessible active workspace. */
 export const syncWorkspaces = async (person: Person, input: ProfileChange) => {
   if (!hasIdentityChange(input) && !hasDeliveryChange(input)) return;
-  const spaces = await accessible(person);
+  const spaces = await membershipsOf(person.accountId);
 
   await Promise.all(spaces.map((space) => applyPatchToMember(space.orgId, space.userId, input)));
 };
-
-/** Applies delivery preferences and fills an empty avatar when connecting an existing workspace. */
-export const applyDeliveryToMember = (
-  orgId: string,
-  userId: string,
-  profile: DeliveryFields & { avatarUrl?: string | null },
-) =>
-  withOrg(orgId, async (tx) => {
-    const [row] = await tx
-      .select({
-        avatarUrl: users.avatarUrl,
-        notificationSettings: users.notificationSettings,
-      })
-      .from(users)
-      .where(and(eq(users.id, userId), eq(users.status, 'active')))
-      .limit(1);
-
-    if (!row) return;
-
-    const set: Partial<typeof users.$inferInsert> = {
-      notificationSettings: mergedSettings(row.notificationSettings, profile),
-    };
-
-    if (!row.avatarUrl && profile.avatarUrl) set.avatarUrl = profile.avatarUrl;
-
-    await tx
-      .update(users)
-      .set(set)
-      .where(and(eq(users.id, userId), eq(users.status, 'active')));
-  });
 
 /** Clears a personal avatar on linked workspace memberships that still point to it. */
 export const clearAvatarFromWorkspaces = async (
@@ -176,7 +144,7 @@ export const clearAvatarFromWorkspaces = async (
   previousAvatarUrl: string | null,
 ) => {
   const prefix = `/core/v1/avatars/${person.accountId}`;
-  const spaces = await accessible(person);
+  const spaces = await membershipsOf(person.accountId);
 
   await Promise.all(
     spaces.map((space) =>

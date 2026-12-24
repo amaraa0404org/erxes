@@ -5,7 +5,6 @@ import { Id, isoDate } from './common';
 import { ERRORS } from './errors';
 
 const route = base.errors({
-  ALREADY_LINKED: ERRORS.ALREADY_LINKED,
   LAST_OWNER: ERRORS.LAST_OWNER,
   UPLOAD_INCOMPLETE: ERRORS.UPLOAD_INCOMPLETE,
   UPLOAD_CHANGED: ERRORS.UPLOAD_CHANGED,
@@ -85,7 +84,7 @@ export const personalAccountRoutes = {
       method: 'POST',
       path: '/personal/avatar/complete',
       summary: 'Finish a personal avatar upload',
-      description: 'Verify the uploaded bytes, promote the avatar and update linked workspaces.',
+      description: 'Verify the uploaded bytes, promote the avatar and update every workspace.',
     })
     .input(z.object({ token: z.string().min(10).max(2000) }))
     .output(z.object({ avatarUrl: z.string() })),
@@ -94,7 +93,7 @@ export const personalAccountRoutes = {
       method: 'POST',
       path: '/personal/avatar/remove',
       summary: 'Remove my profile picture',
-      description: 'Clear the personal avatar from this account and linked workspaces.',
+      description: 'Clear the personal avatar from this account and every workspace.',
     })
     .output(ok),
   invitations: route

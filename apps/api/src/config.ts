@@ -105,6 +105,8 @@ export const config = {
     /** Open streams a member may have at once (browsers share one across tabs). */
     maxStreamsPerUser: env.LIVE_MAX_STREAMS_PER_USER,
   },
+  /** JavaScript files that add to this server without a fork (`docs/extensions.md`). */
+  extensions: env.ERXES_EXTENSIONS,
   setup: {
     /**
      * First-run setup (create the first organisation and owner from the UI)
@@ -118,11 +120,34 @@ export const config = {
     /** Browser session (HttpOnly cookie) length. */
     sessionHours: env.CORE_SESSION_HOURS,
     /**
-     * One browser session across organisations: a member links their members elsewhere
-     * (proving both), then works there with `X-Erxes-Org`. Off: only the session's own.
+     * One address serves many organisations: people sign in to their own account and work in
+     * every one they are a member of (`X-Erxes-Org`). Off: members sign in to one organisation.
      */
     multiOrg: env.CORE_MULTI_ORG ?? false,
+    /** Anyone may sign up and create an organisation (multi-organisation servers). */
     registration: env.CORE_ACCOUNT_REGISTRATION ?? false,
+    /** The ways to sign in; `extensions/` adds more. */
+    signIn: {
+      password: env.SIGN_IN_PASSWORD ?? true,
+      google:
+        env.GOOGLE_SIGN_IN_CLIENT_ID && env.GOOGLE_SIGN_IN_CLIENT_SECRET
+          ? {
+              clientId: env.GOOGLE_SIGN_IN_CLIENT_ID,
+              clientSecret: env.GOOGLE_SIGN_IN_CLIENT_SECRET,
+            }
+          : null,
+      oidc:
+        env.OIDC_ISSUER && env.OIDC_CLIENT_ID && env.OIDC_CLIENT_SECRET
+          ? {
+              issuer: env.OIDC_ISSUER,
+              clientId: env.OIDC_CLIENT_ID,
+              clientSecret: env.OIDC_CLIENT_SECRET,
+              label: env.OIDC_LABEL ?? 'single sign-on',
+              trustEmail: env.OIDC_TRUST_EMAIL ?? false,
+              domains: env.OIDC_DOMAINS,
+            }
+          : null,
+    },
     /**
      * Organisation used for sign-in when neither the address nor the request
      * names one (self-hosted single organisation, local development).

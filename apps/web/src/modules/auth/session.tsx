@@ -1,13 +1,15 @@
-import { paths } from '~/lib/paths';
 import type { Session } from '@erxes/core-contract';
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HostSessionProvider, useToast } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { createContext, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
+import { pageOrganization } from '~/modules/workspaces/workspaces';
 import { isApiError, messageOf, orpc, workspaceOrgId } from '@erxes/core-contract/client';
 
-/** Whether the installation still needs its first organisation (asked only when signed out). */
+export type SetupStatus = Awaited<ReturnType<typeof orpc.auth.setupStatus.call>>;
+
+/** Whether the installation still needs its first organisation (asked only when signed out), and how people sign in. */
 export const useSetupStatus = (enabled: boolean) =>
   useQuery(
     orpc.auth.setupStatus.queryOptions({
@@ -21,6 +23,10 @@ export const useSetupStatus = (enabled: boolean) =>
 export const useSessionQuery = () =>
   useQuery(orpc.auth.me.queryOptions({ staleTime: 60_000, retry: false }));
 
+/** The plugins that sign members in to the organisation this page names. */
+export const useSignInProviders = () =>
+  useQuery(orpc.auth.signInProviders.queryOptions({ input: pageOrganization() }));
+
 export const isSignedOut = (error: unknown) => isApiError(error, 'UNAUTHORIZED');
 
 /**
@@ -31,12 +37,9 @@ export const useSignedIn = () => {
   const client = useQueryClient();
 
   return (session: Session) =>
-    window.location.pathname.startsWith(paths.personal.root) ||
-    window.location.pathname.endsWith(paths.acceptInvitation)
-      ? window.location.reload()
-      : workspaceOrgId && workspaceOrgId !== session.organization.id
-        ? void client.resetQueries({ queryKey: orpc.auth.me.queryKey(), exact: true })
-        : client.setQueryData(orpc.auth.me.queryKey(), session);
+    workspaceOrgId && workspaceOrgId !== session.organization.id
+      ? void client.resetQueries({ queryKey: orpc.auth.me.queryKey(), exact: true })
+      : client.setQueryData(orpc.auth.me.queryKey(), session);
 };
 
 const SessionContext = createContext<Session | null>(null);
@@ -81,12 +84,12 @@ export const useCan = () => {
  * "signed out". Then a fresh page load drops every cache, the live stream and
  * loaded plugin UIs, and shows sign-in. A failure says the member is still signed in.
  */
-const useSignOutHandlers = () => {
+const useSignOutHandlers = (onSuccess = () => window.location.assign('/')) => {
   const { toast } = useToast();
   const { t } = useTranslation('organization');
 
   return {
-    onSuccess: () => window.location.assign('/'),
+    onSuccess,
     onError: (error: Error) =>
       toast({
         variant: 'destructive',
@@ -96,8 +99,9 @@ const useSignOutHandlers = () => {
   };
 };
 
-export const useSignOut = () =>
-  useMutation(orpc.auth.signOut.mutationOptions(useSignOutHandlers()));
+/** Signs out, then goes to sign-in, or does what `after` says. */
+export const useSignOut = (after?: () => void) =>
+  useMutation(orpc.auth.signOut.mutationOptions(useSignOutHandlers(after)));
 
 /** Ends every session on every device, this one too. */
 export const useSignOutEverywhere = () =>

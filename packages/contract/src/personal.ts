@@ -1,33 +1,33 @@
 import { PERSONAL_NOTE_KINDS, PERSONAL_MESSAGE_ROLES } from '@erxes/core-db/enums';
 import { z } from 'zod';
 import { base } from './authBase';
-import { factorsFor } from './authTwoFactor';
+import { personalTwoFactorContract } from './authTwoFactor';
 import { Id, isoDate } from './common';
 import { ERRORS } from './errors';
 import { personalAccountRoutes } from './personalAccount';
-import { NewPassword } from './values';
-import { Profile, ProfileChange } from './profile';
+import { PersonalProfile, ProfileChange } from './personalProfile';
+import { personalSignInRoutes } from './personalSignIn';
+import { Workspace } from './workspaces';
 
 const route = base.errors({
   NOT_CONNECTED: ERRORS.NOT_CONNECTED,
-  ALREADY_LINKED: ERRORS.ALREADY_LINKED,
-  TWO_FACTOR_REQUIRED: ERRORS.TWO_FACTOR_REQUIRED,
   SIGN_IN_UNAVAILABLE: ERRORS.SIGN_IN_UNAVAILABLE,
 });
 
-const email = z.string().trim().toLowerCase().check(z.email()).max(254);
 const name = z.string().trim().min(1).max(100);
-const password = z.string().min(1).max(200);
 const ok = z.object({ ok: z.literal(true) });
-const workspace = z.object({ orgId: Id, name: z.string(), role: z.string(), userId: Id });
 
-const identity = Profile.omit({ homeOrgId: true, memberships: true }).extend({
+const identity = PersonalProfile.extend({
   email: z.string(),
-  independent: z.boolean(),
+  hasPassword: z.boolean(),
   twoFactor: z.boolean(),
   canCreate: z.boolean(),
   billingEnabled: z.boolean(),
-  organizations: z.array(workspace),
+  organizations: z.array(Workspace),
+  /** Workspaces with this email whose member has two-factor sign-in there: `unlock` each once. */
+  locked: z.array(z.object({ orgId: Id, name: z.string(), ticket: z.string() })),
+  /** Google and the other services this server signs in with; `email` is the one connected. */
+  methods: z.array(z.object({ id: z.string(), label: z.string(), email: z.string().nullable() })),
 });
 
 export type PersonalIdentity = z.infer<typeof identity>;
@@ -54,27 +54,9 @@ const conversation = thread.extend({
 export type PersonalConversation = z.infer<typeof conversation>;
 
 export const personalContract = {
-  ...factorsFor('personal'),
+  ...personalTwoFactorContract,
+  ...personalSignInRoutes,
   ...personalAccountRoutes,
-  register: route
-    .route({
-      method: 'POST',
-      path: '/personal/register',
-      summary: 'Create a personal account',
-      description:
-        'Create a login with no memberships after setup when account registration is enabled. Sets the browser cookie.',
-    })
-    .input(z.object({ fullName: name, email, password: NewPassword }))
-    .output(ok),
-  reset: route
-    .route({
-      method: 'POST',
-      path: '/personal/reset',
-      summary: 'Recover a personal account',
-      description: 'Redeem a single-use email token within 30 minutes and end previous sessions.',
-    })
-    .input(z.object({ token: z.string().min(20).max(200), password: NewPassword }))
-    .output(z.union([ok, z.object({ challenge: z.string() })])),
   get: route
     .route({
       method: 'GET',
@@ -92,16 +74,6 @@ export const personalContract = {
         'Change account preferences across workspaces. Omitted choices are left unchanged.',
     })
     .input(ProfileChange)
-    .output(ok),
-  password: route
-    .route({
-      method: 'POST',
-      path: '/personal/password',
-      summary: 'Change my password and end other sessions',
-      description:
-        'For a standalone account, change the password and expire other sessions. With upgrade enabled, convert a verified member to a private login and retain memberships.',
-    })
-    .input(z.object({ currentPassword: password, newPassword: NewPassword }))
     .output(ok),
   create: route
     .route({
@@ -123,35 +95,6 @@ export const personalContract = {
     })
     .input(z.object({ token: z.string().min(10).max(300) }))
     .output(z.object({ orgId: Id })),
-  link: route
-    .route({
-      method: 'POST',
-      path: '/personal/link',
-      summary: 'Verify another membership',
-      description: 'Prove control with both passwords and any required verification code.',
-    })
-    .input(
-      z.object({
-        email,
-        password,
-        currentPassword: password,
-        organizationId: Id.optional(),
-        code: z
-          .string()
-          .regex(/^\d{6}$/)
-          .optional(),
-      }),
-    )
-    .output(ok),
-  unlink: route
-    .route({
-      method: 'POST',
-      path: '/personal/unlink',
-      summary: 'Remove workspace access from this account',
-      description: 'Revoke one membership grant and retain the organisation’s records.',
-    })
-    .input(z.object({ organizationId: Id }))
-    .output(ok),
   authorize: route
     .route({
       method: 'POST',

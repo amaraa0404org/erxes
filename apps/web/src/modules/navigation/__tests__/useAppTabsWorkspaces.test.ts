@@ -6,7 +6,7 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { type WorkspaceState, WorkspacesContext } from '~/modules/workspaces/workspaces';
 import { type NavApp, SETTINGS_APP } from '../apps';
-import { type AppTab, useAppTabs } from '../useAppTabs';
+import { useAppTabs } from '../useAppTabs';
 
 const ACCOUNTING: NavApp = {
   id: 'accounting',
@@ -18,11 +18,18 @@ const ACCOUNTING: NavApp = {
 
 const HR: NavApp = { id: 'hr', label: 'HR', icon: IconUsers, path: 'hr', kind: 'plugin' };
 
-const TUUL = { orgId: 'tuul', name: 'Tuul', role: 'Owner', userId: 'u-ana' };
-const NORTHWIND = { orgId: 'northwind', name: 'Northwind', role: 'Member', userId: 'u-ana-nw' };
+const TUUL = { orgId: 'tuul', name: 'Tuul', role: 'Owner', userId: 'u-ana', signIn: null };
+
+const NORTHWIND = {
+  orgId: 'northwind',
+  name: 'Northwind',
+  role: 'Member',
+  userId: 'u-ana-nw',
+  signIn: null,
+};
 
 const stateIn = (current: typeof TUUL, organizations = [TUUL, NORTHWIND]): WorkspaceState => ({
-  enabled: true,
+  personal: true,
   billingEnabled: false,
   homeOrgId: TUUL.orgId,
   organizations,
@@ -30,8 +37,9 @@ const stateIn = (current: typeof TUUL, organizations = [TUUL, NORTHWIND]): Works
 });
 
 let root: Root | undefined;
-let shown: AppTab[] = [];
-let openTab: (tab: AppTab) => void = () => undefined;
+let shown: NavApp[] = [];
+let openTab: (tab: NavApp) => void = () => undefined;
+let closeTab: (id: string) => void = () => undefined;
 
 /** The router's address, query included. */
 let at = '';
@@ -48,15 +56,16 @@ afterEach(() => {
 
 /** The tab bar's state at `path`, with a button that visits `visit` in the router. */
 const Tabs = ({ visit }: { visit?: string }) => {
-  const { tabs, open } = useAppTabs([ACCOUNTING, HR]);
+  const { tabs, open, close } = useAppTabs([ACCOUNTING, HR]);
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
 
   useLayoutEffect(() => {
     shown = tabs;
     openTab = open;
+    closeTab = close;
     at = pathname + search;
-  }, [tabs, open, pathname, search]);
+  }, [tabs, open, close, pathname, search]);
 
   return createElement('button', { onClick: () => visit && void navigate(visit) });
 };
@@ -83,22 +92,31 @@ const pageIn = async (state: WorkspaceState | null, path: string, visit?: string
 };
 
 describe('app tabs across workspaces', () => {
-  it('stay open in another workspace and open where they were, in their own', async () => {
+  it('are each workspace’s own, there again and where they were on the way back', async () => {
     await pageIn(stateIn(TUUL), '/hr', '/accounting/journal?year=2026');
     await pageIn(stateIn(NORTHWIND), '/hr');
 
-    expect(shown.map(({ id, workspace }) => [id, workspace?.name])).toEqual([
-      ['hr@tuul', 'Tuul'],
-      ['accounting@tuul', 'Tuul'],
-      ['hr', undefined],
-    ]);
+    expect(shown.map(({ id }) => id)).toEqual(['hr']);
 
-    const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => undefined);
-    const accounting = shown.find(({ id }) => id === 'accounting@tuul');
+    await pageIn(stateIn(TUUL), '/hr');
 
-    if (accounting) act(() => openTab(accounting));
+    expect(shown.map(({ id }) => id)).toEqual(['hr', 'accounting']);
 
-    expect(assign).toHaveBeenCalledWith('/o/tuul/accounting/journal?year=2026');
+    act(() => openTab(ACCOUNTING));
+
+    expect(at).toBe('/accounting/journal?year=2026');
+  });
+
+  it('close in one workspace and stay in the others', async () => {
+    await pageIn(stateIn(TUUL), '/hr', '/accounting');
+    await pageIn(stateIn(NORTHWIND), '/hr', '/accounting');
+    act(() => closeTab('accounting'));
+
+    expect(shown.map(({ id }) => id)).toEqual(['hr']);
+
+    await pageIn(stateIn(TUUL), '/hr');
+
+    expect(shown.map(({ id }) => id)).toEqual(['hr', 'accounting']);
   });
 
   it('leave the organisation’s settings to its own button, which returns where it was', async () => {
@@ -121,9 +139,10 @@ describe('app tabs across workspaces', () => {
   });
 
   it('drop the tabs of a workspace the session no longer works in', async () => {
-    await pageIn(stateIn(NORTHWIND), '/accounting');
+    await pageIn(stateIn(NORTHWIND), '/hr', '/accounting');
     await pageIn(stateIn(TUUL, [TUUL]), '/hr');
+    await pageIn(stateIn(NORTHWIND), '/hr');
 
-    expect(shown.some(({ workspace }) => workspace?.orgId === 'northwind')).toBe(false);
+    expect(shown.map(({ id }) => id)).toEqual(['hr']);
   });
 });

@@ -99,6 +99,11 @@ const GETS: Record<string, (query: URLSearchParams) => unknown> = {
     })),
   }),
   '/core/v1/assistant/appearance': () => ({ body: 'circle', color: 'ink', expression: 'neutral' }),
+  '/core/v1/personal/me': () => ({
+    assistantBody: 'circle',
+    assistantColor: 'ink',
+    assistantExpression: 'neutral',
+  }),
   '/core/v1/notifications/settings': () => notificationSettings(),
 };
 

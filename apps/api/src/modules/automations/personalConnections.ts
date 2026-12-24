@@ -49,7 +49,7 @@ export const personalConnectionProblems = async (client: Db, definition: Automat
     const { name } = keyedOf(key);
 
     return [
-      `${where} uses a member's personal ${name} connection: connect ${name} for the organisation in Settings › Integrations and pick that connection`,
+      `${where} uses a member's personal ${name} connection: connect ${name} for the workspace in Settings › Integrations and pick that connection`,
     ];
   });
 };

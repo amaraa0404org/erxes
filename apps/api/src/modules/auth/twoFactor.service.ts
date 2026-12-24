@@ -154,23 +154,14 @@ export const twoFactorChallenge = (orgId: string, userId: string) =>
   );
 
 /**
- * The second step: an authenticator code (each works once) or a recovery
- * code (each works once). Failures count toward the sign-in lockout.
+ * The member's authenticator code (each works once) or a recovery code (each works once).
+ * Failures count toward the sign-in lockout.
  */
-export const completeTwoFactor = async (
-  input: InferContractRouterInputs<typeof coreContract>['auth']['signInTwoFactor'],
+export const checkSecondStep = async (
+  orgId: string,
+  userId: string,
+  input: { code?: string; recoveryCode?: string },
 ) => {
-  const challenge = await verifyJwt(input.challenge, ChallengeClaims, {
-    typ: CHALLENGE_TYP,
-    audience: 'erxes-core',
-  }).catch(() => null);
-
-  if (!challenge) {
-    throw fail('CHALLENGE_EXPIRED', 'Sign in again: the second step took too long');
-  }
-
-  const { org: orgId, sub: userId } = challenge;
-
   // The password step's lockout covers this step too, so a challenge can't be guessed at.
   await assertNotLockedOut(orgId, userId);
 
@@ -237,6 +228,22 @@ export const completeTwoFactor = async (
   }
 
   return { orgId, userId };
+};
+
+/** The second step of a member's sign-in, for its challenge. */
+export const completeTwoFactor = async (
+  input: InferContractRouterInputs<typeof coreContract>['auth']['signInTwoFactor'],
+) => {
+  const challenge = await verifyJwt(input.challenge, ChallengeClaims, {
+    typ: CHALLENGE_TYP,
+    audience: 'erxes-core',
+  }).catch(() => null);
+
+  if (!challenge) {
+    throw fail('CHALLENGE_EXPIRED', 'Sign in again: the second step took too long');
+  }
+
+  return checkSecondStep(challenge.org, challenge.sub, input);
 };
 
 /** Lockout per account, across replicas: 10 failed sign-in steps in 15 minutes. */

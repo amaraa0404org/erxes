@@ -12,9 +12,8 @@ import { and, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { recordAudit } from '../audit/audit.service';
 import { asMember } from '../auth/account.service';
-import { accessible, type personOf } from './session';
-
-type Person = ReturnType<typeof personOf>;
+import { accessible } from './membership';
+import type { Person } from './session';
 
 interface RawFamily {
   familyId: string;

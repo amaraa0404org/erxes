@@ -383,5 +383,11 @@
   "n-steps_other": "{{count}} алхам",
   "fold-paths": "Замуудыг хураах",
   "ai-instructions": "Заавар",
-  "ai-goal-optional-placeholder": "Заавал биш — хоосон бол AI ажилтны өөрийн зааврыг дагана"
+  "ai-goal-optional-placeholder": "Заавал биш — хоосон бол AI ажилтны өөрийн зааврыг дагана",
+  "member-email": "Имэйл",
+  "member-name": "Нэр",
+  "product-code": "Код",
+  "product-name": "Нэр",
+  "product-price": "Үнэ",
+  "product-unit": "Хэмжих нэгж"
 }

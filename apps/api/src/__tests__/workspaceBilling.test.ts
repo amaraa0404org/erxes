@@ -65,7 +65,7 @@ describe('billing for the request’s organisation', () => {
   };
 
   it('passes the operation on with a one-minute assertion of the live member', async () => {
-    const pat = await t.linkedPat();
+    const pat = await t.patEverywhere();
 
     expect((await pat.api.workspaces.list({})).billingEnabled).toBe(true);
     await expect(
@@ -100,7 +100,7 @@ describe('billing for the request’s organisation', () => {
   });
 
   it('never acts for an organisation the request is not in', async () => {
-    const pat = await t.linkedPat();
+    const pat = await t.patEverywhere();
     const before = received.length;
 
     await expect(

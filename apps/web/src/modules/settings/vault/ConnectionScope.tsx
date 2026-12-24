@@ -17,7 +17,7 @@ export const useConnectionScope = (
   wanted?: IntegrationScope,
 ) => {
   const can = useCan();
-  const orgOnly = useWorkspaces()?.enabled === true;
+  const orgOnly = useWorkspaces()?.personal === true;
   const manages = can(integration.permission);
 
   const shared: IntegrationScope[] = manages ? ['org'] : [];
@@ -46,7 +46,7 @@ export const ConnectionScopePicker = ({
 
   const state = useWorkspaces();
 
-  if (state?.enabled)
+  if (state?.personal)
     return (
       <p className="text-sm text-muted-foreground">
         {t('owned-by', 'Connected for {{name}}', { name: state.current?.name })}
@@ -61,7 +61,7 @@ export const ConnectionScopePicker = ({
       value={scope}
       onChange={onChange}
       options={[
-        { value: 'org', label: t('scope-org', 'Organization'), icon: IconBuilding },
+        { value: 'org', label: t('scope-org', 'Workspace'), icon: IconBuilding },
         { value: 'personal', label: t('scope-personal', 'Only me'), icon: IconUser },
       ]}
     />

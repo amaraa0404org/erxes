@@ -1,18 +1,27 @@
-import { accountLinks, newId, rateLimits, users } from '@erxes/core-db';
+import {
+  accountCodes,
+  accountEvents,
+  accountMembers,
+  accounts,
+  newId,
+  rateLimits,
+  users,
+} from '@erxes/core-db';
 import { afterAll, afterEach, beforeAll, beforeEach } from 'vite-plus/test';
 import { config } from '~/config';
 import { hashPassword } from '~/lib/crypto';
 import { createOrganization } from '~/modules/organizations/organizations.service';
 import { adminDb } from './db';
+import { emailedCode, verifyEmail } from './people';
 import { useTestServer } from './support';
 
 /**
  * Pat owns Acme and is a plain member of Globex, with a different email and password there.
- * Another person, Sam, has Pat's Acme email at Initech. Globex has its own owner.
+ * Another person, Sam, owns Initech. Globex has its own owner.
  */
 export const PAT_ACME = { email: 'pat@acme.mn', password: 'Acme-pass-1', subdomain: 'acme' };
 export const PAT_GLOBEX = { email: 'pat@globex.mn', password: 'Globex-pass-1' };
-export const SAM_INITECH = { email: 'pat@acme.mn', password: 'Initech-pass-1' };
+export const SAM_INITECH = { email: 'sam@initech.mn', password: 'Initech-pass-1' };
 
 /** The organisations and members of the fixture, by name. */
 export const useWorkspaces = () => {
@@ -66,17 +75,19 @@ export const useWorkspaces = () => {
     config.auth.multiOrg = multiOrg;
   });
 
-  // Sign-ins and link attempts share a per-address limit.
+  // Sign-ins share a per-address limit, and emailed codes one of their own.
   beforeEach(async () => {
     await adminDb().delete(rateLimits);
+    await adminDb().delete(accountCodes);
   });
 
-  // Each case links what it needs.
+  // Each case starts with nobody having an account.
   afterEach(async () => {
-    await adminDb().delete(accountLinks);
+    await adminDb().delete(accountMembers);
+    await adminDb().delete(accounts);
   });
 
-  /** A browser signed in as Pat at Acme. */
+  /** A browser signed in as Pat's Acme member, in that organisation only. */
   const patAtAcme = async () => {
     const browser = server.browser();
 
@@ -85,14 +96,40 @@ export const useWorkspaces = () => {
     return browser;
   };
 
-  /** Pat at Acme, linked to Pat at Globex. */
-  const linkedPat = async () => {
-    const browser = await patAtAcme();
+  /** A browser signed in as Pat at Globex, in that organisation only. */
+  const patAtGlobex = async (password = PAT_GLOBEX.password) => {
+    const browser = server.browser();
 
-    await browser.api.workspaces.link({ ...PAT_GLOBEX, currentPassword: PAT_ACME.password });
+    await browser.api.auth.signIn({ email: PAT_GLOBEX.email, password, subdomain: 'globex' });
 
     return browser;
   };
 
-  return { server, ids, patAtAcme, linkedPat };
+  /** A browser signed in as Pat, the person: Acme comes with the email they proved. */
+  const pat = async () => {
+    const browser = server.browser();
+
+    await verifyEmail(browser.api, PAT_ACME.email);
+
+    return browser;
+  };
+
+  /** Pat, who added Globex by proving the email they have there. */
+  const patEverywhere = async () => {
+    const browser = await pat();
+
+    await browser.api.personal.start({ email: PAT_GLOBEX.email });
+    await browser.api.personal.claim({
+      email: PAT_GLOBEX.email,
+      code: emailedCode(PAT_GLOBEX.email),
+    });
+
+    return browser;
+  };
+
+  return { server, ids, patAtAcme, patAtGlobex, pat, patEverywhere };
 };
+
+/** What the accounts' own logs say about one action. */
+export const eventsOf = async (action: string) =>
+  (await adminDb().select().from(accountEvents)).filter((event) => event.action === action);

@@ -1,14 +1,12 @@
 import { LANDING } from '~/lib/landing';
 import { paths } from '~/lib/paths';
 import type { Session } from '@erxes/core-contract';
-import { Button, Spinner } from 'erxes-ui';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useSignedIn } from './session';
-import { AuthField, AuthForm, ErrorLine } from './components/AuthParts';
-
-const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
+import { isStrongPassword, usePasswordRule } from './passwordRule';
+import { AuthField, AuthForm, ErrorLine, SubmitButton } from './components/AuthParts';
 
 interface NewPasswordValues {
   password: string;
@@ -68,7 +66,7 @@ export const NewPasswordForm = ({
   const [lastName, setLastName] = useState('');
   // Problems show once the button was pressed; before that the rule is a hint.
   const [submitted, setSubmitted] = useState(false);
-  const weak = !PASSWORD_RULE.test(password);
+  const weak = !isStrongPassword(password);
   const mismatch = repeat !== password;
 
   const submit = (event: SubmitEvent) => {
@@ -84,13 +82,10 @@ export const NewPasswordForm = ({
     });
   };
 
-  const rule = t(
-    'password-rule',
-    'At least 8 characters, with a lower-case and an upper-case letter and a digit.',
-  );
+  const rule = usePasswordRule();
 
   return (
-    <AuthForm onSubmit={submit} className="grid w-full gap-4">
+    <AuthForm onSubmit={submit} className="grid gap-5">
       {withName && (
         <NameFields
           firstName={firstName}
@@ -119,10 +114,7 @@ export const NewPasswordForm = ({
         }
       />
       <ErrorLine error={error} />
-      <Button type="submit" className="h-8" disabled={pending}>
-        {pending && <Spinner size="sm" />}
-        {submitLabel}
-      </Button>
+      <SubmitButton pending={pending}>{submitLabel}</SubmitButton>
     </AuthForm>
   );
 };

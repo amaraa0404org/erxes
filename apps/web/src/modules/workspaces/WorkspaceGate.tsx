@@ -13,7 +13,7 @@ import {
   useWorkspacesQuery,
   type Workspaces,
   WorkspacesContext,
-  workspaceAddress,
+  workspaceHref,
 } from './workspaces';
 
 const WorkspaceChooser = lazyNamed(() => import('./WorkspaceChooser'), 'WorkspaceChooser');
@@ -77,14 +77,8 @@ const Scoped = ({
   const current = workspaces.organizations.find((workspace) => workspace.orgId === orgId);
 
   // An address of an organisation this session doesn't work in names nothing about it.
-  if (!current) {
-    return (
-      <WorkspaceChooser
-        workspaces={workspaces}
-        notice={t('not-yours', 'You can’t open that workspace. Choose one of yours.')}
-      />
-    );
-  }
+  if (!current)
+    return <WorkspaceChooser organizations={workspaces.organizations} notice={t('not-yours')} />;
 
   return (
     <WorkspacesContext value={{ ...workspaces, current }}>
@@ -94,7 +88,11 @@ const Scoped = ({
   );
 };
 
-const MultiOrgLanding = ({ workspaces, path }: { workspaces: Workspaces; path: string }) => {
+/**
+ * A page outside every workspace: a link to one app page asks which workspace it is for;
+ * signing in goes where the person chose to land, the workspace used last unless they did.
+ */
+const Landing = ({ workspaces, path }: { workspaces: Workspaces; path: string }) => {
   const location = useLocation();
   const last = useAtomValue(lastWorkspaceState);
   const atRoot = location.pathname === paths.home && !location.search && !location.hash;
@@ -107,22 +105,34 @@ const MultiOrgLanding = ({ workspaces, path }: { workspaces: Workspaces; path: s
 
   if (atRoot && profile.data) {
     const { landing } = profile.data.appearance;
+    const lastUsed = workspaces.organizations.find(({ orgId }) => orgId === last);
 
     if (landing === 'profile') return <LoadPage href={paths.personal.root} />;
 
-    if (landing === 'last' && last && workspaces.organizations.some((org) => org.orgId === last)) {
-      return <LoadPage href={workspaceAddress(last, path)} />;
-    }
+    if (landing === 'last' && lastUsed) return <LoadPage href={workspaceHref(lastUsed, path)} />;
   }
 
-  return <WorkspaceChooser workspaces={workspaces} path={path} />;
+  return <WorkspaceChooser organizations={workspaces.organizations} path={path} />;
 };
 
+/** The person's own settings, which each workspace's settings lead to. */
+const PERSONAL_PAGES = new Map<string, string>([
+  [paths.settings.profile, paths.personal.root],
+  [paths.settings.security, paths.personal.security],
+  [paths.settings.notifications, paths.personal.preferences],
+  [paths.settings.appearance, paths.personal.preferences],
+  [paths.settings.assistantLook, paths.personal.assistant],
+  [paths.settings.assistantMemory, paths.personal.notes],
+]);
+
+const personalPageOf = ({ pathname, search }: { pathname: string; search: string }) =>
+  pathname === paths.assistant && !search ? paths.personal.assistant : PERSONAL_PAGES.get(pathname);
+
 /**
- * Puts the signed-in app in an organisation. With linked organisations (`enabled`) every page
- * lives under `/o/<orgId>/`: an unscoped address opens the only organisation, or asks which one,
- * keeping the page it named. Without, the app runs unscoped as it always has, and a scoped
- * address loads its unscoped page.
+ * Puts the signed-in app in an organisation. A person's own session (`personal`) works in all of
+ * theirs, each under `/o/<orgId>/`: an unscoped address opens the only one, or asks which,
+ * keeping the page it named. A member's session has one organisation and runs unscoped, and a
+ * scoped address loads its unscoped page.
  */
 export const WorkspaceGate = ({ children }: { children: ReactNode }) => {
   const query = useWorkspacesQuery();
@@ -136,7 +146,7 @@ export const WorkspaceGate = ({ children }: { children: ReactNode }) => {
 
   const workspaces = query.data;
 
-  if (!workspaces.enabled) {
+  if (!workspaces.personal) {
     if (workspaceOrgId) return <LoadPage href={path} />;
 
     const home = workspaces.organizations.find(({ orgId }) => orgId === workspaces.homeOrgId);
@@ -148,19 +158,9 @@ export const WorkspaceGate = ({ children }: { children: ReactNode }) => {
     );
   }
 
-  const personal = new Map<string, string>([
-    [paths.settings.profile, paths.personal.root],
-    [paths.settings.security, paths.personal.security],
-    [paths.settings.notifications, paths.personal.preferences],
-    [paths.settings.appearance, paths.personal.preferences],
-    [paths.settings.assistantLook, paths.personal.assistant],
-    [paths.settings.assistantMemory, paths.personal.notes],
-  ]);
+  const personalPage = personalPageOf(location);
 
-  if (!location.search) personal.set(paths.assistant, paths.personal.assistant);
-  const destination = personal.get(location.pathname);
-
-  if (destination) return <LoadPage href={destination} />;
+  if (personalPage) return <LoadPage href={personalPage} />;
 
   if (workspaceOrgId) {
     return (
@@ -170,9 +170,9 @@ export const WorkspaceGate = ({ children }: { children: ReactNode }) => {
     );
   }
 
-  if (workspaces.organizations.length <= 1) {
-    return <LoadPage href={workspaceAddress(workspaces.homeOrgId, path)} />;
-  }
+  const [only, another] = workspaces.organizations;
 
-  return <MultiOrgLanding workspaces={workspaces} path={path} />;
+  if (only && !another) return <LoadPage href={workspaceHref(only, path)} />;
+
+  return <Landing workspaces={workspaces} path={path} />;
 };

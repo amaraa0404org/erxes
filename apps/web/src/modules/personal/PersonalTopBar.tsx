@@ -1,29 +1,20 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
-import { IconUserCircle } from '@tabler/icons-react';
-import { cn, usePageHotkey } from 'erxes-ui';
+import { usePageHotkey } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { modShortcut } from '~/lib/platform';
 import { paths } from '~/lib/paths';
 import type { BarPlace } from '~/modules/app/FramedShell';
+import { useNarrowScreen } from '~/modules/appearance/useAppearance';
 import { AssistantPillFace, useAssistantPillClass } from '~/modules/assistant/AssistantPill';
-import { CORE_APPS } from '~/modules/navigation/apps';
-import { CoreTabAppTabs } from '~/modules/navigation/CoreTabAppTabs';
-import {
-  CoreTabActions,
-  CoreTabBar,
-  CoreTabCapsule,
-  CoreTabDivider,
-} from '~/modules/navigation/CoreTabBar';
+import { CoreTabActions, CoreTabBar } from '~/modules/navigation/CoreTabBar';
 import { useCoreTabVertical } from '~/modules/navigation/coreTabSide';
-import { FRAMED_SURFACE } from '~/modules/navigation/coreTabStyles';
 import { CoreTabTooltip } from '~/modules/navigation/CoreTabTooltip';
-import { CoreTabUserMenu } from '~/modules/navigation/CoreTabUserMenu';
-import { useAppTabs } from '~/modules/navigation/useAppTabs';
+import { PersonUserMenu } from '~/modules/navigation/CoreTabUserMenu';
 import { NotificationsBell } from '~/modules/notifications/NotificationsBell';
 import { PersonalSearch } from '~/modules/search/PersonalSearch';
+import { WorkspacesButton } from '~/modules/workspaces/WorkspaceMenu';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
-import { WorkspaceSwitcher } from '~/modules/workspaces/WorkspaceSwitcher';
 
 /** The person's assistant: its page here, ⌘/Ctrl J from anywhere on Profile. */
 const AssistantLink = ({ active }: { active: boolean }) => {
@@ -50,52 +41,18 @@ const AssistantLink = ({ active }: { active: boolean }) => {
   );
 };
 
-/** With no workspace tab open: a quiet note of where the person is, never a current page. */
-const PersonalContext = () => {
-  const { t } = useTranslation('common', { keyPrefix: 'navigation' });
+/** Where a workspace's bar names the workspace: this is the person's own account. */
+const PersonalTitle = () => {
+  const { t } = useTranslation('personal');
 
-  return (
-    <span className="flex min-w-0 flex-1 items-center">
-      <span
-        className={cn(
-          'hidden h-7 min-w-0 items-center gap-1.5 rounded-full border border-border/70 bg-background/60 px-2.5 text-xs text-muted-foreground sm:inline-flex',
-          FRAMED_SURFACE,
-        )}
-      >
-        <IconUserCircle aria-hidden className="size-3.5 shrink-0" />
-        <span className="truncate">{t('personal-account', 'Personal account')}</span>
-      </span>
-    </span>
+  return useCoreTabVertical() ? null : (
+    <span className="truncate px-1.5 text-sm font-semibold">{t('account')}</span>
   );
 };
 
 /**
- * The tabs the person left open in their workspaces, each opening there; with none, a quiet
- * "Personal account" in their place (nothing in a rail).
- */
-const WorkspaceTabs = () => {
-  const { tabs, open, close, closeOthers, closeToRight, move } = useAppTabs(CORE_APPS);
-  const vertical = useCoreTabVertical();
-
-  if (!tabs.length) return vertical ? null : <PersonalContext />;
-
-  return (
-    <CoreTabAppTabs
-      tabs={tabs}
-      onSelect={open}
-      onClose={close}
-      onCloseOthers={closeOthers}
-      onCloseToRight={closeToRight}
-      onMove={move}
-    />
-  );
-};
-
-/**
- * Profile's top bar: the same bar a workspace draws, outside every organisation. The switcher
- * lists all of them, search and the bell reach across them, and the person's capsule is the
- * current page on Profile's own pages. One item at most is current: the switcher on
- * Workspaces, the assistant on its page, the person's profile everywhere else.
+ * Profile's bar: a workspace's, outside every one of them. Search and the bell reach across the
+ * person's workspaces, which the rail beside it (or a sheet, on a narrow screen) opens.
  */
 export const PersonalTopBar = ({
   person,
@@ -103,24 +60,18 @@ export const PersonalTopBar = ({
   atEnd,
 }: BarPlace & { person: PersonalIdentity }) => {
   const { pathname } = useLocation();
-  const onAssistant = pathname === paths.personal.assistant;
-  const onWorkspaces = pathname === paths.personal.workspaces;
-  const linked = useWorkspaces()?.enabled === true;
+  const narrow = useNarrowScreen();
+  const workspaces = useWorkspaces();
 
   return (
     <CoreTabBar vertical={vertical} atEnd={atEnd}>
-      {linked && (
-        <CoreTabCapsule>
-          <WorkspaceSwitcher compact={vertical} active={onWorkspaces} />
-        </CoreTabCapsule>
-      )}
-      <WorkspaceTabs />
+      {narrow && workspaces && <WorkspacesButton state={workspaces} />}
+      <PersonalTitle />
       <CoreTabActions>
         <PersonalSearch />
-        <AssistantLink active={onAssistant} />
+        <AssistantLink active={pathname === paths.personal.assistant} />
         <NotificationsBell />
-        <CoreTabDivider />
-        <CoreTabUserMenu person={person} profileActive={!onAssistant && !onWorkspaces} />
+        {narrow && <PersonUserMenu person={person} />}
       </CoreTabActions>
     </CoreTabBar>
   );

@@ -34,7 +34,7 @@ const Person = ({ name, caption, tone }: { name: string; caption: string; tone?:
 const Personal = () => {
   const { t } = useTranslation(HOME_NS);
   const { pathname } = useLocation();
-  const personal = useWorkspaces()?.enabled === true;
+  const personal = useWorkspaces()?.personal === true;
   const canChat = useCan()('assistant.chat');
   const chats = personal || canChat;
   const works = useCurrentWorks().data ?? [];

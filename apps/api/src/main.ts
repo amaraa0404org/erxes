@@ -3,6 +3,8 @@ import { stopTracing } from '~/instrumentation';
 import { blockedIndexFunctions, closeDb, configureDb, runtimeRole } from '@erxes/core-db';
 import { createApp } from '~/app';
 import { config } from '~/config';
+import { useExtensions } from '~/extensions/extensions';
+import { loadExtensions } from '~/extensions/loadExtensions';
 import { migrateAsOwner } from '~/lib/migrateDb';
 import { stopServing } from '~/lib/shutdown';
 import { loadSigningKeys } from '~/lib/signing';
@@ -19,6 +21,7 @@ const log = logger.child({ component: 'main' });
 
 const start = async () => {
   loadSigningKeys();
+  useExtensions(await loadExtensions(config.extensions));
 
   // Production migrates with its own command and role (`pnpm db:migrate`);
   // development migrates on start for convenience, the same way.

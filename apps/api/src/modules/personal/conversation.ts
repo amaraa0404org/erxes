@@ -15,10 +15,9 @@ import { fail } from '~/http/errors';
 import { memberOf } from '~/http/members';
 import { modelOf, runAuth } from '../assistant/providers';
 import { searchRecords } from '../search/search.service';
-import { accessible, type personOf } from './session';
+import { accessible } from './membership';
+import type { Person } from './session';
 import { assistantContext } from './vault';
-
-type Person = ReturnType<typeof personOf>;
 
 type Input = InferContractRouterInputs<typeof coreContract>['personal']['send'];
 

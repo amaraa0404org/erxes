@@ -54,9 +54,7 @@ const ModelSelect = ({ draft, onChange }: FieldsProps) => {
         <Select.Value />
       </Select.Trigger>
       <Select.Content>
-        <Select.Item value={DEFAULT}>
-          {t('model-default', "The organization's default")}
-        </Select.Item>
+        <Select.Item value={DEFAULT}>{t('model-default', "The workspace's default")}</Select.Item>
         {options.map((option) => (
           <Select.Item key={option.value} value={option.value}>
             {option.label}

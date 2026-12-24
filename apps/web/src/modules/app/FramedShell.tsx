@@ -43,17 +43,21 @@ export interface BarPlace {
  */
 export const FramedShell = ({
   appearance,
+  rail,
   renderBar,
   outside,
   children,
 }: {
   appearance: Appearance;
+  /** Down the left edge beside everything, such as the person's workspaces; not on a narrow screen. */
+  rail?: ReactNode;
   renderBar: (place: BarPlace) => ReactNode;
   /** Drawn beside the frame, such as plugins' floating widgets. */
   outside?: ReactNode;
   children: ReactNode;
 }) => {
-  const layout = useNarrowScreen() ? 'default' : appearance.layout;
+  const narrow = useNarrowScreen();
+  const layout = narrow ? 'default' : appearance.layout;
   const framed = layout !== 'default';
   const atEnd = framed && appearance.navPosition === 'end';
 
@@ -63,19 +67,20 @@ export const FramedShell = ({
       className="group/layout relative h-svh w-full overflow-hidden print:block print:h-auto print:overflow-visible"
       sidebarKeyboardShortcut={false}
     >
+      {framed && (
+        <div className="contents print:hidden">
+          <Suspense fallback={null}>
+            <FrameBackdrop color={appearance.frameColor} still={!appearance.animate} />
+          </Suspense>
+        </div>
+      )}
+      {!narrow && rail && <div className="contents print:hidden">{rail}</div>}
       <div
         className={cn(
           'relative flex min-w-0 flex-1 overflow-hidden print:block print:overflow-visible',
           LAYOUT_DIRECTION[layout][atEnd ? 'end' : 'start'],
         )}
       >
-        {framed && (
-          <div className="contents print:hidden">
-            <Suspense fallback={null}>
-              <FrameBackdrop color={appearance.frameColor} still={!appearance.animate} />
-            </Suspense>
-          </div>
-        )}
         <div className="contents print:hidden">
           {renderBar({ vertical: layout === 'sidebar', atEnd })}
         </div>

@@ -60,11 +60,11 @@ export const CORE_APPS = CoreAppPath.options.map((path) => ({
  */
 export const useCoreAppLabel = () => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
-  const organizationOnly = useWorkspaces()?.enabled === true;
+  const organizationOnly = useWorkspaces()?.personal === true;
 
   return (app: NavApp) =>
     organizationOnly && app.id === SETTINGS_APP.id
-      ? t('organization-settings', 'Organization settings')
+      ? t('organization-settings', 'Workspace settings')
       : t(`apps.${app.id}`, app.label);
 };
 

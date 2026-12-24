@@ -94,7 +94,8 @@
     "sign-ins": "Recent sign-ins",
     "sign-ins-description": "If you don’t recognize one, change your password.",
     "no-sign-ins": "No sign-ins recorded yet.",
-    "password-first": "You sign in from erxes.io. Set a password to sign in here too."
+    "password-first": "You sign in from erxes.io. Set a password to sign in here too.",
+    "code-to-confirm": "App code or recovery code"
   },
   "file-upload": {
     "_": "File Upload",
@@ -107,7 +108,7 @@
     "success": "Success",
     "title": "File upload",
     "limits": "Upload limits",
-    "limits-description": "Apply to every upload in this organization: team members, plugins and forms.",
+    "limits-description": "Apply to every upload in this workspace: team members, plugins and forms.",
     "max-size": "Largest file (MB)",
     "size-invalid": "Enter a whole number of MB",
     "size-over-limit": "This server accepts up to {{limit}} MB",
@@ -149,7 +150,11 @@
       "name-invalid": "3 to 63 lowercase letters, digits, dots or hyphens",
       "key-required": "Enter the access key ID",
       "secret-required": "Enter the secret access key"
-    }
+    },
+    "choose-file": "Choose a file",
+    "try-description": "Check the settings with a real file.",
+    "try": "Try an upload",
+    "uploading": "Uploading…"
   },
   "system-logs": {
     "_": "System Logs",
@@ -158,7 +163,7 @@
   },
   "api-keys": {
     "title": "API keys",
-    "intro": "Keys let other systems use erxes. A regular key works with data, a management key sets up the organization. A key never does more than the person who made it.",
+    "intro": "Keys let other systems use erxes. A regular key works with data, a management key sets up the workspace. A key never does more than the person who made it.",
     "intro-portal": "A portal key lets a portal’s apps (publishable) or its server (secret) call core and its plugins for what its customers and visitors may see. It never acts as a team member.",
     "add": "Create key",
     "member-key": "Team member key",
@@ -228,7 +233,7 @@
       "scope-own-app": "Only their own",
       "regular-text": "Works with data: contacts, products, payments, files, automations, plugins.",
       "management": "Management key",
-      "management-text": "Sets up the organization. Never sees customers.",
+      "management-text": "Sets up the workspace. Never sees customers.",
       "management-owner": "Only an owner or admin can make one.",
       "access-title": "What can it do?",
       "read-only": "Read only",
@@ -264,7 +269,7 @@
         "keys": "See and revoke keys; keys never make keys",
         "plugins": "Install and remove plugins",
         "webhooks": "See, test and remove webhooks; only a signed-in member sets where they send",
-        "settings": "Organization, tags, fields, payment gateways"
+        "settings": "Workspace, tags, fields, payment gateways"
       },
       "limits-title": "Limits",
       "limits-hint": "Optional. Leave them as they are for no extra limits.",
@@ -564,11 +569,11 @@
     "off": "Off",
     "on": "On",
     "off-description": "Turn it on so a stolen password alone cannot open your account.",
-    "unavailable": "Two-factor authentication is turned off for your organization.",
+    "unavailable": "Two-factor authentication is turned off for your workspace.",
     "turn-on": "Turn on",
     "turn-off": "Turn off",
     "turned-off": "Two-factor authentication turned off",
-    "required-by-organization": "Required by your organization",
+    "required-by-organization": "Required by your workspace",
     "recovery-codes-left_one": "{{count}} recovery code left",
     "recovery-codes-left": "{{count}} recovery codes left",
     "new-recovery-codes": "New recovery codes",
@@ -682,7 +687,7 @@
     "held_one": "{{count}} kept",
     "held_other": "{{count}} kept",
     "holder": {
-      "email": "Organization email password",
+      "email": "Workspace email password",
       "file-bucket": "File storage key",
       "webhook": "Webhook signing keys",
       "audit-stream": "Audit log stream keys",
@@ -796,7 +801,7 @@
     "phone-verify-off": "verify.mn · Off",
     "phone-texts": "Text codes to customers",
     "sms-connection": "SMS connection",
-    "sms-default": "The organization’s first SMS connection",
+    "sms-default": "The workspace’s first SMS connection",
     "tab-messages": "Emails and texts",
     "reply-to": "Reply-To",
     "reply-to-description": "Replies to its code and notification emails go here. None: to the sender.",
@@ -807,9 +812,9 @@
     "code-email-body": "Email text",
     "code-sms-text": "Text message",
     "mail-connection": "Send through",
-    "mail-connection-description": "Its code and notification emails go out through this Mail service connection, from its address. While it is off: Organization email.",
+    "mail-connection-description": "Its code and notification emails go out through this Mail service connection, from its address. While it is off: Workspace email.",
     "from-email": "From address",
-    "from-email-description": "Its code and notification emails come from this address, on a domain your email provider verified. Empty: the organization’s own address."
+    "from-email-description": "Its code and notification emails come from this address, on a domain your email provider verified. Empty: the workspace’s own address."
   },
   "portal-keys": {
     "failed": "Not saved",
@@ -898,7 +903,7 @@
     "empty-description": "Plugins appear here once they are registered with this erxes (pnpm plugin:secret <name>).",
     "scope": {
       "reads": "Read {{permission}} in {{plugin}}: {{reason}}",
-      "uses": "Use the organization’s {{integration}} connections: {{reason}}",
+      "uses": "Use the workspace’s {{integration}} connections: {{reason}}",
       "sms-write": "Send texts from erxes",
       "timelines-write": "Add entries to other plugins' record timelines",
       "users-write": "Add team members who don't sign in and its own bots, and change them",
@@ -985,7 +990,7 @@
   },
   "general": {
     "title": "General",
-    "name": "Organization name",
+    "name": "Workspace name",
     "name-required": "Enter a name",
     "country": "Country",
     "currencies": "Other currencies",
@@ -996,9 +1001,9 @@
     "timezone-help": "Automation schedules, scheduled broadcasts and the daily email limit run by this clock. A new zone moves automation schedules to the same time on its clock.",
     "read-only": "Only owners and admins can change these settings.",
     "save": "Save",
-    "saved": "Organization saved",
+    "saved": "Workspace saved",
     "save-failed": "Could not save",
-    "organization": "Organization",
+    "organization": "Workspace",
     "organization-description": "Its name, the country and currency new records start from, and the time zone schedules run by.",
     "name-too-long": "Use at most 100 characters",
     "phone-number": "Phone number",
@@ -1153,7 +1158,7 @@
   "integrations": {
     "title": "Integrations",
     "mcp-connectors": "MCP connectors",
-    "intro": "Connect the services your organization works with. Each one runs for all your plugins.",
+    "intro": "Connect the services your workspace works with. Each one runs for all your plugins.",
     "title-org": "{{name}} integrations",
     "intro-org": "Services connected here work for everyone in {{name}}.",
     "personal-hint": "Looking for personal integrations?",
@@ -1211,11 +1216,11 @@
     },
     "name": {
       "ebarimt": "eBarimt",
-      "email": "Organization email"
+      "email": "Workspace email"
     },
     "catalog": {
       "ebarimt": "Mongolian tax receipts for paid invoices, sent through your PosAPI.",
-      "email": "Invitations, sign-in codes, notifications and whatever else erxes emails under your organization’s name. Websites, broadcasts and automations may send through a Mail service connection instead."
+      "email": "Invitations, sign-in codes, notifications and whatever else erxes emails under your workspace’s name. Websites, broadcasts and automations may send through a Mail service connection instead."
     },
     "triggers": {
       "title": "Automation triggers",
@@ -1249,7 +1254,7 @@
       "off-badge": "off",
       "personal-badge": "only you",
       "scope": "Who uses it",
-      "scope-org": "Organization",
+      "scope-org": "Workspace",
       "scope-personal": "Only me",
       "sandbox-badge": "sandbox",
       "turn-off": "Turn off",
@@ -1276,7 +1281,10 @@
         "wechat": "Payers scan a QR code in WeChat",
         "test": "Nothing is charged: for trying out plugins"
       },
-      "add-account": "Add account"
+      "add-account": "Add account",
+      "no-match": "Nothing matches",
+      "owned-by": "Connected for {{name}}",
+      "search": "Search"
     },
     "ebarimt": {
       "remove-title": "Remove this config",
@@ -1478,7 +1486,30 @@
         "count_one": "{{count}} group",
         "count_other": "{{count}} groups",
         "more": "Show more"
-      }
+      },
+      "add": "Add rule",
+      "cancel": "Cancel",
+      "categories": "Categories",
+      "closest-hint": "A product covers its variants and a category the ones below it. A variant’s own rule beats its product’s, a product’s beats its category’s, and a category’s beats its parent’s: to except one, give it a rule of its own.",
+      "configs-hint": "None picked: the receipts of every config follow it.",
+      "configs": "Configs",
+      "dialog-description": "Products it lists, and those in its categories and below them.",
+      "edit": "Edit product rule",
+      "empty": "No rules: every product is taxed as its config says.",
+      "every-config": "Every config",
+      "help": "Tax some products otherwise than their config: VAT-free, at 0%, left off the receipt, or with a city tax of their own. When two rules cover a product, the older one wins.",
+      "kind-ctax": "City tax",
+      "kind": "Sets",
+      "kind-vat": "VAT",
+      "new": "New product rule",
+      "products": "Products",
+      "removed-config": "Removed config",
+      "remove-failed": "Could not remove the rule",
+      "title": "Title",
+      "product-count_one": "{{count}} product",
+      "product-count_other": "{{count}} products",
+      "category-count_one": "{{count}} category",
+      "category-count_other": "{{count}} categories"
     },
     "erxes-ai": {
       "managed-title": "Built into this workspace",
@@ -1499,7 +1530,7 @@
       "saved": "Email settings saved",
       "save-failed": "Could not save",
       "save": "Save changes",
-      "set-up": "Set up organization email",
+      "set-up": "Set up workspace email",
       "field": {
         "provider": "Send through",
         "fromName": "From name",
@@ -1571,10 +1602,10 @@
       },
       "how-reply-to": "Replies go only to the Reply-To addresses you confirmed.",
       "how-server-all": "Invitations, sign-in, notifications and any email with no Mail service use it.",
-      "how-server-server": "Every email goes out from erxes’ address under your organization’s name.",
+      "how-server-server": "Every email goes out from erxes’ address under your workspace’s name.",
       "how-server-label": "A broadcast or automation adds a label after the name, such as “Marketing”.",
       "how-server-reply-to": "Replies go only to the Reply-To addresses you confirmed.",
-      "server-sender-hint": "Emails go out from erxes’ address under your organization’s name. A broadcast or automation adds a label after it, such as “{{name}} · Marketing”; replies go to your Reply-To address.",
+      "server-sender-hint": "Emails go out from erxes’ address under your workspace’s name. A broadcast or automation adds a label after it, such as “{{name}} · Marketing”; replies go to your Reply-To address.",
       "reply-to-verified": "{{email}} is ready to use",
       "reply-to-sent": "We emailed a link to {{email}}: it works once confirmed",
       "reply-to-status-verified": "Verified",
@@ -1614,7 +1645,7 @@
           "log": "Log only (not sent)"
         },
         "empty": "No emails yet",
-        "empty-description": "Every email the organization sends shows here for 90 days."
+        "empty-description": "Every email the workspace sends shows here for 90 days."
       },
       "addresses": {
         "intro": "Proven: your provider delivered to it in the last 180 days. Unknown: no recent delivery. Suppressed: it gets no email (an unsubscribe stops only broadcasts).",
@@ -1745,6 +1776,11 @@
         "prices": "Prices",
         "customers": "Customers"
       }
+    },
+    "banks": {
+      "connect-first": "Connect it first: its accounts show here once it is.",
+      "tab-accounts": "Accounts",
+      "tab-transfers": "Transfers"
     }
   },
   "team-member": {
@@ -1752,21 +1788,18 @@
     "no-roles": "You have no roles you can assign. Ask an owner for access.",
     "_": "Team Member",
     "invite-team-members": "Invite team members",
-    "select-invite": "Select this invitation",
-    "select-all-invites": "Select all invitations",
     "notify": "Send an email and notify members that they've been invited!",
     "separate-emails": "Separate emails with comma, space, or Enter",
     "next": "Next",
     "back": "Back",
     "custom-groups": "Custom Groups",
     "permission-groups-load-failed": "Failed to load permission groups",
-    "send-invites": "Send invites",
     "date-created": "Date created",
     "name": "Name",
     "email": "Email",
     "employeeId": "Employee ID",
     "work-started-date": "Work started date",
-    "invitation-status": "Invitation status",
+    "invitation-status": "Status",
     "ai-employee": "AI employee",
     "active": "Active",
     "status": "Status",
@@ -1787,19 +1820,11 @@
     "brands": "Brands",
     "filter": "Filter",
     "is-active": "Is active",
-    "add-invite": "Add Invite",
-    "add-multiple-invites": "Add Multiple Invites",
     "password": "Password",
-    "remove-selected": "Remove Selected",
-    "add-new-account": "Add a new account",
     "invalid-email": "Please enter a valid email address",
     "email-already-added": "This email has already been added",
-    "add-at-least-one-email": "Please add at least one email address",
-    "invitation-sent": "Invitation has been sent",
-    "failed-to-send-invitation": "Failed to send invitation",
     "enter-email-addresses": "Enter email addresses",
     "failed-to-update-user-details": "Failed to update user details",
-    "not-verified": "Not verified",
     "edit": "Edit",
     "edit-permission-groups": "Edit Permission Groups",
     "reset-password": "Reset Password",
@@ -1930,7 +1955,13 @@
     "status-active": "Active",
     "status-invited": "Invited",
     "status-disabled": "Deactivated",
-    "signs-in": "Signs in"
+    "signs-in": "Signs in",
+    "invite-hint": "Each gets an email with a link to join.",
+    "allow-sign-in": "Invite to sign in",
+    "no-email": "No email",
+    "stop-sign-in": "Keep on the team without sign-in",
+    "team-members": "Team members",
+    "visit-link": "Open link"
   },
   "exchange-rates": {
     "no-other-currencies": "Rates are between your main currency and another one. Add the currencies you trade in under Other currencies first.",
@@ -2099,6 +2130,8 @@
     "summary-default-model": "Default model",
     "summary-memory-on": "Memory on",
     "summary-memory-off": "Memory off",
-    "summary-web-on": "Web on"
+    "summary-web-on": "Web on",
+    "failed": "Not saved",
+    "view-product": "View product"
   }
 }

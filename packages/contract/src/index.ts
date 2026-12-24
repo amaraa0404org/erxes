@@ -32,6 +32,10 @@ export * from './audit';
 
 export * from './auth';
 
+export * from './authSession';
+
+export * from './authSignIn';
+
 export * from './broadcast';
 
 export * from './broadcasts';
@@ -234,7 +238,9 @@ export * from './webhooks';
 
 export * from './workspaces';
 
-export * from './profile';
+export * from './personalProfile';
+
+export * from './personalSignIn';
 
 export * from './personal';
 

@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
-const HOME = { orgId: 'tuul', name: 'Tuul', role: 'Owner', userId: 'u-tuul' };
-const OTHER = { orgId: 'northwind', name: 'Northwind', role: 'Member', userId: 'u-nw' };
+const HOME = { orgId: 'tuul', name: 'Tuul', role: 'Owner', userId: 'u-tuul', signIn: null };
+
+const OTHER = {
+  orgId: 'northwind',
+  name: 'Northwind',
+  role: 'Member',
+  userId: 'u-nw',
+  signIn: null,
+};
 
 /** The helpers and typed client as a page at `pathname` loads them, with fetch recorded. */
 const pageAt = async (pathname: string) => {
@@ -32,7 +39,7 @@ const pageAt = async (pathname: string) => {
 };
 
 const stateOf = (current: typeof HOME, organizations = [HOME, OTHER]) => ({
-  enabled: true,
+  personal: true,
   billingEnabled: false,
   homeOrgId: HOME.orgId,
   organizations,
@@ -48,7 +55,7 @@ describe('the organisations the top bar reaches', () => {
     const { cross } = await pageAt('/o/tuul/');
 
     expect(cross.workspaceTargetsOf(null)).toBeNull();
-    expect(cross.workspaceTargetsOf({ ...stateOf(HOME), enabled: false })).toBeNull();
+    expect(cross.workspaceTargetsOf({ ...stateOf(HOME), personal: false })).toBeNull();
     expect(cross.workspaceTargetsOf(stateOf(HOME, [HOME]))).toBeNull();
   });
 
@@ -74,7 +81,7 @@ describe('the organisations the top bar reaches', () => {
 
     expect(requests[0]?.headers.get(client.ORG_HEADER)).toBe('tuul');
     expect(
-      cross.workspaceTargetsOf({ ...stateOf(HOME), current: null, enabled: false }),
+      cross.workspaceTargetsOf({ ...stateOf(HOME), current: null, personal: false }),
     ).toBeNull();
   });
 

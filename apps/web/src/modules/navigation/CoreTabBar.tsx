@@ -2,7 +2,6 @@ import { IconSettings } from '@tabler/icons-react';
 import { Button, cn, Tooltip } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { type CoreTabSide, CoreTabSideContext, useCoreTabVertical } from './coreTabSide';
-import { FRAMED_SURFACE } from './coreTabStyles';
 import { CoreTabTooltip } from './CoreTabTooltip';
 
 /** Away from the edge the bar sits on: a top bar opens down, a right rail opens left. */
@@ -74,47 +73,7 @@ export const CoreTabDivider = () => {
   );
 };
 
-/**
- * Two controls joined into one pill (the workspace and its settings; the person and their
- * menu), split by `CoreTabCapsuleDivider`. A rail stacks them.
- */
-export const CoreTabCapsule = ({
-  label,
-  className,
-  children,
-}: {
-  /** What the pair is, read as a group. */
-  label?: string;
-  className?: string;
-  children: ReactNode;
-}) => {
-  const vertical = useCoreTabVertical();
-
-  return (
-    <div
-      role={label ? 'group' : undefined}
-      aria-label={label}
-      className={cn(
-        'flex shrink-0 items-center overflow-hidden rounded-lg border border-border/75 bg-background/80 shadow-xs',
-        FRAMED_SURFACE,
-        vertical ? 'w-9 flex-col' : 'inline-flex h-8 min-w-0',
-        className,
-      )}
-    >
-      {children}
-    </div>
-  );
-};
-
-/** The hairline between a capsule's two halves. */
-export const CoreTabCapsuleDivider = () => (
-  <span
-    aria-hidden
-    className={cn('shrink-0 bg-border/70', useCoreTabVertical() ? 'h-px w-5' : 'h-4 w-px')}
-  />
-);
-
-/** The organisation's settings at the bar's end, when it is the only one (no linked ones). */
+/** The workspace's settings, at the bar's end. */
 export const CoreTabSettingsButton = ({
   label,
   active,

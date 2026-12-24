@@ -264,13 +264,7 @@ export const ERRORS = {
   TOKEN_USED: { status: 400 },
   NOT_A_MEMBER: { status: 403 },
 
-  // One session across organisations (workspaces.ts).
-  /** Linking needs the other member's authenticator code. */
-  TWO_FACTOR_REQUIRED: { status: 400 },
-  /** The other member is already linked to someone else's members. */
-  ALREADY_LINKED: { status: 409 },
-  /** Only the browser session's own organisation links and unlinks, not an API key or a linked tab. */
-  HOME_SESSION_REQUIRED: { status: 403 },
+  // Workspaces' billing (workspaces.ts).
   /** Billing isn't set up here, or didn't answer. */
   BILLING_UNAVAILABLE: { status: 503 },
   /** Billing refused the operation: its message, and its HTTP status. */

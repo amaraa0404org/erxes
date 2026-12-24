@@ -24,7 +24,7 @@ const PersonalAssistantPanel = lazyNamed(
 export const AssistantHost = () => {
   const onAssistantPage = useOnAssistantPage();
   const tucked = useAtomValue(assistantTuckedState);
-  const personal = useWorkspaces()?.enabled === true;
+  const personal = useWorkspaces()?.personal === true;
   const onPage = onAssistantPage && !personal;
   const picking = useAtomValue(pickingState) !== null;
   const open = useAtomValue(assistantOpenState) && !onPage && !tucked && !picking;

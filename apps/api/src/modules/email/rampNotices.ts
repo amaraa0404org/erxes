@@ -81,7 +81,7 @@ const noticeLimitReached = async (client: Db, limit: number) => {
   await noticeAdmins(client, {
     kind: 'core.email.limit_reached',
     title: 'Today’s email limit is reached',
-    body: `The organisation sent its ${limit} emails for today. The rest wait and go out from 00:00 (${timezone}); sign-in and account emails still go out.`,
+    body: `The workspace sent its ${limit} emails for today. The rest wait and go out from 00:00 (${timezone}); sign-in and account emails still go out.`,
     data: { limit, timezone },
   });
 };

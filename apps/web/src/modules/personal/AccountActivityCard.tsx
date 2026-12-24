@@ -25,6 +25,8 @@ const EventIcon = ({ action }: { action: PersonalActivity['action'] }) => {
 
   if (
     action === 'account.password_changed' ||
+    action === 'account.method_connected' ||
+    action === 'account.method_removed' ||
     action === 'account.two_factor_enabled' ||
     action === 'account.two_factor_disabled' ||
     action === 'account.sessions_ended'
@@ -38,12 +40,11 @@ const EventIcon = ({ action }: { action: PersonalActivity['action'] }) => {
 const ACTIVITY_KEY: Record<PersonalActivity['action'], string> = {
   'account.created': 'activityCreated',
   'account.updated': 'activityUpdated',
-  'account.shared': 'activityShared',
-  'account.unshared': 'activityUnshared',
-  'account.detached': 'activityDetached',
   'account.signed_in': 'activitySignedIn',
   'account.sign_in_failed': 'activitySignInFailed',
   'account.password_changed': 'activityPasswordChanged',
+  'account.method_connected': 'activityMethodConnected',
+  'account.method_removed': 'activityMethodRemoved',
   'account.two_factor_enabled': 'activityTwoFactorEnabled',
   'account.two_factor_disabled': 'activityTwoFactorDisabled',
   'account.sessions_ended': 'activitySessionsEnded',
@@ -82,7 +83,7 @@ const ActivityRow = ({ entry }: { entry: PersonalActivity }) => {
   );
 };
 
-/** Recent sign-ins and security changes on an independent personal account. */
+/** Recent sign-ins and security changes on the person's account. */
 export const AccountActivityCard = () => {
   const { t } = useTranslation('personal');
   const activity = useQuery(orpc.personal.activity.queryOptions());

@@ -1,21 +1,14 @@
 import { useAtomValue } from 'jotai';
-import { IconApps } from '@tabler/icons-react';
 import { useConfirm } from 'erxes-ui';
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hasUnsavedChanges } from '~/lib/useLeaveWarning';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { pickingState } from '~/modules/assistant/pickerSession';
-import { openWorkspace, useWorkspaces, type WorkspaceState } from '~/modules/workspaces/workspaces';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { appOfPath, type NavApp, SETTINGS_APP, useCoreAppLabel, useNavApps } from './apps';
-import { type PersonalTabs, tabIdOf, type TabEntry, usePersonalTabs } from './useAppTabsState';
-
-/** A tab in the bar: an app here, or (with `workspace`) one open in another organisation. */
-export interface AppTab extends NavApp {
-  /** The organisation the tab was opened in, when it is not this page's. It opens there. */
-  workspace?: { orgId: string; name: string; appId: string };
-}
+import { type PersonalTabs, usePersonalTabs } from './useAppTabsState';
 
 /** Finds the page of the app the member used last here, else their first app. */
 export const useLastAppPath = () => {
@@ -50,33 +43,6 @@ const useLeaveConfirm = () => {
 };
 
 /**
- * The bar's tabs: this organisation's apps that are loaded (a plugin's tab waits while it
- * loads, and stays if it is gone), then the tabs of other organisations the session still
- * works in, named by their organisation.
- */
-const tabsOf = (entries: TabEntry[], here: string, apps: NavApp[], state: WorkspaceState | null) =>
-  entries.flatMap((entry): AppTab[] => {
-    const app = apps.find(({ id }) => id === entry.appId);
-
-    if (entry.orgId === here) return app ? [app] : [];
-
-    const org = state?.organizations.find(({ orgId }) => orgId === entry.orgId);
-
-    if (!state?.enabled || !org) return [];
-
-    return [
-      {
-        id: tabIdOf(entry, here),
-        label: entry.label,
-        icon: app?.icon ?? IconApps,
-        path: entry.appPath,
-        kind: app?.kind ?? 'plugin',
-        workspace: { orgId: org.orgId, name: org.name, appId: entry.appId },
-      },
-    ];
-  });
-
-/**
  * Where the page at `location` puts the tabs: its app's last page, and its tab open. Settings
  * has its own button, so it opens no tab, but its button returns to where it was.
  */
@@ -104,12 +70,7 @@ const visit = (
     last: remember
       ? { ...previous.last, [here]: { ...others, [app.id]: location } }
       : previous.last,
-    tabs: opens
-      ? [
-          ...previous.tabs,
-          { orgId: here, appId: app.id, label: app.label.slice(0, 120), appPath: app.path },
-        ]
-      : previous.tabs,
+    tabs: opens ? [...previous.tabs, { orgId: here, appId: app.id }] : previous.tabs,
   };
 };
 
@@ -122,50 +83,50 @@ const useRouteApp = (apps: NavApp[], pathname: string) => {
 
 /**
  * Browser-like app tabs: opening an app adds a tab, a tab remembers where it was, closing the
- * active tab moves to its neighbour. Tabs are the person's: they stay open when the workspace
- * changes, each in the organisation it was opened in, and each organisation's apps return to
- * where they were in that organisation.
+ * active tab moves to its neighbour. Each workspace has its own tabs, there again on the way
+ * back to it.
  */
 export const useAppTabs = (apps: NavApp[]) => {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const confirmLeave = useLeaveConfirm();
-  const state = useWorkspaces();
   const routeApp = useRouteApp(apps, pathname);
-  const { value, here, update } = usePersonalTabs(state);
-  const ids = value.tabs.map((entry) => tabIdOf(entry, here));
+  const { value, here, update } = usePersonalTabs(useWorkspaces());
+  const ids = value.tabs.filter(({ orgId }) => orgId === here).map(({ appId }) => appId);
   // Pages the member selects parts of show in the picker's tab, and open none of their own.
   const picking = useAtomValue(pickingState) !== null;
 
-  useEffect(() => {
-    if (!routeApp || picking) return;
+  const arrive = useEffectEvent((location: string) => {
+    if (!routeApp) return;
 
-    const page = { here, app: routeApp, location: pathname + search };
+    const page = { here, app: routeApp, location };
 
-    // Written only when the page changes something, not on every render.
+    // Written only when the page changes something, not on every visit.
     if (visit(value, page) !== value) update((previous) => visit(previous, page));
-  }, [routeApp, picking, pathname, search, here, value, update]);
+  });
+
+  const routeAppId = routeApp?.id;
+
+  // On arriving at a page, not on every change of the tabs: closing the open page's tab must not
+  // open it again while the next page is still on its way.
+  useEffect(() => {
+    if (routeAppId && !picking) arrive(pathname + search);
+  }, [routeAppId, picking, pathname, search]);
 
   const go = (path: string) => {
     void navigate(path);
   };
 
-  const open = (app: AppTab) => {
-    const { workspace } = app;
+  const open = (app: NavApp) => go(value.last[here]?.[app.id] ?? paths.app(app.path));
 
-    if (workspace) {
-      openWorkspace(
-        workspace.orgId,
-        value.last[workspace.orgId]?.[workspace.appId] ?? paths.app(app.path),
-      );
-    } else go(value.last[here]?.[app.id] ?? paths.app(app.path));
-  };
-
-  /** Keeps the tabs whose ids are `rest`, in that order. */
+  /** Keeps this workspace's tabs whose ids are `rest`, in that order. */
   const setIds = (rest: string[]) =>
     update((previous) => ({
       ...previous,
-      tabs: rest.flatMap((id) => previous.tabs.filter((entry) => tabIdOf(entry, here) === id)),
+      tabs: [
+        ...previous.tabs.filter(({ orgId }) => orgId !== here),
+        ...rest.map((appId) => ({ orgId: here, appId })),
+      ],
     }));
 
   const leave = (rest: string[], then: () => void) =>
@@ -227,7 +188,7 @@ export const useAppTabs = (apps: NavApp[]) => {
   return {
     routeApp,
     // Tabs of plugins that are still loading (or gone) are kept but not drawn.
-    tabs: tabsOf(value.tabs, here, apps, state),
+    tabs: ids.flatMap((id) => apps.filter((app) => app.id === id)),
     open,
     close,
     closeOthers,

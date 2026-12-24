@@ -201,7 +201,7 @@ const PhoneCodes = ({
             integrations={sms}
             back={back}
             label={t('sms-connection', 'SMS connection')}
-            offLabel={t('sms-default', 'The organization’s first SMS connection')}
+            offLabel={t('sms-default', 'The workspace’s first SMS connection')}
             value={draft.smsConnectionId}
             disabled={disabled}
             onChange={(smsConnectionId) => onChange({ smsConnectionId })}

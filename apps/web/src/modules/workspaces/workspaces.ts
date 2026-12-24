@@ -3,9 +3,10 @@ import { useQuery } from '@tanstack/react-query';
 import { stored } from 'erxes-ui';
 import { createContext, useContext } from 'react';
 import { z } from 'zod';
+import { ownPage } from '~/lib/nextPage';
 import { paths } from '~/lib/paths';
 
-/** The session's organisations: `enabled`, `billingEnabled`, `homeOrgId` and `organizations`. */
+/** The session's organisations: `personal`, `billingEnabled`, `homeOrgId` and `organizations`. */
 export type Workspaces = Awaited<ReturnType<typeof orpc.workspaces.list.call>>;
 
 export type Workspace = Workspaces['organizations'][number];
@@ -74,9 +75,19 @@ export const shareableAddress = (path: string) =>
  * Only same-site app paths pass; anything else opens the organisation's home.
  */
 export const workspaceAddress = (orgId: string, path: string = paths.home) => {
-  const safe = path.startsWith('/') && !path.startsWith('//') && !path.startsWith('/o/');
+  const page = ownPage(path);
 
-  return `${orgBasePath(orgId)}${safe ? path : paths.home}`;
+  return `${orgBasePath(orgId)}${page && !page.startsWith('/o/') ? page : paths.home}`;
+};
+
+/**
+ * The way into a workspace at page `path`: its address, or first its own sign-in when it only
+ * opens with one (`signIn`).
+ */
+export const workspaceHref = ({ orgId, signIn }: Workspace, path?: string) => {
+  const address = workspaceAddress(orgId, path);
+
+  return signIn ? `${signIn.url}?next=${encodeURIComponent(address)}` : address;
 };
 
 /**

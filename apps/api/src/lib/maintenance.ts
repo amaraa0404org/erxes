@@ -16,6 +16,7 @@ import { RESULT_FILES } from '~/modules/apiTools/results';
 import { pruneServerFiles, pruneUploads, purgeDeletedFiles } from '~/modules/files/cleanup';
 import { storage } from '~/modules/files/storage';
 import { pruneCustomerNotifications } from '~/modules/customerNotifications/customerNotifications.service';
+import { pruneAccountCodes } from '~/modules/personal/codes';
 import { pruneNotifications } from '~/modules/notifications/inbox.service';
 import { refreshAllEntitlements } from '~/modules/saas/entitlements';
 import { defineSchedule } from '~/modules/jobs/jobs';
@@ -73,6 +74,7 @@ const cleanup = async () => {
 
   const chat = await withSystem('cleanup: chat messages', (tx) => pruneChatMessages(tx));
 
+  await withSystem('cleanup: account codes', (tx) => pruneAccountCodes(tx));
   await withSystem('cleanup: recycle bin', (tx) => purgeExpiredTrash(tx));
   await purgeDeletedRecords();
   await sweepRemovedRecords();

@@ -25,6 +25,8 @@ export const paths = {
     assistantThread: (threadId: string) => `/profile/assistant?thread=${id(threadId)}`,
     notes: '/profile/memory',
   },
+  /** Allowing an app to sign in as the member: core's OAuth sends the browser here. */
+  connect: '/connect',
   welcome: '/welcome',
   forgotPassword: '/forgot-password',
   resetPassword: '/reset-password',

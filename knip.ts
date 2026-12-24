@@ -21,7 +21,8 @@ const config: KnipConfig = {
     },
     // Entries from package.json (main, exports), rsbuild.config.ts and tsdown.config.ts count too.
     'apps/api': {
-      entry: ['scripts/*.ts', 'src/**/*.test.ts'],
+      // `__tests__/extensions` are what an ERXES_EXTENSIONS setting names: core loads them by path.
+      entry: ['scripts/*.ts', 'src/**/*.test.ts', 'src/__tests__/extensions/*.ts'],
       project: ['src/**/*.ts', 'scripts/**/*.ts'],
     },
     'apps/web': {

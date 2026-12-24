@@ -4,12 +4,10 @@ import { caller, requestOrgId, users, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { Router, type Request } from 'express';
 import { config } from '~/config';
-import { accountCookie, accessible } from '../personal/session';
-import { readCookies, SESSION_COOKIE } from '~/http/cookies';
+import { loginAt } from '~/http/accountSession';
 import { sessionClaims } from '~/http/auth';
 import { fail } from '~/http/errors';
-import { linkedMemberOf } from '~/http/linkedOrg';
-import { memberOf } from '~/http/members';
+import { membershipsOf } from '~/modules/personal/membership';
 import { type LiveSignal, liveHub } from './hub';
 
 const HEARTBEAT_MS = 25_000;
@@ -99,30 +97,16 @@ const signalBatcher = (actor: Listener, send: Send) => {
  */
 const endReason = async (req: Request, actor: Listener) => {
   if (req.personal) {
-    const token = readCookies(req.headers.cookie)[SESSION_COOKIE];
-    const account = token && (await accountCookie(token).catch(() => null));
+    const { accountId, version, expiresAt } = req.personal;
 
-    if (!account || account.accountId !== req.personal.accountId) return 'session-ended';
-    const current = await accessible(account);
+    if (!(await loginAt(accountId, version))) return 'session-ended';
 
-    if (!current.some((row) => row.orgId === actor.orgId && row.userId === actor.userId))
-      return 'session-ended';
-  }
+    if (expiresAt * 1000 <= Date.now()) return 'reconnect';
 
-  const session = req.headers.authorization || req.personal ? undefined : await sessionClaims(req);
+    const [membership] = await membershipsOf(accountId, actor.orgId);
 
-  if (session === null) return 'reconnect';
-
-  // In a linked organisation: the home member and the link must hold too.
-  const home = req.homeSession;
-
-  if (session && home && home.orgId !== actor.orgId) {
-    const holds =
-      (await memberOf(home.orgId, home.userId, session.sessionVersion)) &&
-      (await linkedMemberOf(home, actor.orgId));
-
-    if (!holds) return 'session-ended';
-  }
+    if (membership?.userId !== actor.userId) return 'session-ended';
+  } else if (!req.headers.authorization && !(await sessionClaims(req))) return 'reconnect';
 
   const [user] = await withOrg(actor.orgId, (tx) =>
     tx

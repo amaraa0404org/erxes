@@ -6,10 +6,8 @@ import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { hmacSha256, randomToken, safeEqual } from '~/lib/crypto';
 import { storage } from '../files/storage';
-import type { personOf } from './session';
+import type { Person } from './session';
 import { clearAvatarFromWorkspaces, syncWorkspaces } from './syncProfile';
-
-type Person = ReturnType<typeof personOf>;
 
 export const AVATAR_PREFIX = '/core/v1/avatars/';
 

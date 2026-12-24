@@ -1,8 +1,22 @@
 import { z } from 'zod';
 import { base } from './authBase';
 
-/** Turning two-factor sign-in on and off for the signed-in member. */
-export const factorsFor = (group: 'auth' | 'personal') => ({
+const Password = z.object({ password: z.string().min(1).max(200) });
+
+/** A person may have no password: the authenticator itself, or a recovery code, proves it is them. */
+const FactorProof = z
+  .object({
+    code: z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/)
+      .optional(),
+    recoveryCode: z.string().trim().min(8).max(40).optional(),
+  })
+  .refine((value) => Boolean(value.code || value.recoveryCode), 'a code or a recovery code');
+
+/** Turning two-factor sign-in on and off, proving who asks with `proof`. */
+const factorsFor = <Proof extends z.ZodType>(group: 'auth' | 'personal', proof: Proof) => ({
   twoFactorSetup: base
     .route({
       method: 'POST',
@@ -32,19 +46,21 @@ export const factorsFor = (group: 'auth' | 'personal') => ({
       method: 'POST',
       path: `/${group}/2fa/disable` as const,
       summary: 'Turn off two-factor sign-in',
-      description: 'Turn two-factor sign-in off (needs the password)',
+      description:
+        'Turn two-factor sign-in off: a member proves it with their password, a person with a code',
     })
-    .input(z.object({ password: z.string().min(1).max(200) }))
+    .input(proof)
     .output(z.object({ ok: z.literal(true) })),
   twoFactorRecoveryCodes: base
     .route({
       method: 'POST',
       path: `/${group}/2fa/recovery-codes` as const,
       summary: 'New recovery codes',
-      description: 'New recovery codes (the old ones stop working; needs the password)',
+      description: 'New recovery codes; the old ones stop working. Proved as turning it off is',
     })
-    .input(z.object({ password: z.string().min(1).max(200) }))
+    .input(proof)
     .output(z.object({ recoveryCodes: z.array(z.string()) })),
 });
 
-export const twoFactorContract = factorsFor('auth');
+export const twoFactorContract = factorsFor('auth', Password);
+export const personalTwoFactorContract = factorsFor('personal', FactorProof);

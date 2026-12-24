@@ -14,6 +14,7 @@ import {
   withSystem,
 } from '@erxes/core-db';
 import { and, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { appPageLink, sendEmail } from '~/modules/email/email';
@@ -177,6 +178,7 @@ export const invitationInfo = async (token: string) => {
     if (!user?.email || !org) throw invalidLink();
 
     return {
+      orgId: row.orgId,
       organization: org.name,
       email: user.email,
       inviter: inviter?.name || inviter?.email || null,
@@ -184,13 +186,59 @@ export const invitationInfo = async (token: string) => {
   });
 };
 
-/** Joins: sets the password (and name), the member becomes active, the link is used up. */
-export const acceptInvitation = async (
-  input: InferContractRouterInputs<typeof coreContract>['auth']['acceptInvitation'],
-  invitedEmail?: string,
+/** An invited member becomes active, and their other invitation links stop working. */
+export const activateInvited = async (
+  tx: Db,
+  userId: string,
+  changes: Partial<typeof users.$inferInsert> = {},
 ) => {
+  const [member] = await tx
+    .update(users)
+    .set({
+      ...changes,
+      status: 'active',
+      sessionVersion: sql`${users.sessionVersion} + 1`,
+      updatedAt: sql`now()`,
+    })
+    .where(and(eq(users.id, userId), eq(users.status, 'invited')))
+    .returning();
+
+  if (!member) return null;
+
+  await tx
+    .update(authTokens)
+    .set({ usedAt: sql`now()` })
+    .where(
+      and(
+        eq(authTokens.userId, userId),
+        eq(authTokens.purpose, 'invite'),
+        isNull(authTokens.usedAt),
+      ),
+    );
+  await runAs(asMember(member), () =>
+    recordAudit(tx, {
+      action: 'user.joined',
+      targetType: 'user',
+      targetId: member.id,
+      targetLabel: member.email,
+    }),
+  );
+
+  return member;
+};
+
+interface Joining {
+  token: string;
+  /** Null for a person whose own account signs them in (CORE_MULTI_ORG). */
+  passwordHash?: string | null;
+  firstName?: string;
+  lastName?: string;
+}
+
+/** Joins with an invitation link: the member becomes active and the link is used up. */
+export const joinWithInvitation = async (input: Joining) => {
   const row = await redeem(input.token, 'invite');
-  const passwordHash = invitedEmail ? null : await hashPassword(input.password);
+  const fullName = [input.firstName, input.lastName].filter(Boolean).join(' ') || undefined;
 
   await withOrg(row.orgId, async (tx) => {
     const [used] = await tx
@@ -201,34 +249,28 @@ export const acceptInvitation = async (
 
     if (!used) throw invalidLink();
 
-    const fullName = [input.firstName, input.lastName].filter(Boolean).join(' ') || undefined;
+    const joined = await activateInvited(tx, row.userId, {
+      passwordHash: input.passwordHash ?? null,
+      ...(input.firstName ? { firstName: input.firstName } : {}),
+      ...(input.lastName ? { lastName: input.lastName } : {}),
+      ...(fullName ? { fullName } : {}),
+    });
 
-    const [user] = await tx
-      .update(users)
-      .set({
-        passwordHash,
-        status: 'active',
-        ...(input.firstName ? { firstName: input.firstName } : {}),
-        ...(input.lastName ? { lastName: input.lastName } : {}),
-        ...(fullName ? { fullName } : {}),
-        sessionVersion: sql`${users.sessionVersion} + 1`,
-        updatedAt: sql`now()`,
-      })
-      .where(and(eq(users.id, row.userId), eq(users.status, 'invited')))
-      .returning({ id: users.id, role: users.role, email: users.email });
-
-    if (!user || (invitedEmail && user.email?.toLowerCase() !== invitedEmail.toLowerCase()))
-      throw invalidLink();
-
-    await runAs(asMember(user), () =>
-      recordAudit(tx, {
-        action: 'user.joined',
-        targetType: 'user',
-        targetId: row.userId,
-        targetLabel: user.email,
-      }),
-    );
+    if (!joined) throw invalidLink();
   });
 
   return { orgId: row.orgId, userId: row.userId };
+};
+
+/** Accepts an invitation on a server where members have their own password (one organisation). */
+export const acceptInvitation = async (
+  input: InferContractRouterInputs<typeof coreContract>['auth']['acceptInvitation'],
+) => {
+  if (config.auth.multiOrg) {
+    throw fail('NOT_ENABLED', 'Sign in as yourself, then accept the invitation (personal.join)');
+  }
+
+  const { password, ...rest } = input;
+
+  return joinWithInvitation({ ...rest, passwordHash: await hashPassword(password) });
 };

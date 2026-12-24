@@ -2,99 +2,158 @@ import { users } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
-import { codeAt, currentStep } from '~/modules/auth/totp';
-import { loggedEmails } from '~/modules/email/email';
 import { adminDb, useTestDatabase } from './db';
 import { settle } from './settle';
 import { fakeModel } from './fakeModel';
-import { useProfiles } from './profile.fixture';
-import { PAT_ACME, PAT_GLOBEX } from './workspaces.fixture';
+import { emailedToken, signUp, verifyEmail } from './people';
+import { useWorkspaces } from './workspaces.fixture';
 
 const login = { email: 'nara@example.test', fullName: 'Nara', password: 'Personal-pass-1' };
 
-describe('one account with independent memberships', () => {
+describe('one account in many workspaces', () => {
   useTestDatabase();
-  const t = useProfiles();
+  const t = useWorkspaces();
   const registration = config.auth.registration;
+
   beforeEach(() => {
     config.auth.registration = true;
   });
   afterEach(() => {
     config.auth.registration = registration;
   });
-  it('requires explicit registration, never claims an existing member by email', async () => {
-    const { api } = t.server.browser();
-    config.auth.registration = false;
-    await expect(api.personal.register(login)).rejects.toMatchObject({ code: 'NOT_ENABLED' });
-    config.auth.registration = true;
-    await expect(api.personal.register({ ...login, email: PAT_ACME.email })).rejects.toMatchObject({
-      code: 'TAKEN',
-    });
-    await expect(api.personal.get({})).rejects.toMatchObject({ status: 401 });
-  });
-  it('keeps Profile after the last workspace is disabled and checks each member on every request', async () => {
+
+  /** Invites an email to Acme; answers the token in the link it gets. */
+  const inviteToAcme = async (email: string) => {
+    const owner = await t.patAtAcme();
+
+    await owner.api.users.invite({ email });
+    await settle();
+
+    return emailedToken(email, 'accept-invitation');
+  };
+
+  it('keeps the account after the last workspace is gone, checking each member on every request', async () => {
     const browser = t.server.browser();
     const { api } = browser;
-    await api.personal.register(login);
+
+    await signUp(api, login);
+
     const cookie = browser.cookie();
-    await expect(api.personal.get({})).resolves.toMatchObject({
-      email: login.email,
-      organizations: [],
-    });
+
+    // With no workspace yet there is nothing to open, and the account still works.
+    await expect(api.auth.me({})).rejects.toMatchObject({ code: 'WORKSPACE_UNAVAILABLE' });
     await api.personal.update({ notifyByEmail: false });
+
     const { orgId } = await api.personal.create({ name: 'Lake House' });
-    expect((await browser.inOrg(orgId).notifications.settings({})).email).toBe(false);
-    expect((await browser.inOrg(orgId).auth.me({})).user.role).toBe('owner');
-    await expect(
-      browser.inOrg(orgId).auth.changePassword({ newPassword: 'Workspace-secret-2' }),
-    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
-    await expect(api.personal.unlink({ organizationId: orgId })).rejects.toMatchObject({
-      code: 'NOT_ALLOWED',
-    });
-    await api.personal.link({ ...PAT_GLOBEX, currentPassword: login.password });
+    const here = browser.inOrg(orgId);
+
+    expect((await here.notifications.settings({})).email).toBe(false);
+    expect((await here.auth.me({})).user).toMatchObject({ role: 'owner', fullName: 'Nara' });
     expect(browser.cookie()).toBe(cookie);
-    expect((await browser.inOrg(t.ids.globex).auth.me({})).user.id).toBe(t.ids.patGlobex);
     await expect(browser.inOrg(t.ids.initech).auth.me({})).rejects.toMatchObject({
       code: 'WORKSPACE_UNAVAILABLE',
     });
-    await api.personal.unlink({ organizationId: t.ids.globex });
-    await expect(browser.inOrg(t.ids.globex).auth.me({})).rejects.toMatchObject({
-      code: 'WORKSPACE_UNAVAILABLE',
-    });
+
     await adminDb()
       .update(users)
       .set({ status: 'disabled', sessionVersion: sql`${users.sessionVersion}+1` })
       .where(eq(users.orgId, orgId));
-    await expect(browser.inOrg(orgId).auth.me({})).rejects.toMatchObject({
-      code: 'WORKSPACE_UNAVAILABLE',
-    });
+    await expect(here.auth.me({})).rejects.toMatchObject({ code: 'WORKSPACE_UNAVAILABLE' });
     await expect(api.personal.get({})).resolves.toMatchObject({
       fullName: login.fullName,
       organizations: [],
     });
   });
-  it('attaches an invitation only to the invited account, once', async () => {
-    const email = 'invited-account@example.test';
+
+  it('invites without a password: people sign in with their own account', async () => {
     const owner = await t.patAtAcme();
-    await owner.api.users.invite({ email });
-    await settle();
-    const text = loggedEmails.findLast((mail) => mail.to === email)?.text ?? '';
-    const token = text.match(/accept-invitation\?token=([\w.-]+)/)?.[1] ?? '';
+    const email = 'planted@example.test';
+    const refused = { status: 409, code: 'NOT_ENABLED' };
+
+    await expect(
+      owner.api.users.invite({ email, password: 'Planted-pass-1' }),
+    ).rejects.toMatchObject(refused);
+    await expect(
+      owner.api.users.inviteMany({
+        entries: [{ email: 'fine@example.test' }, { email, password: 'Planted-pass-1' }],
+      }),
+    ).rejects.toMatchObject(refused);
+    expect((await owner.api.users.list({ limit: 100 })).data).not.toContainEqual(
+      expect.objectContaining({ email: 'fine@example.test' }),
+    );
+  });
+
+  it('accepts an invitation link only for the email it was sent to, once', async () => {
+    const email = 'invited-account@example.test';
+    const token = await inviteToAcme(email);
+
     expect(token.length).toBeGreaterThan(20);
+    await expect(t.server.client().auth.invitation({ token })).resolves.toMatchObject({
+      organization: 'Acme',
+      email,
+    });
+
     const wrong = t.server.browser().api;
-    await wrong.personal.register({ ...login, email: 'another-person@example.test' });
-    await expect(wrong.personal.join({ token })).rejects.toMatchObject({ code: 'INVALID_LINK' });
+
+    await signUp(wrong, { ...login, email: 'another-person@example.test' });
+    await expect(wrong.personal.join({ token })).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+      message: expect.stringContaining(email) as unknown,
+    });
+
     const invited = t.server.browser();
-    await invited.api.personal.register({ ...login, email });
+
+    await signUp(invited.api, { ...login, email });
     await expect(invited.api.personal.join({ token })).resolves.toEqual({ orgId: t.ids.acme });
-    expect((await invited.inOrg(t.ids.acme).auth.me({})).user.email).toBe(email);
+    expect((await invited.inOrg(t.ids.acme).auth.me({})).user).toMatchObject({
+      email,
+      fullName: login.fullName,
+    });
     await expect(invited.api.personal.join({ token })).rejects.toMatchObject({
       code: 'INVALID_LINK',
     });
   });
+
+  it('never lets a link alone open an account: its email is proved like any other', async () => {
+    config.auth.registration = false;
+
+    const email = 'invited-only@example.test';
+    const token = await inviteToAcme(email);
+    const { api } = t.server.browser();
+
+    // An admin who reads the email log has the link too.
+    await expect(
+      api.auth.acceptInvitation({ token, password: 'Taken-over-1' }),
+    ).rejects.toMatchObject({ code: 'NOT_ENABLED' });
+    await expect(api.personal.join({ token })).rejects.toMatchObject({ status: 401 });
+
+    // Registration is closed, and an invited person may still sign up.
+    const verified = await verifyEmail(api, email);
+
+    expect(verified).toMatchObject({
+      email,
+      invitations: [{ orgId: t.ids.acme, organization: 'Acme' }],
+    });
+
+    if (!('ticket' in verified)) throw new Error('expected a sign-up ticket');
+    await api.personal.register({ ticket: verified.ticket, fullName: 'Invited' });
+    expect(await api.personal.invitations({})).toMatchObject([{ orgId: t.ids.acme }]);
+    await expect(api.personal.join({ token })).resolves.toEqual({ orgId: t.ids.acme });
+    expect(await api.personal.invitations({})).toEqual([]);
+  });
+
+  it('is one member of a workspace, whichever email was invited', async () => {
+    const pat = await t.patEverywhere();
+    const token = await inviteToAcme('pat-other@example.test');
+
+    // Pat is signed in as pat@acme.mn: the link is for another address of theirs.
+    await expect(pat.api.personal.join({ token })).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+  });
+
   it('separates personal instructions from other accounts and refuses unauthorized sources', async () => {
-    const pat = await t.linkedPat();
-    const other = await t.patAtGlobex();
+    const pat = await t.patEverywhere();
+    const other = t.server.browser();
+    await verifyEmail(other.api, 'boss@globex.mn');
     await pat.api.personal.remember({
       kind: 'skill',
       name: 'Summary',
@@ -119,13 +178,15 @@ describe('one account with independent memberships', () => {
     Object.assign(config.assistant.endpoints, { kimi: server.url });
 
     try {
-      const pat = await t.linkedPat();
+      const pat = await t.patEverywhere();
       const api = pat.api.personal;
       server.script(() => ({ text: 'A private answer' }));
       await api.connect({ key: 'kimi', secret });
       const vault = await api.vault({});
       expect(JSON.stringify(vault)).not.toContain(secret);
-      expect((await (await t.patAtGlobex()).api.personal.vault({})).connections).toEqual([]);
+      const boss = t.server.browser();
+      await verifyEmail(boss.api, 'boss@globex.mn');
+      expect((await boss.api.personal.vault({})).connections).toEqual([]);
 
       const reply = await api.send({
         message: 'Compare',
@@ -141,103 +202,12 @@ describe('one account with independent memberships', () => {
       expect((await pat.inOrg(t.ids.globex).personal.history({ id: reply.id })).messages).toEqual(
         reply.messages,
       );
-      await api.unlink({ organizationId: t.ids.globex });
+      await api.leave({ organizationId: t.ids.globex });
       await expect(api.history({ id: reply.id })).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
       expect(await api.threads({})).toEqual([]);
     } finally {
       Object.assign(config.assistant.endpoints, { kimi: original });
       await server.close();
     }
-  });
-  it('moves a verified member to one independent account without exposing the vault to the old login', async () => {
-    const pat = await t.linkedPat();
-    await pat.api.personal.remember({
-      name: 'Preferences',
-      kind: 'memory',
-      content: 'Use metric units',
-    });
-    const newPassword = 'Profile-account-2';
-    await pat.api.personal.password({ currentPassword: PAT_ACME.password, newPassword });
-    const profile = await pat.api.personal.get({});
-    expect(profile.independent).toBe(true);
-    expect(profile.organizations).toHaveLength(2);
-    expect((await pat.inOrg(t.ids.globex).auth.me({})).user.id).toBe(t.ids.patGlobex);
-    const legacy = await t.patAtAcme();
-    expect(await legacy.api.personal.notes({})).toEqual([]);
-    const again = t.server.browser();
-    await again.api.auth.signIn({ email: PAT_ACME.email, password: newPassword });
-    expect(await again.api.personal.notes({})).toHaveLength(1);
-  });
-  it('requires a personal second factor, rejects replay and ends all devices without losing a workspace', async () => {
-    const api = t.server.browser().api;
-    const details = { ...login, email: 'factor@example.test' };
-    await api.personal.register(details);
-    await api.personal.create({ name: 'Lake House' });
-    const { secret } = await api.personal.twoFactorSetup({});
-    const step = currentStep();
-
-    const { recoveryCodes } = await api.personal.twoFactorEnable({
-      code: codeAt(secret, step - 1),
-    });
-
-    expect((await api.personal.get({})).twoFactor).toBe(true);
-    const other = t.server.browser().api;
-    const first = await other.auth.signIn(details);
-
-    if (!('challenge' in first)) throw new Error('A challenge should precede sign-in');
-    await expect(other.personal.get({})).rejects.toMatchObject({ status: 401 });
-    const code = codeAt(secret, step);
-    const check = { challenge: first.challenge, code };
-    await expect(other.auth.signInTwoFactor(check)).resolves.toEqual({ personal: true });
-    const another = t.server.browser().api;
-    await expect(another.auth.signInTwoFactor(check)).rejects.toMatchObject({ code: 'WRONG_CODE' });
-    const recover = { challenge: first.challenge, recoveryCode: recoveryCodes[0] };
-    await another.auth.signInTwoFactor(recover);
-    await expect(another.auth.signInTwoFactor(recover)).rejects.toMatchObject({
-      code: 'WRONG_CODE',
-    });
-    await another.personal.endSessions({});
-    await expect(api.personal.get({})).rejects.toMatchObject({ status: 401 });
-    await expect(other.personal.get({})).rejects.toMatchObject({ status: 401 });
-    await expect(other.auth.signInTwoFactor(check)).rejects.toMatchObject({
-      code: 'CHALLENGE_EXPIRED',
-    });
-    await other.auth.requestPasswordReset({ email: details.email });
-    const text = loggedEmails.findLast((mail) => mail.to === details.email)?.text ?? '';
-    const token = new URL(text.slice(text.indexOf('http'))).searchParams.get('token') ?? '';
-    const password = 'New-factor-pass-3';
-    const result = await other.personal.reset({ token, password });
-
-    if (!('challenge' in result)) throw new Error('Recovery must require the second factor');
-    await expect(other.personal.get({})).rejects.toMatchObject({ status: 401 });
-    await other.auth.signInTwoFactor({
-      challenge: result.challenge,
-      recoveryCode: recoveryCodes[1],
-    });
-    expect((await other.personal.get({})).organizations).toHaveLength(1);
-    await other.personal.twoFactorDisable({ password });
-    expect((await other.personal.get({})).twoFactor).toBe(false);
-  });
-  it('recovers once and revokes older cookies without needing an organization', async () => {
-    const { api } = t.server.browser();
-    const other = t.server.browser().api;
-    const details = { ...login, email: 'recover@example.test' };
-    await api.personal.register(details);
-    await api.personal.create({ name: 'Recovery check' });
-    const before = loggedEmails.length;
-    await other.auth.requestPasswordReset({ email: details.email });
-    await other.auth.requestPasswordReset({ email: details.email });
-    expect(loggedEmails.slice(before).filter((mail) => mail.to === details.email)).toHaveLength(1);
-    const text = loggedEmails.findLast((mail) => mail.to === details.email)?.text ?? '';
-    const token = new URL(text.slice(text.indexOf('http'))).searchParams.get('token') ?? '';
-    const password = 'Recovered-pass-2';
-    await other.personal.reset({ token, password });
-    await expect(api.personal.get({})).rejects.toMatchObject({ status: 401 });
-    await expect(other.personal.reset({ token, password })).rejects.toMatchObject({
-      code: 'INVALID_LINK',
-    });
-    await expect(api.auth.signIn({ email: details.email, password })).resolves.toEqual({
-      personal: true,
-    });
   });
 });

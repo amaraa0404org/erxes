@@ -1,5 +1,5 @@
 {
-  "id": "a1eafbf1-b487-4c4e-bbcc-ec7f0d3fc473",
+  "id": "080c3992-4fe8-4fb1-b1c4-3ba3bbdf8986",
   "prevId": "3f7bd777-868e-4d2a-a1ad-e9f6e59b19fc",
   "version": "7",
   "dialect": "postgresql",
@@ -22265,121 +22265,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.core_account_links": {
-      "name": "core_account_links",
-      "schema": "",
-      "columns": {
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "nullif(current_setting('app.org_id', true), '')"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "session_version": {
-          "name": "session_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "proof": {
-          "name": "proof",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "core_account_links_org_account_key": {
-          "name": "core_account_links_org_account_key",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "core_account_links_account_idx": {
-          "name": "core_account_links_account_idx",
-          "columns": [
-            {
-              "expression": "account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "core_account_links_org_id_fkey": {
-          "name": "core_account_links_org_id_fkey",
-          "tableFrom": "core_account_links",
-          "tableTo": "core_organizations",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "core_account_links_pkey": {
-          "name": "core_account_links_pkey",
-          "columns": [
-            "org_id",
-            "user_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "core_account_links_proof_check": {
-          "name": "core_account_links_proof_check",
-          "value": "\"core_account_links\".\"proof\" IN ('password', 'password_code')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.core_account_events": {
       "name": "core_account_events",
       "schema": "",
@@ -22402,18 +22287,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "actor_org_id": {
-          "name": "actor_org_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "actor_user_id": {
-          "name": "actor_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "metadata": {
           "name": "metadata",
@@ -22480,7 +22353,7 @@
       "checkConstraints": {
         "core_account_events_action_check": {
           "name": "core_account_events_action_check",
-          "value": "\"core_account_events\".\"action\" IN ('account.created', 'account.updated', 'account.shared', 'account.unshared', 'account.detached', 'account.signed_in', 'account.sign_in_failed', 'account.password_changed', 'account.two_factor_enabled', 'account.two_factor_disabled', 'account.sessions_ended')"
+          "value": "\"core_account_events\".\"action\" IN ('account.created', 'account.updated', 'account.signed_in', 'account.sign_in_failed', 'account.password_changed', 'account.method_connected', 'account.method_removed', 'account.two_factor_enabled', 'account.two_factor_disabled', 'account.sessions_ended')"
         }
       },
       "isRLSEnabled": false
@@ -22504,12 +22377,6 @@
         },
         "account_id": {
           "name": "account_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -22599,19 +22466,13 @@
           "name": "core_account_members_pkey",
           "columns": [
             "org_id",
-            "user_id",
-            "kind"
+            "user_id"
           ]
         }
       },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "core_account_members_kind_check": {
-          "name": "core_account_members_kind_check",
-          "value": "\"core_account_members\".\"kind\" IN ('own', 'joined')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.core_accounts": {
@@ -22804,6 +22665,180 @@
       },
       "isRLSEnabled": false
     },
+    "public.core_account_codes": {
+      "name": "core_account_codes",
+      "schema": "",
+      "columns": {
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "code_hash": {
+          "name": "code_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tries": {
+          "name": "tries",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "sent": {
+          "name": "sent",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "window_started_at": {
+          "name": "window_started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "sent_at": {
+          "name": "sent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.core_account_identities": {
+      "name": "core_account_identities",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "nullif(current_setting('app.account_id', true), '')"
+        },
+        "method": {
+          "name": "method",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "last_used_at": {
+          "name": "last_used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "core_account_identities_method_subject_key": {
+          "name": "core_account_identities_method_subject_key",
+          "columns": [
+            {
+              "expression": "method",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "subject",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "core_account_identities_account_method_key": {
+          "name": "core_account_identities_account_method_key",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "method",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "core_account_identities_account_id_fkey": {
+          "name": "core_account_identities_account_id_fkey",
+          "tableFrom": "core_account_identities",
+          "tableTo": "core_accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.core_account_logins": {
       "name": "core_account_logins",
       "schema": "",
@@ -22821,18 +22856,17 @@
           "primaryKey": false,
           "notNull": true
         },
+        "email_verified_at": {
+          "name": "email_verified_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "password_hash": {
           "name": "password_hash",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
-        },
-        "grants": {
-          "name": "grants",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
+          "notNull": false
         },
         "factor": {
           "name": "factor",
@@ -22849,18 +22883,6 @@
         },
         "blocked_until": {
           "name": "blocked_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reset_hash": {
-          "name": "reset_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reset_expires": {
-          "name": "reset_expires",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

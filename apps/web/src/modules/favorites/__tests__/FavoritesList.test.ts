@@ -8,8 +8,15 @@ import { i18nReady } from '~/i18n';
 import { type WorkspaceState, WorkspacesContext } from '~/modules/workspaces/workspaces';
 import { FavoritesList } from '../FavoritesList';
 
-const TUUL = { orgId: 'tuul', name: 'Tuul', role: 'Owner', userId: 'u-ana' };
-const NORTHWIND = { orgId: 'northwind', name: 'Northwind', role: 'Member', userId: 'u-ana-nw' };
+const TUUL = { orgId: 'tuul', name: 'Tuul', role: 'Owner', userId: 'u-ana', signIn: null };
+
+const NORTHWIND = {
+  orgId: 'northwind',
+  name: 'Northwind',
+  role: 'Member',
+  userId: 'u-ana-nw',
+  signIn: null,
+};
 
 const favorite = (id: string, label: string, path: string) => ({
   id,
@@ -85,7 +92,7 @@ const render = async (state: WorkspaceState) => {
 describe('favorites across workspaces', () => {
   it('lists each workspace’s favorites under its name, opening there', async () => {
     const links = await render({
-      enabled: true,
+      personal: true,
       billingEnabled: false,
       homeOrgId: TUUL.orgId,
       organizations: [TUUL, NORTHWIND],
@@ -102,7 +109,7 @@ describe('favorites across workspaces', () => {
 
   it('lists this workspace’s alone, asking no other, with one workspace', async () => {
     const links = await render({
-      enabled: true,
+      personal: true,
       billingEnabled: false,
       homeOrgId: TUUL.orgId,
       organizations: [TUUL],

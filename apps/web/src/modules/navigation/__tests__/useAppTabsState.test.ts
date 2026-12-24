@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { revalidateTabs, tabIdOf, tabOwnerOf } from '../useAppTabsState';
+import { revalidateTabs, tabOwnerOf } from '../useAppTabsState';
 
 const ana = JSON.stringify(['tuul', 'u-ana']);
 
 const saved = {
   owner: ana,
   tabs: [
-    { orgId: 'tuul', appId: 'contacts', label: 'Contacts', appPath: 'contacts' },
-    { orgId: 'northwind', appId: 'sales', label: 'Sales', appPath: 'sales' },
-    { orgId: 'globex', appId: 'hr', label: 'HR', appPath: 'hr' },
+    { orgId: 'tuul', appId: 'contacts' },
+    { orgId: 'northwind', appId: 'sales' },
+    { orgId: 'globex', appId: 'hr' },
   ],
   last: {
     tuul: { contacts: '/contacts/customers/c1' },
@@ -20,10 +20,12 @@ const saved = {
 describe('personal tabs', () => {
   it('belong to the session’s home member', () => {
     const state = {
-      enabled: true,
+      personal: true,
       billingEnabled: false,
       homeOrgId: 'tuul',
-      organizations: [{ orgId: 'tuul', name: 'Tuul', role: 'Owner', userId: 'u-ana' }],
+      organizations: [
+        { orgId: 'tuul', name: 'Tuul', role: 'Owner', userId: 'u-ana', signIn: null },
+      ],
       current: null,
     };
 
@@ -60,10 +62,5 @@ describe('personal tabs', () => {
       tabs: [],
       last: {},
     });
-  });
-
-  it('name a tab by its app here and by app and organisation elsewhere', () => {
-    expect(tabIdOf({ orgId: 'tuul', appId: 'contacts' }, 'tuul')).toBe('contacts');
-    expect(tabIdOf({ orgId: 'northwind', appId: 'sales' }, 'tuul')).toBe('sales@northwind');
   });
 });

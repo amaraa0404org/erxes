@@ -29,7 +29,7 @@ const AssistantToggle = () => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
   const [open, setOpen] = useAtom(assistantOpenState);
   const [unread, setUnread] = useAtom(assistantUnreadState);
-  const personal = useWorkspaces()?.enabled === true;
+  const personal = useWorkspaces()?.personal === true;
   const onAssistantPage = useOnAssistantPage();
   const onPage = !personal && onAssistantPage;
   const pillClass = useAssistantPillClass();
@@ -81,7 +81,7 @@ const AssistantToggle = () => {
 export const AssistantButton = () => {
   const can = useCan();
   const setOpen = useSetAtom(assistantOpenState);
-  const allowed = useWorkspaces()?.enabled === true || can('assistant.chat');
+  const allowed = useWorkspaces()?.personal === true || can('assistant.chat');
 
   useEffect(() => {
     if (!allowed) setOpen(false);

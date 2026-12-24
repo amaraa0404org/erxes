@@ -1,15 +1,11 @@
-import { auditLogs, authTokens, newId, users } from '@erxes/core-db';
-import { and, eq } from 'drizzle-orm';
+import { authTokens, newId } from '@erxes/core-db';
+import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
-import { hashPassword } from '~/lib/crypto';
 import { loggedEmails } from '~/modules/email/email';
 import { adminDb, useTestDatabase } from './db';
 import { settle } from './settle';
 import { PAT_ACME, PAT_GLOBEX, SAM_INITECH, useWorkspaces } from './workspaces.fixture';
-
-/** Pat's Acme email with no organisation named: what a single address serving every one gets. */
-const PAT = { email: PAT_ACME.email, password: PAT_ACME.password };
 
 /** The members whose reset links are waiting. */
 const resetFor = async () =>
@@ -20,124 +16,39 @@ const resetFor = async () =>
       .where(eq(authTokens.purpose, 'password_reset'))
   ).map((row) => row.userId);
 
-/** Sam, Initech's only member. */
-const samAt = async (initech: string) => {
-  const [sam] = await adminDb()
-    .select({ id: users.id })
-    .from(users)
-    .where(eq(users.orgId, initech));
-
-  return sam;
-};
-
-describe('signing in under CORE_MULTI_ORG', () => {
+/** An organisation's own sign-in on a server many share: its employee app names it. */
+describe('signing in to one organisation under CORE_MULTI_ORG', () => {
   useTestDatabase();
 
   const t = useWorkspaces();
 
-  it('tells an email several organisations have apart by its password, not the address', async () => {
-    const sam = await samAt(t.ids.initech);
+  const signIn = (organizationId: string, password = PAT_ACME.password) =>
+    t.server.browser().api.auth.signIn({ email: PAT_ACME.email, password, organizationId });
 
-    const samFailures = async () =>
-      (
-        await adminDb()
-          .select({ id: auditLogs.id })
-          .from(auditLogs)
-          .where(
-            and(eq(auditLogs.action, 'auth.sign_in_failed'), eq(auditLogs.targetId, sam?.id ?? '')),
-          )
-      ).length;
-
-    // Sam at Initech has Pat's Acme email, with another password.
-    await expect(t.server.browser().api.auth.signIn(PAT)).resolves.toMatchObject({
-      organization: { id: t.ids.acme },
-    });
-    await expect(
-      t.server.browser().api.auth.signIn({ ...PAT, password: SAM_INITECH.password }),
-    ).resolves.toMatchObject({ organization: { id: t.ids.initech } });
-    // Pat's right password is no failed sign-in for Sam.
-    expect(await samFailures()).toBe(0);
-
-    // A wrong password says nothing about where the email is a member, and counts for each account.
-    await expect(
-      t.server.browser().api.auth.signIn({ ...PAT, password: 'Not-either-1' }),
-    ).rejects.toMatchObject({ status: 401, code: 'INVALID_CREDENTIALS' });
-    expect(await samFailures()).toBe(1);
-  });
-
-  it('lists only the organisations the password opens, then signs in at the one named by id', async () => {
-    const id = newId();
-
-    // Pat also has the Acme email and password at Globex.
-    await adminDb()
-      .insert(users)
-      .values({
-        id,
-        orgId: t.ids.globex,
-        email: PAT_ACME.email,
-        passwordHash: await hashPassword(PAT_ACME.password),
-        role: 'member',
-        status: 'active',
-      });
-
-    try {
-      const browser = t.server.browser();
-
-      await expect(browser.api.auth.signIn(PAT)).resolves.toEqual({
-        organizationRequired: true,
-        organizations: [
-          { id: t.ids.acme, name: 'Acme' },
-          { id: t.ids.globex, name: 'Globex' },
-        ],
-      });
-      // Nothing is signed in until one is picked.
-      expect(browser.cookie()).toBe('');
-
-      await expect(
-        browser.api.auth.signIn({ ...PAT, organizationId: t.ids.globex }),
-      ).resolves.toMatchObject({ user: { id }, organization: { id: t.ids.globex } });
-      await expect(browser.api.auth.me({})).resolves.toMatchObject({ user: { id } });
-
-      // An id where the email has no account is a wrong email or password.
-      await expect(
-        t.server.browser().api.auth.signIn({ ...PAT, organizationId: t.ids.initech }),
-      ).rejects.toMatchObject({ status: 401, code: 'INVALID_CREDENTIALS' });
-      await expect(
-        t.server.browser().api.auth.signIn({ ...PAT, organizationId: newId() }),
-      ).rejects.toMatchObject({ status: 401, code: 'INVALID_CREDENTIALS' });
-    } finally {
-      await adminDb().update(users).set({ email: 'pat-two@globex.mn' }).where(eq(users.id, id));
-    }
-  });
-
-  it("signs in the home member from an organisation's page that has another email there", async () => {
-    await t.linkedPat();
-
-    // A signed-out tab under /o/<Globex>/ names Globex in every call.
-    const browser = t.server.browser();
-    const globex = browser.inOrg(t.ids.globex);
-
-    await expect(globex.auth.signIn(PAT)).resolves.toMatchObject({
+  it('signs in its member, there only', async () => {
+    await expect(signIn(t.ids.acme)).resolves.toMatchObject({
       user: { id: t.ids.patAcme },
       organization: { id: t.ids.acme },
     });
-    await expect(globex.auth.me({})).resolves.toMatchObject({
-      user: { id: t.ids.patGlobex, email: PAT_GLOBEX.email },
+    // An organisation where the email has no account is a wrong email or password.
+    await expect(signIn(t.ids.globex)).rejects.toMatchObject({
+      status: 401,
+      code: 'INVALID_CREDENTIALS',
+    });
+    await expect(signIn(newId())).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
+    await expect(signIn(t.ids.acme, 'Not-this-one-1')).rejects.toMatchObject({
+      code: 'INVALID_CREDENTIALS',
     });
   });
 
-  it('emails a reset link only at the organisation named by id', async () => {
-    await t.server.browser().api.auth.requestPasswordReset({
-      email: PAT_ACME.email,
-      organizationId: t.ids.initech,
+  it('emails a reset link only where an organisation is named', async () => {
+    const { api } = t.server.browser();
+
+    await expect(api.auth.requestPasswordReset({ email: PAT_ACME.email })).rejects.toMatchObject({
+      code: 'NOT_ENABLED',
     });
-
-    const sam = await samAt(t.ids.initech);
-
-    expect(await resetFor()).toEqual([sam?.id]);
-
-    await t.server.browser().api.auth.requestPasswordReset({ email: PAT_ACME.email });
-    expect(await resetFor()).toEqual(expect.arrayContaining([t.ids.patAcme, sam?.id]));
+    await api.auth.requestPasswordReset({ email: PAT_ACME.email, organizationId: t.ids.acme });
+    expect(await resetFor()).toEqual([t.ids.patAcme]);
   });
 
   it("links emails to the organisation's pages at the one address, under its id", async () => {
@@ -156,7 +67,7 @@ describe('signing in under CORE_MULTI_ORG', () => {
     try {
       await t.server
         .browser()
-        .api.auth.requestPasswordReset({ email: PAT_ACME.email, organizationId: t.ids.initech });
+        .api.auth.requestPasswordReset({ email: SAM_INITECH.email, organizationId: t.ids.initech });
 
       const pat = await t.patAtAcme();
 
@@ -178,19 +89,21 @@ describe('signing in under CORE_MULTI_ORG', () => {
     config.auth.multiOrg = false;
 
     try {
+      await expect(signIn(t.ids.acme)).rejects.toMatchObject({ status: 409, code: 'NOT_ENABLED' });
       await expect(
-        t.server.browser().api.auth.signIn({ ...PAT, organizationId: t.ids.acme }),
+        t.server.browser().api.auth.requestPasswordReset({
+          email: PAT_ACME.email,
+          organizationId: t.ids.acme,
+        }),
       ).rejects.toMatchObject({ status: 409, code: 'NOT_ENABLED' });
-      await expect(
-        t.server
-          .browser()
-          .api.auth.requestPasswordReset({ email: PAT.email, organizationId: t.ids.acme }),
-      ).rejects.toMatchObject({ status: 409, code: 'NOT_ENABLED' });
-      // As before: an email several organisations have needs its organisation's address.
-      await expect(t.server.browser().api.auth.signIn(PAT)).rejects.toMatchObject({
-        status: 400,
-        code: 'ORGANIZATION_REQUIRED',
+      // The only organisation with the email is the one meant.
+      await expect(t.server.browser().api.auth.signIn(PAT_GLOBEX)).resolves.toMatchObject({
+        organization: { id: t.ids.globex },
       });
+      // And nobody has an account of their own.
+      await expect(
+        t.server.browser().api.personal.start({ email: PAT_ACME.email }),
+      ).rejects.toMatchObject({ code: 'NOT_ENABLED' });
     } finally {
       config.auth.multiOrg = true;
     }

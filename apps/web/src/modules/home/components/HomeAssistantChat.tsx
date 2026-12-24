@@ -140,4 +140,4 @@ const OrgHomeAssistantChat = () => {
 
 /** The member's own assistant on Today: they ask, read and answer without leaving the page. */
 export const HomeAssistantChat = () =>
-  useWorkspaces()?.enabled === true ? <PersonalHomeAssistantChat /> : <OrgHomeAssistantChat />;
+  useWorkspaces()?.personal === true ? <PersonalHomeAssistantChat /> : <OrgHomeAssistantChat />;

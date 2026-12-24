@@ -5,8 +5,7 @@ import { type Request, type RequestHandler, type Response, Router } from 'expres
 import { z } from 'zod';
 import { config } from '~/config';
 import { memberOf } from '~/http/members';
-import { sessionClaims } from '~/http/auth';
-import { linkedMemberOf } from '~/http/linkedOrg';
+import { membersOfSession } from '~/http/auth';
 import { appLink, appPageLink } from '~/modules/email/email';
 import { exchangeCode, openState, signInApp } from './oauth';
 import { saveSignIn } from './signIns';
@@ -39,21 +38,13 @@ const refuse = (res: Response, status: number, text: string) => {
   res.status(status).type('text/plain').send(text);
 };
 
-/**
- * The member who started the sign-in, if this browser's session is still theirs: the session's
- * own member, or its member in a linked organisation (a sign-in started in a linked tab).
- */
+/** The member who started the sign-in, if this browser's session still works as them. */
 export const startedHere = async (req: Request, state: Pick<State, 'userId' | 'orgId'>) => {
-  const session = await sessionClaims(req);
-  const home = session && (await memberOf(session.orgId, session.userId, session.sessionVersion));
+  const mine = (await membersOfSession(req)).find(
+    ({ orgId, userId }) => orgId === state.orgId && userId === state.userId,
+  );
 
-  if (!session || !home) return null;
-
-  if (session.orgId === state.orgId) return home.userId === state.userId ? home : null;
-
-  const linked = await linkedMemberOf(session, state.orgId);
-
-  return linked?.member.userId === state.userId ? linked.member : null;
+  return mine ? memberOf(mine.orgId, mine.userId, mine.sessionVersion) : null;
 };
 
 export const pageAfterSignIn = (orgId: string, path: string, query: Record<string, string>) =>

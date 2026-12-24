@@ -136,13 +136,12 @@ export const checkAccount = async (email: string, password: string, scope: SignI
 };
 
 /**
- * CORE_MULTI_ORG: one address serves every organisation, so an email several of them have is
- * told apart by its password, never by the address. Answers the active accounts this password
- * opens: one signs in; several are the member's to choose between, by organisation id. Nothing
- * is said about an email before its password is right, and no account is joined to another.
+ * The active members, in any organisation, that this email and password open: how a person with
+ * no account of their own yet first proves who they are (CORE_MULTI_ORG). Nothing is said about
+ * an email before its password is right.
  */
-export const matchAccounts = async (email: string, password: string, scope: SignInScope) => {
-  const rows = await accountsWith(email, scope, MAX_ACCOUNTS);
+export const matchAccounts = async (email: string, password: string) => {
+  const rows = await accountsWith(email, undefined, MAX_ACCOUNTS);
   const locked = await Promise.all(rows.map((row) => isLockedOut(row.user.orgId, row.user.id)));
   // A locked account isn't tried; with every one locked, the answer says so, as for one account.
   const open = rows.filter((_, index) => !locked[index]);
@@ -168,8 +167,8 @@ export const matchAccounts = async (email: string, password: string, scope: Sign
   // Only a sign-in that opened nothing counts against the accounts it tried.
   await Promise.all(
     open.length > 0
-      ? checked.map(({ row, valid }) => recordFailure(row, valid, email, scope))
-      : [recordFailure(undefined, false, email, scope)],
+      ? checked.map(({ row, valid }) => recordFailure(row, valid, email, undefined))
+      : [recordFailure(undefined, false, email, undefined)],
   );
 
   throw invalidCredentials();

@@ -49,7 +49,7 @@ const ErxesAiUnavailable = () => {
 const NoProvider = () => {
   const { t } = useTranslation('assistant', { keyPrefix: 'settings' });
 
-  const orgOnly = useWorkspaces()?.enabled;
+  const orgOnly = useWorkspaces()?.personal;
 
   if (useManagedAi()) return <ErxesAiUnavailable />;
 
@@ -64,7 +64,7 @@ const NoProvider = () => {
           {orgOnly
             ? t(
                 'workspace-provider',
-                'Connect a provider in this organization’s Integrations for AI employees and automations.',
+                'Connect a provider in this workspace’s Integrations for AI employees and automations.',
               )
             : t(
                 'no-provider-description',
@@ -106,7 +106,7 @@ const DefaultModelPicker = ({ chosen, listed }: { chosen: Chosen; listed: Listed
   const [open, setOpen] = useState(false);
   const labelId = useId();
   const valueId = useId();
-  const orgOnly = useWorkspaces()?.enabled;
+  const orgOnly = useWorkspaces()?.personal;
   const catalog = useQuery(orpc.assistant.models.queryOptions());
   const save = useSaveDefault();
 

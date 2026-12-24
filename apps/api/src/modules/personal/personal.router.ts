@@ -1,30 +1,20 @@
 import { newId, personalNotes as notes, personalThreads, withAccount } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
-import { SESSION_COOKIE, sessionCookieOptions } from '~/http/cookies';
-import { type CoreContext, httpOf, unscoped } from '~/orpc';
+import { unscoped } from '~/orpc';
 import { listActivity } from './activity';
 import { completeAvatarUpload, createAvatarUpload, removeAvatar } from './avatar';
 import { history, listThreads, send } from './conversation';
-import {
-  acceptPendingInvitation,
-  declinePendingInvitation,
-  leaveWorkspace,
-  listPendingInvitations,
-} from './invitations';
-import { register, replacePassword, resetAccount } from './login';
-import {
-  connectMembership,
-  createSpace,
-  identity,
-  joinInvitation,
-  removeMembership,
-  updateIdentity,
-} from './memberships';
+import { acceptPendingInvitation, declinePendingInvitation, leaveWorkspace } from './invitations';
+import { claimWorkspaces, unlockWorkspace } from './claim';
+import { disconnectMethod } from './connectedMethods';
+import { invitationsFor } from './invitationList';
 import { listAuthorizedApps, revokeAuthorizedApp } from './oauthApps';
+import { identity, updateIdentity } from './profile';
 import { authorize, complete, inspectConnection } from './resources';
-import { challengeFor, securityRoutes } from './security';
-import { upgrade } from './upgrade';
-import { issueAccount, personOf } from './session';
+import { securityRoutes } from './security';
+import { personOf } from './session';
+import { readTicket, register, startWithCode, verifyCode } from './signIn';
+import { createSpace, joinInvitation } from './spaces';
 import { connect, disconnect, vault } from './vault';
 
 const done = async (task: Promise<unknown>) => {
@@ -33,39 +23,27 @@ const done = async (task: Promise<unknown>) => {
   return { ok: true as const };
 };
 
-const start = async (context: CoreContext, login: { accountId: string; sessionVersion: number }) =>
-  done(issueAccount(context, login.accountId, login.sessionVersion));
-
 const api = unscoped.personal;
 
 export const personalRouter = {
   ...securityRoutes,
-  register: api.register.handler(async ({ context, input }) =>
-    start(context, await register(input)),
+  start: api.start.handler(({ input }) => startWithCode(input.email)),
+  verify: api.verify.handler(({ context, input }) => verifyCode(context, input)),
+  ticket: api.ticket.handler(({ input }) => readTicket(input.ticket)),
+  register: api.register.handler(({ context, input }) => register(context, input)),
+  disconnectMethod: api.disconnectMethod.handler(({ context, input }) =>
+    done(disconnectMethod(personOf(context), input.method)),
   ),
-  reset: api.reset.handler(async ({ context, input }) => {
-    const row = await resetAccount(input.token, input.password);
-
-    return (await challengeFor(row)) ?? start(context, row);
-  }),
+  claim: api.claim.handler(({ context, input }) =>
+    claimWorkspaces(personOf(context), input.email, input.code),
+  ),
+  unlock: api.unlock.handler(({ context, input }) => unlockWorkspace(personOf(context), input)),
   get: api.get.handler(({ context }) => identity(personOf(context))),
   update: api.update.handler(({ context, input }) =>
     done(updateIdentity(personOf(context), input)),
   ),
-  password: api.password.handler(async ({ context, input }) => {
-    const person = personOf(context);
-
-    if (person.home)
-      return start(context, await upgrade(person, input.currentPassword, input.newPassword));
-
-    return start(context, await replacePassword(person, input.currentPassword, input.newPassword));
-  }),
   create: api.create.handler(({ context, input }) => createSpace(personOf(context), input.name)),
   join: api.join.handler(({ context, input }) => joinInvitation(personOf(context), input.token)),
-  link: api.link.handler(({ context, input }) => done(connectMembership(personOf(context), input))),
-  unlink: api.unlink.handler(({ context, input }) =>
-    done(removeMembership(personOf(context), input.organizationId)),
-  ),
   avatarUpload: api.avatarUpload.handler(({ context, input }) =>
     createAvatarUpload(personOf(context), input),
   ),
@@ -73,23 +51,16 @@ export const personalRouter = {
     completeAvatarUpload(personOf(context), input.token),
   ),
   avatarRemove: api.avatarRemove.handler(({ context }) => removeAvatar(personOf(context))),
-  invitations: api.invitations.handler(({ context }) => listPendingInvitations(personOf(context))),
+  invitations: api.invitations.handler(({ context }) => invitationsFor(personOf(context).email)),
   acceptInvitation: api.acceptInvitation.handler(({ context, input }) =>
     acceptPendingInvitation(personOf(context), input.organizationId),
   ),
   declineInvitation: api.declineInvitation.handler(({ context, input }) =>
     done(declinePendingInvitation(personOf(context), input.organizationId)),
   ),
-  leave: api.leave.handler(async ({ context, input }) => {
-    const result = await leaveWorkspace(personOf(context), input.organizationId);
-
-    if (result.endedHomeSession) {
-      const { req, res } = httpOf(context);
-      res.clearCookie(SESSION_COOKIE, { ...sessionCookieOptions(req), maxAge: undefined });
-    }
-
-    return { ok: true as const };
-  }),
+  leave: api.leave.handler(({ context, input }) =>
+    done(leaveWorkspace(personOf(context), input.organizationId)),
+  ),
   activity: api.activity.handler(({ context }) => listActivity(personOf(context).accountId)),
   authorizedApps: api.authorizedApps.handler(({ context }) =>
     listAuthorizedApps(personOf(context)),

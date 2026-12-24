@@ -31,7 +31,14 @@ export const useWhoOptions = (): OptionCard<string>[] => {
   ];
 };
 
-export const WhoStep = ({ onNext, onBack }: { onNext: () => void; onBack: () => void }) => {
+export const WhoStep = ({
+  onNext,
+  onBack,
+}: {
+  onNext: () => void;
+  /** Undefined when it is the first step. */
+  onBack: (() => void) | undefined;
+}) => {
   const { t } = useTranslation(ONBOARDING_NS);
   const { organization } = useSession();
   const { who } = useOnboardingFlow();
