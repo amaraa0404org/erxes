@@ -39,7 +39,9 @@ const LookDialog = ({ person }: Props) => {
         </Dialog.Trigger>
       </IconTip>
       <Dialog.Content>
-        <Dialog.HeaderCombined title={t('look')} description={t('lookHelp')} />
+        <Dialog.Header>
+          <Dialog.Title>{t('look')}</Dialog.Title>
+        </Dialog.Header>
         <div className="flex max-h-128 flex-col gap-5 overflow-y-auto">
           <BloubPicker
             value={appearance}

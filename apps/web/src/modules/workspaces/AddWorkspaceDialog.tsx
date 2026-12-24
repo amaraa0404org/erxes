@@ -22,7 +22,6 @@ export const AddWorkspaceDialog = ({
       <Dialog.Content className="max-h-dvh overflow-y-auto">
         <Dialog.Header>
           <Dialog.Title>{t('title')}</Dialog.Title>
-          <Dialog.Description>{t('subtitle')}</Dialog.Description>
         </Dialog.Header>
         {person.isPending && <Spinner area="lg" />}
         <ErrorLine error={person.error} />

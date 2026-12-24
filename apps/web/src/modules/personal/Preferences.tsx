@@ -37,17 +37,15 @@ interface Option {
   icon?: typeof IconSun;
 }
 
-/** One horizontal preference row: title and explanation on the left, chip picker on the right. */
+/** One horizontal preference row: title on the left, chip picker on the right. */
 const ChoiceRow = <T extends string>({
   title,
-  description,
   options,
   value,
   parse,
   onChange,
 }: {
   title: string;
-  description: string;
   options: Option[];
   value: string;
   parse: z.ZodType<T>;
@@ -57,12 +55,9 @@ const ChoiceRow = <T extends string>({
 
   return (
     <div className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0 flex-1 space-y-0.5">
-        <h3 id={heading} className="text-sm font-medium">
-          {title}
-        </h3>
-        <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>
-      </div>
+      <h3 id={heading} className="min-w-0 flex-1 text-sm font-medium">
+        {title}
+      </h3>
       <ToggleGroup
         aria-labelledby={heading}
         variant="chip"
@@ -111,15 +106,10 @@ const DisplayCard = ({ person }: { person: PersonalIdentity }) => {
   const changeLanguage = useChangeLanguage();
 
   return (
-    <ProfileCard
-      icon={IconPalette}
-      title={t('displaySection')}
-      description={t('displaySectionHelp')}
-    >
+    <ProfileCard icon={IconPalette} title={t('displaySection')}>
       <div className="divide-y divide-border/70 border-t border-border/70 pt-4">
         <ChoiceRow
           title={t('language')}
-          description={t('languageHelp')}
           options={LANGUAGES.map(({ code, label }) => ({ value: code, label }))}
           value={person.language ?? i18n.language}
           parse={LanguageCode}
@@ -127,7 +117,6 @@ const DisplayCard = ({ person }: { person: PersonalIdentity }) => {
         />
         <ChoiceRow
           title={t('theme')}
-          description={t('themeHelp')}
           options={[
             { value: 'light', label: org('light'), icon: IconSun },
             { value: 'dark', label: org('dark'), icon: IconMoon },
@@ -139,7 +128,6 @@ const DisplayCard = ({ person }: { person: PersonalIdentity }) => {
         />
         <ChoiceRow
           title={org('open-records')}
-          description={t('recordsHelp')}
           options={[
             { value: 'panel', label: org('open-in-side-panel'), icon: IconLayoutSidebarRight },
             { value: 'page', label: org('open-full-screen'), icon: IconMaximize },
@@ -160,19 +148,10 @@ export const PreferencesPage = ({ person }: { person: PersonalIdentity }) => {
   const editor = usePersonalAppearance(person);
 
   return (
-    <ProfileSection
-      to={paths.personal.preferences}
-      title={t('preferences')}
-      icon={IconAdjustments}
-      help={t('preferencesHelp')}
-    >
+    <ProfileSection to={paths.personal.preferences} title={t('preferences')} icon={IconAdjustments}>
       <DisplayCard person={person} />
       <StartupCard editor={editor} />
-      <ProfileCard
-        icon={IconLayout}
-        title={t('appearanceSection')}
-        description={t('appearanceSectionHelp')}
-      >
+      <ProfileCard icon={IconLayout} title={t('appearanceSection')}>
         <div className="flex flex-col gap-6 border-t border-border/70 pt-4">
           <FrameSections editor={editor} />
         </div>
@@ -181,7 +160,6 @@ export const PreferencesPage = ({ person }: { person: PersonalIdentity }) => {
         email={person.notifyByEmail}
         browser={person.notifyInBrowser}
         pending={save.isPending}
-        emailDescription={t('emailHelp')}
         className={cn(PROFILE_SURFACE, 'px-5 py-3')}
         onChange={({ email, browser }) =>
           save.mutate({ notifyByEmail: email, notifyInBrowser: browser })

@@ -124,11 +124,7 @@ export const PasswordCard = ({ person }: { person: PersonalIdentity }) => {
   };
 
   return (
-    <ProfileCard
-      icon={IconKey}
-      title={hasPassword ? t('changePassword') : t('passwordFirst')}
-      description={hasPassword ? t('securityHelp') : t('passwordFirstHelp')}
-    >
+    <ProfileCard icon={IconKey} title={hasPassword ? t('changePassword') : t('passwordFirst')}>
       <div className="grid gap-4">
         {proof && (
           // A new key once saved, so the fields empty.

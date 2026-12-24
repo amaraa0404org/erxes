@@ -11,17 +11,14 @@ import { PluginScopes } from './PluginScopes';
 import { usePluginChange } from './usePluginChange';
 
 /** How the plugin stands in the plan, in a sentence; nothing while all is well. */
-const usePlanNote = ({ plan, plugin, needsPlan }: Offer) => {
+const usePlanNote = ({ plan, plugin, needsPlan }: Offer, sold: boolean) => {
   const { t } = useTranslation('marketplace');
   const fmt = useFormat();
 
   if (plan?.readOnlyUntil) return t('read-only-until', { date: fmt.date(plan.readOnlyUntil) });
 
-  if (needsPlan) return t('not-in-plan');
-
-  if (plan?.status === 'past_due') return t('past-due-help');
-
-  if (plan?.status === 'canceling') return t('canceling');
+  // Where it is sold, its price says so.
+  if (needsPlan) return sold ? null : t('not-in-plan');
 
   return plugin.installation?.statusReason ?? null;
 };
@@ -53,6 +50,28 @@ const Changes = ({ offer: { plugin, title, actions } }: { offer: Offer }) => {
   );
 };
 
+/** What it is, and how it stands here. */
+const About = ({ offer }: { offer: Offer }) => {
+  const { t } = useTranslation('marketplace');
+  const version = offer.plugin.manifest?.version;
+
+  return (
+    <div className="flex items-start gap-3">
+      <OfferMark offer={offer} />
+      <div className="min-w-0 flex-1 space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <OfferBadges offer={offer} />
+          {version && (
+            <span className="text-xs text-muted-foreground">{t('version', { version })}</span>
+          )}
+        </div>
+        {offer.description && <p className="text-sm">{offer.description}</p>}
+        <MadeFor offer={offer} />
+      </div>
+    </div>
+  );
+};
+
 /** One plugin: what it does, what it may do in the workspace, and adding or removing it. */
 export const OfferSheet = ({
   offer,
@@ -67,8 +86,9 @@ export const OfferSheet = ({
   const { t } = useTranslation('marketplace');
   const manages = useCan()('plugins.manage');
   const { organization } = useSession();
-  const { plugin, title, description, installed, opens } = offer;
-  const note = usePlanNote(offer);
+  const { plugin, title, installed, opens } = offer;
+  const note = usePlanNote(offer, shops.length > 0);
+  const changes = manages && offer.actions.length > 0;
 
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
@@ -79,21 +99,7 @@ export const OfferSheet = ({
         </Sheet.Header>
         <Sheet.Content>
           <div className="space-y-6">
-            <div className="flex items-start gap-3">
-              <OfferMark offer={offer} />
-              <div className="min-w-0 flex-1 space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <OfferBadges offer={offer} />
-                  {plugin.manifest?.version && (
-                    <span className="text-xs text-muted-foreground">
-                      {t('version', { version: plugin.manifest.version })}
-                    </span>
-                  )}
-                </div>
-                {description && <p className="text-sm">{description}</p>}
-                <MadeFor offer={offer} />
-              </div>
-            </div>
+            <About offer={offer} />
             {note && (
               <p className="rounded-lg border bg-muted/50 p-3 text-sm text-muted-foreground">
                 {note}
@@ -107,24 +113,28 @@ export const OfferSheet = ({
                 plugin={plugin.name}
               />
             ))}
-            <PluginScopes plugin={plugin} />
+            <PluginScopes plugin={plugin} deciding={changes} />
             {!manages && !installed && (
               <p className="text-sm text-muted-foreground">{t('ask-owner')}</p>
             )}
           </div>
         </Sheet.Content>
-        <Sheet.Footer>
-          {manages && <Changes offer={offer} />}
-          {opens && (
-            <Link
-              to={opens}
-              className={buttonVariants({ variant: plugin.needsApproval ? 'outline' : 'default' })}
-            >
-              {t('open')}
-              <IconArrowRight />
-            </Link>
-          )}
-        </Sheet.Footer>
+        {(changes || opens) && (
+          <Sheet.Footer>
+            {changes && <Changes offer={offer} />}
+            {opens && (
+              <Link
+                to={opens}
+                className={buttonVariants({
+                  variant: plugin.needsApproval ? 'outline' : 'default',
+                })}
+              >
+                {t('open')}
+                <IconArrowRight />
+              </Link>
+            )}
+          </Sheet.Footer>
+        )}
       </Sheet.View>
     </Sheet>
   );

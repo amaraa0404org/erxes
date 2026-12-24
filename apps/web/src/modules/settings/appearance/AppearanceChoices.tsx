@@ -58,23 +58,18 @@ const Swatch = ({ color }: { color: FrameColor }) => {
 /** A titled block of choices; its heading labels them (`labelledBy`). */
 export const Section = ({
   title,
-  description,
   children,
 }: {
   title: string;
-  description: string;
   children: (labelledBy: string) => ReactNode;
 }) => {
   const heading = useId();
 
   return (
     <section className="flex flex-col gap-3">
-      <div>
-        <h2 id={heading} className="text-sm font-medium">
-          {title}
-        </h2>
-        <p className="text-sm text-muted-foreground">{description}</p>
-      </div>
+      <h2 id={heading} className="text-sm font-medium">
+        {title}
+      </h2>
       {children(heading)}
     </section>
   );
@@ -202,47 +197,32 @@ export const FrameSections = ({ editor }: { editor: AppearanceEditor }) => {
 
   return (
     <>
-      <Section
-        title={t('layout', 'Layout')}
-        description={t(
-          'layout-description',
-          'Where the app tabs sit. Saved to your account, so it follows you to every device.',
-        )}
-      >
+      <Section title={t('layout', 'Layout')}>
         {(labelledBy) => <LayoutChoices editor={editor} labelledBy={labelledBy} />}
       </Section>
       {layout !== 'default' && (
-        <Section
-          title={t('position', 'Position')}
-          description={t('position-description', 'Which edge of the frame the app tabs sit on.')}
-        >
+        <Section title={t('position', 'Position')}>
           {(labelledBy) => (
             <PositionChoices editor={editor} labelledBy={labelledBy} layout={layout} />
           )}
         </Section>
       )}
-      <Section
-        title={t('frame', 'Frame color')}
-        description={
-          layout === 'default'
-            ? t('frame-unused', 'Used by the Notch and Sidebar layouts.')
-            : t('frame-description', 'The color around the app.')
-        }
-      >
-        {(labelledBy) => (
-          <fieldset aria-labelledby={labelledBy} className="flex min-w-0 flex-col gap-3">
-            <FrameChoices editor={editor} colors={COLORS} label={t('frame', 'Frame color')} />
-            <p className="text-sm text-muted-foreground">
-              {t(
-                'themes-description',
-                'Animated themes. Seasonal switches to New Year and March 8 on their dates.',
-              )}
-            </p>
-            <FrameChoices editor={editor} colors={THEMES} label={t('themes', 'Animated themes')} />
-            <MotionSwitch editor={editor} />
-          </fieldset>
-        )}
-      </Section>
+      {/* The default layout has no frame to color. */}
+      {layout !== 'default' && (
+        <Section title={t('frame', 'Frame color')}>
+          {(labelledBy) => (
+            <fieldset aria-labelledby={labelledBy} className="flex min-w-0 flex-col gap-3">
+              <FrameChoices editor={editor} colors={COLORS} label={t('frame', 'Frame color')} />
+              <FrameChoices
+                editor={editor}
+                colors={THEMES}
+                label={t('themes', 'Animated themes')}
+              />
+              <MotionSwitch editor={editor} />
+            </fieldset>
+          )}
+        </Section>
+      )}
     </>
   );
 };

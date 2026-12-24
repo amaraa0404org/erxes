@@ -30,10 +30,7 @@ export const RecoverAccountPage = () => {
   }
 
   return (
-    <AuthShell
-      title={t('forgot-title')}
-      subtitle={t('forgot-code-subtitle', "We'll email you a code to choose a new one.")}
-    >
+    <AuthShell title={t('forgot-title')}>
       <EmailStep label={t('forgot-send-code', 'Email me a code')} onSent={setEmail} />
       <BackToSignIn />
     </AuthShell>

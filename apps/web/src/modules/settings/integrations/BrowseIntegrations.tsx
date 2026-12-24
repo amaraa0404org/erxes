@@ -275,10 +275,7 @@ export const BrowseIntegrations = ({
           <Spinner />
         </div>
       ) : sections.shown.length === 0 ? (
-        <NoMatches
-          title={t('no-match', 'No integrations match')}
-          description={t('no-match-description', 'Try another word or category.')}
-        />
+        <NoMatches title={t('no-match', 'No integrations match')} />
       ) : (
         sections.sections.map((section) => (
           <Section key={section.category} title={section.title} items={section.items} />

@@ -125,10 +125,7 @@ const Marketplace = () => {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6">
-      <div className="space-y-1">
-        <h1 className="text-lg font-semibold">{t('title')}</h1>
-        <p className="text-sm text-muted-foreground">{t('intro')}</p>
-      </div>
+      <h1 className="text-lg font-semibold">{t('title')}</h1>
       <Above modules={slots?.marketplace ?? []} />
       <QueryState query={plan} className="py-12">
         {(info) => (

@@ -18,10 +18,7 @@ export const SignUpPage = ({ setup }: { setup: SetupStatus }) => {
   return (
     <AuthenticationLayout>
       <LaterSteps steps={steps}>
-        <AuthHeading
-          title={t('register-title', 'Create your account')}
-          subtitle={t('register-description')}
-        />
+        <AuthHeading title={t('register-title', 'Create your account')} />
         <ErrorLine error={steps.arrivalError} />
         <div className="grid gap-5">
           {redirects.length > 0 && (

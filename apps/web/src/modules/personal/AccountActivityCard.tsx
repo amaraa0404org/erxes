@@ -89,11 +89,7 @@ export const AccountActivityCard = () => {
   const activity = useQuery(orpc.personal.activity.queryOptions());
 
   return (
-    <ProfileCard
-      icon={IconHistory}
-      title={t('recentActivity')}
-      description={t('recentActivityHelp')}
-    >
+    <ProfileCard icon={IconHistory} title={t('recentActivity')}>
       <QueryState
         query={activity}
         className="py-4"

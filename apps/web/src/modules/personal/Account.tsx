@@ -78,7 +78,6 @@ const IdentityFooter = ({
 const LockedEmailField = ({ email }: { email: string }) => {
   const { t } = useTranslation('personal');
   const id = useId();
-  const noteId = useId();
 
   return (
     <div className="grid gap-1.5">
@@ -86,18 +85,7 @@ const LockedEmailField = ({ email }: { email: string }) => {
         <Label htmlFor={id}>{t('email')}</Label>
         <IconLock aria-hidden className="size-3.5 text-muted-foreground" />
       </div>
-      <Input
-        id={id}
-        type="email"
-        variant="secondary"
-        autoComplete="email"
-        value={email}
-        aria-describedby={noteId}
-        readOnly
-      />
-      <p id={noteId} className="text-xs text-muted-foreground">
-        {t('emailNote')}
-      </p>
+      <Input id={id} type="email" variant="secondary" autoComplete="email" value={email} readOnly />
     </div>
   );
 };
@@ -253,7 +241,6 @@ const IdentityForm = ({ person }: { person: PersonalIdentity }) => {
   return (
     <ProfileCard
       title={t('identity')}
-      description={t('identityHelp')}
       icon={IconUserCircle}
       footer={
         <IdentityFooter
@@ -309,12 +296,7 @@ export const AccountPage = ({ person }: { person: PersonalIdentity }) => {
   ].join('|');
 
   return (
-    <ProfileSection
-      to={paths.personal.root}
-      title={t('profile')}
-      icon={IconUserCircle}
-      help={t('profileHelp')}
-    >
+    <ProfileSection to={paths.personal.root} title={t('profile')} icon={IconUserCircle}>
       <IdentityHero person={person} />
       <IdentityForm key={formKey} person={person} />
       <WorkspacesSummary person={person} />

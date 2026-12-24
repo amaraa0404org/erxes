@@ -28,10 +28,7 @@ export const AppearanceSettingsPage = () => {
       </PageHeader>
       <ScrollArea className="flex-1">
         <div className="mx-auto flex max-w-4xl flex-col gap-8 p-6">
-          <Section
-            title={t('start-page', 'Start page')}
-            description={t('start-page-description', 'Where erxes opens.')}
-          >
+          <Section title={t('start-page', 'Start page')}>
             {(labelledBy) => <StartPageChoice labelledBy={labelledBy} />}
           </Section>
           <FrameSections

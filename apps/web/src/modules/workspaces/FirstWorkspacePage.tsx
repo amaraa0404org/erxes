@@ -18,10 +18,7 @@ export const FirstWorkspacePage = ({ person }: { person: PersonalIdentity }) => 
   const name = person.firstName || person.fullName;
 
   return (
-    <AuthShell
-      title={name ? t('first-title-name', { name }) : t('first-title')}
-      subtitle={person.canCreate ? t('first-subtitle') : t('first-subtitle-invited')}
-    >
+    <AuthShell title={name ? t('first-title-name', { name }) : t('first-title')}>
       <AddWorkspace
         first
         person={person}

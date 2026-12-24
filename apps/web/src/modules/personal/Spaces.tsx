@@ -92,12 +92,7 @@ export const WorkspacesPage = ({ person }: { person: PersonalIdentity }) => {
   const { organizations, billingEnabled } = person;
 
   return (
-    <ProfileSection
-      to={paths.personal.workspaces}
-      title={t('spaces')}
-      icon={IconBuildingCommunity}
-      help={t('spacesHelp')}
-    >
+    <ProfileSection to={paths.personal.workspaces} title={t('spaces')} icon={IconBuildingCommunity}>
       {organizations.length > 0 && (
         <ProfileCard
           title={t('yourWorkspaces')}
@@ -116,7 +111,7 @@ export const WorkspacesPage = ({ person }: { person: PersonalIdentity }) => {
           </ul>
         </ProfileCard>
       )}
-      <ProfileCard icon={IconPlus} title={t('addSpace')} description={t('addSpaceHelp')}>
+      <ProfileCard icon={IconPlus} title={t('addSpace')}>
         <AddWorkspace person={person} onOpen={(orgId) => openWorkspace(orgId)} />
       </ProfileCard>
     </ProfileSection>

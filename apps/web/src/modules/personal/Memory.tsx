@@ -95,10 +95,9 @@ const NoteForm = ({ onSaved }: { onSaved: () => void }) => {
     <ProfileCard
       icon={IconPlus}
       title={t('addNote')}
-      description={t('addNoteHelp')}
       footer={
         <>
-          <span className="text-xs text-muted-foreground">{t('noteFooterHint')}</span>
+          <span />
           <Button type="submit" form={ids.form} disabled={!ready || add.isPending}>
             {add.isPending ? <Spinner size="sm" /> : <IconPlus />}
             {t('addInstruction')}
@@ -154,7 +153,6 @@ const NoNotes = () => {
           <IconBrain />
         </Empty.Media>
         <Empty.Title>{t('noNotes')}</Empty.Title>
-        <Empty.Description>{t('noNotesHelp')}</Empty.Description>
       </Empty.Header>
     </Empty>
   );
@@ -267,12 +265,7 @@ export const MemoryPage = () => {
   const refresh = () => void client.invalidateQueries({ queryKey: orpc.personal.notes.key() });
 
   return (
-    <ProfileSection
-      to={paths.personal.notes}
-      title={t('memory')}
-      icon={IconBrain}
-      help={t('memoryHelp')}
-    >
+    <ProfileSection to={paths.personal.notes} title={t('memory')} icon={IconBrain}>
       <NoteForm onSaved={refresh} />
       <QueryState query={notes} isEmpty={(rows) => !rows.length} empty={<NoNotes />}>
         {(rows) => <SavedNotes rows={rows} onGone={refresh} />}

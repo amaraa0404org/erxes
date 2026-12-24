@@ -14,14 +14,9 @@ const Pitch = () => {
   return (
     <div className="flex w-full max-w-sm flex-col gap-8">
       {/* White in both themes: the backdrop behind it is dark blue in both. */}
-      <div className="grid gap-2 text-white">
-        <p className="text-2xl leading-tight font-semibold tracking-tight text-balance">
-          {multiOrg ? t('workspace-title') : t('banner-title')}
-        </p>
-        <p className="text-sm leading-relaxed text-white/85">
-          {multiOrg ? t('workspace-description') : t('banner-description')}
-        </p>
-      </div>
+      <p className="text-2xl leading-tight font-semibold tracking-tight text-balance text-white">
+        {multiOrg ? t('workspace-title') : t('banner-title')}
+      </p>
       <WorkspacesPreview />
     </div>
   );

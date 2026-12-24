@@ -73,11 +73,10 @@ describe('the Marketplace', { timeout: 20_000 }, () => {
     expect(cards()).toEqual([]);
   });
 
-  it('says where plugins come from on a server without any', async () => {
+  it('has nothing to search on a server without plugins', async () => {
     state.plugins = [];
     await open('', 'No plugins yet');
 
-    expect(text()).toContain('once whoever runs this server connects them');
     expect(document.querySelector('input[type="search"]')).toBeNull();
   });
 
@@ -85,7 +84,7 @@ describe('the Marketplace', { timeout: 20_000 }, () => {
     await open();
     await openCard('Tasks');
 
-    expect(sheet()?.textContent).toContain('What it will be able to do');
+    expect(sheet()?.textContent).toContain('Access');
     expect(sheet()?.textContent).toContain('Read and search customers and companies');
 
     await click('Install');
@@ -180,7 +179,7 @@ describe('the Marketplace where an extension sells plans', { timeout: 20_000 }, 
     await open('', 'Plans of Acme, for any plugin');
 
     await vi.waitFor(() => expect(cards()).toEqual(['Desk', 'Tasks', 'Notes']));
-    await vi.waitFor(() => expect(text()).toContain('From $19.00 a month'));
+    await vi.waitFor(() => expect(text()).toContain('From $19 a month'));
     // Nobody sells this one.
     expect(text()).toContain('Not in your plan');
   });
@@ -189,7 +188,6 @@ describe('the Marketplace where an extension sells plans', { timeout: 20_000 }, 
     await open('?plugin=tasks', 'Tasks');
     await vi.waitFor(() => expect(sheet()?.textContent).toContain('Plans of Acme, for tasks'));
 
-    expect(sheet()?.textContent).toContain('It isn’t in this workspace’s plan.');
     expect(button('Install')).toBeUndefined();
   });
 
@@ -209,7 +207,6 @@ describe('the Marketplace where an extension sells plans', { timeout: 20_000 }, 
     await open('?plugin=desk', 'Desk');
 
     await vi.waitFor(() => expect(sheet()?.textContent).toContain('Payment retrying'));
-    expect(sheet()?.textContent).toContain('It keeps working meanwhile.');
     expect(button('Uninstall')).toBeDefined();
   });
 

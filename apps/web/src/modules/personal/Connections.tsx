@@ -188,31 +188,20 @@ const ProviderRow = ({
 };
 
 /** Whose these connections are: the person's alone, never a workspace's. */
-const Ownership = ({ person }: { person: PersonalIdentity }) => {
+const OnlyYou = () => {
   const { t } = useTranslation('personal');
 
   return (
-    <div className="flex items-start gap-3.5 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3.5 dark:bg-primary/10">
-      <span
-        aria-hidden
-        className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary-text"
-      >
-        <IconLock className="size-4" />
-      </span>
-      <div className="min-w-0 flex-1 space-y-0.5">
-        <p className="text-sm font-semibold">
-          {t('ownership', { name: person.fullName || person.email })}
-        </p>
-        <p className="text-xs leading-relaxed text-muted-foreground">{t('ownershipHelp')}</p>
-      </div>
-    </div>
+    <Badge variant="secondary">
+      <IconLock />
+      {t('onlyYou')}
+    </Badge>
   );
 };
 
 /** One category card of providers (AI models or external apps & tools). */
 const ProviderGroup = ({
   title,
-  description,
   icon,
   providers,
   connections,
@@ -220,7 +209,6 @@ const ProviderGroup = ({
   onChanged,
 }: {
   title: string;
-  description: string;
   icon: Icon;
   providers: Provider[];
   connections: Vault['connections'];
@@ -239,7 +227,6 @@ const ProviderGroup = ({
     <ProfileCard
       icon={icon}
       title={title}
-      description={description}
       badge={
         connectedCount > 0 ? (
           <Badge variant="success">{t('connectedCount', { count: connectedCount })}</Badge>
@@ -274,9 +261,8 @@ export const IntegrationsPage = ({ person }: { person: PersonalIdentity }) => {
       to={paths.personal.integrations}
       title={t('connections')}
       icon={IconPlug}
-      help={t('connectionsHelp')}
+      headerActions={<OnlyYou />}
     >
-      <Ownership person={person} />
       <GoogleOAuthBanner />
       <QueryState query={list}>
         {({ providers, connections }) => {
@@ -287,7 +273,6 @@ export const IntegrationsPage = ({ person }: { person: PersonalIdentity }) => {
             <>
               <ProviderGroup
                 title={t('aiProviders')}
-                description={t('aiProvidersHelp')}
                 icon={IconCpu}
                 providers={aiProviders}
                 connections={connections}
@@ -296,7 +281,6 @@ export const IntegrationsPage = ({ person }: { person: PersonalIdentity }) => {
               />
               <ProviderGroup
                 title={t('appsAndTools')}
-                description={t('appsAndToolsHelp')}
                 icon={IconPlug}
                 providers={toolProviders}
                 connections={connections}

@@ -141,9 +141,6 @@ const SignInToJoin = ({
             <SubmitButton pending={code.isPending}>
               {t('invite-continue', 'Continue as {{email}}', { email: invitation.email })}
             </SubmitButton>
-            <p className="text-xs text-muted-foreground">
-              {t('invite-code-hint', "We'll email you a code to check that it's you.")}
-            </p>
           </form>
           <ErrorLine error={code.error ?? steps.arrivalError ?? join.error} />
         </div>

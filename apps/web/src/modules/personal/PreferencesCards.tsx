@@ -48,19 +48,12 @@ export const StartupCard = ({ editor }: { editor: AppearanceEditor }) => {
   const pickedApp = CORE_APPS.find((app) => app.path === editor.appearance.startPage);
 
   return (
-    <ProfileCard
-      icon={IconCompass}
-      title={t('startupSection')}
-      description={t('startupSectionHelp')}
-    >
+    <ProfileCard icon={IconCompass} title={t('startupSection')}>
       <div className="divide-y divide-border/70 border-t border-border/70 pt-4">
         <div className="flex flex-col gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 flex-1 space-y-0.5">
-            <h3 id={landingHeading} className="text-sm font-medium">
-              {t('landingLabel')}
-            </h3>
-            <p className="text-xs leading-relaxed text-muted-foreground">{t('landingHelp')}</p>
-          </div>
+          <h3 id={landingHeading} className="min-w-0 flex-1 text-sm font-medium">
+            {t('landingLabel')}
+          </h3>
           <ToggleGroup
             aria-labelledby={landingHeading}
             variant="chip"
@@ -87,12 +80,9 @@ export const StartupCard = ({ editor }: { editor: AppearanceEditor }) => {
           </ToggleGroup>
         </div>
         <div className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 flex-1 space-y-0.5">
-            <h3 id={startPageHeading} className="text-sm font-medium">
-              {t('startPageLabel')}
-            </h3>
-            <p className="text-xs leading-relaxed text-muted-foreground">{t('startPageHelp')}</p>
-          </div>
+          <h3 id={startPageHeading} className="min-w-0 flex-1 text-sm font-medium">
+            {t('startPageLabel')}
+          </h3>
           <Select
             value={pickedApp?.path ?? HOME}
             onValueChange={(next) =>
@@ -135,11 +125,7 @@ export const NotificationCategoriesCard = ({
   const { t: settingsT } = useTranslation('common', { keyPrefix: 'notifications.settings' });
 
   return (
-    <ProfileCard
-      icon={IconBellCog}
-      title={t('notificationCategories')}
-      description={t('notificationCategoriesHelp')}
-    >
+    <ProfileCard icon={IconBellCog} title={t('notificationCategories')}>
       <div className="divide-y divide-border/70 border-t border-border/70 pt-1">
         {CORE_NOTIFICATION_GROUPS.map((group) => (
           <NotificationDeliveryRow

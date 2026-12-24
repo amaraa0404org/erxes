@@ -30,10 +30,7 @@ export const ForgotPasswordPage = () => {
   };
 
   return (
-    <AuthShell
-      title={t('forgot-title', 'Reset your password')}
-      subtitle={t('forgot-subtitle', "We'll email you a link to choose a new one.")}
-    >
+    <AuthShell title={t('forgot-title', 'Reset your password')}>
       {request.isSuccess ? (
         <output className="block text-sm">
           {t(
@@ -73,10 +70,7 @@ export const ResetPasswordPage = () => {
   const reset = useMutation(orpc.auth.resetPassword.mutationOptions({ onSuccess: enterApp }));
 
   return (
-    <AuthShell
-      title={t('reset-title', 'Choose a new password')}
-      subtitle={t('reset-subtitle', 'Other devices are signed out when you save it.')}
-    >
+    <AuthShell title={t('reset-title', 'Choose a new password')}>
       <NewPasswordForm
         submitLabel={t('reset-save', 'Save and sign in')}
         pending={reset.isPending}

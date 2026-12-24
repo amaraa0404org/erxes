@@ -41,7 +41,7 @@ export const WorkspaceChooser = ({
   const { t } = useTranslation('workspace', { keyPrefix: 'workspaces' });
 
   return (
-    <AuthShell title={t('choose-title')} subtitle={notice ?? t('choose-subtitle')}>
+    <AuthShell title={t('choose-title')} subtitle={notice}>
       <WorkspaceList organizations={organizations} path={path} />
       <AccountFooter />
     </AuthShell>

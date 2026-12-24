@@ -67,7 +67,7 @@ export const SignInMethodsCard = ({ person }: { person: PersonalIdentity }) => {
   if (!person.methods.length) return null;
 
   return (
-    <ProfileCard icon={IconUserCheck} title={t('methods')} description={t('methodsHelp')}>
+    <ProfileCard icon={IconUserCheck} title={t('methods')}>
       {problem && (
         <p role="alert" className="pb-2 text-sm text-destructive-text">
           {problem}

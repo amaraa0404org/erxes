@@ -51,12 +51,7 @@ export const SecurityPage = ({ person }: { person: PersonalIdentity }) => {
   const { t } = useTranslation('personal');
 
   return (
-    <ProfileSection
-      to={paths.personal.security}
-      title={t('security')}
-      icon={IconShieldLock}
-      help={t('securityPageHelp')}
-    >
+    <ProfileSection to={paths.personal.security} title={t('security')} icon={IconShieldLock}>
       <PasswordCard person={person} />
       <SignInMethodsCard person={person} />
       {/* Two-factor sign-in titles itself. */}

@@ -186,12 +186,7 @@ export const NotificationsPage = () => {
   });
 
   return (
-    <ProfileSection
-      to={paths.personal.notifications}
-      title={t('notifications')}
-      icon={IconBell}
-      help={t('notificationsHelp')}
-    >
+    <ProfileSection to={paths.personal.notifications} title={t('notifications')} icon={IconBell}>
       {targets.length === 0 ? (
         <NoWorkspaceInbox />
       ) : (

@@ -39,12 +39,18 @@ const planLacks = ({ saas }: SubscriptionInfo, entry: PlanEntry | null) =>
 const madeElsewhere = (countries: string[], country: string | null) =>
   countries.length > 0 && !(country && countries.includes(country));
 
-const actionsOf = (plugin: Plugin, installed: boolean, managed: boolean): OfferAction[] => {
+const actionsOf = (
+  plugin: Plugin,
+  { installed, managed, bought }: { installed: boolean; managed: boolean; bought: boolean },
+): OfferAction[] => {
   if (managed) return [];
 
   if (!installed) return ['install'];
 
-  return plugin.needsApproval ? ['approve', 'uninstall'] : ['uninstall'];
+  const approve: OfferAction[] = plugin.needsApproval ? ['approve'] : [];
+
+  // What was bought goes away where it was bought, or they would keep paying for it.
+  return bought ? approve : [...approve, 'uninstall'];
 };
 
 /** Makes each plugin's offer, given the workspace's plan. */
@@ -73,7 +79,11 @@ export const useOfferOf = (plan: SubscriptionInfo, prices?: Map<string, PluginPr
       foreign: madeElsewhere(manifest?.countries ?? [], country),
       opens: installed && app ? pluginBasePath(app.path) : null,
       // Without plans, a server that manages its plugins installs them all itself.
-      actions: actionsOf(plugin, installed, needsPlan || (!plan.saas && plan.pluginsManaged)),
+      actions: actionsOf(plugin, {
+        installed,
+        managed: needsPlan || (!plan.saas && plan.pluginsManaged),
+        bought: Boolean(entry && prices?.has(name)),
+      }),
     };
   };
 };

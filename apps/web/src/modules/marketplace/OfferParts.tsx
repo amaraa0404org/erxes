@@ -67,7 +67,7 @@ export const OfferPrice = ({ offer: { price, needsPlan } }: { offer: Offer }) =>
 
   return (
     <span className="text-sm font-medium">
-      {t('from-price', { price: fmt.currency(price.amount, price.currency) })}
+      {t('from-price', { price: fmt.price(price.amount, price.currency) })}
     </span>
   );
 };

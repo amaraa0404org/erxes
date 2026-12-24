@@ -71,7 +71,6 @@ export const ProfileLinksFields = ({
     <div className="grid gap-3 border-t border-border/70 pt-4">
       <div className="space-y-0.5">
         <h3 className="text-sm font-medium">{t('linksTitle')}</h3>
-        <p className="text-xs text-muted-foreground">{t('linksHelp')}</p>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {USER_LINK_NAMES.map((name) => {

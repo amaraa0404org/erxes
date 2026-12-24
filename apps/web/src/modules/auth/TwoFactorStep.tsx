@@ -43,14 +43,7 @@ export const TwoFactorStep = ({ challenge, onBack }: { challenge: string; onBack
 
   return (
     <>
-      <AuthHeading
-        title={t('second-title', 'One more step')}
-        subtitle={
-          recovery
-            ? t('second-recovery-subtitle', 'Use one of the recovery codes you saved.')
-            : t('second-subtitle', 'Open your authenticator app and type the code it shows.')
-        }
-      />
+      <AuthHeading title={t('second-title', 'One more step')} />
       {/* A new key per kind of code, so the cursor moves into the field again when it switches. */}
       <AuthForm key={String(recovery)} onSubmit={submit} className="grid gap-5">
         <AuthField

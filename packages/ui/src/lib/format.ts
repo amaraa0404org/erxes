@@ -88,6 +88,13 @@ export const formatter = (language: string) => {
     /** An amount in the currency's main unit: 1500 MNT → "MNT 1,500.00". */
     currency: (value: number, currency: string) =>
       new Intl.NumberFormat(language, { style: 'currency', currency }).format(value),
+    /** What something costs, with cents only where it has some: "$19", "$19.50". */
+    price: (value: number, currency: string) =>
+      new Intl.NumberFormat(language, {
+        style: 'currency',
+        currency,
+        trailingZeroDisplay: 'stripIfInteger',
+      }).format(value),
   };
 };
 

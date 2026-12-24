@@ -37,7 +37,6 @@ const NoPlugins = () => {
           <IconApps />
         </Empty.Media>
         <Empty.Title>{t('empty')}</Empty.Title>
-        <Empty.Description>{t('empty-help')}</Empty.Description>
       </Empty.Header>
     </Empty>
   );
@@ -57,11 +56,7 @@ export const OfferGrid = ({
   const { t } = useTranslation('marketplace');
 
   if (!offers.length) {
-    return filtered ? (
-      <NoMatches title={t('no-matches')} description={t('no-matches-help')} />
-    ) : (
-      <NoPlugins />
-    );
+    return filtered ? <NoMatches title={t('no-matches')} /> : <NoPlugins />;
   }
 
   return (

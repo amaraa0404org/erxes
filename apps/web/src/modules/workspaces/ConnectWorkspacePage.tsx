@@ -19,7 +19,7 @@ export const ConnectWorkspacePage = ({
   const { t } = useTranslation('workspace', { keyPrefix: 'workspaces' });
 
   return (
-    <AuthShell title={t('connect-title')} subtitle={t('connect-subtitle')}>
+    <AuthShell title={t('connect-title')}>
       <ul aria-label={t('yours')} className="divide-y overflow-hidden rounded-lg border">
         {person.organizations.map(({ orgId, name, role }) => (
           <li key={orgId}>

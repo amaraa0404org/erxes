@@ -1,5 +1,6 @@
 import { connectionUseScope, type Plugin, pluginReadScope } from '@erxes/core-contract';
 import { IconCheck, IconShieldPlus } from '@tabler/icons-react';
+import { Collapsible } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 
 /** Each scope in words: core's, a read of another plugin's API, or a connection it uses. */
@@ -24,8 +25,8 @@ const useScopeLabel = ({ manifest }: Plugin) => {
   };
 };
 
-/** What the plugin can do, or will be able to; scopes a new version asks for are marked. */
-export const PluginScopes = ({ plugin }: { plugin: Plugin }) => {
+/** What the plugin may do. Open while somebody decides on it; new scopes are marked. */
+export const PluginScopes = ({ plugin, deciding }: { plugin: Plugin; deciding: boolean }) => {
   const { t } = useTranslation('marketplace');
   const labelOf = useScopeLabel(plugin);
   const installed = plugin.installation?.status === 'active';
@@ -34,27 +35,37 @@ export const PluginScopes = ({ plugin }: { plugin: Plugin }) => {
   if (!plugin.requestedScopes.length) return null;
 
   return (
-    <section className="space-y-2">
-      <h3 className="text-sm font-medium">{installed ? t('can') : t('will-be-able')}</h3>
-      <ul className="space-y-1.5 text-sm text-muted-foreground">
-        {plugin.requestedScopes.map((scope) => {
-          const isNew = installed && !granted.has(scope);
+    <Collapsible defaultOpen={deciding && (!installed || plugin.needsApproval)}>
+      <Collapsible.Trigger>
+        <span className="flex items-center gap-2 text-sm font-medium">
+          <Collapsible.TriggerIcon className="size-3" />
+          {t('access')}
+          <span className="text-xs font-normal text-muted-foreground">
+            {plugin.requestedScopes.length}
+          </span>
+        </span>
+      </Collapsible.Trigger>
+      <Collapsible.Panel>
+        <ul className="mt-2 space-y-1.5 text-sm text-muted-foreground">
+          {plugin.requestedScopes.map((scope) => {
+            const isNew = installed && !granted.has(scope);
 
-          return (
-            <li key={scope} className="flex items-start gap-2">
-              {isNew ? (
-                <IconShieldPlus className="mt-0.5 size-4 shrink-0 text-warning-text" />
-              ) : (
-                <IconCheck className="mt-0.5 size-4 shrink-0" />
-              )}
-              <span className={isNew ? 'text-warning-text' : ''}>
-                {labelOf(scope)}
-                {isNew && ` ${t('new-scope')}`}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+            return (
+              <li key={scope} className="flex items-start gap-2">
+                {isNew ? (
+                  <IconShieldPlus className="mt-0.5 size-4 shrink-0 text-warning-text" />
+                ) : (
+                  <IconCheck className="mt-0.5 size-4 shrink-0" />
+                )}
+                <span className={isNew ? 'text-warning-text' : ''}>
+                  {labelOf(scope)}
+                  {isNew && ` ${t('new-scope')}`}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </Collapsible.Panel>
+    </Collapsible>
   );
 };

@@ -82,7 +82,7 @@ export const AuthorizedAppsCard = () => {
   );
 
   return (
-    <ProfileCard icon={IconApps} title={t('authorizedApps')} description={t('authorizedAppsHelp')}>
+    <ProfileCard icon={IconApps} title={t('authorizedApps')}>
       <QueryState
         query={apps}
         className="py-4"

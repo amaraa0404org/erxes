@@ -37,18 +37,16 @@ const SectionHeader = ({ to, title, icon, actions }: Heading & { actions?: React
 );
 
 /**
- * A Profile page: its breadcrumb header, then its icon-badged title, help line, and cards on a
+ * A Profile page: its breadcrumb header, then its icon-badged title and cards on a
  * softly tinted scroll canvas. `fill` gives the content the whole pane instead (the assistant).
  */
 export const ProfileSection = ({
-  help,
   actions,
   headerActions,
   fill = false,
   children,
   ...heading
 }: Heading & {
-  help?: string;
   actions?: ReactNode;
   headerActions?: ReactNode;
   fill?: boolean;
@@ -65,11 +63,11 @@ export const ProfileSection = ({
         <div className="flex min-h-0 flex-1 flex-col bg-sidebar/55 dark:bg-background">
           <ScrollArea fitWidth className="flex-1">
             <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="flex min-w-0 flex-1 items-start gap-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex min-w-0 flex-1 items-center gap-3.5">
                   <span
                     aria-hidden
-                    className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary-text"
+                    className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary-text"
                   >
                     <HeadingIcon className="size-5" />
                   </span>
@@ -77,9 +75,6 @@ export const ProfileSection = ({
                     <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
                       {heading.title}
                     </h1>
-                    {help && (
-                      <p className="text-sm leading-relaxed text-muted-foreground">{help}</p>
-                    )}
                   </div>
                 </div>
                 {headerActions}
@@ -118,12 +113,12 @@ export const ProfileCard = ({
   children?: ReactNode;
 }) => (
   <section className={cn('overflow-hidden', CARD_TONES[tone], className)}>
-    <div className="flex flex-wrap items-start gap-3 p-5">
+    <div className="flex flex-wrap items-center gap-3 p-5">
       {CardIcon && (
         <span
           aria-hidden
           className={cn(
-            'mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border',
+            'flex size-8 shrink-0 items-center justify-center rounded-lg border',
             ICON_TONES[tone],
           )}
         >

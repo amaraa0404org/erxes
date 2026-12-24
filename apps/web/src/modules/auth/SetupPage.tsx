@@ -165,10 +165,7 @@ export const SetupPage = () => {
   );
 
   return (
-    <AuthShell
-      title={t('title', 'Set up erxes')}
-      subtitle={t('subtitle', 'Create your workspace and its owner account to get started.')}
-    >
+    <AuthShell title={t('title', 'Set up erxes')}>
       <Form {...form}>
         <AuthForm onSubmit={(event) => void onSubmit(event)} className="grid gap-5">
           <Field

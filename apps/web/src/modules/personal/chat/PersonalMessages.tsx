@@ -42,7 +42,6 @@ const Welcome = ({ person }: { person: PersonalIdentity }) => {
       </div>
       <div className="space-y-1">
         <h2 className="text-base font-semibold tracking-tight">{t('chatWelcome')}</h2>
-        <p className="text-sm leading-relaxed text-muted-foreground">{t('assistantHelp')}</p>
       </div>
       {!person.assistantModel && (
         <PersonalPageLink

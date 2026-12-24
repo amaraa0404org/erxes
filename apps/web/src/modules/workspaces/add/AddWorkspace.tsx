@@ -15,14 +15,12 @@ type Way = 'create' | 'claim';
 const WayCard = ({
   icon,
   title,
-  help,
   open,
   onToggle,
   children,
 }: {
   icon: ReactNode;
   title: string;
-  help: string;
   open: boolean;
   onToggle: () => void;
   children: ReactNode;
@@ -40,10 +38,7 @@ const WayCard = ({
       >
         {icon}
       </span>
-      <span className="grid min-w-0 flex-1 gap-0.5">
-        <span className="text-sm font-medium">{title}</span>
-        <span className="text-xs leading-relaxed text-muted-foreground">{help}</span>
-      </span>
+      <span className="min-w-0 flex-1 text-sm font-medium">{title}</span>
       <IconChevronRight
         aria-hidden
         className={cn(
@@ -89,7 +84,6 @@ export const AddWorkspace = ({
           <WayCard
             icon={<IconPlus />}
             title={t('create-title')}
-            help={t('create-help')}
             open={way === 'create'}
             onToggle={() => toggle('create')}
           >
@@ -99,7 +93,6 @@ export const AddWorkspace = ({
         <WayCard
           icon={<IconMailShare />}
           title={t('claim-title')}
-          help={t('claim-help')}
           open={way === 'claim'}
           onToggle={() => toggle('claim')}
         >

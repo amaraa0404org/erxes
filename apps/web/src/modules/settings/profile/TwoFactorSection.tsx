@@ -246,12 +246,6 @@ export const FactorControls = ({
           <Badge variant="secondary">{t('off', 'Off')}</Badge>
         )}
       </div>
-      <p className="text-sm text-muted-foreground">
-        {t(
-          'two-factor-description',
-          'After your password, erxes also asks for a code from an authenticator app (1Password, Google Authenticator, Authy …).',
-        )}
-      </p>
       {codes && <RecoveryCodes codes={codes} />}
       {!enabled && !setup && (
         <Button variant="outline" disabled={start.isPending} onClick={() => start.mutate()}>

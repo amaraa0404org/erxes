@@ -161,10 +161,7 @@ export const ConnectedIntegrations = ({
               ))}
             </ConnectionList>
           ) : (
-            <NoMatches
-              title={t('no-match', 'No integrations match')}
-              description={t('try-another-word', 'Try another word.')}
-            />
+            <NoMatches title={t('no-match', 'No integrations match')} />
           )
         }
       </QueryState>

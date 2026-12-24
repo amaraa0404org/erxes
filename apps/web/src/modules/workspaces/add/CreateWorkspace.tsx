@@ -29,7 +29,6 @@ export const CreateWorkspace = ({ onOpen }: { onOpen: (orgId: string) => void })
         onChange={setName}
         autoComplete="organization"
         placeholder={t('name-example')}
-        hint={t('name-hint')}
         error={submitted && !name.trim() && t('name-required')}
       />
       <ErrorLine error={create.error} />

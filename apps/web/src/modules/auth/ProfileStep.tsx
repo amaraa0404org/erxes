@@ -37,10 +37,7 @@ export const ProfileStep = ({
 
   return (
     <>
-      <AuthHeading
-        title={t('profile-title', 'What should we call you?')}
-        subtitle={t('profile-subtitle', 'Creating an account for {{email}}.', { email })}
-      />
+      <AuthHeading title={t('profile-title', 'What should we call you?')} subtitle={email} />
       <AuthForm onSubmit={submit} className="grid gap-5">
         <AuthField
           label={t('full-name', 'Full name')}

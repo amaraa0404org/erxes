@@ -76,10 +76,7 @@ export const SignInPage = ({ setup }: { setup: SetupStatus }) => {
   return (
     <AuthenticationLayout>
       <LaterSteps steps={steps}>
-        <AuthHeading
-          title={setup.multiOrg ? t('account-title') : t('welcome')}
-          subtitle={setup.multiOrg ? t('account-subtitle') : t('sign-in-to-continue')}
-        />
+        <AuthHeading title={setup.multiOrg ? t('account-title') : t('welcome')} />
         <Problem />
         <ErrorLine error={steps.arrivalError} />
         <Ways signIn={setup.signIn} onLogin={setLogin}>

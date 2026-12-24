@@ -47,7 +47,6 @@ const OtherEmail = ({ onSent }: { onSent: (email: string) => void }) => {
         autoComplete="off"
         value={email}
         onChange={setEmail}
-        hint={t('other-email-hint')}
         error={
           (submitted && !isEmail(email) && t('other-email-invalid')) ||
           (managed && t('other-email-managed'))
