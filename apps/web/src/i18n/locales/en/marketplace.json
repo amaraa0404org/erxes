@@ -31,12 +31,6 @@
   "empty-help": "Plugins appear here once whoever runs this server connects them.",
   "no-matches": "No plugins found",
   "no-matches-help": "Try another word, or look under All.",
-  "tier": {
-    "free": "Free",
-    "starter": "Starter",
-    "plus": "Plus",
-    "pro": "Pro"
-  },
   "scope": {
     "reads": "Read {{permission}} in {{plugin}}: {{reason}}",
     "uses": "Use the workspace’s {{integration}} connections: {{reason}}",
@@ -73,5 +67,6 @@
     "inventories-write": "Set and change product stock",
     "secrets-write": "Keep its passwords and keys in the vault",
     "users-sign_in": "Sign team members in with their account in another system"
-  }
+  },
+  "outside-plan": "Not in your plan"
 }

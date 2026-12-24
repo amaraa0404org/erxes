@@ -5,8 +5,6 @@ import { countryNames } from '~/lib/region';
 import { workspaceTone } from '~/modules/workspaces/workspaces';
 import type { Offer } from './offers';
 
-const TIER = { free: 'secondary', starter: 'secondary', plus: 'info', pro: 'success' } as const;
-
 /** The plugin's icon on a tint of its own, picked by its name. */
 export const OfferMark = ({ offer: { plugin, icon: Icon } }: { offer: Offer }) => (
   <span
@@ -20,15 +18,20 @@ export const OfferMark = ({ offer: { plugin, icon: Icon } }: { offer: Offer }) =
   </span>
 );
 
-/** What this workspace has of the plugin: its tier, and whether it needs a look. */
-export const OfferBadges = ({ offer: { plugin, plan, installed } }: { offer: Offer }) => {
+/** What this workspace has of the plugin: whether it is in the plan, and whether it needs a look. */
+export const OfferBadges = ({
+  offer: { plugin, plan, installed, needsPlan },
+}: {
+  offer: Offer;
+}) => {
   const { t } = useTranslation('marketplace');
 
   return (
     <>
-      {plan?.tier && <Badge variant={TIER[plan.tier]}>{t(`tier.${plan.tier}`)}</Badge>}
       {plan?.access === 'read_only' ? (
         <Badge variant="destructive">{t('read-only')}</Badge>
+      ) : needsPlan ? (
+        <Badge variant="secondary">{t('outside-plan')}</Badge>
       ) : plugin.needsApproval ? (
         <Badge variant="warning">{t('needs-approval')}</Badge>
       ) : plan?.status === 'past_due' ? (

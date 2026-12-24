@@ -176,11 +176,11 @@ describe('the Marketplace where an extension sells plans', { timeout: 20_000 }, 
     state.plugins = [DESK, TASKS];
   });
 
-  it('draws the plans above the plugins, each with its tier', async () => {
+  it('draws the plans above the plugins, and marks those outside the plan', async () => {
     await open('', 'Plans of Acme, for any plugin');
 
     await vi.waitFor(() => expect(cards()).toEqual(['Desk', 'Tasks']));
-    expect(text()).toContain('Plus');
+    expect(text()).toContain('Not in your plan');
   });
 
   it('leads from a plugin outside the plan to its price, with nothing to install', async () => {
