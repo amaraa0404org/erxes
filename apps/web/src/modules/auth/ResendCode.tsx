@@ -1,14 +1,14 @@
 import { orpc } from '@erxes/core-contract/client';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { ErrorLine, TextButton } from './components/AuthParts';
 
 const RESEND_SECONDS = 30;
 
 /** Emails another code, once the last one has had time to arrive. */
 export const ResendCode = ({ email }: { email: string }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
   const [left, setLeft] = useState(RESEND_SECONDS);
 
   const resend = useMutation(

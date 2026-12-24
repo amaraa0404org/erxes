@@ -235,6 +235,8 @@ describe('the last screen', () => {
     await toTeam();
 
     await vi.waitFor(() => expect(callsTo('/assistant/providers')).toHaveLength(1));
+    // The card has asked for its providers, so it would show by now.
+    await vi.waitFor(() => expect(callsTo('/integrations')).toHaveLength(1));
     await settle();
     expect(text()).toContain('Invite teammates');
     expect(text()).not.toContain('Connect AI');

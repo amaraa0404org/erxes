@@ -1,6 +1,6 @@
 import { useQueryState } from 'nuqs';
 import { type ReactNode, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { AuthHeading, ErrorLine, OrDivider } from './components/AuthParts';
@@ -61,7 +61,7 @@ const emailWay = (signIn: SetupStatus['signIn'], steps: SignInSteps, label: stri
 
 /** Signing in: the server's ways in, then the steps they lead to. */
 export const SignInPage = ({ setup }: { setup: SetupStatus }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
   const steps = useSignInSteps();
   const [login, setLogin] = useState<LoginMethod | null>(null);
 

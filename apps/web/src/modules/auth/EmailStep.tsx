@@ -1,7 +1,7 @@
 import { orpc } from '@erxes/core-contract/client';
 import { useMutation } from '@tanstack/react-query';
 import { type SubmitEvent, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { AuthField, AuthForm, ErrorLine, SubmitButton } from './components/AuthParts';
 import { isEmail } from './emailAddress';
 import { leaveToSignIn } from './signInFlow';
@@ -24,7 +24,7 @@ export const EmailStep = ({
   label: string;
   onSent: (email: string) => void;
 }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
   const [email, setEmail] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const code = useEmailCode(onSent);

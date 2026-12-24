@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { CodeStep } from './CodeStep';
 import { AuthShell, BackToSignIn } from './components/AuthParts';
 import { AuthenticationLayout } from './components/AuthenticationLayout';
@@ -9,7 +9,7 @@ import { LaterSteps } from './SignInSteps';
 
 /** A forgotten password on a person's account: a code, and the new password with it. */
 export const RecoverAccountPage = () => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
   const steps = useSignInSteps();
   const [email, setEmail] = useState<string | null>(null);
 

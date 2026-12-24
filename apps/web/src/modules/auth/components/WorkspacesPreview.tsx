@@ -1,5 +1,5 @@
 import { Badge, cn } from 'erxes-ui';
-import { useTranslation } from 'react-i18next';
+import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { WorkspaceBadge } from '~/modules/workspaces/WorkspaceBadge';
 
 const WORKSPACES = ['Tuul Foods', 'Nomad Tours', 'Lake House'];
@@ -13,7 +13,7 @@ const ROWS = [
 
 /** A picture of the app beside the sign-in form: several workspaces, one person. */
 export const WorkspacesPreview = () => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
 
   return (
     <div

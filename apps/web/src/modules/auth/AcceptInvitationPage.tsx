@@ -3,7 +3,7 @@ import { orpc } from '@erxes/core-contract/client';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button, Spinner } from 'erxes-ui';
 import { parseAsString, useQueryState } from 'nuqs';
-import { useTranslation } from 'react-i18next';
+import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { workspaceAddress } from '~/modules/workspaces/workspaces';
 import {
   AuthHeading,
@@ -24,7 +24,7 @@ import { LaterSteps } from './SignInSteps';
 type Invitation = Awaited<ReturnType<typeof orpc.auth.invitation.call>>;
 
 const InvitationHeading = ({ organization, inviter, email }: Invitation) => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
 
   return (
     <AuthHeading
@@ -59,7 +59,7 @@ const JoinAs = ({
   invitation: Invitation;
   token: string;
 }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
   const { join, joinNow } = useJoin(token);
   const signOut = useSignOut(() => window.location.reload());
   const invited = person.email.toLowerCase() === invitation.email.toLowerCase();
@@ -104,7 +104,7 @@ const SignInToJoin = ({
   invitation: Invitation;
   token: string;
 }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
   const { join, joinNow } = useJoin(token);
   const steps = useSignInSteps(joinNow);
   const code = useEmailCode(steps.toCode);
@@ -154,7 +154,7 @@ const SignInToJoin = ({
 
 /** One organisation's own members: choose a password and come in. */
 const SetPasswordToJoin = ({ invitation, token }: { invitation: Invitation; token: string }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
   const enterApp = useEnterApp();
   const accept = useMutation(orpc.auth.acceptInvitation.mutationOptions({ onSuccess: enterApp }));
 
@@ -174,7 +174,7 @@ const SetPasswordToJoin = ({ invitation, token }: { invitation: Invitation; toke
 
 /** The invitation link: who invited you where, and which account joins. */
 export const AcceptInvitationPage = () => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
   const [token] = useQueryState('token', parseAsString.withDefault(''));
   const setup = useSetupStatus(true);
   const multiOrg = Boolean(setup.data?.multiOrg);

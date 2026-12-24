@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { type SubmitEvent, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { parseAsString, useQueryState } from 'nuqs';
 import { orpc } from '@erxes/core-contract/client';
 import { NewPasswordForm, useEnterApp } from './NewPasswordForm';
@@ -16,7 +16,7 @@ import {
 
 /** "Forgot password?" where members have their own password: always says the same, whether or not the email has an account. */
 export const ForgotPasswordPage = () => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
   const [email, setEmail] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const request = useMutation(orpc.auth.requestPasswordReset.mutationOptions());
@@ -67,7 +67,7 @@ export const ForgotPasswordPage = () => {
 
 /** The emailed reset link: choose a new password; signs in on this browser. */
 export const ResetPasswordPage = () => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
   const [token] = useQueryState('token', parseAsString.withDefault(''));
   const enterApp = useEnterApp();
   const reset = useMutation(orpc.auth.resetPassword.mutationOptions({ onSuccess: enterApp }));

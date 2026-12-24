@@ -2,7 +2,7 @@ import { isApiError, orpc } from '@erxes/core-contract/client';
 import { useMutation } from '@tanstack/react-query';
 import { Button, Spinner } from 'erxes-ui';
 import { type SubmitEvent, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { AuthField, AuthForm, ErrorLine, SubmitButton } from './components/AuthParts';
@@ -22,7 +22,7 @@ const CodeInstead = ({
   steps: SignInSteps;
   onMissing: () => void;
 }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
   const code = useEmailCode(steps.toCode);
 
   return (
@@ -53,7 +53,7 @@ const PasswordField = ({
   onChange: (value: string) => void;
   missing: boolean;
 }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
 
   return (
     <AuthField
@@ -87,7 +87,7 @@ export const PasswordSignIn = ({
   steps: SignInSteps;
   signIn: SetupStatus['signIn'];
 }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
   const signedIn = useSignedIn();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

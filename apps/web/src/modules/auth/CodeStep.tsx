@@ -1,5 +1,6 @@
 import { type SubmitEvent, useState } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { Trans } from 'react-i18next';
+import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { orpc } from '@erxes/core-contract/client';
 import { useMutation } from '@tanstack/react-query';
 import { isStrongPassword, usePasswordRule } from './passwordRule';
@@ -15,7 +16,7 @@ import {
 } from './components/AuthParts';
 
 const CodeHeading = ({ email, newPassword }: { email: string; newPassword: boolean }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
 
   return (
     <AuthHeading
@@ -97,7 +98,7 @@ export const CodeStep = ({
   newPassword?: boolean;
   onBack: () => void;
 }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
   const rule = usePasswordRule();
   const form = useCodeForm(steps, { email, proof, newPassword });
 

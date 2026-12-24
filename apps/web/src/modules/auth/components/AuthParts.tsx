@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { Link } from 'react-router-dom';
 import { messageOf } from '@erxes/core-contract/client';
 import { AuthenticationLayout } from './AuthenticationLayout';
@@ -42,7 +42,7 @@ export const AuthShell = ({
 
 /** A thin line with a word on it, between two ways to do the same. */
 export const OrDivider = () => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
 
   return (
     <div className="flex items-center gap-3 text-xs text-muted-foreground">
@@ -120,7 +120,7 @@ export const AuthForm = ({
 };
 
 export const BackToSignIn = () => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
 
   return (
     <Link to={paths.home} className="w-fit text-sm font-medium text-primary-text hover:underline">
@@ -141,7 +141,7 @@ const PASSWORD_REVEAL_MS = 10_000;
 
 /** A password with a button that shows it; it hides itself again after 10 seconds. */
 const PasswordInput = (props: ComponentProps<typeof InputGroup.Input>) => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
   const [shown, setShown] = useState(false);
 
   useEffect(() => {

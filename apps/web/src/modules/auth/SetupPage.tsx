@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Form, Input } from 'erxes-ui';
 import { useForm } from 'react-hook-form';
-import { useTranslation } from 'react-i18next';
+import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { z } from 'zod';
 import { RegionFields } from '~/components/RegionFields';
 import { isApiError, messageOf, orpc } from '@erxes/core-contract/client';
@@ -75,7 +75,7 @@ const Field = ({
 
 /** The owner's name, email and password. */
 const OwnerFields = () => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth.setup' });
+  const { t } = useAuthWords('setup');
 
   return (
     <>
@@ -137,7 +137,7 @@ const useSetup = () => {
  * organisation yet, so the first visitor creates it and becomes its owner.
  */
 export const SetupPage = () => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth.setup' });
+  const { t } = useAuthWords('setup');
   const setup = useSetup();
 
   const form = useForm<Values>({

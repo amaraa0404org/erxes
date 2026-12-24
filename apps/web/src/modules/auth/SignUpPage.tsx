@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { AuthHeading, ErrorLine, OrDivider } from './components/AuthParts';
@@ -11,7 +11,7 @@ import { LaterSteps } from './SignInSteps';
 
 /** Signing up: prove an email, or bring one from another service, then say who you are. */
 export const SignUpPage = ({ setup }: { setup: SetupStatus }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
   const steps = useSignInSteps();
   const redirects = setup.signIn.methods.filter(({ kind }) => kind === 'redirect');
 

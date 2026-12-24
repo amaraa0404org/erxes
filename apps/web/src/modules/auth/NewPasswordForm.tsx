@@ -2,7 +2,7 @@ import { LANDING } from '~/lib/landing';
 import { paths } from '~/lib/paths';
 import type { Session } from '@erxes/core-contract';
 import { type SubmitEvent, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { useNavigate } from 'react-router-dom';
 import { useSignedIn } from './session';
 import { isStrongPassword, usePasswordRule } from './passwordRule';
@@ -25,7 +25,7 @@ const NameFields = ({
   onFirstName: (value: string) => void;
   onLastName: (value: string) => void;
 }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
 
   return (
     <div className="grid grid-cols-2 gap-3">
@@ -59,7 +59,7 @@ export const NewPasswordForm = ({
   error: Error | null;
   onSubmit: (values: NewPasswordValues) => void;
 }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
   const [password, setPassword] = useState('');
   const [repeat, setRepeat] = useState('');
   const [firstName, setFirstName] = useState('');

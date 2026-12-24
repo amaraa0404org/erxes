@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { type SubmitEvent, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { orpc } from '@erxes/core-contract/client';
 import {
   AuthField,
@@ -15,7 +15,7 @@ import { useSignedIn } from './session';
 
 /** The sign-in's second step: the app's 6-digit code, or a recovery code. */
 export const TwoFactorStep = ({ challenge, onBack }: { challenge: string; onBack: () => void }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
   const signedIn = useSignedIn();
   const [recovery, setRecovery] = useState(false);
   const [code, setCode] = useState('');

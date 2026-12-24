@@ -1,7 +1,7 @@
 import { orpc } from '@erxes/core-contract/client';
 import { useMutation } from '@tanstack/react-query';
 import { type SubmitEvent, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { isStrongPassword, usePasswordRule } from './passwordRule';
 import { AuthField, AuthForm, AuthHeading, ErrorLine, SubmitButton } from './components/AuthParts';
 import { LegalLine } from './LegalLine';
@@ -18,7 +18,7 @@ export const ProfileStep = ({
   fullName: string | null;
   onDone: () => void;
 }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
   const rule = usePasswordRule();
   const [fullName, setFullName] = useState(given ?? '');
   const [password, setPassword] = useState('');

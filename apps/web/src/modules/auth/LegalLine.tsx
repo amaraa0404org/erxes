@@ -1,10 +1,11 @@
-import { Trans, useTranslation } from 'react-i18next';
+import { Trans } from 'react-i18next';
+import { useAuthWords } from '~/modules/auth/useAuthWords';
 
 const link = 'font-medium text-foreground underline-offset-2 hover:underline';
 
 /** What a person agrees to by creating an account. */
 export const LegalLine = () => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
 
   return (
     <p className="text-xs leading-relaxed text-muted-foreground">

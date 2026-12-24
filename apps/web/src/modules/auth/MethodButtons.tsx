@@ -3,7 +3,7 @@ import { orpc } from '@erxes/core-contract/client';
 import { useMutation } from '@tanstack/react-query';
 import { Button } from 'erxes-ui';
 import { type ReactNode, type SubmitEvent, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { pageOrganization } from '~/modules/workspaces/workspaces';
 import {
   AuthField,
@@ -44,7 +44,7 @@ export const MethodButtons = ({
   methods: SignInMethod[];
   onLogin: (method: LoginMethod) => void;
 }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
   const { data } = useSignInProviders();
 
   return (
@@ -114,7 +114,7 @@ export const LoginMethodForm = ({
   steps: SignInSteps;
   onBack: () => void;
 }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
   const [submitted, setSubmitted] = useState(false);

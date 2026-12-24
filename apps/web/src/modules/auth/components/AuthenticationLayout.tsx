@@ -1,13 +1,14 @@
 import { LANGUAGES, Select } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { SplitFrame } from '~/components/SplitFrame';
 import { useSetupStatus } from '../session';
 import { WorkspacesPreview } from './WorkspacesPreview';
 
 /** What erxes is, beside the form on a wide screen. */
 const Pitch = () => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
   const multiOrg = useSetupStatus(true).data?.multiOrg;
 
   return (
