@@ -1,3 +1,4 @@
+import { jsonOf } from 'erxes-ui';
 import { z } from 'zod';
 import { stepFields } from './stepFields';
 
@@ -90,19 +91,17 @@ const ChangedRecords = z.object({ changed: z.literal(true) });
 /** A delegated task that was allowed to change records, whether or not it did. */
 const DelegatedChanges = z.object({ mayHaveChanged: z.literal(true) });
 
+/** Each may hire an AI employee, change its workflows or have it change records. */
+const TEAM_TOOLS = new Set(['scheduleTask', 'manageMyWorkflows', 'delegateTask']);
+
+const Succeeded = z.object({ ok: z.literal(true) });
+
 export const changesRecords = ({ tool, output }: Step) =>
   (tool === 'callApi' && ChangedRecords.safeParse(output).success) ||
-  (tool === 'runSubagent' && DelegatedChanges.safeParse(output).success);
+  (tool === 'runSubagent' && DelegatedChanges.safeParse(output).success) ||
+  (TEAM_TOOLS.has(tool) && Succeeded.safeParse(output).success);
 
-const parseJson = (text: string): unknown => {
-  try {
-    const value: unknown = JSON.parse(text);
-
-    return value;
-  } catch {
-    return text;
-  }
-};
+const json = jsonOf(z.json()).catch(({ value }) => String(value));
 
 const resultText = (result: ToolResult) =>
   result.content.flatMap((part) => TextPart.safeParse(part).data?.text ?? []).join('\n');
@@ -137,7 +136,7 @@ export const stepOf = (
   const titled = TITLED_TOOLS.has(tool) ? Titled.safeParse(call.arguments).data : undefined;
   const named = NAMED_TOOLS.has(tool) ? NamedInput.safeParse(call.arguments).data : undefined;
   const keyed = KEYED_TOOLS.has(tool) ? KeyedInput.safeParse(call.arguments).data : undefined;
-  const output = result ? parseJson(resultText(result)) : null;
+  const output = result ? json.parse(resultText(result)) : null;
 
   return {
     key: call.id,

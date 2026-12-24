@@ -1,3 +1,4 @@
+import { useAtomValue } from 'jotai';
 import { IconApps } from '@tabler/icons-react';
 import { useConfirm } from 'erxes-ui';
 import { useEffect } from 'react';
@@ -5,8 +6,9 @@ import { useTranslation } from 'react-i18next';
 import { hasUnsavedChanges } from '~/lib/useLeaveWarning';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
+import { pickingState } from '~/modules/assistant/pickerSession';
 import { openWorkspace, useWorkspaces, type WorkspaceState } from '~/modules/workspaces/workspaces';
-import { appOfPath, type NavApp, SETTINGS_APP, useCoreAppLabel } from './apps';
+import { appOfPath, type NavApp, SETTINGS_APP, useCoreAppLabel, useNavApps } from './apps';
 import { type PersonalTabs, tabIdOf, type TabEntry, usePersonalTabs } from './useAppTabsState';
 
 /** A tab in the bar: an app here, or (with `workspace`) one open in another organisation. */
@@ -14,6 +16,20 @@ export interface AppTab extends NavApp {
   /** The organisation the tab was opened in, when it is not this page's. It opens there. */
   workspace?: { orgId: string; name: string; appId: string };
 }
+
+/** Finds the page of the app the member used last here, else their first app. */
+export const useLastAppPath = () => {
+  const { value, here } = usePersonalTabs(useWorkspaces());
+  const apps = useNavApps();
+  const last = value.last[here] ?? {};
+
+  return () => {
+    const recent = Object.keys(last).findLast((id) => apps.some((app) => app.id === id));
+    const app = apps.find(({ id }) => id === recent) ?? apps[0] ?? SETTINGS_APP;
+
+    return last[app.id] ?? paths.app(app.path);
+  };
+};
 
 /** Closing the open page's tab (`leaving`) with unsaved changes on it asks first. */
 const useLeaveConfirm = () => {
@@ -71,7 +87,11 @@ const visit = (
   const lastHere = previous.last[here] ?? {};
   // A print page (`/<app>/print/...`) opens in its own browser tab, so the app tab never
   // returns to it.
-  const remember = !location.startsWith(`/${app.path}/print/`) && lastHere[app.id] !== location;
+  const { [app.id]: before, ...others } = lastHere;
+
+  const remember =
+    !location.startsWith(`/${app.path}/print/`) &&
+    (before !== location || Object.keys(lastHere).at(-1) !== app.id);
 
   const opens =
     app.id !== SETTINGS_APP.id &&
@@ -82,7 +102,7 @@ const visit = (
   return {
     ...previous,
     last: remember
-      ? { ...previous.last, [here]: { ...lastHere, [app.id]: location } }
+      ? { ...previous.last, [here]: { ...others, [app.id]: location } }
       : previous.last,
     tabs: opens
       ? [
@@ -114,15 +134,17 @@ export const useAppTabs = (apps: NavApp[]) => {
   const routeApp = useRouteApp(apps, pathname);
   const { value, here, update } = usePersonalTabs(state);
   const ids = value.tabs.map((entry) => tabIdOf(entry, here));
+  // Pages the member selects parts of show in the picker's tab, and open none of their own.
+  const picking = useAtomValue(pickingState) !== null;
 
   useEffect(() => {
-    if (!routeApp) return;
+    if (!routeApp || picking) return;
 
     const page = { here, app: routeApp, location: pathname + search };
 
     // Written only when the page changes something, not on every render.
     if (visit(value, page) !== value) update((previous) => visit(previous, page));
-  }, [routeApp, pathname, search, here, value, update]);
+  }, [routeApp, picking, pathname, search, here, value, update]);
 
   const go = (path: string) => {
     void navigate(path);

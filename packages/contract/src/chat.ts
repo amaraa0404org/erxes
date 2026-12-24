@@ -182,13 +182,15 @@ export const chatContract = {
       method: 'PATCH',
       path: '/chat/channels/{id}/me',
       summary: 'Set how I follow a conversation',
-      description: 'Star it, hide a direct conversation, or choose what to be notified of',
+      description:
+        'Star it, hide a direct conversation, choose what to be notified of, or file it under one of my categories (null takes it out)',
     })
     .input(
       ChannelId.extend({
         notify: ChatNotifyLevel.optional(),
         starred: z.boolean().optional(),
         hidden: z.boolean().optional(),
+        categoryId: Id.nullable().optional(),
       }).refine(someChange, 'nothing to update'),
     )
     .output(ChatChannel),
@@ -207,9 +209,9 @@ export const chatContract = {
       path: '/chat/channels/{id}/typing',
       summary: "Say I'm typing",
       description:
-        "Tells the conversation's other people, for about 5 seconds; nothing is stored. Send it again while typing goes on",
+        "Tells the conversation's other people, for about 6 seconds; nothing is stored. Send it again every 3 seconds while typing goes on, with `threadId` for a reply in that message's thread",
     })
-    .input(ChannelId)
+    .input(ChannelId.extend({ threadId: Id.optional() }))
     .output(ok),
   settings: base
     .route({

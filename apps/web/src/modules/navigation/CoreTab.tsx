@@ -1,8 +1,10 @@
 import { IconSettings } from '@tabler/icons-react';
+import { useAtomValue } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { AssistantButton } from '~/modules/assistant/AssistantButton';
+import { pickingState } from '~/modules/assistant/pickerSession';
 import { useSession } from '~/modules/auth/session';
 import { ChatButton } from '~/modules/chat/ChatButton';
 import { FavoriteStar } from '~/modules/favorites/FavoriteStar';
@@ -22,6 +24,7 @@ import {
   CoreTabDivider,
   CoreTabSettingsButton,
 } from './CoreTabBar';
+import { CoreTabPickerTab } from './CoreTabPickerTab';
 import { useCoreTabVertical } from './coreTabSide';
 import { barControl } from './coreTabStyles';
 import { CapsuleSegment } from './CoreTabControls';
@@ -95,6 +98,7 @@ export const CoreTab = ({
   const personal = useWorkspaces()?.enabled === true;
   const { routeApp, tabs, open, close, closeOthers, closeToRight, move } = useAppTabs(apps);
   const onSettings = routeApp?.id === SETTINGS_APP.id;
+  const picking = useAtomValue(pickingState) !== null;
 
   return (
     <CoreTabBar vertical={vertical} atEnd={atEnd}>
@@ -111,19 +115,24 @@ export const CoreTab = ({
       />
       <CoreTabAppTabs
         tabs={tabs}
-        activeId={routeApp?.id}
+        activeId={picking ? undefined : routeApp?.id}
         onSelect={open}
         onClose={close}
         onCloseOthers={closeOthers}
         onCloseToRight={closeToRight}
         onMove={move}
+        extraTab={
+          picking && (
+            <CoreTabPickerTab appLabel={routeApp && appLabel(routeApp)} index={tabs.length} />
+          )
+        }
       />
       <CoreTabActions>
         <FavoriteStar appLabel={routeApp && appLabel(routeApp)} />
         <GlobalSearch apps={[...apps, SETTINGS_APP]} appLabel={appLabel} onOpenApp={open} />
-        <AssistantButton />
+        {!picking && <AssistantButton />}
         <NotificationsBell />
-        <ChatButton />
+        {!picking && <ChatButton />}
         <CoreTabDivider />
         {!personal && (
           <CoreTabSettingsButton

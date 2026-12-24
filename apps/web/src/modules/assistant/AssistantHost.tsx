@@ -7,6 +7,7 @@ import { useCan } from '~/modules/auth/session';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { assistantOpenState, assistantTuckedState } from './assistantState';
 import { PageActionHost } from './PageActionHost';
+import { pickingState } from './pickerSession';
 import { useOnAssistantPage } from './useOnAssistantPage';
 
 const AssistantPanel = lazyNamed(() => import('./AssistantPanel'), 'AssistantPanel');
@@ -25,7 +26,8 @@ export const AssistantHost = () => {
   const tucked = useAtomValue(assistantTuckedState);
   const personal = useWorkspaces()?.enabled === true;
   const onPage = onAssistantPage && !personal;
-  const open = useAtomValue(assistantOpenState) && !onPage && !tucked;
+  const picking = useAtomValue(pickingState) !== null;
+  const open = useAtomValue(assistantOpenState) && !onPage && !tucked && !picking;
   const allowed = useCan()('assistant.chat') || personal;
   const [loaded, setLoaded] = useState(open);
 

@@ -1,6 +1,7 @@
 import {
   IconBolt,
   IconChevronLeft,
+  IconFolder,
   IconInfoCircle,
   IconMessageCircle,
   IconPlus,
@@ -8,23 +9,22 @@ import {
   type TablerIcon,
 } from '@tabler/icons-react';
 import { Badge, Breadcrumb, Button, buttonVariants, cn, PageHeader, Tabs } from 'erxes-ui';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { EditableAgentBloub } from '~/modules/assistant/AgentBloub';
-import { SidepanelToggle } from '~/modules/assistant/sidepanel/SidepanelToggle';
 import { useEmployeeState } from '~/modules/assistant/works/useEmployeeState';
 import { type AgentMode, employeeOf } from './agentModes';
-import { EmployeeChatsSheet } from './EmployeeChatsSheet';
 import type { SavedAgent } from './savedAgent';
-import { ThreadParticipants } from './ThreadParticipants';
-import { useNewEmployeeChat } from './useNewEmployeeChat';
 
 const useModeLabels = (): Record<AgentMode, string> => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
 
   return {
+    files: t('mode-files', 'Files'),
     chat: t('mode-chat', 'Chat'),
+    try: t('mode-chat', 'Chat'),
     workflows: t('mode-workflows', 'Workflows'),
     settings: t('mode-settings', 'Settings'),
     about: t('mode-about', 'About'),
@@ -33,6 +33,8 @@ const useModeLabels = (): Record<AgentMode, string> => {
 
 const MODE_ICONS: Record<AgentMode, TablerIcon> = {
   chat: IconMessageCircle,
+  try: IconMessageCircle,
+  files: IconFolder,
   workflows: IconBolt,
   settings: IconSettings,
   about: IconInfoCircle,
@@ -60,7 +62,7 @@ const ModeTabs = ({
 
           return (
             <Tabs.Trigger key={item} value={item}>
-              <Icon aria-hidden />
+              <Icon aria-hidden className="max-sm:hidden" />
               {labels[item]}
               {item === 'workflows' && routines > 0 && (
                 <Badge variant="success" size="sm">
@@ -75,26 +77,15 @@ const ModeTabs = ({
   );
 };
 
-/** The chat's own buttons: who wrote in it, an AI employee's earlier chats, and a fresh one. */
-const ChatActions = ({ saved, onNewTry }: { saved: SavedAgent; onNewTry: () => void }) => {
+/** Restart a customer agent's test session. */
+const NewTry = ({ onNewTry }: { onNewTry: () => void }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const newChat = useNewEmployeeChat();
-  const employee = employeeOf(saved);
 
   return (
-    <div className="flex items-center gap-1">
-      {employee && <ThreadParticipants agent={employee} />}
-      {employee && <EmployeeChatsSheet agent={employee} />}
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-label={t('new-chat', 'New chat')}
-        onClick={employee ? newChat : onNewTry}
-      >
-        <IconPlus />
-        <span className="hidden lg:inline">{t('new-chat', 'New chat')}</span>
-      </Button>
-    </div>
+    <Button variant="ghost" size="sm" onClick={onNewTry}>
+      <IconPlus />
+      {t('new-chat', 'New chat')}
+    </Button>
   );
 };
 
@@ -129,7 +120,16 @@ const Who = ({
           <Breadcrumb.Item className="min-w-0">
             <span className="flex min-w-0 items-center sm:ml-2">
               <EditableAgentBloub agent={saved} canManage={manages} size="sm" dot={dot} />
-              <Breadcrumb.Page variant="text">{saved.name}</Breadcrumb.Page>
+              {employeeOf(saved) ? (
+                <Link
+                  className="truncate text-sm font-medium hover:underline"
+                  to={paths.aiTeam.tab(saved.id, 'about')}
+                >
+                  {saved.name}
+                </Link>
+              ) : (
+                <Breadcrumb.Page variant="text">{saved.name}</Breadcrumb.Page>
+              )}
             </span>
           </Breadcrumb.Item>
         )}
@@ -145,6 +145,7 @@ export const AgentHeader = ({
   mode,
   onMode,
   onNewTry,
+  children,
 }: {
   /** Undefined while the agent loads. */
   saved: SavedAgent | undefined;
@@ -153,6 +154,7 @@ export const AgentHeader = ({
   mode: AgentMode;
   onMode: (mode: AgentMode) => void;
   onNewTry: () => void;
+  children?: ReactNode;
 }) => {
   const { dot, routines } = useEmployeeState()(saved?.userId ?? '');
 
@@ -169,16 +171,18 @@ export const AgentHeader = ({
         </PageHeader.Start>
         {saved && (
           <PageHeader.End className="shrink-0">
-            {mode === 'chat' && <ChatActions saved={saved} onNewTry={onNewTry} />}
-            {modeTabs && <div className="hidden sm:flex">{modeTabs}</div>}
-            {mode === 'chat' && employeeOf(saved) && <SidepanelToggle />}
+            {children}
+            {mode === 'try' && <NewTry onNewTry={onNewTry} />}
+            {modeTabs && <div className="hidden lg:flex">{modeTabs}</div>}
           </PageHeader.End>
         )}
       </PageHeader>
       {/* A phone's header has no room for the tabs: they get a bar of their own, which scrolls. */}
       {modeTabs && (
-        <div className="border-b bg-background sm:hidden">
-          <div className="-mb-px flex overflow-x-auto px-3 pb-px hide-scroll">{modeTabs}</div>
+        <div className="border-b bg-background lg:hidden">
+          <div className="-mb-px flex overflow-x-auto px-1 pb-px hide-scroll sm:px-3">
+            {modeTabs}
+          </div>
         </div>
       )}
     </>

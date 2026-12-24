@@ -1,20 +1,33 @@
 import { orpc } from '@erxes/core-contract/client';
 import { useQuery } from '@tanstack/react-query';
 import { PageContainer, ScrollArea, Spinner } from 'erxes-ui';
-import { useQueryState } from 'nuqs';
+import { parseAsString, useQueryStates } from 'nuqs';
 import { type ReactNode, Suspense, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
+import { i18n } from '~/i18n';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
+import { CHAT_LINKS } from '~/modules/assistant/page/usePageChat';
 import { SidepanelProvider } from '~/modules/assistant/sidepanel/sidepanelContext';
 import { useCan } from '~/modules/auth/session';
 import { AgentHeader } from './AgentHeader';
-import { type AgentMode, employeeOf, FILES_LINK, MODE_TABS, modeAt, modesOf } from './agentModes';
+import { type AgentMode, employeeOf, MODE_TABS, modeAt, modesOf } from './agentModes';
 import type { SavedAgent } from './savedAgent';
 
 // Each part loads when it opens, so the page starts with its header alone.
-const EmployeeChat = lazyNamed(() => import('./EmployeeChat'), 'EmployeeChat');
+const EmployeeDirect = lazyNamed(async () => {
+  const [page] = await Promise.all([
+    import('./EmployeeDirect'),
+    i18n.loadNamespaces(['chat', 'assistant']),
+  ]);
+
+  return page;
+}, 'EmployeeDirect');
+
+const EmployeeProfile = lazyNamed(() => import('./EmployeeProfile'), 'EmployeeProfile');
+
+const EmployeeFiles = lazyNamed(() => import('./EmployeeFiles'), 'EmployeeFiles');
 
 const TryAgent = lazyNamed(() => import('./TryAgent'), 'TryAgent');
 
@@ -24,7 +37,7 @@ const AgentSettingsTabs = lazyNamed(() => import('./AgentSettingsTabs'), 'AgentS
 
 const AgentAbout = lazyNamed(() => import('./AgentAbout'), 'AgentAbout');
 
-/** A page that scrolls, for everything of an agent but its chat. */
+/** Shared width and spacing for the profile, workflows and settings. */
 const Scrolled = ({ children }: { children: ReactNode }) => (
   <ScrollArea className="min-h-0 flex-1" fitWidth>
     <div className="mx-auto max-w-3xl p-4 sm:p-6">{children}</div>
@@ -34,49 +47,55 @@ const Scrolled = ({ children }: { children: ReactNode }) => (
 interface ModeProps {
   saved: SavedAgent;
   mode: AgentMode;
-  manages: boolean;
   tab: string | null;
   tryKey: number;
   onTab: (tab: string) => void;
 }
 
-/** The open part of the page: a chat with it, its workflows or settings, or its job. */
-const AgentModeView = ({ saved, mode, manages, tab, tryKey, onTab }: ModeProps) => {
+/** The selected tab of the agent's page. */
+const AgentModeView = ({ saved, mode, tab, tryKey, onTab }: ModeProps) => {
   const employee = employeeOf(saved);
 
-  if (mode === 'chat')
-    return employee ? (
-      <EmployeeChat key={saved.id} agent={employee} editableAvatar={manages} />
-    ) : (
-      <TryAgent key={`${saved.id}-${tryKey}`} agent={saved} />
+  if (mode === 'try') return <TryAgent key={`${saved.id}-${tryKey}`} agent={saved} />;
+
+  if (mode === 'files' && employee)
+    return (
+      <SidepanelProvider key={employee.userId}>
+        <EmployeeFiles employee={employee} />
+      </SidepanelProvider>
     );
 
   return (
     <Scrolled>
       {mode === 'workflows' && employee && <EmployeeWorkflows key={saved.id} agent={employee} />}
       {mode === 'settings' && (
-        <AgentSettingsTabs
-          saved={saved}
-          tab={tab && tab !== MODE_TABS.about ? tab : 'setup'}
-          onTab={onTab}
-        />
+        <AgentSettingsTabs saved={saved} tab={tab ?? 'setup'} onTab={onTab} />
       )}
-      {mode === 'about' && <AgentAbout saved={saved} />}
+      {mode === 'about' &&
+        (employee ? <EmployeeProfile employee={employee} /> : <AgentAbout saved={saved} />)}
     </Scrolled>
   );
 };
 
-/**
- * Home › one agent, opened from the rail. It opens on a chat with the agent, drawn as the
- * assistant's, with its files in the panel beside it; its workflows and its settings (`?tab=`) are
- * one click away in the header.
- */
+/** Team employees open in a direct message. Existing sessions live in the assistant. */
 export const AgentPage = () => {
   const { id = '' } = useParams();
   const agent = useQuery(orpc.agents.get.queryOptions({ input: { id } }));
   const can = useCan();
   const manages = can('assistant.manage');
-  const [tab, setTab] = useQueryState('tab');
+  const [{ thread, sub }] = useQueryStates(CHAT_LINKS);
+
+  const [{ tab }, setPage] = useQueryStates({
+    tab: parseAsString,
+    reply: parseAsString,
+    details: parseAsString,
+    artifact: parseAsString,
+  });
+
+  const setTab = (next: string | null) =>
+    void setPage({ tab: next, reply: null, details: null, artifact: null });
+
+  const employee = agent.data && employeeOf(agent.data);
   const [tryKey, setTryKey] = useState(0);
 
   const modes = agent.data
@@ -85,32 +104,43 @@ export const AgentPage = () => {
 
   const mode = modeAt(tab, modes);
 
+  if (thread)
+    return (
+      <Navigate
+        replace
+        to={sub !== null ? paths.assistantSubagent(thread, sub) : paths.assistantThread(thread)}
+      />
+    );
+
+  const header = (tools?: ReactNode) => (
+    <AgentHeader
+      saved={agent.data}
+      manages={manages}
+      modes={modes}
+      mode={mode}
+      onMode={(next) => setTab(next === 'settings' && employee ? 'about' : MODE_TABS[next])}
+      onNewTry={() => setTryKey((was) => was + 1)}
+    >
+      {tools}
+    </AgentHeader>
+  );
+
+  const direct = mode === 'chat' && employee;
+
   return (
     <PageContainer>
-      <SidepanelProvider key={id} opensOnFiles={tab === FILES_LINK}>
-        <AgentHeader
-          saved={agent.data}
-          manages={manages}
-          modes={modes}
-          mode={mode}
-          onMode={(next) => void setTab(MODE_TABS[next])}
-          onNewTry={() => setTryKey((was) => was + 1)}
-        />
-        <QueryState query={agent} gone={paths.home} className="py-12">
-          {(saved) => (
-            <Suspense fallback={<Spinner className="mx-auto my-12" />}>
-              <AgentModeView
-                saved={saved}
-                mode={mode}
-                manages={manages}
-                tab={tab}
-                tryKey={tryKey}
-                onTab={(next) => void setTab(next)}
-              />
-            </Suspense>
-          )}
-        </QueryState>
-      </SidepanelProvider>
+      {(!direct || !agent.isSuccess) && header()}
+      <QueryState query={agent} gone={paths.home} className="py-12">
+        {(saved) => (
+          <Suspense fallback={direct ? header() : <Spinner className="mx-auto my-12" />}>
+            {direct ? (
+              <EmployeeDirect key={direct.userId} employee={direct} renderHeader={header} />
+            ) : (
+              <AgentModeView saved={saved} mode={mode} tab={tab} tryKey={tryKey} onTab={setTab} />
+            )}
+          </Suspense>
+        )}
+      </QueryState>
     </PageContainer>
   );
 };

@@ -7,10 +7,10 @@ import {
 } from '@erxes/core-contract';
 import { IconPlayerStopFilled, IconSend2 } from '@tabler/icons-react';
 import { Button, cn, IconTip, Textarea } from 'erxes-ui';
-import { type ClipboardEvent, type DragEvent, useEffect, useRef, useState } from 'react';
+import { type ClipboardEvent, type DragEvent, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type ComposerPlace, takeComposerFocus } from './assistantState';
-import { AttachButton, AttachmentTray, PickButton, PickHint } from './ComposerAttachments';
+import { AttachButton, AttachmentTray, PickButton } from './ComposerAttachments';
 import { MENTION_MENU_ID, MentionMenu } from './MentionMenu';
 import { ModelPicker } from './ModelPicker';
 import { PageContextChip } from './PageContextChip';
@@ -120,7 +120,8 @@ const useDraft = (
   const [text, setText] = useState('');
   const textarea = useRef<HTMLTextAreaElement>(null);
   const mentions = useComposerMentions({ body: text, setBody: setText, textarea });
-  const picker = usePagePicker();
+  // The side panel keeps this box, and its draft, while the member selects.
+  const picker = usePagePicker({ owner: useId(), textarea });
   const { files } = attachments;
   const { selections } = picker;
   const settled = !attachments.uploading && !picker.capturing;
@@ -296,7 +297,6 @@ export const Composer = ({
     >
       {!minimal && <MentionMenu mentions={mentions} />}
       {page && <PageContextChip page={page} onRemove={onHidePage} />}
-      {picks && <PickHint picker={draft.picker} />}
       <AttachmentTray attachments={draft.attachments} picker={draft.picker} />
       <Textarea
         ref={textarea}

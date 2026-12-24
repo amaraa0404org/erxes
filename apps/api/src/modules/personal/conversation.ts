@@ -12,7 +12,7 @@ import type { InferContractRouterInputs } from '@orpc/contract';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { can } from '~/http/access';
 import { fail } from '~/http/errors';
-import { memberOf } from '~/http/member';
+import { memberOf } from '~/http/members';
 import { modelOf, runAuth } from '../assistant/providers';
 import { searchRecords } from '../search/search.service';
 import { accessible, type personOf } from './session';

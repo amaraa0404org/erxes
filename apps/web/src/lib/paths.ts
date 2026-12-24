@@ -50,9 +50,6 @@ export const paths = {
     new: '/ai-team/new',
     of: (agentId: string) => `/ai-team/${id(agentId)}`,
     tab: (agentId: string, tab: string) => `/ai-team/${id(agentId)}?tab=${id(tab)}`,
-    thread: (agentId: string, threadId: string) => `/ai-team/${id(agentId)}?thread=${id(threadId)}`,
-    subagent: (agentId: string, threadId: string, conversationId: number) =>
-      `/ai-team/${id(agentId)}?thread=${id(threadId)}&sub=${conversationId}`,
   },
   contacts: {
     customers: '/contacts/customers',
@@ -76,7 +73,6 @@ export const paths = {
     lots: '/products/lots',
     settings: productSettings,
     categories: `${productSettings}/categories`,
-    stockLocations: `${productSettings}/stock-locations`,
     tags: `${productSettings}/tags`,
   },
   automations: {

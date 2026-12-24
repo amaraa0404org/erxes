@@ -24,6 +24,16 @@ export const useAgentFiles = (actsAs: string | undefined) =>
     }),
   );
 
+export const useFileContent = ({ id, fileId }: AgentFile, enabled = true) =>
+  useQuery(
+    orpc.assistant.fileContent.queryOptions({
+      input: { id },
+      // A file written again keeps its id and gets a new stored file.
+      queryKey: orpc.assistant.fileContent.queryKey({ input: { id } }).concat(fileId),
+      enabled,
+    }),
+  );
+
 /** Uploads each file under its own name; one that fails says why, and the others are kept. */
 export const useUploadFiles = (
   actsAs: string | undefined,
@@ -35,7 +45,7 @@ export const useUploadFiles = (
 
   const upload = async (file: File) => {
     try {
-      const { id } = await uploadFile(file);
+      const { id } = await uploadFile(file, { agentFile: true });
 
       return await orpc.assistant.saveFile.call({
         ...ownerOf(actsAs),

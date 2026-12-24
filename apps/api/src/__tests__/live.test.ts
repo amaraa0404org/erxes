@@ -15,12 +15,19 @@ import { signAccessToken } from '~/http/session';
 import { startWorkers, stopWorkers } from '~/modules/jobs/jobs';
 import { liveHub } from '~/modules/live/hub';
 import { audienceOf, say } from './broadcasts.fixture';
-import { adminDb, testDatabaseUrl, useTestDatabase } from './db';
-import { aMinuteLater, heard, of, openStream } from './liveStream';
+import { adminDb, useTestDatabase } from './db';
+import { heard, of, openStream, startLive } from './liveStream';
 import { settle } from './settle';
 import { useTwoOrgs } from './support';
 
 const Hello = z.object({ mode: z.enum(LIVE_MODES) });
+
+/** Two minutes on the clock, and the stream's once-a-minute check runs. */
+const aMinuteLater = () => {
+  vi.setSystemTime(Date.now() + 2 * 60_000);
+
+  return vi.advanceTimersByTimeAsync(60_000);
+};
 
 describe('live updates (/core/v1/stream)', () => {
   useTestDatabase();
@@ -30,20 +37,7 @@ describe('live updates (/core/v1/stream)', () => {
   const stream = async (user = t.ids.owner, org = t.ids.org) =>
     openStream(t.url('/core/v1/stream'), t.headers(await t.token(user, org)));
 
-  beforeAll(async () => {
-    // Listen on the throwaway database (Supabase: the session pooler on 5432).
-    const url = new URL(testDatabaseUrl());
-
-    if (url.port === '6543') url.port = '5432';
-
-    liveHub.start(url.toString());
-    await vi.waitFor(
-      () => {
-        if (!liveHub.connected) throw new Error('the live hub has not connected');
-      },
-      { timeout: 10_000, interval: 100 },
-    );
-  });
+  beforeAll(startLive);
 
   afterAll(() => liveHub.stop());
 

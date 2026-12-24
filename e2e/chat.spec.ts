@@ -1,3 +1,5 @@
+import { hire } from './employee';
+import { openPicker } from './picker';
 import { expect, expectAccessible, test, unique } from './fixtures';
 
 test('a member chats in a channel: sends, reacts, and replies in a thread', async ({
@@ -152,4 +154,175 @@ test('a channel connects to apps through Integrations, and Settings › Chat lis
   await expect(page.getByRole('heading', { name: 'Message history' })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Every AI employee answers' })).toBeChecked();
   await expectAccessible(page);
+});
+
+test('a member files a channel under a category of their own, and folds it', async ({
+  page,
+  api,
+}) => {
+  const name = `deal-${unique()}`;
+  const category = `Clients ${unique()}`;
+
+  await api.chat.create({ name });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Chat', exact: true }).click();
+  const dock = page.getByRole('complementary', { name: 'Chat', exact: true });
+
+  await dock.getByRole('button', { name: 'New category' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New category' });
+
+  await dialog.getByRole('textbox', { name: 'Name' }).fill(category);
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Create category' }).click();
+
+  const row = dock.getByRole('listitem').filter({ hasText: name });
+
+  await row.hover();
+  await row.getByRole('button', { name: 'Conversation menu' }).click();
+  await page.getByRole('menuitem', { name: category }).click();
+
+  // Filed: the channel sits under the category, which folds it away.
+  const header = dock.getByRole('button', { name: category, exact: true });
+
+  const section = dock
+    .locator('[data-sidebar="group"]')
+    .filter({ has: page.getByRole('button', { name: category, exact: true }) });
+
+  await expect(section.getByRole('button', { name, exact: true })).toBeVisible();
+  await header.click();
+  await expect(header).toHaveAttribute('aria-expanded', 'false');
+  await expect(dock.getByRole('button', { name, exact: true })).toBeHidden();
+  await expectAccessible(page);
+});
+
+test('a member sends a part of the page, and opening it goes back to that part', async ({
+  page,
+  api,
+}) => {
+  const name = `deals-${unique()}`;
+  const customer = `Nomin ${unique()}`;
+  const second = `Oyun ${unique()}`;
+
+  await api.customers.create({ firstName: second });
+  const channel = await api.chat.create({ name });
+
+  await api.customers.create({ firstName: customer });
+  await page.goto('/contacts/customers');
+  const row = page.getByRole('row').filter({ hasText: customer });
+
+  await expect(row).toBeVisible();
+  await page.getByRole('button', { name: 'Chat', exact: true }).click();
+  const dock = page.getByRole('complementary', { name: 'Chat', exact: true });
+
+  await dock.getByRole('button', { name: channel.name ?? name, exact: true }).click();
+
+  const composer = dock.getByRole('textbox', { name: `Message #${name}` });
+
+  await composer.fill('Compare these two');
+  const { tab, bar } = await openPicker(page, dock);
+
+  const pick = (text: string) =>
+    page
+      .getByRole('row')
+      .filter({ hasText: text })
+      .click({ position: { x: 16, y: 16 } });
+
+  await expect(page.locator('#chat-dock')).toBeHidden();
+  await expect(tab).toHaveAccessibleName('Select from Contacts');
+  await pick(customer);
+  await expect(bar.getByText('1 / 3')).toBeVisible();
+  await pick(customer);
+  await expect(bar.getByText('0 / 3')).toBeVisible();
+  await pick(customer);
+  await pick(second);
+  await expect(bar.getByText('2 / 3')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(tab).toBeHidden();
+
+  const tray = dock.getByRole('list', { name: 'Parts of the page to send' });
+
+  await expect(composer).toHaveValue('Compare these two');
+  await expect(composer).toBeFocused();
+  await expect(tray.getByRole('listitem', { name: customer })).toBeVisible();
+  await expect(tray.getByRole('listitem', { name: second })).toBeVisible();
+  await expect(tray.getByRole('img')).toHaveCount(2);
+  await dock.getByRole('button', { name: 'Send', exact: true }).click();
+
+  const card = dock
+    .getByRole('list', { name: 'Parts of the page', exact: true })
+    .getByRole('button', { name: customer });
+
+  await expect(card).toBeVisible();
+  await expectAccessible(page);
+
+  // From another page, the card goes back to Contacts and outlines the row.
+  await page.getByRole('link', { name: 'E2E Org' }).click();
+  await expect(page).not.toHaveURL(/\/contacts/);
+  await card.click();
+  await expect(page).toHaveURL(/\/contacts\/customers/);
+  await expect(page.locator('[data-section-outline]')).toBeVisible();
+});
+
+test('an employee DM keeps its draft while the member selects in an erxes tab or cancels', async ({
+  page,
+  api,
+}) => {
+  const name = `Tsolmon ${unique()}`;
+  const { id } = await hire(api, name);
+  const main = page.getByRole('main');
+  const composer = main.getByRole('textbox', { name: `Message ${name}` });
+  const tray = main.getByRole('list', { name: 'Parts of the page to send' });
+
+  const products = page.getByRole('tab', { name: 'Products' });
+  const add = page.getByRole('button', { name: /^Add Customer/ });
+
+  await page.goto('/products');
+  await expect(products).toBeVisible();
+  await page.goto('/contacts/customers');
+  await expect(add).toBeVisible();
+  await page.goto(`/ai-team/${id}`);
+  await composer.fill('Check these customers');
+  const { tab, bar } = await openPicker(page, main);
+
+  // The app used last, with the top bar still there and no chat to select from.
+  await expect(tab).toHaveAccessibleName('Select from Contacts');
+  await expect(composer).toHaveCount(0);
+  await add.click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(bar.getByText('1 / 3')).toBeVisible();
+  await expectAccessible(page);
+
+  // Another app's tab changes the page and keeps what is selected.
+  await products.click();
+  await expect(page).toHaveURL(/\/products/);
+  await expect(tab).toHaveAccessibleName('Select from Products');
+  await page
+    .getByRole('button', { name: /^Add product/ })
+    .first()
+    .click();
+  await expect(bar.getByText('2 / 3')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(`/ai-team/${id}`);
+  await expect(tab).toBeHidden();
+  await expect(composer).toHaveValue('Check these customers');
+  await expect(composer).toBeFocused();
+  await expect(tray.getByRole('img')).toHaveCount(2);
+
+  const again = await openPicker(page, main);
+
+  await expect(again.bar.getByText('0 / 1')).toBeVisible();
+  await add.click();
+  await expect(again.bar.getByText('1 / 1')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(`/ai-team/${id}`);
+  await expect(composer).toHaveValue('Check these customers');
+  await expect(tray.getByRole('listitem')).toHaveCount(2);
+
+  // The browser's Back cancels too.
+  await openPicker(page, main);
+  await expect(add).toBeVisible();
+  await page.goBack();
+  await expect(tab).toBeHidden();
+  await expect(composer).toHaveValue('Check these customers');
+  await expect(tray.getByRole('listitem')).toHaveCount(2);
 });

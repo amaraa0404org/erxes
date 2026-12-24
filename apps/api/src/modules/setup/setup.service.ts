@@ -2,7 +2,7 @@ import { recordAudit } from '~/modules/audit/audit.service';
 import { type Db, organizations, runAs, withOrg, withSystem } from '@erxes/core-db';
 import { sql } from 'drizzle-orm';
 import { config } from '~/config';
-import { memberOf } from '~/http/member';
+import { memberOf } from '~/http/members';
 import { fail } from '~/http/errors';
 import { hashPassword } from '~/lib/crypto';
 import { subdomainFromHost } from '~/modules/auth/auth.service';

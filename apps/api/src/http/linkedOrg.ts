@@ -1,6 +1,6 @@
 import type { Request } from 'express';
 import { fail } from '~/http/errors';
-import { memberOf } from '~/http/member';
+import { memberOf } from '~/http/members';
 import { type HomeSession, linkTo } from '~/modules/workspaces/links';
 
 declare global {

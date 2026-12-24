@@ -60,6 +60,8 @@ export * from './rateLimits';
 
 export * from './assistant';
 
+export * from './assistantDevices';
+
 export * from './agentFiles';
 
 export * from './agent';
@@ -81,6 +83,8 @@ export * from './broadcasts';
 export * from './broadcastSchedules';
 
 export * from './ebarimt';
+
+export * from './ebarimtItc';
 
 export * from './msdynamics';
 
@@ -113,3 +117,7 @@ export * from './personal';
 export * from './chat';
 
 export type * from './chatValues';
+
+export * from './chatCategories';
+
+export * from './chatReactions';

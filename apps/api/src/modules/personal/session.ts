@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { config } from '~/config';
 import { SESSION_COOKIE, sessionCookieOptions } from '~/http/cookies';
 import { fail } from '~/http/errors';
-import { memberOf } from '~/http/member';
+import { memberOf } from '~/http/members';
 import { workspaceUnavailable } from '~/http/linkedOrg';
 import { signJwt, verifyJwt } from '~/lib/signing';
 import { httpOf, type CoreContext } from '~/orpc';

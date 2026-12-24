@@ -3,12 +3,13 @@ import { createElement } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
-import { tabsOf } from '~/modules/assistant/__tests__/sidepanelHarness';
-import { automationOf, button, EMPLOYEE, fill, press } from './employee';
+import { automationOf, button, directReplies, EMPLOYEE, fill, LAST_PAGE, press } from './employee';
 import { mount, setUpSettings, unmount } from './settingsHarness';
 
 /** The actions the signed-in member may not do. */
 const member = { denied: [] as string[] };
+
+const ROLE_LIMITS = 'Both the requester’s role and the employee’s role must allow the task.';
 
 vi.mock('@module-federation/enhanced/runtime', () => ({
   registerRemotes: () => undefined,
@@ -35,12 +36,21 @@ const server = {
 };
 
 const ANSWERS: Record<string, () => unknown> = {
+  ...directReplies,
   [`/core/v1/agents/${EMPLOYEE.id}`]: () => EMPLOYEE,
   '/core/v1/agents': () => ({ data: [EMPLOYEE] }),
   '/core/v1/plugins': () => ({ data: [] }),
+  [`/core/v1/users/${EMPLOYEE.userId}`]: () => ({
+    id: EMPLOYEE.userId,
+    kind: 'agent',
+    role: 'sales',
+  }),
+  '/core/v1/roles': () => ({
+    data: [{ key: 'sales', name: 'Sales', permissions: [], grantablePermissions: [] }],
+  }),
   '/core/v1/permissions': () => ({ data: [] }),
   '/core/v1/assistant/models': () => ({ data: [] }),
-  '/core/v1/assistant/works/given': () => ({ data: [] }),
+  '/core/v1/assistant/works/given': () => ({ data: [], pageInfo: LAST_PAGE }),
   '/core/v1/automations': () => ({ data: server.automations }),
   '/core/v1/automations/catalog': () => ({
     triggers: [{ type: 'core.customer.created', label: 'Customer created', plugin: null }],
@@ -99,6 +109,8 @@ const write = async (request: Request, pathname: string) => {
 
 const answer = async (request: Request) => {
   const { pathname } = new URL(request.url);
+
+  if (pathname === '/core/v1/chat/direct') return Response.json(directReplies[pathname]());
 
   if (request.method !== 'GET') return write(request, pathname);
 
@@ -162,40 +174,44 @@ const modes = () => {
 };
 
 describe("the parts of an AI employee's page", () => {
-  it('gives a manager its chat, workflows and settings, with how many workflows are on', async () => {
+  it('gives a manager its profile, files, workflows and settings, with how many workflows are on', async () => {
     server.automations = [
       automationOf(),
       automationOf({ id: 'flow-2', status: 'paused' }),
       automationOf({ id: 'flow-3', kind: 'flow' }),
     ];
-    await open(PAGE, 'Run your job now');
+    await open(PAGE, EMPLOYEE.instructions);
 
-    await vi.waitFor(() => expect(modes()).toEqual(['Chat', 'Workflows1', 'Settings']));
+    await vi.waitFor(() => expect(modes()).toEqual(['Chat', 'Files', 'Workflows1', 'Settings']));
 
     await press('Settings');
-    await vi.waitFor(() => expect(window.location.search).toBe('?tab=setup'));
+    await vi.waitFor(() => expect(window.location.search).toBe('?tab=about'));
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Team role'));
+    await press('Job');
     await vi.waitFor(() => expect(document.body.textContent).toContain('Brief it'));
   });
 
   it('shows who does not manage it its job and access, and no settings', async () => {
     member.denied = ['assistant.manage', 'automations.view', 'automations.manage'];
 
-    const page = await open(`${PAGE}?tab=setup`, 'It does only what its access allows.');
+    const page = await open(`${PAGE}?tab=about`, 'Sales');
 
-    expect(modes()).toEqual(['Chat', 'About']);
+    expect(page.textContent).toContain('Team role');
+    expect(page.textContent).toContain(ROLE_LIMITS);
+    expect(page.textContent).not.toContain('API key');
+    expect(modes()).toEqual(['Chat', 'Files']);
+    expect(button('Chat')).toBeDefined();
+    expect(button('Settings')).toBeUndefined();
     expect(page.textContent).toContain(EMPLOYEE.instructions);
     expect(page.querySelector('input, textarea')).toBeNull();
   });
 
-  it('opens an old link to its files on the chat, with the files in the side panel', async () => {
-    await open(`${PAGE}?tab=files`, 'Run your job now');
-
-    await vi.waitFor(() => expect(tabsOf()).toEqual(['[Files]']));
-    expect(
-      [...document.querySelectorAll('[role="tab"][aria-selected="true"]')].map(
-        (tab) => tab.textContent,
-      ),
-    ).toEqual(['Chat', 'Chat']);
+  it('keeps the profile available without disclosing a role to someone who cannot view the team', async () => {
+    member.denied = ['team.view'];
+    const page = await open(`${PAGE}?tab=about`, EMPLOYEE.instructions);
+    expect(page.textContent).toContain(ROLE_LIMITS);
+    expect(page.textContent).not.toContain('API key');
+    expect(page.textContent).not.toContain('Sales');
   });
 });
 

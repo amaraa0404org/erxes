@@ -1,11 +1,15 @@
-import { caller, chatBridges, type Db, requestOrgId, users } from '@erxes/core-db';
+import { CHAT_NOTIFIED_EVENT, ChatNotified } from '@erxes/core-contract';
+import { caller, chatBridges, chatMembers, type Db, requestOrgId, users } from '@erxes/core-db';
 import { and, eq, inArray, ne } from 'drizzle-orm';
+import { publishCoreEvents } from '~/modules/events/events.service';
 import { enqueueJobs } from '~/modules/jobs/jobs';
+import { deliveryFor } from '~/modules/notifications/delivery';
 import { notify } from '~/modules/notifications/notifications.service';
 import { peopleIn } from './members.service';
 import type { SavedMessage } from './messageWrites';
 import { CHAT_AGENT_QUEUE, CHAT_BRIDGE_QUEUE, chatLink } from './names';
 import { answeringAgents } from './settings.service';
+import { announceTyping } from './typing';
 
 interface Conversation {
   id: string;
@@ -33,6 +37,43 @@ const writerName = async (client: Db, message: Message) => {
     .limit(1);
 
   return row?.name ?? row?.email ?? 'Someone';
+};
+
+/**
+ * Tells the plugins whose apps chat (chat:members) who was just notified, so the apps can push
+ * it to their phones. Members who turned this kind of notification off hear nothing there either.
+ */
+const tellApps = async (
+  client: Db,
+  kind: ChatNotified['kind'],
+  channel: Conversation,
+  message: Message,
+  recipients: string[],
+) => {
+  const rows = await client
+    .select({ id: users.id, settings: users.notificationSettings })
+    .from(users)
+    .where(inArray(users.id, recipients));
+
+  const userIds = rows
+    .filter((row) => deliveryFor(row.settings, 'core', `core.chat.${kind}`) !== 'off')
+    .map((row) => row.id);
+
+  if (!userIds.length) return;
+
+  await publishCoreEvents(client, {
+    type: CHAT_NOTIFIED_EVENT,
+    entityType: 'chat.message',
+    entityId: message.id,
+    dedupeKey: `chat:${message.id}:${kind}:apps:${userIds.join(',')}`,
+    payload: ChatNotified.parse({
+      kind,
+      userIds,
+      channelId: channel.id,
+      threadId: message.threadId,
+      messageId: message.id,
+    }),
+  });
 };
 
 const where = (channel: Conversation) =>
@@ -80,6 +121,8 @@ export const notifyMentioned = async (
     dedupeKey: `chat:${message.id}:mentioned`,
     data: { channel: channel.name, writer: name },
   });
+
+  await tellApps(client, 'mentioned', channel, message, recipients);
 };
 
 /** The other people of a direct or group conversation hear of a new message (collapsed). */
@@ -110,6 +153,8 @@ const notifyDirect = async (client: Db, channel: Conversation, message: Message)
     dedupeKey: `chat:${message.id}:direct`,
     data: { writer: name },
   });
+
+  await tellApps(client, 'direct', channel, message, recipients);
 };
 
 /**
@@ -135,6 +180,10 @@ const agentsToAsk = async (client: Db, channel: Conversation, message: Message) 
   const agents = await client
     .select({ id: users.id })
     .from(users)
+    .innerJoin(
+      chatMembers,
+      and(eq(chatMembers.channelId, channel.id), eq(chatMembers.userId, users.id)),
+    )
     .where(and(inArray(users.id, ids), eq(users.kind, 'agent'), eq(users.status, 'active')))
     .limit(3);
 
@@ -168,6 +217,9 @@ export const afterSend = async (client: Db, channel: Conversation, message: Mess
   const orgId = requestOrgId();
   const agents = await agentsToAsk(client, channel, message);
   const bridges = channel.kind === 'channel' ? await outboundBridges(client, message) : [];
+
+  // They show as typing from the moment they are asked, before a worker takes the job.
+  await announceTyping(client, message, agents);
 
   await enqueueJobs(client, [
     ...agents.map((agentId) => ({

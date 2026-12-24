@@ -4,7 +4,7 @@ import { ORPCError } from '@orpc/server';
 import { type Request, type RequestHandler, type Response, Router } from 'express';
 import { z } from 'zod';
 import { config } from '~/config';
-import { memberOf } from '~/http/member';
+import { memberOf } from '~/http/members';
 import { sessionClaims } from '~/http/auth';
 import { linkedMemberOf } from '~/http/linkedOrg';
 import { appLink, appPageLink } from '~/modules/email/email';

@@ -1,4 +1,4 @@
-import { automations } from '@erxes/core-db';
+import { assistantWorks, automations } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
@@ -151,12 +151,20 @@ describe('the assistant as the master of an AI team', { timeout: 120_000 }, () =
 
   describe('scheduleTask', () => {
     it('hires an employee, turns its workflow on, and the schedule runs in a chat', async () => {
+      const role = await t
+        .owner()
+        .roles.create({ name: 'Reporter', permissions: ['contacts.view'] });
+
       const { result } = await useTool(t.owner(), 'scheduleTask', {
         action: 'create',
         name: 'Daily customers',
         goal: GOAL,
         trigger: DAILY,
-        newEmployee: { name: 'Customer Reporter', instructions: 'You report on customers.' },
+        newEmployee: {
+          name: 'Customer Reporter',
+          instructions: 'You report on customers.',
+          role: role.key,
+        },
       });
 
       const { workflow, employee, link } = Scheduled.parse(result);
@@ -168,7 +176,9 @@ describe('the assistant as the master of an AI team', { timeout: 120_000 }, () =
       expect(await t.owner().agents.get({ id: employee.id })).toMatchObject({
         name: 'Customer Reporter',
         userId: employee.userId,
+        key: null,
       });
+      expect((await t.owner().users.get({ id: employee.userId })).role).toBe(role.key);
 
       await adminDb().execute(
         sql`update core_automations set next_run_at = now() - interval '1 minute' where id = ${workflow.id}`,
@@ -282,6 +292,34 @@ describe('the assistant as the master of an AI team', { timeout: 120_000 }, () =
           ],
         });
       }
+
+      // What the work says shows only while who gave it may see what it was written from.
+      const given = {
+        orgId: t.ids.org,
+        recordType: 'hr.employee',
+        askedBy: t.ids.member,
+        agentId: reporter.userId,
+        threadId,
+        status: 'done' as const,
+        result: 'Bat owes 5,000.',
+      };
+
+      await adminDb()
+        .insert(assistantWorks)
+        .values([
+          { ...given, id: 'work-open', recordId: 'r1', visibleWith: ['contacts.view'] },
+          { ...given, id: 'work-hidden', recordId: 'r2', visibleWith: ['org.settings'] },
+        ]);
+
+      const { works } = z
+        .looseObject({ works: z.array(z.looseObject({ id: z.string() })) })
+        .parse(await read(t.member(), {}));
+
+      expect(works.toSorted((a, b) => a.id.localeCompare(b.id))).toEqual([
+        expect.objectContaining({ id: 'work-hidden', status: 'done', result: null }),
+        expect.objectContaining({ id: 'work-open', status: 'done', result: 'Bat owes 5,000.' }),
+      ]);
+      expect(works[0]).not.toHaveProperty('visibleWith');
 
       expect(await read(t.other(), {})).toMatchObject({ ok: false, code: 'NOT_FOUND' });
       expect(await read(t.other(), { threadId })).toMatchObject({ ok: false, code: 'NOT_FOUND' });

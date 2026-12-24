@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { config } from '~/config';
 import { readCookies, SESSION_COOKIE } from '~/http/cookies';
 import { fail, notFound } from '~/http/errors';
-import { memberOf } from '~/http/member';
+import { memberOf } from '~/http/members';
 import { accessClaimsOf } from '~/http/session';
 import { storage } from '../files/storage';
 import { resolveMyAccount } from '../profile/personalAccount';

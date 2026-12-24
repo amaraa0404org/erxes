@@ -1,9 +1,8 @@
-import { messageOf } from '@erxes/core-contract/client';
 import { IconBrowser, IconMail } from '@tabler/icons-react';
-import { cn, Switch, useToast } from 'erxes-ui';
-import { useId, useState } from 'react';
+import { cn, Switch } from 'erxes-ui';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { desktopSupported } from './useDesktopNotifications';
+import { desktopSupported, useBrowserPermission } from './useBrowserPermission';
 
 /** A change to the channels: the one switched. */
 type ChannelChange = { email?: boolean; browser?: boolean };
@@ -45,37 +44,10 @@ const Channel = ({
  */
 const useBrowserChannel = (onChange: (change: ChannelChange) => void) => {
   const { t } = useTranslation('common', { keyPrefix: 'notifications.settings' });
-  const { toast } = useToast();
-
-  const [permission, setPermission] = useState(() =>
-    desktopSupported() ? Notification.permission : 'denied',
+  const { permission, setBrowser: toggleBrowser } = useBrowserPermission(
+    onChange,
+    t('browser', 'Browser'),
   );
-
-  const askPermission = async () => {
-    try {
-      const answer = await Notification.requestPermission();
-
-      setPermission(answer);
-
-      if (answer === 'granted') onChange({ browser: true });
-    } catch (failure) {
-      toast({
-        variant: 'destructive',
-        title: t('browser', 'Browser'),
-        description: messageOf(failure),
-      });
-    }
-  };
-
-  const toggleBrowser = (on: boolean) => {
-    if (!on || !desktopSupported() || Notification.permission === 'granted') {
-      onChange({ browser: on });
-
-      return;
-    }
-
-    void askPermission();
-  };
 
   const browserNote = !desktopSupported()
     ? t('browser-unsupported', "This browser can't show desktop notifications.")

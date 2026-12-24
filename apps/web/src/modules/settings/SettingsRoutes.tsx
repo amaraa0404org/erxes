@@ -12,7 +12,6 @@ import { EventDeliveryPage } from './event-delivery/EventDeliveryPage';
 import { FileUploadSettingsPage } from './file-upload/FileUploadSettingsPage';
 import { GeneralSettingsPage } from './general/GeneralSettingsPage';
 import { PluginsSettingsPage } from './plugins/PluginsSettingsPage';
-import { RolesSettingsPage } from './roles/RolesSettingsPage';
 import { WebhooksSettingsPage } from './webhooks/WebhooksSettingsPage';
 import { LicensePage } from './license/LicensePage';
 import { PlanPage } from './plan/PlanPage';
@@ -44,6 +43,8 @@ const TeamMemberSettingsRoutes = lazyNamed(
   () => import('./team-members/TeamMemberSettingsRoutes'),
   'TeamMemberSettingsRoutes',
 );
+
+const RolesSettingsPage = lazyNamed(() => import('./roles/RolesSettingsPage'), 'RolesSettingsPage');
 
 const DataModelRoutes = lazyNamed(
   () => import('~/modules/dataExtensions/settings/DataModelRoutes'),

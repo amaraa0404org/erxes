@@ -1,20 +1,26 @@
-import type { User } from '@erxes/core-contract';
-import { orpc } from '@erxes/core-contract/client';
+import {
+  CHAT_SECTIONS_MAX,
+  CHAT_SECTION_TEXT_MAX,
+  type ChatSection,
+  type FileInfo,
+  type User,
+} from '@erxes/core-contract';
 import { IconArrowUp, IconAt } from '@tabler/icons-react';
-import { useMutation } from '@tanstack/react-query';
 import { Button, IconTip, isAiMember, memberName } from 'erxes-ui';
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { atom, useAtom } from 'jotai';
+import { type KeyboardEvent, use, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UserAvatar } from '~/components/UserAvatar';
 import { AttachButton, AttachedFiles, useAttachments } from '~/modules/activity/NoteAttachments';
 import { MentionSuggestions } from '~/modules/activity/NoteComposer';
 import { useMentions } from '~/modules/activity/useMentions';
+import { PickButton, PickedTile } from '~/modules/assistant/ComposerAttachments';
+import { usePickingFor } from '~/modules/assistant/pickerSession';
+import { type Picked, usePagePicker } from '~/modules/assistant/usePagePicker';
+import { ChatNavContext } from './chatState';
 import { EmojiPicker } from './EmojiPicker';
-import { TypingLine } from './TypingLine';
+import { useTypingSignal } from './typing';
 import { useSendMessage } from './useChat';
-
-/** Typing goes out at most this often while someone writes. */
-const TYPING_EVERY_MS = 3000;
 
 const personOption = (member: User) => (
   <>
@@ -29,34 +35,96 @@ const personOption = (member: User) => (
   </>
 );
 
-/** Tells the conversation the member is typing, at most every few seconds. */
-const useTypingSignal = (channelId: string) => {
-  const typing = useMutation(orpc.chat.typing.mutationOptions({ onError: () => undefined }));
-  const last = useRef(0);
+/** A picked part of the page as a message carries it. */
+const sectionOf = ({ key, title, selection, place }: Picked): ChatSection[] =>
+  selection
+    ? [
+        {
+          id: key,
+          title,
+          path: place.path,
+          text: selection.text.slice(0, CHAT_SECTION_TEXT_MAX),
+          snapshot: selection.snapshot,
+          width: selection.width,
+          height: selection.height,
+          locator: place.locator,
+        },
+      ]
+    : [];
 
-  return () => {
-    const now = Date.now();
+/** A draft on a conversation's own page, kept while the member is away selecting parts for it. */
+const awayDraftState = atom<{
+  owner: string;
+  body: string;
+  mentions: string[];
+  files: FileInfo[];
+  parts: Picked[];
+} | null>(null);
 
-    if (now - last.current < TYPING_EVERY_MS) return;
+/** The draft's text, mentions, files and picked parts; selecting more keeps them all. */
+const useDraftParts = (channelId: string, threadId: string | undefined) => {
+  // The same conversation can be open on its page and in the chat panel.
+  const place = use(ChatNavContext) ? 'page' : 'panel';
+  const owner = [place, channelId, threadId].join(':');
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const [away, setAway] = useAtom(awayDraftState);
+  const pickingFor = usePickingFor();
+  const [kept] = useState(() => (away?.owner === owner && pickingFor(owner) ? away : null));
+  const [body, setBody] = useState(kept?.body ?? '');
+  const mentions = useMentions({ body, setBody, initial: kept?.mentions ?? [], textarea });
+  const attachments = useAttachments(kept?.files);
 
-    last.current = now;
-    typing.mutate({ id: channelId });
+  const picker = usePagePicker({
+    owner,
+    textarea,
+    limit: CHAT_SECTIONS_MAX,
+    initial: kept?.parts,
+  });
+
+  const startPicking = () => {
+    setAway({
+      owner,
+      body,
+      mentions: mentions.mentions,
+      files: attachments.files,
+      parts: picker.items,
+    });
+    picker.start();
+  };
+
+  return {
+    textarea,
+    body,
+    setBody,
+    mentions,
+    attachments,
+    picker: { ...picker, start: startPicking },
   };
 };
 
-/** The draft: its text, mentions and files, sending it, and inserting at the caret. */
+/** The draft, sending it, and inserting at the caret. */
 const useDraft = (channelId: string, threadId: string | undefined) => {
-  const textarea = useRef<HTMLTextAreaElement>(null);
-  const [body, setBody] = useState('');
-  const mentions = useMentions({ body, setBody, initial: [], textarea });
-  const attachments = useAttachments();
+  const parts = useDraftParts(channelId, threadId);
+  const { textarea, body, setBody, mentions, attachments, picker } = parts;
   const send = useSendMessage();
-  const ready = (body.trim().length > 0 || attachments.files.length > 0) && !attachments.uploading;
+  const typing = useTypingSignal(channelId, threadId);
+  const sections = picker.items.flatMap(sectionOf);
+
+  const ready =
+    (body.trim().length > 0 || attachments.files.length > 0 || sections.length > 0) &&
+    !attachments.uploading &&
+    !picker.capturing;
 
   const submit = () => {
     if (!ready || send.isPending) return;
 
-    const text = body.trim() || attachments.files.map((file) => file.name).join(', ');
+    // Without words, a message says what it carries.
+    const text =
+      body.trim() ||
+      [
+        ...attachments.files.map((file) => file.name),
+        ...sections.map((section) => section.title),
+      ].join(', ');
 
     send.mutate(
       {
@@ -65,12 +133,15 @@ const useDraft = (channelId: string, threadId: string | undefined) => {
         body: text,
         mentions: mentions.mentionsIn(text),
         fileIds: attachments.files.map((file) => file.id),
+        sections,
       },
       {
         onSuccess: () => {
+          typing.stop();
           setBody('');
           mentions.reset();
           attachments.reset();
+          picker.clear();
         },
       },
     );
@@ -85,10 +156,16 @@ const useDraft = (channelId: string, threadId: string | undefined) => {
     }
   };
 
+  const write = (text: string) => {
+    setBody(text);
+
+    if (text.trim()) typing.signal();
+  };
+
   const insert = (text: string) => {
     const at = textarea.current?.selectionStart ?? body.length;
 
-    setBody(`${body.slice(0, at)}${text}${body.slice(at)}`);
+    write(`${body.slice(0, at)}${text}${body.slice(at)}`);
     requestAnimationFrame(() => {
       textarea.current?.focus();
       textarea.current?.setSelectionRange(at + text.length, at + text.length);
@@ -96,15 +173,12 @@ const useDraft = (channelId: string, threadId: string | undefined) => {
   };
 
   return {
-    textarea,
-    body,
-    setBody,
-    mentions,
-    attachments,
+    ...parts,
     ready,
     pending: send.isPending,
     submit,
     onKeyDown,
+    write,
     insert,
   };
 };
@@ -117,6 +191,11 @@ const Toolbar = ({ draft }: { draft: Draft }) => {
   return (
     <div className="flex items-center gap-0.5 px-1.5 pb-1.5">
       <AttachButton onAttach={draft.attachments.attach} />
+      <PickButton
+        picker={draft.picker}
+        // An upload can't follow the draft to another page and back.
+        disabled={draft.attachments.uploading > 0 || draft.picker.capturing}
+      />
       <EmojiPicker onPick={draft.insert} />
       <IconTip label={t('mention', 'Mention someone')}>
         <Button
@@ -164,8 +243,7 @@ export const Composer = ({
 }) => {
   const { t } = useTranslation('chat');
   const draft = useDraft(channelId, threadId);
-  const { textarea, mentions, attachments } = draft;
-  const signalTyping = useTypingSignal(channelId);
+  const { textarea, mentions, attachments, picker } = draft;
 
   // The conversation (or thread) just opened is where the member came to write; it remounts
   // for each one (keyed by its id).
@@ -174,8 +252,7 @@ export const Composer = ({
   }, [focusOnOpen, textarea]);
 
   return (
-    <div className="@container flex flex-col gap-1 px-5 pb-4">
-      <TypingLine channelId={channelId} />
+    <div className="@container px-5 pt-1 pb-4">
       <div className="relative rounded-xl border bg-background shadow-xs transition-colors focus-within:border-primary/50 focus-within:shadow-sm">
         <textarea
           ref={textarea}
@@ -185,9 +262,8 @@ export const Composer = ({
           placeholder={placeholder}
           className="block field-sizing-content max-h-60 min-h-11 w-full resize-none bg-transparent px-3.5 pt-3 pb-1 text-sm leading-relaxed text-foreground outline-hidden placeholder:text-muted-foreground"
           onChange={(event) => {
-            draft.setBody(event.target.value);
+            draft.write(event.target.value);
             mentions.onType(event.target.value, event.target.selectionStart);
-            signalTyping();
           }}
           onKeyDown={draft.onKeyDown}
           onBlur={() => setTimeout(mentions.close, 150)}
@@ -203,6 +279,16 @@ export const Composer = ({
           >
             {personOption}
           </MentionSuggestions>
+        )}
+        {picker.items.length > 0 && (
+          <ul
+            aria-label={t('sections-to-send', 'Parts of the page to send')}
+            className="flex flex-wrap gap-1.5 px-3 pb-1"
+          >
+            {picker.items.map((item) => (
+              <PickedTile key={item.key} item={item} onRemove={() => picker.remove(item.key)} />
+            ))}
+          </ul>
         )}
         {(attachments.files.length > 0 || attachments.uploading > 0) && (
           <AttachedFiles

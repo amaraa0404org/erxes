@@ -6,7 +6,7 @@ import {
 } from '@erxes/core-contract';
 import { apiKeys, currentScope, customers, type Db, portals, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
-import { memberOf } from '~/http/member';
+import { memberOf } from '~/http/members';
 import { fail } from '~/http/errors';
 import { logger } from '~/logger';
 import { pluginPermissionsOf } from '~/modules/plugins/installations.service';
