@@ -4,6 +4,8 @@ import { resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { createTestHarness, experimental_readRawConfig } from 'wrangler';
 import { config } from '~/config';
+import { hashPassword } from '~/lib/crypto';
+import { createOrganization } from '~/modules/organizations/organizations.service';
 import { chat, userMessage } from './assistantChat';
 import { testDatabaseUrl, useTestDatabase } from './db';
 import { connectProvider, fakeModel, inSteps } from './fakeModel';
@@ -106,6 +108,23 @@ describe('core on Cloudflare Workers', () => {
     );
 
     lists.forEach((list, index) => expect(list).toEqual([index % 2 ? 'Globex only' : 'Acme only']));
+  });
+
+  it('signs in with a password saved in Node', async () => {
+    const member = { email: 'saved@initech.mn', password: 'saved-in-node-1' };
+    const passwordHash = await hashPassword(member.password);
+
+    await createOrganization({
+      subdomain: 'initech',
+      name: 'Initech',
+      owner: { email: member.email, passwordHash },
+    });
+
+    const signIn = (password: string) =>
+      worker.client().auth.signIn({ email: member.email, password, subdomain: 'initech' });
+
+    expect(await signIn(member.password)).toMatchObject({ user: { email: member.email } });
+    await expect(signIn('wrong')).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
   });
 
   it('serves plugins, whose tokens name their organisation', async () => {

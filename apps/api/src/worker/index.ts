@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import { coreNamed } from './cores';
 import { BACKGROUND, coreFor } from './route';
 
 export { Core } from './core';
@@ -10,7 +11,7 @@ export { Core } from './core';
  */
 export default {
   fetch: async (request: Request) =>
-    env.CORE.getByName(await coreFor(request, env.CORE_JWT_SECRET)).fetch(request),
-  /** Starts the background core after a deploy or a crash; its alarm keeps it running. */
-  scheduled: () => env.CORE.getByName(BACKGROUND).wake(),
+    coreNamed(await coreFor(request, env.CORE_JWT_SECRET)).fetch(request),
+  /** Starts the background core after a crash, or anew after a deploy; its alarm keeps it running. */
+  scheduled: () => coreNamed(BACKGROUND).wake(env.VERSION.timestamp),
 };

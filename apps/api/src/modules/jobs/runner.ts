@@ -1,7 +1,6 @@
 import { connectionSettings, getPool, perHost, QUEUE_SCHEMA } from '@erxes/core-db';
 import { type JobWithMetadata, PgBoss } from 'pg-boss';
 import { onWorkers } from '~/lib/platform';
-import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { connection, describeError, JobData, type JobQueue, queue, type RunningJob } from './jobs';
 
@@ -18,15 +17,18 @@ const register = (list: JobQueue[]) => {
 export const addQueues = async (list: JobQueue[], { schedule }: { schedule: boolean }) => {
   const boss = queue();
 
-  // In order: a dead letter queue comes before the queue that names it.
-  await inOrder(list, async ({ name, options }) => {
+  const add = async ({ name, options }: JobQueue) => {
     await boss.createQueue(name, options);
 
     // createQueue leaves an existing queue alone; its policy never changes.
     const { policy: _policy, ...settings } = options;
 
     await boss.updateQueue(name, settings);
-  });
+  };
+
+  // A dead letter queue comes before the queue that names it.
+  await Promise.all(list.filter(({ options }) => !options.deadLetter).map(add));
+  await Promise.all(list.filter(({ options }) => options.deadLetter).map(add));
 
   register(list);
 

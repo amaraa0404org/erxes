@@ -183,8 +183,23 @@ export const syncPluginSecrets = async () => {
     );
   }
 
+  const keys = Array.from(config.pluginKeys, ([secret, name]) => ({ name, hash: sha256(secret) }));
+
+  const stored = await withSystem('plugin registration', (tx) =>
+    tx.select({ name: plugins.name, hash: plugins.secretHash }).from(plugins),
+  );
+
+  const hashes = new Map(stored.map(({ name, hash }) => [name, hash]));
+
+  const changed = new Set(
+    keys.flatMap((key) => (hashes.get(key.name) === key.hash ? [] : [key.name])),
+  );
+
   // In order: one name may come with two secrets (a rotation), and the later one wins.
-  return inOrder(config.pluginKeys, ([secret, name]) => storeSecret(name, sha256(secret)));
+  return inOrder(
+    keys.filter(({ name }) => changed.has(name)),
+    ({ name, hash }) => storeSecret(name, hash),
+  );
 };
 
 /** A new random client secret for a plugin; the previous one works 24 more hours. Prints nowhere: the caller shows it once. */

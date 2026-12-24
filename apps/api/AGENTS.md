@@ -109,6 +109,8 @@ automation webhooks).
   (`src/lib/platform.ts`). Code that must differ asks `onWorkers`.
 - Calls to outside servers go through `src/lib/outbound.ts`, which has a transport for each.
 - `worker.test.ts` runs both Workers in Cloudflare's own runtime.
+- Workers' `node:crypto` has no `argon2`, and importing it by name stops the Worker from loading:
+  `src/worker/argon2.ts` stands in.
 
 ## Tests
 

@@ -12,4 +12,9 @@ declare namespace WebAssembly {
   class Module {
     private readonly compiled: true;
   }
+
+  class Instance {
+    constructor(module: Module);
+    readonly exports: Record<string, unknown>;
+  }
 }

@@ -1,5 +1,5 @@
 import { handleAsNodeRequest } from 'cloudflare:node';
-import { DurableObject } from 'cloudflare:workers';
+import { DurableObject, env } from 'cloudflare:workers';
 import { type Host, runInHost } from '@erxes/core-db/host';
 import type { Conversation } from '~/modules/agents/recovery';
 import type { RunningJob } from '~/modules/jobs/jobs';
@@ -25,12 +25,24 @@ export class Core extends DurableObject {
   private started: Promise<Started> | null = null;
   /** The relay that sends this core live updates, while it asks for them. */
   private relay: string | null = null;
+  /** The background core's deploy, which cron keeps the latest. */
+  private latest = env.VERSION.timestamp;
 
   private async load(): Promise<Started> {
     // Core's modules take longer to load than a Worker may take to start.
     const { server } = await import('./server');
 
-    if (this.host.name === BACKGROUND) return { server, relay: await server.startBackground() };
+    if (this.host.name === BACKGROUND) {
+      const { relay, working } = server.startBackground();
+
+      // Half started is no use: the next alarm starts it anew.
+      working.catch((error: unknown) => {
+        server.log.error({ err: error }, 'the background core could not start');
+        this.ctx.abort();
+      });
+
+      return { server, relay };
+    }
 
     await server.startServing();
 
@@ -62,8 +74,19 @@ export class Core extends DurableObject {
     });
   }
 
+  /**
+   * Stops, so that the next call starts it on the code of the `latest` deploy. Cloudflare leaves a
+   * core that is never idle on the code it started with.
+   */
+  private renew(latest: string) {
+    if (Date.parse(latest) > Date.parse(env.VERSION.timestamp)) this.ctx.abort('a newer deploy');
+  }
+
   private async listen(server: Server) {
-    this.relay = await server.followRelay(this.host.name, this.relay);
+    const followed = await server.followRelay(this.host.name, this.relay);
+
+    this.relay = followed?.relay ?? null;
+    this.latest = followed?.version ?? this.latest;
     await this.ctx.storage.setAlarm(Date.now() + TICK_MS);
   }
 
@@ -82,15 +105,18 @@ export class Core extends DurableObject {
     // Stopped since, with nothing to go on with: the next call starts it.
     if (!this.started) return;
 
+    this.renew(this.latest);
+
     await this.run(async ({ server }) => {
       if (server.isBusy()) await this.listen(server);
       else this.relay = null;
     });
   }
 
-  /** Starts the background core, or keeps it running. */
-  async wake() {
+  /** Starts the background core, or keeps it running; `latest` is the deploy cron runs. */
+  async wake(latest = env.VERSION.timestamp) {
     await this.ctx.storage.setAlarm(Date.now() + TICK_MS);
+    this.renew(latest);
     await this.run(() => undefined);
   }
 

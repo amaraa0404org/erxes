@@ -67,7 +67,8 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
     --ipv4 <postgres> --tunnel-id <id>
   ```
 - **Files**: `wrangler r2 bucket create erxes-files`.
-- **Core**: set `APP_URL` in `apps/api/wrangler.jsonc`, run `pnpm db:migrate` from a computer that
+- **Core**: set `APP_URL` in `apps/api/wrangler.jsonc`, and `CORE_LOCATION` to the region nearest to
+  Postgres (a request makes 10 to 30 calls to it, so distance is what makes it slow). Run `pnpm db:migrate` from a computer that
   reaches Postgres, then `pnpm --filter @erxes/api worker:deploy --secrets-file <file>`. The file
   holds `DATA_URL` (as `erxes_app`, any host name), `CORE_JWT_SECRET`, `CORE_ENCRYPTION_KEY`,
   `CORE_SIGNING_KEY` and `CORE_PLUGIN_KEYS`. It deploys `compute` first. Finish the first-run setup

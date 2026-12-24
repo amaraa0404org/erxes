@@ -13,11 +13,15 @@ export interface TunnelConnection {
 
 /** What wrangler.jsonc binds to core's Worker. */
 export interface CoreEnv {
-  CORE: { getByName: (name: string) => Core };
+  CORE: { getByName: (name: string, options?: { locationHint?: string }) => Core };
+  /** Where cores start, e.g. `apac`: the region nearest to Postgres. */
+  CORE_LOCATION?: string;
   /** `src/compute/worker.ts`, in a Worker of its own. */
   RUNNER: { newUniqueId: () => WeakKey; get: (id: WeakKey) => ComputeRunner };
   /** Postgres, through the tunnel beside it. */
   POSTGRES: { connect: (address: string) => TunnelConnection };
   FILES: FileBucket;
+  /** The deploy this code came with. */
+  VERSION: { timestamp: string };
   CORE_JWT_SECRET: string;
 }

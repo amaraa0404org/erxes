@@ -9,6 +9,7 @@ const asError = (error: unknown) => (error instanceof Error ? error : new Error(
 export class TunnelSocket extends Duplex {
   private connection: TunnelConnection | null = null;
   private writer: WritableStreamDefaultWriter<Uint8Array> | null = null;
+  private hungUp = false;
 
   constructor(private readonly open: () => TunnelConnection) {
     super();
@@ -55,7 +56,9 @@ export class TunnelSocket extends Duplex {
       this.push(null);
       this.destroy();
     } catch (error) {
-      this.destroy(asError(error));
+      // Closing it here ends the read with an error too: that one is no news.
+      if (this.hungUp) this.destroy();
+      else this.destroy(asError(error));
     }
   }
 
@@ -77,6 +80,8 @@ export class TunnelSocket extends Duplex {
   }
 
   private async hangUp(error: Error | null, done: Done) {
+    this.hungUp = true;
+
     try {
       await this.connection?.close();
     } catch {

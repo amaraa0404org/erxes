@@ -1,7 +1,8 @@
-import { env } from 'cloudflare:workers';
 import { logger } from '~/logger';
 import { liveHub, type LiveSignal } from '~/modules/live/hub';
+import { env } from 'cloudflare:workers';
 import type { Core } from './core';
+import { coreNamed } from './cores';
 import { BACKGROUND, orgOfCore } from './route';
 
 /** How often a core with something to update asks to go on getting updates. */
@@ -47,12 +48,12 @@ export const startRelay = () => {
     /** Sends the core `name` updates for a while. A new `relay` means it may have missed some. */
     follow: (name: string) => {
       followers.set(name, {
-        core: env.CORE.getByName(name),
+        core: coreNamed(name),
         orgId: orgOfCore(name),
         until: Date.now() + 3 * FOLLOW_MS,
       });
 
-      return { relay: id, connected: hub.connected };
+      return { relay: id, connected: hub.connected, version: env.VERSION.timestamp };
     },
   };
 };
@@ -60,20 +61,20 @@ export const startRelay = () => {
 export type Relay = ReturnType<typeof startRelay>;
 
 /**
- * Asks the background core for live updates, and answers which relay sends them: null when it can't
- * be reached, and browsers poll meanwhile.
+ * Asks the background core for live updates, and answers which relay sends them and the deploy it
+ * runs: null when it can't be reached, and browsers poll meanwhile.
  */
 export const followRelay = async (name: string, before: string | null) => {
   const hub = liveHub();
 
   try {
-    const { relay, connected } = await env.CORE.getByName(BACKGROUND).follow(name);
+    const { relay, connected, version } = await coreNamed(BACKGROUND).follow(name);
 
     hub.setConnected(connected);
 
     if (before && before !== relay) hub.missed();
 
-    return relay;
+    return { relay, version };
   } catch (error) {
     log.error({ err: error, core: name }, 'live updates: the background core does not answer');
     hub.setConnected(false);

@@ -13,6 +13,8 @@ import { joinJobs, runJobHere, startJobs } from '~/modules/jobs/runner';
 import { fetchLicense } from '~/modules/license/activation';
 import { liveHub } from '~/modules/live/hub';
 import { syncPluginSecrets } from '~/modules/plugins/plugins.service';
+import { argon2id } from './argon2';
+import { coreNamed } from './cores';
 import { followRelay, startRelay } from './liveRelay';
 import { coreOfOrg } from './route';
 import { TunnelSocket } from './tunnelSocket';
@@ -26,10 +28,10 @@ const POOL_MAX = 4;
 const log = logger.child({ component: 'main' });
 
 setBindings({
+  argon2id,
   files: env.FILES,
   runner: () => env.RUNNER.get(env.RUNNER.newUniqueId()),
-  resumeAgent: (conversation) =>
-    env.CORE.getByName(coreOfOrg(conversation.orgId)).resumeAgent(conversation),
+  resumeAgent: (conversation) => coreNamed(coreOfOrg(conversation.orgId)).resumeAgent(conversation),
 });
 
 // Once for every core this process holds: what the app keeps for one, it keeps per host.
@@ -60,14 +62,8 @@ const startServing = async () => {
   await joinJobs(JOBS);
 };
 
-/**
- * Starts the one core that works for every organisation, as `src/main.ts` does in Node. It fetches
- * jobs, which each organisation's core runs, keeps the schedules, listens for live updates and
- * holds the Discord connections.
- */
-const startBackground = async () => {
-  connect();
-
+/** What the background core does besides live updates. */
+const startWork = async () => {
   const role = await runtimeRole();
 
   if (role.bypassesRls) {
@@ -79,16 +75,13 @@ const startBackground = async () => {
   await syncPluginSecrets();
   await startJobs(JOBS, {
     work: true,
-    send: (orgId, name, job) => env.CORE.getByName(coreOfOrg(orgId)).runJob(name, job),
+    send: (orgId, name, job) => coreNamed(coreOfOrg(orgId)).runJob(name, job),
   });
 
   fetchLicense().catch((error: unknown) => {
     log.error({ err: error }, 'could not store the erxes license');
   });
 
-  const relay = startRelay();
-
-  liveHub().start({ stream: postgres });
   discordGateway().start();
 
   recoverAgents().catch((error: unknown) => {
@@ -96,8 +89,22 @@ const startBackground = async () => {
   });
 
   log.info('background core ready');
+};
 
-  return relay;
+/**
+ * Starts the one core that works for every organisation, as `src/main.ts` does in Node. It fetches
+ * jobs, which each organisation's core runs, keeps the schedules, listens for live updates and
+ * holds the Discord connections. The relay answers at once: other cores wait for it. `working`
+ * ends when the rest has started.
+ */
+const startBackground = () => {
+  connect();
+
+  const relay = startRelay();
+
+  liveHub().start({ stream: postgres });
+
+  return { relay, working: startWork() };
 };
 
 /** Whether it has work no request waits for: a browser's stream to feed, or an agent running. */
@@ -106,6 +113,7 @@ const isBusy = () => liveHub().listenerCount('state') > 0 || runsAgents();
 /** What `Core` calls, loaded with core's modules by its first call. */
 export const server = {
   PORT,
+  log,
   startServing,
   startBackground,
   isBusy,
