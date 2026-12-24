@@ -11,7 +11,7 @@ import { PersonalChatLoader } from '~/modules/personal/chat/PersonalConversation
 import { PersonalThreadSwitcher } from '~/modules/personal/chat/PersonalThreadList';
 import { RecordSidePanel } from '~/modules/side-panel/RecordSidePanel';
 import { ASSISTANT_WIDTH, assistantOpenState, assistantWidthState } from './assistantState';
-import { ASSISTANT_PANEL_CLASS, focusAssistantToggle } from './panelFrame';
+import { FLOATING_PANEL_CLASS, focusAssistantToggle } from './panelFrame';
 import { PanelEdgeActions } from './PanelHeader';
 
 /** Profile's assistant page with the panel's conversation open. */
@@ -65,7 +65,7 @@ export const PersonalAssistantPanel = ({ open }: { open: boolean }) => {
       id="assistant-panel"
       label={t('title', 'Assistant')}
       hidden={!open}
-      className={ASSISTANT_PANEL_CLASS}
+      className={FLOATING_PANEL_CLASS}
       width={width}
       maxWidth={ASSISTANT_WIDTH.max}
       onWidthChange={setWidth}

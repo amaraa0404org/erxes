@@ -44,6 +44,8 @@ or a code, and signs out the other devices. Two-factor sign-in and its recovery 
   finds the member and checks that it is active and hasn't been signed out since.
 - A person's own rows are read inside `withAccount`, a workspace's inside `withOrg`. Neither opens
   the other: an owner can't read a member's personal assistant.
+- The personal assistant runs on the person's own AI provider. Without one, the workspace they ask from
+  answers with its Erxes AI, and never sees the chat.
 - Leaving or being removed from a workspace ends access there and nowhere else. The last owner can't
   leave.
 - Plugins, API keys, erxes support visits and AI employees never reach the personal API.

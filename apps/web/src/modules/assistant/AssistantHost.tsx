@@ -7,6 +7,7 @@ import { useCan } from '~/modules/auth/session';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { assistantOpenState, assistantTuckedState } from './assistantState';
 import { PageActionHost } from './PageActionHost';
+import { FLOATING_PANEL_LOADING_CLASS } from './panelFrame';
 import { pickingState } from './pickerSession';
 import { useOnAssistantPage } from './useOnAssistantPage';
 
@@ -45,7 +46,7 @@ export const AssistantHost = () => {
       <Suspense
         fallback={
           open && (
-            <div className="absolute top-12 right-2 bottom-2 z-30 flex w-md items-center justify-center rounded-xl border bg-background shadow-xl max-md:hidden">
+            <div className={FLOATING_PANEL_LOADING_CLASS}>
               <Spinner />
             </div>
           )

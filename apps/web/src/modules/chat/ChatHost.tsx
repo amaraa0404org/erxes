@@ -3,6 +3,7 @@ import { Suspense, useState } from 'react';
 import { CrashBoundary } from '~/components/CrashBoundary';
 import { i18n } from '~/i18n';
 import { lazyNamed } from '~/lib/lazyNamed';
+import { FLOATING_PANEL_LOADING_CLASS } from '~/modules/assistant/panelFrame';
 import { useChatShown } from './chatState';
 import { SectionJump } from './sectionJump';
 
@@ -41,7 +42,7 @@ const ChatPanel = () => {
       <Suspense
         fallback={
           open && (
-            <div className="absolute top-12 right-2 bottom-2 z-30 flex w-md items-center justify-center rounded-xl border bg-background shadow-xl max-md:hidden">
+            <div className={FLOATING_PANEL_LOADING_CLASS}>
               <Spinner />
             </div>
           )
