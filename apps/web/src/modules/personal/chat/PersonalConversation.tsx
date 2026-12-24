@@ -1,15 +1,17 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
-import { orpc } from '@erxes/core-contract/client';
+import { isApiError, orpc } from '@erxes/core-contract/client';
 import { IconArrowDown } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, cn, Spinner } from 'erxes-ui';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { OutOfCredits } from '~/modules/assistant/RunNotices';
 import { ErrorLine } from '~/modules/auth/components/AuthParts';
 import { personalAskState } from './personalChatState';
 import { type ChatContext, PersonalComposer } from './PersonalComposer';
 import { PersonalMessages } from './PersonalMessages';
+import { usePayingWorkspace } from './personalModel';
 import { usePersonalHistory, usePersonalSend } from './usePersonalChat';
 
 const NO_CONTEXT: ChatContext = { selected: [], lookup: '' };
@@ -103,6 +105,13 @@ const TranscriptViewport = ({
   );
 };
 
+const SendFailure = ({ error }: { error: Error | null }) =>
+  isApiError(error, 'OUT_OF_AI_CREDITS') ? (
+    <OutOfCredits buyUrl={error.data.buyUrl} />
+  ) : (
+    <ErrorLine error={error} />
+  );
+
 /**
  * One conversation; `initialMessage` starts the message box (a new one mounts for a new
  * question) and a sent message opens its conversation.
@@ -122,6 +131,7 @@ const PersonalConversation = ({
   const [context, setContext] = useState(NO_CONTEXT);
   const clearAsk = useSetAtom(personalAskState);
   const chat = usePersonalHistory(id);
+  const paying = usePayingWorkspace(person);
 
   const send = usePersonalSend((sent) => {
     setMessage('');
@@ -148,7 +158,7 @@ const PersonalConversation = ({
             'before:pointer-events-none before:absolute before:inset-x-0 before:-top-6 before:h-6 before:bg-linear-to-t before:from-background before:to-transparent',
         )}
       >
-        <ErrorLine error={chat.error ?? send.error} />
+        <SendFailure error={chat.error ?? send.error} />
         <PersonalComposer
           person={person}
           message={message}
@@ -163,6 +173,7 @@ const PersonalConversation = ({
               revision: chat.data?.revision,
               organizationIds: context.selected,
               lookup: context.lookup,
+              workspaceId: paying?.orgId,
             })
           }
         />

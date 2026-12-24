@@ -45,6 +45,8 @@ export const ERRORS = {
   ORGANIZATION_DISABLED: { status: 403 },
   NOT_IN_PLAN: { status: 402 },
   READ_ONLY: { status: 402 },
+  // The workspace's Erxes AI has no credits left; `buyUrl` is where to buy more.
+  OUT_OF_AI_CREDITS: { status: 402, data: z.object({ buyUrl: z.string().nullable() }) },
   TOO_MANY_REQUESTS: { status: 429 },
   // Open `/core/v1/stream` connections past the member's limit.
   TOO_MANY_STREAMS: { status: 429 },

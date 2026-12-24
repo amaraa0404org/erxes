@@ -8,6 +8,7 @@ import { BloubAvatar } from '~/modules/assistant/AssistantAvatar';
 import { CopyButton } from '~/modules/assistant/CopyButton';
 import { Markdown } from '~/modules/assistant/Markdown';
 import { PersonalPageLink } from '../personalLinks';
+import { modelNameOf } from './personalModel';
 
 /** The person's assistant, drawn the way they chose on Profile. */
 export const PersonalAvatar = ({ person, size }: { person: PersonalIdentity; size: number }) => (
@@ -43,7 +44,7 @@ const Welcome = ({ person }: { person: PersonalIdentity }) => {
       <div className="space-y-1">
         <h2 className="text-base font-semibold tracking-tight">{t('chatWelcome')}</h2>
       </div>
-      {!person.assistantModel && (
+      {!modelNameOf(person) && (
         <PersonalPageLink
           to={paths.personal.integrations}
           className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'mt-1')}

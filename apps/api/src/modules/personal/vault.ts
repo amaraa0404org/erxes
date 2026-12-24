@@ -140,12 +140,12 @@ export const disconnect = (accountId: string, id: string) =>
       .where(and(eq(accounts.id, accountId), eq(accounts.assistantProvider, row.key)));
   });
 
-export const assistantContext = (accountId: string) =>
+/** The model the person chose at their own provider; null when they chose none. */
+export const ownModel = (accountId: string) =>
   withAccount(accountId, async (tx) => {
     const [profile] = await tx.select().from(accounts).limit(1);
 
-    if (!profile?.assistantProvider || !profile.assistantModel)
-      throw fail('NOT_CONNECTED', 'Choose an AI provider in Profile');
+    if (!profile?.assistantProvider || !profile.assistantModel) return null;
 
     const [row] = await tx
       .select()
@@ -160,14 +160,18 @@ export const assistantContext = (accountId: string) =>
       openPersonal(row.sealed, bound(accountId, row.key, row.id)),
     );
 
-    const notes = await tx
+    return { id: row.id, key: { ...client, provider }, model: profile.assistantModel };
+  });
+
+/** What the person asked their assistant to remember. */
+export const personalNotesOf = (accountId: string) =>
+  withAccount(accountId, (tx) =>
+    tx
       .select({
         name: personalNotes.name,
         kind: personalNotes.kind,
         content: personalNotes.content,
       })
       .from(personalNotes)
-      .limit(40);
-
-    return { id: row.id, key: { ...client, provider }, model: profile.assistantModel, notes };
-  });
+      .limit(40),
+  );

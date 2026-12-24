@@ -3,6 +3,7 @@ import { accountLogins, accounts, type Transaction, withAccount } from '@erxes/c
 import { eq, sql } from 'drizzle-orm';
 import { billingEnabled, serverPages } from '~/extensions/web';
 import { fail } from '~/http/errors';
+import { platformManaged } from '../assistant/providers';
 import { linkChanges } from '../users/userProfile';
 import { recordAccountEvent } from './activity';
 import { claimMembers, workspacesOf } from './membership';
@@ -42,6 +43,7 @@ export const identity = async (person: Person) => {
     twoFactor: login.factor?.lastStep != null,
     canCreate: registrationOpen(),
     billingEnabled: billingEnabled(),
+    erxesAi: platformManaged('erxes'),
     serverPages: await serverPages({
       email: login.email,
       fullName: profile.fullName,

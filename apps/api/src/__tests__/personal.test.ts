@@ -1,4 +1,4 @@
-import { users } from '@erxes/core-db';
+import { aiUsage, users } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
@@ -170,6 +170,55 @@ describe('one account in many workspaces', () => {
     });
     await pat.api.personal.update({ notifyByEmail: false });
     expect((await pat.inOrg(t.ids.globex).notifications.settings({})).email).toBe(false);
+  });
+  it('answers with the Erxes AI of the workspace the person is in, until its credits run out', async () => {
+    const pat = await t.patEverywhere();
+    const api = pat.api.personal;
+
+    const gateway = await fakeModel(
+      (authorization) => authorization?.startsWith(`Bearer ai_${t.ids.acme}.`) ?? false,
+    );
+
+    const original = config.assistant.endpoints.erxes;
+    Object.assign(config.assistant.endpoints, { erxes: gateway.url });
+    config.erxes.aiToken = 'erxes-ai-token-for-personal-tests-01';
+
+    try {
+      expect(await api.get({})).toMatchObject({ erxesAi: true, assistantModel: null });
+      gateway.script(() => ({ text: 'Paid by Acme', tokens: { prompt: 100, completion: 20 } }));
+
+      const reply = await api.send({ message: 'Hello', workspaceId: t.ids.acme });
+
+      expect(reply.messages.at(-1)?.text).toBe('Paid by Acme');
+
+      const used = await adminDb().select().from(aiUsage).where(eq(aiUsage.conversation, reply.id));
+
+      expect(used).toMatchObject([
+        { orgId: t.ids.acme, source: 'assistant', provider: 'erxes', outputTokens: 20 },
+      ]);
+
+      // No workspace pays, or one the person is not in.
+      await expect(api.send({ message: 'Hello' })).rejects.toMatchObject({ code: 'NOT_CONNECTED' });
+      await expect(
+        api.send({ message: 'Hello', workspaceId: t.ids.initech }),
+      ).rejects.toMatchObject({ code: 'NOT_CONNECTED' });
+
+      const buyUrl = 'https://app.example.test/billing';
+
+      gateway.script(() => ({
+        status: 402,
+        error: 'Out of AI credits',
+        details: { code: 'insufficient_credits', buy_url: buyUrl },
+      }));
+      await expect(api.send({ message: 'More', workspaceId: t.ids.acme })).rejects.toMatchObject({
+        code: 'OUT_OF_AI_CREDITS',
+        data: { buyUrl },
+      });
+    } finally {
+      config.erxes.aiToken = undefined;
+      Object.assign(config.assistant.endpoints, { erxes: original });
+      await gateway.close();
+    }
   });
   it('uses the private key for both workspaces and hides sourced history when access ends', async () => {
     const secret = 'fake-personal-model-key-123456';

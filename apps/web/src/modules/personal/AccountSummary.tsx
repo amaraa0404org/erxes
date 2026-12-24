@@ -19,6 +19,7 @@ import { WorkspaceBadge } from '~/modules/workspaces/WorkspaceBadge';
 import { workspaceAddress } from '~/modules/workspaces/workspaces';
 import { AvatarUploader } from './AvatarUploader';
 import { PersonalAvatar } from './chat/PersonalMessages';
+import { modelNameOf } from './chat/personalModel';
 import { ProfileAvatar } from './ProfileAvatar';
 import { PROFILE_SURFACE, ProfileCard } from './ProfileSection';
 
@@ -64,12 +65,12 @@ export const IdentityHero = ({ person }: { person: PersonalIdentity }) => {
             <Link
               to={paths.personal.integrations}
               className={cn(
-                badgeVariants({ variant: person.assistantModel ? 'info' : 'muted' }),
+                badgeVariants({ variant: modelNameOf(person) ? 'info' : 'muted' }),
                 'max-w-52 hover:opacity-85',
               )}
             >
               <IconCpu />
-              <span className="truncate">{person.assistantModel ?? t('noModelChip')}</span>
+              <span className="truncate">{modelNameOf(person) ?? t('noModelChip')}</span>
             </Link>
             {zone && (
               <Badge variant="muted">
@@ -189,7 +190,7 @@ export const AccountSnapshot = ({ person }: { person: PersonalIdentity }) => {
     {
       to: paths.personal.assistant,
       title: t('assistant'),
-      detail: person.assistantModel ?? t('noModelChip'),
+      detail: modelNameOf(person) ?? t('noModelChip'),
       icon: (
         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/60">
           <PersonalAvatar person={person} size={22} />

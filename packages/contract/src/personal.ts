@@ -12,6 +12,7 @@ import { Workspace } from './workspaces';
 
 const route = base.errors({
   NOT_CONNECTED: ERRORS.NOT_CONNECTED,
+  OUT_OF_AI_CREDITS: ERRORS.OUT_OF_AI_CREDITS,
   SIGN_IN_UNAVAILABLE: ERRORS.SIGN_IN_UNAVAILABLE,
 });
 
@@ -25,6 +26,8 @@ const identity = PersonalProfile.extend({
   canCreate: z.boolean(),
   /** This server bills workspaces: each has a Billing page. */
   billingEnabled: z.boolean(),
+  /** This server has Erxes AI: a workspace's credits pay for people without a provider of their own. */
+  erxesAi: z.boolean(),
   /** Pages about the whole server this person may open. */
   serverPages: z.array(ServerPage),
   organizations: z.array(Workspace),
@@ -238,7 +241,7 @@ export const personalContract = {
       path: '/personal/send',
       summary: 'Ask my personal assistant',
       description:
-        'Use a private provider and explicitly selected workspace search results. Check access again before saving the response.',
+        'Use the person’s own provider, or without one the Erxes AI of `workspaceId`, which pays with its credits (402 OUT_OF_AI_CREDITS), and explicitly selected workspace search results. Check access again before saving the response.',
     })
     .input(
       z.object({
@@ -247,6 +250,7 @@ export const personalContract = {
         revision: z.int().positive().optional(),
         organizationIds: z.array(Id).max(10).default([]),
         lookup: z.string().trim().max(100).optional(),
+        workspaceId: Id.optional(),
       }),
     )
     .output(conversation),

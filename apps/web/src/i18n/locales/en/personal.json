@@ -62,7 +62,6 @@
   "connectModel": "Connect your own AI provider to start",
   "ask": "Ask your assistant",
   "addContext": "Search workspace records",
-  "shareHelp": "Selected workspace names and matching records will be sent to your AI provider. Only select data you are allowed to share.",
   "search": "Search for a customer, company, product or teammate",
   "send": "Send",
   "fresh": "New chat",

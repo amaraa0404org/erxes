@@ -1,5 +1,6 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
-import { IconArrowUp, IconBuilding, IconCpu } from '@tabler/icons-react';
+import { workspaceOrgId } from '@erxes/core-contract/client';
+import { IconArrowUp, IconBuilding, IconCpu, IconSparkles } from '@tabler/icons-react';
 import {
   Badge,
   Button,
@@ -16,6 +17,7 @@ import { type SubmitEvent, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '~/lib/paths';
 import { PersonalPageLink } from '../personalLinks';
+import { modelNameOf, usePayingWorkspace } from './personalModel';
 
 /** What the next message is given besides its text: workspaces and a record search in them. */
 export interface ChatContext {
@@ -46,12 +48,9 @@ const ContextPicker = ({
       </Popover.Trigger>
       <Popover.Content align="start" className="w-80">
         <div className="grid gap-3">
-          <div className="grid gap-1">
-            <h3 id={heading} className="text-sm font-medium">
-              {t('addContext')}
-            </h3>
-            <p className="text-xs text-muted-foreground">{t('shareHelp')}</p>
-          </div>
+          <h3 id={heading} className="text-sm font-medium">
+            {t('addContext')}
+          </h3>
           <ToggleGroup
             multiple
             aria-labelledby={heading}
@@ -79,9 +78,21 @@ const ContextPicker = ({
   );
 };
 
-/** The model the person's own provider answers with; opens Integrations to pick one. */
-const ModelChip = ({ model }: { model: string | null }) => {
+/** What answers: Erxes AI, or the model at the person's own provider, which Integrations changes. */
+const ModelChip = ({ person }: { person: PersonalIdentity }) => {
   const { t } = useTranslation('personal');
+  const paying = usePayingWorkspace(person);
+
+  if (paying) {
+    return (
+      <Badge variant="muted" className="min-w-0">
+        <IconSparkles />
+        <span className="truncate">
+          {workspaceOrgId ? modelNameOf(person) : `${modelNameOf(person)} · ${paying.name}`}
+        </span>
+      </Badge>
+    );
+  }
 
   return (
     <IconTip label={t('changeModel')}>
@@ -93,7 +104,7 @@ const ModelChip = ({ model }: { model: string | null }) => {
         )}
       >
         <IconCpu />
-        <span className="truncate">{model ?? t('connectModel')}</span>
+        <span className="truncate">{person.assistantModel ?? t('connectModel')}</span>
       </PersonalPageLink>
     </IconTip>
   );
@@ -165,8 +176,7 @@ export const PersonalComposer = ({
   const { t } = useTranslation('personal');
   const needsLookup = context.selected.length > 0 && !context.lookup.trim();
 
-  const ready =
-    Boolean(person.assistantModel) && !sending && Boolean(message.trim()) && !needsLookup;
+  const ready = Boolean(modelNameOf(person)) && !sending && Boolean(message.trim()) && !needsLookup;
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -206,7 +216,7 @@ export const PersonalComposer = ({
         {person.organizations.length > 0 && (
           <ContextPicker person={person} context={context} onChange={onContext} />
         )}
-        <ModelChip model={person.assistantModel} />
+        <ModelChip person={person} />
         <IconTip label={t('sendHint')}>
           <Button
             type="submit"
