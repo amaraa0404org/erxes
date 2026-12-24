@@ -836,7 +836,12 @@
         "transfer": "Your imports finish and your exports are ready",
         "security": "Your role or password changes, new sign-ins, and security alerts for owners"
       }
-    }
+    },
+    "changes_one": "{{count}} change",
+    "changes_other": "{{count}} changes",
+    "elsewhere_one": "{{count}} unread in your other workspaces",
+    "elsewhere_other": "{{count}} unread in your other workspaces",
+    "see-all": "See all"
   },
   "activity": {
     "sentence": {

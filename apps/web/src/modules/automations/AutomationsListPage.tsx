@@ -206,6 +206,9 @@ export const AutomationsListPage = () => {
     }),
   );
 
+  // In the header, or in the middle of the page while there is no automation to show.
+  const actions = canManage && <FlowActions disabled={create.isPending} onCreate={create.mutate} />;
+
   return (
     <PageContainer>
       <PageHeader>
@@ -220,7 +223,7 @@ export const AutomationsListPage = () => {
           {canManage && (
             <>
               <DescribeAutomation />
-              <FlowActions disabled={create.isPending} onCreate={create.mutate} />
+              {automations.data?.length ? actions : null}
             </>
           )}
         </PageHeader.End>
@@ -231,7 +234,7 @@ export const AutomationsListPage = () => {
             query={automations}
             className="py-12"
             isEmpty={(data) => !data.length}
-            empty={<NoAutomations />}
+            empty={<NoAutomations actions={actions} />}
           >
             {(data) => <AutomationList automations={data} />}
           </QueryState>

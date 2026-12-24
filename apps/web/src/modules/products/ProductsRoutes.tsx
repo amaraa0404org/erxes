@@ -2,7 +2,7 @@ import { IconPackage, IconSettings, IconStack2 } from '@tabler/icons-react';
 import { AppLayout, AppLayoutFooterLink, NavigationMenuLinkItem, Sidebar } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes, useMatch } from 'react-router-dom';
 import { PageOutlet } from '~/components/CrashBoundary';
 import { RecordPage } from '~/modules/side-panel/RecordPage';
 import { NestedViews } from '~/modules/views/NestedViews';
@@ -17,6 +17,7 @@ const LotsPage = lazyNamed(() => import('./stock/LotsPage'), 'LotsPage');
 /** The Products app: its sidebar (the catalog, settings pinned at the foot) and the open page. */
 const ProductsLayout = () => {
   const { t } = useTranslation('product');
+  const onLots = useMatch(paths.products.lots) !== null;
   const { t: sidebarT } = useTranslation('common', { keyPrefix: 'sidebar' });
 
   return (
@@ -39,6 +40,7 @@ const ProductsLayout = () => {
                 to={paths.products.list}
                 name={t('catalog', 'Catalog')}
                 icon={IconPackage}
+                isActive={onLots ? false : undefined}
                 action={<NestedViews recordType="product" />}
               />
               <NavigationMenuLinkItem

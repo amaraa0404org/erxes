@@ -40,7 +40,7 @@ const AgentAbout = lazyNamed(() => import('./AgentAbout'), 'AgentAbout');
 /** Shared width and spacing for the profile, workflows and settings. */
 const Scrolled = ({ children }: { children: ReactNode }) => (
   <ScrollArea className="min-h-0 flex-1" fitWidth>
-    <div className="mx-auto max-w-3xl p-4 sm:p-6">{children}</div>
+    <div className="mx-auto max-w-4xl p-4 sm:p-6">{children}</div>
   </ScrollArea>
 );
 

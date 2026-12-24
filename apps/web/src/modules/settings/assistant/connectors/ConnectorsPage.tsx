@@ -124,7 +124,7 @@ export const ConnectorsPage = () => {
         </PageHeader.End>
       </PageHeader>
       <ScrollArea className="flex-1">
-        <div className="mx-auto flex max-w-3xl flex-col gap-3 p-6">
+        <div className="mx-auto flex max-w-4xl flex-col gap-3 p-6">
           <QueryState
             query={connectors}
             isEmpty={({ data }) => !data.length}

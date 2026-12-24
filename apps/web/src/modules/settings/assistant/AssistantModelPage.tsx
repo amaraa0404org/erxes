@@ -239,7 +239,7 @@ export const AssistantModelPage = () => {
   return (
     <OrgSettingsPage crumb={crumb}>
       {(settings) => (
-        <div className="mx-auto flex max-w-2xl flex-col gap-4 p-6">
+        <div className="mx-auto flex max-w-4xl flex-col gap-4 p-6">
           <QueryState query={providers} isEmpty={({ data }) => !data.length} empty={<NoProvider />}>
             {({ data, locked }) => {
               if (locked) return null;

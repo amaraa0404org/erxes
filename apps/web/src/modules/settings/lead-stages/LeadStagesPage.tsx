@@ -123,7 +123,7 @@ export const LeadStagesPage = () => {
         </PageHeader.Start>
       </PageHeader>
       <ScrollArea className="flex-1">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
+        <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-6">
           <p className="text-sm text-muted-foreground">{t('settings.description')}</p>
           <ul className="grid gap-1 text-xs text-muted-foreground">
             {KINDS.map((kind) => (

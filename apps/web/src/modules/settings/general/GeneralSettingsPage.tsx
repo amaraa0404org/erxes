@@ -243,7 +243,7 @@ export const GeneralSettingsPage = () => {
         </PageHeader.Start>
       </PageHeader>
       <ScrollArea className="flex-1">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
+        <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-6">
           {!canEdit && (
             <p className="rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground">
               {t('read-only', 'Only owners and admins can change these settings.')}

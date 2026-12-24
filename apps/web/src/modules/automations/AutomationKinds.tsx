@@ -84,7 +84,7 @@ export const FlowActions = ({ disabled, onCreate }: CreateProps) => {
   );
 };
 
-export const NoAutomations = () => {
+export const NoAutomations = ({ actions }: { actions: ReactNode }) => {
   const { t } = useTranslation('automations');
 
   return (
@@ -101,6 +101,7 @@ export const NoAutomations = () => {
           )}
         </Empty.Description>
       </Empty.Header>
+      {actions && <div className="flex flex-wrap justify-center gap-2">{actions}</div>}
     </Empty>
   );
 };

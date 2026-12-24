@@ -201,7 +201,7 @@ export const LicensePage = () => {
         </PageHeader.Start>
       </PageHeader>
       <ScrollArea className="flex-1">
-        <div className="mx-auto max-w-3xl space-y-6 p-6">
+        <div className="mx-auto max-w-4xl space-y-6 p-6">
           {error ? (
             <p className="py-12 text-center text-sm text-destructive-text">{messageOf(error)}</p>
           ) : isLoading || !data ? (
