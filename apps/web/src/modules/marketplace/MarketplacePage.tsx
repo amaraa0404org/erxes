@@ -1,14 +1,13 @@
 import type { ExtensionModule, Plugin, SubscriptionInfo } from '@erxes/core-contract';
 import { IconBuildingStore, IconSearch } from '@tabler/icons-react';
 import { AppBreadcrumb, InputGroup, PageContainer, PageHeader, ScrollArea, Tabs } from 'erxes-ui';
-import { parseAsBoolean, parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
-import { useRef } from 'react';
+import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
 import { useSession } from '~/modules/auth/session';
 import { ExtensionView } from '~/modules/extensions/ExtensionView';
-import { useExtensionSlots } from '~/modules/extensions/useExtensionSlots';
+import { useExtensionSlots, usePluginPrices } from '~/modules/extensions/useExtensionSlots';
 import { usePlan } from '~/modules/plan/usePlan';
 import { OfferGrid } from './OfferGrid';
 import { type Offer, useOfferOf, usePluginList } from './offers';
@@ -22,9 +21,8 @@ const useMarketplaceParams = () =>
   useQueryStates({
     q: parseAsString.withDefault(''),
     tab: parseAsStringLiteral(TABS).withDefault('all'),
-    /** The plugin whose sheet is open or, with `buy`, whose price the plans show. */
+    /** The plugin whose sheet is open. */
     plugin: parseAsString,
-    buy: parseAsBoolean.withDefault(false),
   });
 
 const matches = ({ title, description }: Offer, search: string) =>
@@ -67,14 +65,16 @@ const Bar = ({ counts }: { counts: Record<Tab, number> }) => {
 const Plugins = ({
   list,
   plan,
-  onSeePlans,
+  shops,
 }: {
   list: Plugin[];
   plan: SubscriptionInfo;
-  onSeePlans: (() => void) | null;
+  /** What sells a plugin, in its sheet. */
+  shops: ExtensionModule[];
 }) => {
-  const offerOf = useOfferOf(plan);
-  const [{ q, tab, plugin, buy }, setParams] = useMarketplaceParams();
+  const prices = usePluginPrices(shops.length > 0).data;
+  const offerOf = useOfferOf(plan, prices);
+  const [{ q, tab, plugin }, setParams] = useMarketplaceParams();
 
   // Those made for this country, or for all, before those made for others.
   const offers = list
@@ -82,7 +82,7 @@ const Plugins = ({
     .toSorted((a, b) => Number(a.foreign) - Number(b.foreign));
 
   const installed = offers.filter((offer) => offer.installed);
-  const opened = buy ? undefined : offers.find((offer) => offer.plugin.name === plugin);
+  const opened = offers.find((offer) => offer.plugin.name === plugin);
 
   return (
     <>
@@ -90,13 +90,13 @@ const Plugins = ({
       <OfferGrid
         offers={(tab === 'all' ? offers : installed).filter((offer) => matches(offer, q))}
         filtered={offers.length > 0}
-        onOpen={(name) => void setParams({ plugin: name, buy: false })}
+        onOpen={(name) => void setParams({ plugin: name })}
       />
       {opened && (
         <OfferSheet
           key={opened.plugin.name}
           offer={opened}
-          onSeePlans={onSeePlans}
+          shops={shops}
           onClose={() => void setParams({ plugin: null })}
         />
       )}
@@ -104,33 +104,24 @@ const Plugins = ({
   );
 };
 
-/** Plans and prices, drawn by the extension that sells them. */
-const Plans = ({ modules }: { modules: ExtensionModule[] }) => {
+/** What extensions put above the plugins. */
+const Above = ({ modules }: { modules: ExtensionModule[] }) => {
   const { organization } = useSession();
-  const [{ plugin, buy }] = useMarketplaceParams();
 
   return modules.map((module) => (
     <ExtensionView
       key={`${module.extension}/${module.module}`}
       module={module}
       workspace={{ orgId: organization.id, name: organization.name }}
-      plugin={buy ? plugin : null}
     />
   ));
 };
 
 const Marketplace = () => {
   const { t } = useTranslation('marketplace');
-  const plans = useRef<HTMLDivElement>(null);
   const plan = usePlan();
   const list = usePluginList();
-  const modules = useExtensionSlots().data?.marketplace ?? [];
-  const [, setParams] = useMarketplaceParams();
-
-  const seePlans = () => {
-    void setParams({ buy: true });
-    plans.current?.scrollIntoView({ behavior: 'smooth' });
-  };
+  const slots = useExtensionSlots().data;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6">
@@ -138,17 +129,11 @@ const Marketplace = () => {
         <h1 className="text-lg font-semibold">{t('title')}</h1>
         <p className="text-sm text-muted-foreground">{t('intro')}</p>
       </div>
-      {modules.length > 0 && (
-        <div ref={plans} className="space-y-6">
-          <Plans modules={modules} />
-        </div>
-      )}
+      <Above modules={slots?.marketplace ?? []} />
       <QueryState query={plan} className="py-12">
         {(info) => (
           <QueryState query={list} className="py-12">
-            {({ data }) => (
-              <Plugins list={data} plan={info} onSeePlans={modules.length ? seePlans : null} />
-            )}
+            {({ data }) => <Plugins list={data} plan={info} shops={slots?.plugin ?? []} />}
           </QueryState>
         )}
       </QueryState>

@@ -4,15 +4,15 @@ An extension is a file beside core. Core loads it at start, so you keep running 
 [plugin](https://github.com/erxes) adds business features to a workspace; an extension changes the
 server for everyone on it.
 
-| It can add                                | With                             |
-| ----------------------------------------- | -------------------------------- |
-| A way to sign in                          | `signIn`                         |
-| Rules for who gets an account or gets in  | `accounts`, `workspaces`         |
-| Plans: which plugins each workspace has   | `plans`                          |
-| Prices on the Marketplace, a Billing page | `web.marketplace`, `web.billing` |
-| Pages about the whole server              | `web.pages`                      |
-| Its own API and webhooks                  | `fetch`, `publicFetch`           |
-| Work on a schedule                        | `jobs`                           |
+| It can add                                | With                        |
+| ----------------------------------------- | --------------------------- |
+| A way to sign in                          | `signIn`                    |
+| Rules for who gets an account or gets in  | `accounts`, `workspaces`    |
+| Plans: which plugins each workspace has   | `plans`                     |
+| Prices on the Marketplace, a Billing page | `web.plugin`, `web.billing` |
+| Pages about the whole server              | `web.pages`                 |
+| Its own API and webhooks                  | `fetch`, `publicFetch`      |
+| Work on a schedule                        | `jobs`                      |
 
 Core has no hosted edition and no setting for one. Whatever only one deployment needs is an
 extension. Google and any OpenID Connect provider need none, only
@@ -85,6 +85,8 @@ with its data kept. It keeps the last answer, so a source that is down locks nob
 `workspaces.refreshPlan(orgId)` when something was bought. One extension at most has `plans`; without
 one, every workspace has every plugin.
 
+`plans.prices` says what each plugin costs a month at least, for its card on the Marketplace.
+
 ## Show something
 
 `web` names a Module Federation build. Host it yourself, or answer its files from `publicFetch`: a
@@ -97,6 +99,7 @@ web: {
   manifestUrl: 'https://billing.example.com/mf-manifest.json',
   remote: 'billing_ui',
   marketplace: './Plans',
+  plugin: './PluginPlans',
   billing: './Billing',
   pages: [
     {
@@ -108,6 +111,9 @@ web: {
   ],
 },
 ```
+
+`marketplace` stands above the plugins, and `plugin` in each plugin's own sheet, where it is given the
+plugin's name. `billing` is Settings › Billing.
 
 `pages` are at `/server/<name>/<path>` and in the menu of Profile, so they need `CORE_MULTI_ORG`.
 `visible` only hides the link: check the person again in `fetch`.

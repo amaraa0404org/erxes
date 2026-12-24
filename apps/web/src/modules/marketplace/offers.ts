@@ -1,4 +1,4 @@
-import type { Plugin, SubscriptionInfo } from '@erxes/core-contract';
+import type { Plugin, PluginPrice, SubscriptionInfo } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { IconApps } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
@@ -23,6 +23,8 @@ export interface Offer {
   plan: PlanEntry | null;
   /** Plans decide here, and this workspace's doesn't have it, or no longer does. */
   needsPlan: boolean;
+  /** What it costs a month at least, where it is sold. */
+  price: PluginPrice | null;
   /** Its first page, once it is installed and has one. */
   opens: string | null;
   /** Made for other countries than this workspace's. It may still be installed. */
@@ -46,7 +48,7 @@ const actionsOf = (plugin: Plugin, installed: boolean, managed: boolean): OfferA
 };
 
 /** Makes each plugin's offer, given the workspace's plan. */
-export const useOfferOf = (plan: SubscriptionInfo) => {
+export const useOfferOf = (plan: SubscriptionInfo, prices?: Map<string, PluginPrice>) => {
   const { plugins: loaded } = usePlugins();
   const text = usePluginText();
   const { country } = useSession().organization;
@@ -67,6 +69,7 @@ export const useOfferOf = (plan: SubscriptionInfo) => {
       installed,
       plan: entry,
       needsPlan,
+      price: prices?.get(name) ?? null,
       foreign: madeElsewhere(manifest?.countries ?? [], country),
       opens: installed && app ? pluginBasePath(app.path) : null,
       // Without plans, a server that manages its plugins installs them all itself.

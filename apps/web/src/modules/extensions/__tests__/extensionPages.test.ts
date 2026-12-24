@@ -66,6 +66,7 @@ beforeAll(() => {
     if (pathname === '/core/v1/extensions/slots') {
       return Response.json({
         marketplace: [],
+        plugin: [],
         billing: served.bills ? module(served.module) : null,
       });
     }

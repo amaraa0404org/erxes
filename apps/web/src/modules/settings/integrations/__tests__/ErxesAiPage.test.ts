@@ -71,7 +71,7 @@ const serve = (managed: boolean) =>
     if (pathname === '/core/v1/integrations/connections') return Response.json({ data: [] });
 
     if (pathname === '/core/v1/extensions/slots') {
-      return Response.json({ marketplace: [], billing: managed ? BILLING : null });
+      return Response.json({ marketplace: [], plugin: [], billing: managed ? BILLING : null });
     }
 
     throw new Error('offline');

@@ -76,6 +76,7 @@ const fresh = () => ({
   /** An extension sells plans here. */
   sells: false,
   shop: SHOP,
+  prices: [{ code: 'tasks', amount: 19, currency: 'USD' }],
   refuses: false,
   manages: true,
   calls: [] as string[],
@@ -85,7 +86,7 @@ export const state = fresh();
 
 export const reset = () => Object.assign(state, fresh());
 
-/** What the extension that sells plans draws: the plugin whose price it was asked for. */
+/** What the extension that sells plugins draws, above them and in the sheet of one. */
 export const Shop = ({ plugin: wanted, workspace }: ExtensionProps) =>
   createElement('p', null, `Plans of ${workspace?.name}, for ${wanted ?? 'any plugin'}`);
 
@@ -129,8 +130,14 @@ export const setUp = async () => {
     if (pathname === '/core/v1/plan') return Response.json(state.plan);
 
     if (pathname === '/core/v1/extensions/slots') {
-      return Response.json({ marketplace: state.sells ? [state.shop] : [], billing: null });
+      return Response.json({
+        marketplace: state.sells ? [state.shop] : [],
+        plugin: state.sells ? [state.shop] : [],
+        billing: null,
+      });
     }
+
+    if (pathname === '/core/v1/extensions/prices') return Response.json({ data: state.prices });
 
     return change(pathname) ?? Response.json({ code: 'NOT_FOUND' }, { status: 404 });
   });

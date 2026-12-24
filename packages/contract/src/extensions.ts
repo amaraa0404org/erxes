@@ -22,6 +22,15 @@ export const ServerPage = ExtensionModule.extend({
 
 export type ServerPage = z.infer<typeof ServerPage>;
 
+const PluginPrice = z.object({
+  /** The plugin's name. */
+  code: z.string(),
+  amount: z.number().min(0),
+  currency: z.string().length(3),
+});
+
+export type PluginPrice = z.infer<typeof PluginPrice>;
+
 export const extensionsContract = {
   slots: oc
     .errors(COMMON_ERRORS)
@@ -30,12 +39,23 @@ export const extensionsContract = {
       path: '/extensions/slots',
       summary: 'Get what extensions show',
       description:
-        "What this server's extensions add to the Marketplace (plans and prices), and the Billing page when one bills workspaces",
+        "What this server's extensions add to the Marketplace and to each plugin's sheet there, and the Billing page when one bills workspaces",
     })
     .output(
       z.object({
         marketplace: z.array(ExtensionModule).max(20),
+        plugin: z.array(ExtensionModule).max(20),
         billing: ExtensionModule.nullable(),
       }),
     ),
+  prices: oc
+    .errors(COMMON_ERRORS)
+    .route({
+      method: 'GET',
+      path: '/extensions/prices',
+      summary: 'Get plugin prices',
+      description:
+        "What each plugin costs a month at least, where this server's extension sells them. Empty where none does, or while it doesn't answer",
+    })
+    .output(z.object({ data: z.array(PluginPrice).max(500) })),
 };

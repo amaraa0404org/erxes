@@ -1,8 +1,10 @@
+import type { ExtensionModule } from '@erxes/core-contract';
 import { IconArrowRight, IconShieldCheck } from '@tabler/icons-react';
 import { Button, buttonVariants, Sheet, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useCan } from '~/modules/auth/session';
+import { useCan, useSession } from '~/modules/auth/session';
+import { ExtensionView } from '~/modules/extensions/ExtensionView';
 import { MadeFor, OfferBadges, OfferMark } from './OfferParts';
 import type { Offer } from './offers';
 import { PluginScopes } from './PluginScopes';
@@ -54,17 +56,18 @@ const Changes = ({ offer: { plugin, title, actions } }: { offer: Offer }) => {
 /** One plugin: what it does, what it may do in the workspace, and adding or removing it. */
 export const OfferSheet = ({
   offer,
-  onSeePlans,
+  shops,
   onClose,
 }: {
   offer: Offer;
-  /** Null where no extension sells plans here. */
-  onSeePlans: (() => void) | null;
+  /** What sells it here; none on a server that sells nothing. */
+  shops: ExtensionModule[];
   onClose: () => void;
 }) => {
   const { t } = useTranslation('marketplace');
   const manages = useCan()('plugins.manage');
-  const { plugin, title, description, installed, needsPlan, opens } = offer;
+  const { organization } = useSession();
+  const { plugin, title, description, installed, opens } = offer;
   const note = usePlanNote(offer);
 
   return (
@@ -96,6 +99,14 @@ export const OfferSheet = ({
                 {note}
               </p>
             )}
+            {shops.map((module) => (
+              <ExtensionView
+                key={`${module.extension}/${module.module}`}
+                module={module}
+                workspace={{ orgId: organization.id, name: organization.name }}
+                plugin={plugin.name}
+              />
+            ))}
             <PluginScopes plugin={plugin} />
             {!manages && !installed && (
               <p className="text-sm text-muted-foreground">{t('ask-owner')}</p>
@@ -104,7 +115,6 @@ export const OfferSheet = ({
         </Sheet.Content>
         <Sheet.Footer>
           {manages && <Changes offer={offer} />}
-          {needsPlan && onSeePlans && <Button onClick={onSeePlans}>{t('see-plans')}</Button>}
           {opens && (
             <Link
               to={opens}

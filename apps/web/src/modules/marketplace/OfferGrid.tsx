@@ -2,7 +2,7 @@ import { IconApps } from '@tabler/icons-react';
 import { Empty } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { NoMatches } from '~/components/NoMatches';
-import { MadeFor, OfferBadges, OfferMark } from './OfferParts';
+import { MadeFor, OfferBadges, OfferMark, OfferPrice } from './OfferParts';
 import type { Offer } from './offers';
 
 /** One plugin; the whole card opens it. */
@@ -21,6 +21,7 @@ const OfferCard = ({ offer, onOpen }: { offer: Offer; onOpen: () => void }) => (
       <span className="mt-auto flex flex-wrap items-center gap-2">
         <OfferBadges offer={offer} />
         <MadeFor offer={offer} />
+        <OfferPrice offer={offer} />
       </span>
     </button>
   </li>

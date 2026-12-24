@@ -3443,6 +3443,16 @@
           "path": "/extensions/slots"
         }
       }
+    },
+    "prices": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/extensions/prices"
+        }
+      }
     }
   },
   "exchangeRates": {

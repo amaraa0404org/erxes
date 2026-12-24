@@ -204,7 +204,11 @@ describe('plans decided by an extension', { timeout: 300_000 }, () => {
 
     await expect(owner.customers.list({})).rejects.toMatchObject(closed);
     expect(await plan()).toMatchObject({ organizationStatus: 'suspended' });
-    expect(await owner.extensions.slots({})).toEqual({ marketplace: [], billing: null });
+    expect(await owner.extensions.slots({})).toEqual({
+      marketplace: [],
+      plugin: [],
+      billing: null,
+    });
     await expect(plugin.saas.pluginPlan({})).rejects.toMatchObject(closed);
 
     await allWorkspaces.setStatus(org, 'active');

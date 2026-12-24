@@ -31,6 +31,7 @@ const echo = async (request: Request, visitor?: Visitor) =>
   );
 
 const WEB = { manifestUrl: 'https://desk.test/mf-manifest.json', remote: 'desk_ui' };
+const read = async () => ({ plugins: [] });
 const TITLE = { en: 'Console', mn: 'Удирдлага' };
 const module = (name: string) => ({ extension: 'desk', ...WEB, module: name });
 
@@ -41,6 +42,7 @@ const desk: Extension = {
   web: {
     ...WEB,
     marketplace: './Plans',
+    plugin: './PluginPlans',
     billing: './Billing',
     pages: [
       {
@@ -189,6 +191,7 @@ describe('what an extension adds to erxes', { timeout: 120_000 }, () => {
 
     expect(await pat.inOrg(t.ids.acme).extensions.slots({})).toEqual({
       marketplace: [module('./Plans')],
+      plugin: [module('./PluginPlans')],
       billing: module('./Billing'),
     });
     expect(await pat.api.personal.get({})).toMatchObject({
@@ -201,6 +204,19 @@ describe('what an extension adds to erxes', { timeout: 120_000 }, () => {
       billingEnabled: false,
       serverPages: [],
     });
+  });
+
+  it('tells what plugins cost, and nothing while it cannot', async () => {
+    const pat = (await t.pat()).inOrg(t.ids.acme);
+    const price = { code: 'hr', amount: 19, currency: 'USD' };
+
+    expect(await pat.extensions.prices({})).toEqual({ data: [] });
+
+    useExtensions([{ ...desk, plans: { read, prices: async () => [price] } }]);
+    expect(await pat.extensions.prices({})).toEqual({ data: [price] });
+
+    useExtensions([{ ...desk, plans: { read, prices: () => Promise.reject(new Error('down')) } }]);
+    expect(await pat.extensions.prices({})).toEqual({ data: [] });
   });
 
   it('keeps values of its own, apart from other extensions', async () => {

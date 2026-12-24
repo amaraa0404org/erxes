@@ -26,4 +26,15 @@ export interface Plans {
   read: (workspace: Workspace) => Promise<Plan>;
   /** Days a plugin that left the plan stays readable before it turns off: 7 by default. */
   graceDays?: number;
+  /** What each plugin costs a month at least, for its card on the Marketplace. Kept a few minutes. */
+  prices?: () => Promise<PluginPrice[]>;
+}
+
+export interface PluginPrice {
+  /** The plugin's name: `sales`. */
+  code: string;
+  /** 19 for $19. */
+  amount: number;
+  /** ISO 4217: `USD`. */
+  currency: string;
 }

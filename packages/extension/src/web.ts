@@ -44,8 +44,10 @@ export interface ExtensionWeb {
   manifestUrl: string;
   /** The build's Module Federation name: `billing_ui`. */
   remote: string;
-  /** On the Marketplace, above the plugins: plans and prices. */
+  /** On the Marketplace, above the plugins: what the workspace has, and what it could. */
   marketplace?: string;
+  /** In a plugin's own sheet on the Marketplace: what it costs, and buying it. */
+  plugin?: string;
   /** Settings › Billing: invoices, payment method, seats. */
   billing?: string;
   /** Pages about the whole server, opened from the person's Profile. */
@@ -60,6 +62,6 @@ export interface ExtensionProps {
   language: string;
   /** The workspace's plan changed: core shows it now. */
   planChanged: () => void;
-  /** The plugin the person came to buy, on the Marketplace. */
+  /** The plugin whose sheet it is in, on the Marketplace. */
   plugin?: string | null;
 }

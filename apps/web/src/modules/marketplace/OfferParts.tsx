@@ -1,4 +1,4 @@
-import { Badge, cn } from 'erxes-ui';
+import { Badge, cn, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { countryNames } from '~/lib/region';
 
@@ -20,7 +20,7 @@ export const OfferMark = ({ offer: { plugin, icon: Icon } }: { offer: Offer }) =
 
 /** What this workspace has of the plugin: whether it is in the plan, and whether it needs a look. */
 export const OfferBadges = ({
-  offer: { plugin, plan, installed, needsPlan },
+  offer: { plugin, plan, installed, needsPlan, price },
 }: {
   offer: Offer;
 }) => {
@@ -31,7 +31,7 @@ export const OfferBadges = ({
       {plan?.access === 'read_only' ? (
         <Badge variant="destructive">{t('read-only')}</Badge>
       ) : needsPlan ? (
-        <Badge variant="secondary">{t('outside-plan')}</Badge>
+        !price && <Badge variant="secondary">{t('outside-plan')}</Badge>
       ) : plugin.needsApproval ? (
         <Badge variant="warning">{t('needs-approval')}</Badge>
       ) : plan?.status === 'past_due' ? (
@@ -55,5 +55,19 @@ export const MadeFor = ({ offer: { plugin, foreign } }: { offer: Offer }) => {
         countries: countryNames(plugin.manifest?.countries ?? [], i18n.language),
       })}
     </p>
+  );
+};
+
+/** "From $19 a month", for one the workspace doesn't have yet. */
+export const OfferPrice = ({ offer: { price, needsPlan } }: { offer: Offer }) => {
+  const { t } = useTranslation('marketplace');
+  const fmt = useFormat();
+
+  if (!price || !needsPlan) return null;
+
+  return (
+    <span className="text-sm font-medium">
+      {t('from-price', { price: fmt.currency(price.amount, price.currency) })}
+    </span>
   );
 };

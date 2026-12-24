@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { unmount } from '~/modules/settings/__tests__/settingsHarness';
 import {
@@ -176,24 +175,22 @@ describe('the Marketplace where an extension sells plans', { timeout: 20_000 }, 
     state.plugins = [DESK, TASKS];
   });
 
-  it('draws the plans above the plugins, and marks those outside the plan', async () => {
+  it('draws what it adds above the plugins, and says what the others cost', async () => {
+    state.plugins = [DESK, TASKS, plugin('notes', 'Notes')];
     await open('', 'Plans of Acme, for any plugin');
 
-    await vi.waitFor(() => expect(cards()).toEqual(['Desk', 'Tasks']));
+    await vi.waitFor(() => expect(cards()).toEqual(['Desk', 'Tasks', 'Notes']));
+    await vi.waitFor(() => expect(text()).toContain('From $19.00 a month'));
+    // Nobody sells this one.
     expect(text()).toContain('Not in your plan');
   });
 
-  it('leads from a plugin outside the plan to its price, with nothing to install', async () => {
+  it('sells a plugin outside the plan in its own sheet, with nothing to install', async () => {
     await open('?plugin=tasks', 'Tasks');
-    await vi.waitFor(() => expect(button('See plans')).toBeDefined());
+    await vi.waitFor(() => expect(sheet()?.textContent).toContain('Plans of Acme, for tasks'));
 
     expect(sheet()?.textContent).toContain('It isn’t in this workspace’s plan.');
     expect(button('Install')).toBeUndefined();
-
-    await click('See plans');
-    await vi.waitFor(() => expect(text()).toContain('Plans of Acme, for tasks'));
-    await act(async () => undefined);
-    expect(sheet()).toBeNull();
   });
 
   it('says until when a plugin that left the plan stays readable', async () => {
