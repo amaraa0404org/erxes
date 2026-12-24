@@ -17,7 +17,7 @@ import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { profileChanges } from '~/modules/users/userProfile';
-import { getSession, recordSignedIn, subdomainFromHost } from './auth.service';
+import { getSession, recordSignedIn, subdomainServed } from './auth.service';
 import { askProvider, providersOf } from './signInProviders';
 import { assertNotLockedOut, twoFactorChallenge } from './twoFactor.service';
 
@@ -52,9 +52,7 @@ export const organizationOf = async (input: Named, host: string | undefined) => 
 
   const given = input.subdomain?.trim().toLowerCase();
 
-  const named = config.auth.multiOrg
-    ? given
-    : given || subdomainFromHost(host) || config.auth.defaultSubdomain;
+  const named = config.auth.multiOrg ? given : subdomainServed(given, host);
 
   const rows = await withSystem('sign-in discovery', (tx) =>
     tx

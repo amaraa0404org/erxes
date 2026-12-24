@@ -34,9 +34,16 @@ export const subdomainFromHost = (host?: string): string | undefined => {
 };
 
 /**
+ * The one organisation an address serves without CORE_MULTI_ORG: the subdomain given, then the
+ * address's, then DEFAULT_SUBDOMAIN. First-run setup names the organisation by it too, so the
+ * owner's next sign-in finds it.
+ */
+export const subdomainServed = (given: string | undefined, host: string | undefined) =>
+  given || subdomainFromHost(host) || config.auth.defaultSubdomain;
+
+/**
  * The organisation a sign-in names. CORE_MULTI_ORG: its id or subdomain as given, since one
- * address serves every organisation. Otherwise the subdomain given, then the address's, then
- * DEFAULT_SUBDOMAIN.
+ * address serves every organisation. Otherwise `subdomainServed`.
  */
 const scopeOf = (input: SignInInput, host: string | undefined): SignInScope => {
   if (input.organizationId) {
@@ -49,9 +56,7 @@ const scopeOf = (input: SignInInput, host: string | undefined): SignInScope => {
 
   const given = input.subdomain?.trim().toLowerCase();
 
-  const subdomain = config.auth.multiOrg
-    ? given
-    : given || subdomainFromHost(host) || config.auth.defaultSubdomain;
+  const subdomain = config.auth.multiOrg ? given : subdomainServed(given, host);
 
   return subdomain ? { subdomain } : undefined;
 };

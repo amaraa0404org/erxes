@@ -199,7 +199,7 @@ const SignIns = () => {
                 <span className="flex-1">{deviceOf(entry.userAgent)}</span>
                 <span className="text-muted-foreground">{entry.ip ?? '—'}</span>
                 {!entry.success && <Badge variant="destructive">{t('failed', 'Failed')}</Badge>}
-                <span className="w-28 text-right text-muted-foreground">
+                <span className="min-w-28 whitespace-nowrap text-right text-muted-foreground">
                   <RelativeDateDisplay value={entry.createdAt} render={<span />}>
                     <RelativeDateDisplay.Value value={entry.createdAt} />
                   </RelativeDateDisplay>
@@ -237,7 +237,6 @@ const SignOutEverywhere = () => {
 /** Settings › Password & security: the member's password, two-step sign-in and where they are signed in. */
 export const SecurityControls = () => (
   <div className="grid gap-4">
-    {' '}
     <PasswordForm />
     <section className="rounded-lg border bg-background p-5">
       <TwoFactorSection />
