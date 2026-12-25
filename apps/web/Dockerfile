@@ -18,6 +18,7 @@ COPY apps/web/package.json apps/web/
 COPY packages/assistant-catalog/package.json packages/assistant-catalog/
 COPY packages/contract/package.json packages/contract/
 COPY packages/db/package.json packages/db/
+COPY packages/extension/package.json packages/extension/
 COPY packages/integrations/package.json packages/integrations/
 COPY packages/lint/package.json packages/lint/
 COPY packages/plugin-sdk/package.json packages/plugin-sdk/
