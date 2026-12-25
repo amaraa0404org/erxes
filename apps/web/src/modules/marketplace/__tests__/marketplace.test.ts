@@ -6,6 +6,7 @@ import {
   cards,
   click,
   DESK,
+  menu,
   open,
   openCard,
   planned,
@@ -92,6 +93,17 @@ describe('the Marketplace', { timeout: 20_000 }, () => {
     expect(state.calls).toEqual(['install tasks']);
     expect(button('Install')).toBeUndefined();
     expect(button('Uninstall')).toBeDefined();
+  });
+
+  it('opens a plugin to the member as soon as it is installed, without a reload', async () => {
+    await open();
+    await openCard('Tasks');
+    await vi.waitFor(() => expect(menu()).toBe('sales.view'));
+
+    await click('Install');
+    await vi.waitFor(() => expect(text()).toContain('Tasks is ready'));
+
+    expect(menu()).toBe('sales.view tasks.view');
   });
 
   it('says why a change failed and leaves the plugin as it was', async () => {

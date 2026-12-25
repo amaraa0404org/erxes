@@ -16,7 +16,9 @@ export const usePluginChange = (plugin: Plugin, title: string) => {
       install
         ? orpc.plugins.install.call({ name: plugin.name })
         : orpc.plugins.uninstall.call({ name: plugin.name }),
-    onSuccess: (next, install) => {
+    onSuccess: async (next, install) => {
+      // What the member may do comes with the plugin, whose pages show by it: before they can open it.
+      await client.invalidateQueries({ queryKey: orpc.auth.me.key() });
       client.setQueryData(orpc.plugins.list.queryKey(), (current) =>
         current
           ? { data: current.data.map((item) => (item.name === next.name ? next : item)) }
@@ -28,7 +30,7 @@ export const usePluginChange = (plugin: Plugin, title: string) => {
       });
 
       // The app launcher loads plugin UIs from the installed list; the plan says what is installed.
-      return Promise.all([
+      await Promise.all([
         client.invalidateQueries({ queryKey: orpc.plugins.list.key() }),
         client.invalidateQueries({ queryKey: orpc.saas.key() }),
       ]);

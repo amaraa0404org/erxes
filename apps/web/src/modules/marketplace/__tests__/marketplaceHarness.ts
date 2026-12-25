@@ -1,5 +1,7 @@
 import type { Plugin, SubscriptionInfo } from '@erxes/core-contract';
+import { orpc } from '@erxes/core-contract/client';
 import type { ExtensionProps } from '@erxes/extension';
+import { useQuery } from '@tanstack/react-query';
 import { act, createElement } from 'react';
 import { expect, vi } from 'vite-plus/test';
 import { mount } from '~/modules/settings/__tests__/settingsHarness';
@@ -90,6 +92,21 @@ export const reset = () => Object.assign(state, fresh());
 export const Shop = ({ plugin: wanted, workspace }: ExtensionProps) =>
   createElement('p', null, `Plans of ${workspace?.name}, for ${wanted ?? 'any plugin'}`);
 
+/** What the member may do, which the installed plugins add to. */
+const permissions = () =>
+  state.plugins.flatMap(({ name, installation }) =>
+    installation?.status === 'active' ? [`${name}.view`] : [],
+  );
+
+/** The app around the page, which shows a plugin's menu by the session's permissions. */
+const App = () => {
+  const session = useQuery(orpc.auth.me.queryOptions());
+
+  return createElement('nav', null, session.data?.permissions.join(' '));
+};
+
+export const menu = () => document.querySelector('nav')?.textContent;
+
 const change = (path: string) => {
   const [, name, action] = /^\/core\/v1\/plugins\/([^/]+)\/(\w+)$/.exec(path) ?? [];
   const found = state.plugins.find((item) => item.name === name);
@@ -127,6 +144,8 @@ export const setUp = async () => {
 
     if (pathname === '/core/v1/plugins') return Response.json({ data: state.plugins });
 
+    if (pathname === '/core/v1/auth/me') return Response.json({ permissions: permissions() });
+
     if (pathname === '/core/v1/plan') return Response.json(state.plan);
 
     if (pathname === '/core/v1/extensions/slots') {
@@ -151,6 +170,7 @@ export const open = async (query = '', shown = 'Sales') => {
   const { Toaster } = await import('erxes-ui');
 
   return mount(`/marketplace${query}`, shown, [
+    createElement(App, { key: 'app' }),
     createElement(MarketplacePage, { key: 'page' }),
     createElement(Toaster, { key: 'toasts' }),
   ]);

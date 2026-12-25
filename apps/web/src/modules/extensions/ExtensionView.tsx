@@ -51,6 +51,7 @@ export const ExtensionView = ({
   const planChanged = () => {
     void queryClient.invalidateQueries({ queryKey: orpc.saas.key() });
     void queryClient.invalidateQueries({ queryKey: orpc.plugins.key() });
+    void queryClient.invalidateQueries({ queryKey: orpc.auth.me.key() });
   };
 
   return (
