@@ -3,7 +3,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn, hiddenInputInFlow } from 'erxes-ui/lib/utils';
 
 const switchVariants = cva(
-  'peer inline-flex shrink-0 cursor-pointer items-center rounded-full border-transparent transition-colors focus-visible:outline-hidden focus-visible:shadow-focus data-disabled:cursor-not-allowed data-disabled:opacity-50 data-checked:bg-primary data-unchecked:bg-accent shadow-inner',
+  'peer inline-flex shrink-0 cursor-pointer items-center rounded-full border-transparent group/switch transition-colors duration-200 focus-visible:outline-hidden focus-visible:shadow-focus data-disabled:cursor-not-allowed data-disabled:opacity-50 data-checked:bg-primary data-unchecked:bg-scroll',
   {
     variants: {
       size: {
@@ -18,12 +18,14 @@ const switchVariants = cva(
 );
 
 const switchThumbVariants = cva(
-  'pointer-events-none block rounded-full bg-background dark:bg-foreground shadow-sm ring-0 transition-transform data-unchecked:translate-x-0',
+  // Pressed, the thumb stretches towards the other side.
+  'pointer-events-none block rounded-full bg-background dark:bg-foreground shadow-sm transition-all duration-200 ease-spring motion-reduce:transition-none data-unchecked:translate-x-0',
   {
     variants: {
       size: {
-        default: 'size-4 data-checked:translate-x-4',
-        sm: 'size-3 data-checked:translate-x-3',
+        default:
+          'size-4 group-active/switch:w-5 data-checked:translate-x-4 group-active/switch:data-checked:translate-x-3',
+        sm: 'size-3 group-active/switch:w-3.5 data-checked:translate-x-3 group-active/switch:data-checked:translate-x-2.5',
       },
     },
     defaultVariants: {

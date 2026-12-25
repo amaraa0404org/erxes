@@ -110,7 +110,6 @@ value AppBreadcrumb
 value AppLayout
 value AppLayoutFooterLink
 value Avatar
-value BackgroundGradientAnimation
 value Badge
 value Board
 value BotBadge

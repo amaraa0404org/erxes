@@ -3,6 +3,7 @@ import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 
 import { cva, type VariantProps } from 'class-variance-authority';
 import { findFirstField } from '../hooks/use-focus-first-field';
+import { backdropMotion, dialogMotion } from '../lib/surfaces';
 import { cn, mergeRefs } from '../lib/utils';
 import { Button } from './button';
 import { IconX } from '@tabler/icons-react';
@@ -10,22 +11,15 @@ import { useTranslation } from 'react-i18next';
 
 /** Dims the page under a dialog. Content renders one; a hand-built popup in `Dialog.Portal` uses this. */
 const DialogBackdrop = ({ className, ...props }: DialogPrimitive.Backdrop.Props) => (
-  <DialogPrimitive.Backdrop
-    forceRender
-    className={cn(
-      'fixed inset-0 z-50 bg-black/80 backdrop-blur-xs data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 duration-200 ease-out',
-      className,
-    )}
-    {...props}
-  />
+  <DialogPrimitive.Backdrop forceRender className={cn(backdropMotion, className)} {...props} />
 );
 
 const dialogContentVariants = cva(
-  'grid w-full max-w-lg gap-4 data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 duration-200 ease-out will-change-transform sm:rounded-lg outline-hidden',
+  ['grid w-full max-w-lg gap-4 sm:rounded-xl outline-hidden', dialogMotion],
   {
     variants: {
       variant: {
-        default: 'border bg-background p-6 shadow-lg',
+        default: 'bg-background p-6 shadow-xl',
         /** No panel: what it holds, such as an image in a lightbox, floats on the backdrop. */
         bare: '',
       },

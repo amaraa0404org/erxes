@@ -46,6 +46,16 @@
   --text-xl--line-height: 1.5rem;
   --text-2xl: 1.5rem;
   --text-2xl--line-height: 1.75rem;
+  /* A page with one thing to say: sign-in, a first run, an empty workspace. */
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-3xl--letter-spacing: -0.02em;
+  --text-4xl: 2.5rem;
+  --text-4xl--line-height: 2.75rem;
+  --text-4xl--letter-spacing: -0.03em;
+  --text-5xl: 3.25rem;
+  --text-5xl--line-height: 3.5rem;
+  --text-5xl--letter-spacing: -0.035em;
   /* A printed sheet's table text, in points as paper is measured. */
   --text-print: 10pt;
 
@@ -160,17 +170,19 @@
 
   --animate-accordion-down: accordion-down 0.2s ease-out;
   --animate-accordion-up: accordion-up 0.2s ease-out;
-  --animate-first: move-vertical 30s ease infinite;
-  --animate-second: move-in-circle 20s reverse infinite;
-  --animate-third: move-in-circle 40s linear infinite;
-  --animate-fourth: move-horizontal 40s ease infinite;
-  --animate-fifth: move-in-circle 20s ease infinite;
+  /* A wrong code or password: the field says no. */
+  --animate-shake: shake 0.36s var(--ease-out-quad);
+  /* A tick drawing itself as its box fills. */
+  --animate-tick: tick 0.18s var(--ease-out-quint) both;
+  /* The text cursor in a code's empty box. */
+  --animate-caret: caret 1.1s step-end infinite;
 
-  --shadow-focus: 0px 0px 0px 4px rgba(79, 70, 229, 0.25), 0px 0px 0px 1px var(--primary);
-  --shadow-subtle: 0px 0px 0px 1px var(--primary);
-  --shadow-destructive: 0px 0px 0px 1px var(--destructive);
+  --shadow-focus:
+    0 0 0 1px var(--ring), 0 0 0 4px color-mix(in oklab, var(--ring) 22%, transparent);
+  --shadow-subtle: 0 0 0 1px var(--primary);
+  --shadow-destructive: 0 0 0 1px var(--destructive);
   --shadow-focus-destructive:
-    0px 0px 0px 4px oklch(0.6334 0.2103 25.32 / 25%), 0px 0px 0px 1px var(--destructive);
+    0 0 0 1px var(--destructive), 0 0 0 4px color-mix(in oklab, var(--destructive) 22%, transparent);
   --shadow-xs: 0 0 0 1px var(--border-shadow), 0 1px 1px var(--shadow), 0 2px 2px var(--shadow);
   --shadow-sm:
     0 0 0 1px var(--border-shadow), 0 1px 1px var(--shadow), 0 2px 2px var(--shadow),
@@ -216,37 +228,25 @@
     }
   }
 
-  @keyframes move-vertical {
-    0% {
-      transform: translateY(-50%);
+  @keyframes shake {
+    20%,
+    60% {
+      transform: translateX(-4px);
     }
-    50% {
-      transform: translateY(50%);
-    }
-    100% {
-      transform: translateY(-50%);
-    }
-  }
-  @keyframes move-in-circle {
-    0% {
-      transform: rotate(0deg);
-    }
-    50% {
-      transform: rotate(180deg);
-    }
-    100% {
-      transform: rotate(360deg);
+    40%,
+    80% {
+      transform: translateX(4px);
     }
   }
-  @keyframes move-horizontal {
-    0% {
-      transform: translateX(-50%) translateY(-10%);
+  @keyframes tick {
+    from {
+      opacity: 0;
+      transform: scale(0.4);
     }
+  }
+  @keyframes caret {
     50% {
-      transform: translateX(50%) translateY(10%);
-    }
-    100% {
-      transform: translateX(-50%) translateY(-10%);
+      opacity: 0;
     }
   }
 }

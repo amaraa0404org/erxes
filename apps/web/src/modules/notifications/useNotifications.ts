@@ -10,10 +10,10 @@ import { useToast } from 'erxes-ui';
 import type { ComponentType } from 'react';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { forwardPaging } from '~/lib/cursorList';
+import { OrgLogoIcon } from '~/components/OrgLogoIcon';
 import { liveOptions } from '~/lib/live';
 import { pluginLabel } from '~/lib/members';
 import { savedOrderState, useSavedOrder } from '~/lib/savedOrder';
-import { OrgLogoIcon } from '~/modules/auth/components/Logo';
 import { usePlugins } from '~/modules/plugins/usePlugins';
 import {
   CROSS_KEY,

@@ -208,13 +208,12 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `AlertDialog.{Action, Cancel, Content, Description, Footer, …}` A modal that asks the member to confirm or cancel one action.
 - `Avatar.{Image, Fallback}` A person's picture, round or square, falling back to their initials.
 - `type AvatarProps` A `span`'s props plus `corners`, `ring` and `size`.
-- `<BackgroundGradientAnimation containerClassName>` Slowly moving colour blobs behind `children`, as a backdrop.
 - `<Badge variant size onClose>` A small tinted label for a status, tag or count; `onClose` adds an x.
 - `type BadgeProps { onClose }` Div props plus `variant`, `size` and `onClose`, which adds a remove x.
 - `badgeVariants` The badge's classes by `variant` and `size`, to style another element.
 - `Breadcrumb.{List, Item, Link, Page, Separator, …}` The trail of links to the current page, on the left of a `PageHeader`.
 - `<Button variant tone size fill selected>` A button in the theme's variants, tones and sizes; native by default.
-- `type ButtonProps` Base UI button props plus the button's variants.
+- `type ButtonProps` Base UI button props, the button's variants, and `pending`.
 - `buttonVariants(props)` Button classes by `variant`, `tone` and `size`, to style a link as one.
 - `<Calendar classNames>` A month grid to pick a day or range, in the UI's language.
 - `type CalendarProps` react-day-picker's `DayPicker` props.
@@ -257,7 +256,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `Separator.{Inline}` A thin horizontal or vertical line between sections.
 - `Sheet.{Trigger, View, Backdrop, Content, Header, …}` A panel that slides in from a page edge over a dimmed page.
 - `Sidebar.{Content, Footer, Group, GroupAction, GroupContent, …}` A collapsible side navigation with groups, menus and sub-menus.
-- `<Skeleton radius>` A pulsing grey block that holds the place of content while it loads.
+- `<Skeleton radius>` A grey block, crossed by a light, in place of content that loads.
 - `<SkeletonArray count>` `count` skeletons of the same size, for a list's rows while it loads.
 - `<Slider>` A draggable slider for one number or a range.
 - `<Spinner size show area containerClassName>` A spinning loader; `area` pads it to stand in for a section or page.

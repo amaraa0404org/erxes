@@ -22,7 +22,7 @@ export const fieldTextVariants = {
 };
 
 export const inputVariants = cva(
-  'flex h-7 w-full rounded-sm bg-background px-3 py-1 text-sm text-foreground shadow-xs transition placeholder:text-accent-foreground focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 focus-visible:shadow-focus aria-invalid:shadow-destructive aria-invalid:focus-visible:shadow-focus-destructive',
+  'flex w-full rounded-md bg-background px-3 py-1 text-foreground shadow-xs transition duration-150 ease-out-quad placeholder:text-accent-foreground focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 focus-visible:shadow-focus aria-invalid:shadow-destructive aria-invalid:focus-visible:shadow-focus-destructive',
   {
     variants: {
       type: {
@@ -44,17 +44,25 @@ export const inputVariants = cva(
         // A value beside its label in a side panel row: no drop shadow, regular weight.
         field: 'shadow-none font-normal',
       },
+      size: {
+        default: 'h-7 text-sm',
+        // A page with one form, such as sign-in: as tall as `Button`'s `xl`. 16px text, so iOS
+        // doesn't zoom the page into the field.
+        xl: 'h-11 rounded-lg px-3.5 text-lg',
+      },
       text: fieldTextVariants,
     },
     defaultVariants: {
       type: 'default',
       variant: 'default',
+      size: 'default',
       text: 'default',
     },
   },
 );
 
-export type InputProps = React.InputHTMLAttributes<HTMLInputElement> &
+/** `size` is the box's, not HTML's count of characters. */
+export type InputProps = Except<React.InputHTMLAttributes<HTMLInputElement>, 'size'> &
   Except<VariantProps<typeof inputVariants>, 'type'>;
 
 const PICKER_TYPES = new Set(['date', 'datetime-local', 'month', 'week', 'time']);
@@ -74,6 +82,7 @@ const InputMain = ({
   className,
   type,
   variant,
+  size,
   text,
   onInvalid,
   onClick,
@@ -96,6 +105,7 @@ const InputMain = ({
         inputVariants({
           type: type === 'file' ? 'file' : type === 'search' ? 'search' : 'default',
           variant,
+          size,
           text,
         }),
         className,

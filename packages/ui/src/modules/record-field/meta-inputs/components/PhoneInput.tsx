@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { IconCheck } from '@tabler/icons-react';
 import { Combobox } from 'erxes-ui/components/combobox';
 import { Command } from 'erxes-ui/components/command';
-import { Input } from 'erxes-ui/components/input';
+import { Input, type InputProps } from 'erxes-ui/components/input';
 import { Popover } from 'erxes-ui/components/popover';
 import { cn } from 'erxes-ui/lib/utils';
 import type { CountryCode } from 'libphonenumber-js';
@@ -11,10 +11,7 @@ import type { PhoneCountry } from 'erxes-ui/constants/CountryPhoneCodes';
 import { formatPhoneNumber, usePhoneLib } from 'erxes-ui/utils/format/formatPhoneNumber';
 import { phoneSchema } from 'erxes-ui/modules/inputs/validations/phoneValidation';
 
-interface PhoneInputProps extends Omit<
-  React.InputHTMLAttributes<HTMLInputElement>,
-  'value' | 'onChange'
-> {
+interface PhoneInputProps extends Omit<InputProps, 'value' | 'onChange'> {
   value?: string;
   onChange?: (value: string, defaultCountryCode: CountryCode | undefined) => void;
   className?: string;

@@ -319,6 +319,19 @@
     "last": "Last name",
     "unknown": "Unknown"
   },
+  "otp": {
+    "digit": "Digit {{number}} of {{length}}"
+  },
+  "password": {
+    "fair": "Fair",
+    "good": "Good",
+    "hide": "Hide password",
+    "none": "No password yet",
+    "show": "Show password",
+    "strength": "Password strength",
+    "strong": "Strong",
+    "weak": "Weak"
+  },
   "phone": {
     "country": "Country code: {{country}}",
     "format": "Phone number can only contain digits and + prefix",

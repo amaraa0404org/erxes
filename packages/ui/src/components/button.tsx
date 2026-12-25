@@ -2,27 +2,30 @@ import type React from 'react';
 import { Button as ButtonPrimitive } from '@base-ui/react/button';
 import { cva, type VariantProps } from 'class-variance-authority';
 
+import { focusOutline } from 'erxes-ui/lib/surfaces';
 import { cn } from 'erxes-ui/lib/utils';
+import { Spinner } from './spinner';
 
 const variants = cva(
-  'inline-flex items-center justify-center gap-2 px-3 whitespace-nowrap rounded text-sm transition outline-offset-2 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring/70 disabled:pointer-events-none disabled:opacity-50 [&>svg]:pointer-events-none [&>svg]:size-4 [&>svg]:shrink-0 font-medium cursor-pointer',
+  cn(
+    'inline-flex cursor-pointer items-center justify-center gap-2 rounded-md px-3 text-sm font-medium whitespace-nowrap transition duration-150 ease-out-quad active:scale-98 motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50 [&>svg]:pointer-events-none [&>svg]:size-4 [&>svg]:shrink-0',
+    focusOutline,
+  ),
   {
     variants: {
       variant: {
-        default:
-          'border-primary border relative transition duration-300 ease-in-out before:duration-300 before:ease-in-out before:transition-opacity rounded shadow-button-primary before:pointer-events-none before:absolute before:inset-0 before:rounded before:bg-linear-to-b before:from-white/20 before:opacity-50 hover:before:opacity-100 bg-primary text-primary-foreground after:pointer-events-none after:absolute after:inset-0 after:bg-white/10 after:bottom-1/2 after:rounded after:mix-blend-overlay text-shadow-xs/25',
-        destructive:
-          'border-destructive border relative transition duration-300 ease-in-out before:duration-300 before:ease-in-out before:transition-opacity rounded shadow-button-primary before:pointer-events-none before:absolute before:inset-0 before:rounded before:bg-linear-to-b before:from-white/20 before:opacity-50 hover:before:opacity-100 bg-destructive text-destructive-foreground after:pointer-events-none after:absolute after:inset-0 after:bg-white/10 after:bottom-1/2 after:rounded after:mix-blend-overlay text-shadow-xs/25',
-        outline: 'shadow-sm bg-background shadow-button-outline hover:bg-accent',
+        default: 'solid-primary text-primary-foreground',
+        destructive: 'solid-destructive text-destructive-foreground',
+        outline: 'bg-background shadow-xs hover:bg-accent',
         secondary: 'bg-accent text-foreground hover:bg-border',
         ghost: 'hover:bg-accent-foreground/10',
         /** Top bar and app switcher: the current page and an open menu are tinted primary. */
         nav: 'hover:bg-accent-foreground/10 aria-[current=page]:bg-primary/10 aria-[current=page]:text-primary-text aria-[current=page]:hover:bg-primary/15 data-popup-open:bg-primary/10 data-popup-open:text-primary-text data-popup-open:hover:bg-primary/15',
         /** Fills a table cell edge to edge; focus is an inset ring. */
-        cell: 'rounded-none px-2 hover:bg-accent-foreground/10 focus-visible:outline-none focus-visible:relative focus-visible:z-10 focus-visible:shadow-subtle',
+        cell: 'rounded-none px-2 active:scale-100 hover:bg-accent-foreground/10 focus-visible:outline-none focus-visible:relative focus-visible:z-10 focus-visible:shadow-subtle',
         /** A joined part of a filter chip; the last part keeps the chip's right corners. */
         segment:
-          'rounded-none last:rounded-r bg-background hover:bg-accent-foreground/10 focus-visible:z-10 focus-visible:outline-none focus-visible:shadow-focus',
+          'rounded-none last:rounded-r-md bg-background active:scale-100 hover:bg-accent-foreground/10 focus-visible:z-10 focus-visible:outline-none focus-visible:shadow-focus',
         /** An empty slot to add something to. */
         dashed: 'border border-dashed text-muted-foreground hover:bg-muted',
         /** Floats over an image or a lightbox. */
@@ -31,9 +34,9 @@ const variants = cva(
         insert:
           'rounded-full border bg-background text-muted-foreground shadow-xs transition-transform hover:scale-110 hover:border-primary hover:bg-primary hover:text-primary-foreground data-popup-open:scale-110 data-popup-open:border-primary data-popup-open:bg-primary data-popup-open:text-primary-foreground',
         /** An action that reads as a link: outlined, primary text (3.x's `link`). */
-        link: 'bg-background shadow-button-outline hover:bg-accent text-primary-text',
+        link: 'bg-background shadow-xs hover:bg-accent text-primary-text',
         /** A value that fills a table cell and opens its picker: square, regular weight. */
-        value: 'rounded-none px-2 font-normal hover:bg-accent-foreground/10',
+        value: 'rounded-none px-2 font-normal active:scale-100 hover:bg-accent-foreground/10',
       },
       /**
        * The ground under any variant. `border` stands out on a sidebar-coloured panel (3.x's add
@@ -55,15 +58,17 @@ const variants = cva(
       },
       size: {
         default: 'h-7 py-1',
-        sm: 'h-6 text-xs after:rounded-xs after:absolute px-2 gap-1',
+        sm: 'h-6 text-xs px-2 gap-1',
         xs: 'h-6 text-xs px-1 gap-1.5',
         lg: 'h-8 font-semibold',
+        /** A page with one form, such as sign-in: as tall as `Input`'s `xl`. */
+        xl: 'h-11 rounded-lg px-5 text-base font-semibold',
         icon: 'size-7 p-0',
         'icon-lg': 'size-8 p-0 rounded-lg',
-        round: 'size-8 p-0 rounded-full before:rounded-full after:rounded-full',
-        pill: 'h-10 px-5 font-semibold rounded-full before:rounded-full after:rounded-t-full',
+        round: 'size-8 p-0 rounded-full',
+        pill: 'h-10 px-5 font-semibold rounded-full',
         /** No padding or corners: the button is its content, such as an image. */
-        flush: 'h-auto p-0 rounded-none',
+        flush: 'h-auto p-0 rounded-none active:scale-100',
         /** An entry in a list whose text wraps over lines: at least 2.25rem high, regular weight. */
         multiline: 'h-auto min-h-9 py-1 whitespace-normal font-normal',
       },
@@ -97,13 +102,14 @@ const variants = cva(
  */
 export const buttonVariants = (props?: Parameters<typeof variants>[0]) => cn(variants(props));
 
-/** Base UI button props plus the button's variants. */
+/** Base UI button props, the button's variants, and `pending`. */
 export type ButtonProps = React.ComponentProps<typeof ButtonPrimitive> &
-  VariantProps<typeof buttonVariants>;
+  VariantProps<typeof buttonVariants> & { pending?: boolean };
 
 /**
  * A button in the theme's variants, tones and sizes; native by default. `selected` marks the
- * one picked among its siblings and tells assistive tech it is pressed.
+ * one picked among its siblings and tells assistive tech it is pressed. `pending` puts a spinner
+ * before its text and stops a second press.
  * Links styled as buttons put `buttonVariants` on the link instead.
  */
 export const Button = ({
@@ -113,11 +119,19 @@ export const Button = ({
   size,
   fill,
   selected,
+  pending = false,
+  disabled,
+  children,
   ...props
 }: ButtonProps) => (
   <ButtonPrimitive
     aria-pressed={selected ?? undefined}
+    aria-busy={pending || undefined}
+    disabled={pending ? true : disabled}
     className={buttonVariants({ variant, tone, size, fill, selected, className })}
     {...props}
-  />
+  >
+    {pending ? <Spinner size="sm" containerClassName="h-auto flex-none" /> : null}
+    {children}
+  </ButtonPrimitive>
 );

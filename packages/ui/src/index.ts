@@ -9,8 +9,6 @@ export { Alert } from './components/alert';
 
 export { Avatar, type AvatarProps } from './components/avatar';
 
-export { BackgroundGradientAnimation } from './components/background-gradient-animation';
-
 export { Badge, type BadgeProps, badgeVariants } from './components/badge';
 
 export { Breadcrumb } from './components/breadcrumb';

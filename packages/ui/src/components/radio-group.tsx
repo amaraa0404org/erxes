@@ -1,5 +1,6 @@
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group';
+import { focusOutline } from 'erxes-ui/lib/surfaces';
 import { cn, hiddenInputInFlow } from 'erxes-ui/lib/utils';
 
 export type RadioGroupProps<Value = string> = RadioGroupPrimitive.Props<Value>;
@@ -11,13 +12,14 @@ const RadioGroupRoot = <Value = string,>({ className, ...props }: RadioGroupProp
 const RadioGroupItem = <Value = string,>({ className, ...props }: Radio.Root.Props<Value>) => (
   <Radio.Root
     className={cn(
-      'inline-flex items-center justify-center aspect-square size-4 rounded-full border border-scroll bg-background shadow-xs shadow-black/5 outline-offset-2 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring/70 data-disabled:cursor-not-allowed data-disabled:opacity-50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground',
+      focusOutline,
+      'inline-flex items-center justify-center aspect-square size-4 rounded-full border border-scroll bg-background transition-colors duration-150 not-data-disabled:hover:border-primary data-disabled:cursor-not-allowed data-disabled:opacity-50 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground',
       hiddenInputInFlow,
       className,
     )}
     {...props}
   >
-    <Radio.Indicator className="flex items-center justify-center text-current">
+    <Radio.Indicator className="flex animate-tick items-center justify-center text-current motion-reduce:animate-none">
       <svg
         width="6"
         height="6"

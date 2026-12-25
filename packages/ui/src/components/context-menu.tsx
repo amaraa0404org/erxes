@@ -1,8 +1,9 @@
 import { ContextMenu as ContextMenuPrimitive } from '@base-ui/react/context-menu';
 import { Menu as MenuPrimitive } from '@base-ui/react/menu';
 
+import { popupMotion } from '../lib/surfaces';
 import { cn } from '../lib/utils';
-import { DropdownMenu, MenuPopup, type MenuPopupProps, popupAnimation } from './dropdown-menu';
+import { DropdownMenu, MenuPopup, type MenuPopupProps } from './dropdown-menu';
 
 /** Arrow keys stop at the first and last item, as they did under Radix. */
 const ContextMenuRoot = ({ loopFocus = false, ...props }: ContextMenuPrimitive.Root.Props) => (
@@ -23,7 +24,7 @@ const ContextMenuContent = ({
     align={align}
     className={cn(
       'min-w-40 overflow-hidden rounded-lg bg-background p-1 shadow-lg outline-hidden',
-      popupAnimation,
+      popupMotion,
       className,
     )}
     {...props}
