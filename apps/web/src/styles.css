@@ -507,3 +507,10 @@
     transform: translate3d(14px, 105vh, 0) rotate(320deg);
   }
 }
+
+/* `data-initials`, drawn: a picture of the name beside it, not text. */
+@utility drawn-initials {
+  &::before {
+    content: attr(data-initials);
+  }
+}

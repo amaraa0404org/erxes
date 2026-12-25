@@ -31,7 +31,8 @@ test('a tour walks the member over two pages and its chat card offers it again',
 
   await card.getByRole('button', { name: 'Next' }).click();
   await expect(card.getByText('Filter the list')).toBeVisible();
-  await expect(panel).toBeHidden();
+  // It sits beside the page here, so it covers nothing the tour points at.
+  await expect(panel).toBeVisible();
   await page.getByRole('button', { name: 'Filter', exact: true }).click({ trial: true });
 
   await page.keyboard.press('ArrowRight');

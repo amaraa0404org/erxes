@@ -12,7 +12,8 @@ const SIZES = {
 
 /**
  * An organisation's initials in a rounded square, tinted by its name: beside its name in the
- * top bar, the selector and the chooser. People are round; organisations are square.
+ * top bar, the selector and the chooser. People are round; organisations are square. CSS draws
+ * the initials: as text, a button holding them would show a word its name lacks.
  */
 export const WorkspaceBadge = ({
   name,
@@ -23,12 +24,11 @@ export const WorkspaceBadge = ({
 }) => (
   <span
     aria-hidden
+    data-initials={workspaceInitials(name)}
     className={cn(
-      'flex shrink-0 items-center justify-center font-semibold uppercase',
+      'drawn-initials flex shrink-0 items-center justify-center font-semibold uppercase',
       SIZES[size],
       workspaceTone(name),
     )}
-  >
-    {workspaceInitials(name)}
-  </span>
+  />
 );

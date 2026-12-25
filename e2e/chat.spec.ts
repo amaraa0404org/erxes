@@ -258,7 +258,8 @@ test('a member sends a part of the page, and opening it goes back to that part',
   await expectAccessible(page);
 
   // From another page, the card goes back to Contacts and outlines the row.
-  await page.getByRole('link', { name: 'E2E Org' }).click();
+  await page.getByRole('button', { name: /workspace menu/ }).click();
+  await page.getByRole('menuitem', { name: 'Home' }).click();
   await expect(page).not.toHaveURL(/\/contacts/);
   await card.click();
   await expect(page).toHaveURL(/\/contacts\/customers/);

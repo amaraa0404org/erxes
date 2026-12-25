@@ -5,7 +5,7 @@ import { expect, expectAccessible, test } from './fixtures';
 // tab never returns to it, and on paper the frame stays out and nothing is cut off.
 
 const lastLocations = (page: Page) =>
-  page.evaluate(() => localStorage.getItem('erxes:tabs:last') ?? '');
+  page.evaluate(() => localStorage.getItem('erxes:account:tabs') ?? '');
 
 /** The boxes around the page that hide part of what they hold. */
 const clippingBoxes = (page: Page) =>

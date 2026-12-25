@@ -37,7 +37,10 @@ const OrgHeading = ({ name }: { name: string }) => {
       <h1 className="text-lg font-semibold">{t('title-org', '{{name}} integrations', { name })}</h1>
       <p className="text-sm text-muted-foreground">
         {t('personal-hint', 'Looking for personal integrations?')}{' '}
-        <a href={paths.personal.integrations} className="text-primary-text hover:underline">
+        <a
+          href={paths.personal.integrations}
+          className="text-primary-text underline underline-offset-2"
+        >
           {t('personal-open', 'Open Profile')}
         </a>
       </p>

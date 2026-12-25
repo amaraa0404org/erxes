@@ -1,25 +1,23 @@
 import { openAssistant } from './assistantPanel';
 import { expect, test } from './fixtures';
 
-test('the assistant floats below the page header, leaving the page its width and header buttons', async ({
-  page,
-}) => {
+test('the assistant opens beside the page and covers none of it', async ({ page }) => {
   await page.goto('/contacts/customers');
 
   const main = page.locator('#main-content');
-  const header = main.locator('header').first();
-  const add = page.getByRole('button', { name: /Add Customer/ });
+  const add = page.getByRole('button', { name: /Add Customer/ }).first();
 
   await expect(add).toBeVisible();
-  const before = (await main.boundingBox())?.width;
 
   await page.getByRole('button', { name: 'Assistant', exact: true }).click();
   const panel = page.getByRole('complementary', { name: 'Assistant' });
 
   await expect(panel).toBeVisible();
-  expect((await main.boundingBox())?.width).toBe(before);
-  expect((await panel.boundingBox())?.y ?? 0).toBeGreaterThanOrEqual(
-    ((await header.boundingBox())?.y ?? 0) + ((await header.boundingBox())?.height ?? 0),
+
+  const shown = await main.boundingBox();
+
+  expect((await panel.boundingBox())?.x).toBeGreaterThanOrEqual(
+    (shown?.x ?? 0) + (shown?.width ?? 0),
   );
   await add.click({ trial: true });
 });
