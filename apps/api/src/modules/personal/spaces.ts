@@ -41,7 +41,7 @@ export const createSpace = async (person: Person, name: string) => {
       .select({ id: accounts.id })
       .from(accounts)
       .where(eq(accounts.id, person.accountId))
-      .for('update');
+      .for('no key update');
 
     const { ownedWorkspaces, workspaceLimit } = await ownWorkspaces(tx, person.accountId);
 

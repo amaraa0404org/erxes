@@ -2,6 +2,7 @@ import { newId, notifications, runAs, users, withOrg } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
+import { lockOrganization } from '~/lib/locks';
 import { notify } from '~/modules/notifications/notifications.service';
 import { createOrganization } from '~/modules/organizations/organizations.service';
 import { adminDb, useTestDatabase } from './db';
@@ -88,6 +89,18 @@ describe('concurrent writes', () => {
     for (const id of [ownerA, ownerB])
       if (!active.some((user) => user.id === id)) await as(still?.id ?? '').users.enable({ id });
   });
+
+  it('a team change halfway through holds up nobody else', async () => {
+    await withOrg(orgId, async (tx) => {
+      await lockOrganization(tx);
+      // Audited, so it would wait here for the team change, and the change for its audit entry.
+      await as(ownerA).customers.create({ firstName: 'Meanwhile' });
+    });
+
+    expect((await as(ownerA).customers.list({})).data).toEqual([
+      expect.objectContaining({ firstName: 'Meanwhile' }),
+    ]);
+  }, 10_000);
 
   it('two edits of different data fields at once: both are kept', async () => {
     const owner = as(ownerA);

@@ -157,7 +157,7 @@ const create: Workspaces['create'] = async ({ name, subdomain, country, owner })
 const setStatus = async (orgId: string, status: WorkspaceStatus) => {
   await runAs(system('server console'), () =>
     withOrg(orgId, async (tx) => {
-      const [org] = await tx.select().from(organizations).for('update').limit(1);
+      const [org] = await tx.select().from(organizations).for('no key update').limit(1);
 
       if (!org) throw noSuchWorkspace();
 
