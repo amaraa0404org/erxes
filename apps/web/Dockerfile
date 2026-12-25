@@ -9,7 +9,7 @@ RUN npm install -g pnpm@11.5.2
 # The root `prepare` script installs git hooks; the image has no git and never commits.
 ENV VP_GIT_HOOKS=0
 WORKDIR /repo
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY .pnpmfile.mjs pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 # pnpm applies these to dependencies on install (patchedDependencies).
 COPY patches patches
 # Every workspace manifest, so the frozen lockfile matches.
