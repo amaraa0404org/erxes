@@ -80,6 +80,8 @@ const openPool = () => {
     ...connectionSettings(),
     max: poolMax ?? 10,
     idleTimeoutMillis: 30_000,
+    // With every connection taken, a call fails instead of waiting for ever.
+    connectionTimeoutMillis: 15_000,
     statement_timeout: statementTimeoutMs ?? 15_000,
   });
 

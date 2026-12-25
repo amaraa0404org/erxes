@@ -10,6 +10,9 @@ import type { Server } from './server';
 /** How often a core with work goes on: Cloudflare stops one nothing has called for a while. */
 const TICK_MS = 30_000;
 
+/** How long agents at work put off a deploy: Cloudflare itself restarts a core after 5 minutes. */
+const FINISH_MS = 4 * 60_000;
+
 interface Started {
   server: Server;
   /** The background core's. */
@@ -78,10 +81,21 @@ export class Core extends DurableObject {
 
   /**
    * Stops, and starts at once on the code of the `latest` deploy. Cloudflare leaves a
-   * core that is never idle on the code it started with.
+   * core that is never idle on the code it started with. Agents get a while to finish; those that
+   * don't go on from their last step in the new core.
    */
   private async renew(latest: string) {
-    if (Date.parse(latest) <= Date.parse(env.VERSION.timestamp)) return;
+    const deployed = Date.parse(latest);
+
+    if (deployed <= Date.parse(env.VERSION.timestamp)) return;
+
+    if (this.started) {
+      const working = await this.run(({ server }) => server.agentsWork());
+
+      if (working && Date.now() < deployed + FINISH_MS) return;
+
+      await this.run(({ server }) => server.closeAgents());
+    }
 
     await this.ctx.storage.setAlarm(Date.now());
     // Stopping drops what isn't stored yet.

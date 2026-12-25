@@ -1,0 +1,76 @@
+import { resolve } from 'node:path';
+import { afterAll, beforeAll } from 'vite-plus/test';
+import { createTestHarness, experimental_readRawConfig } from 'wrangler';
+import { config } from '~/config';
+import { testDatabaseUrl } from './db';
+import { fakeModel } from './fakeModel';
+import { TEST_RUNTIME_ROLE } from './globalSetup';
+import { HR_SECRET } from './plugin';
+import { clientsOf, type useTwoOrgs } from './support';
+
+const api = resolve(import.meta.dirname, '../..');
+
+export const WORKER_MODEL_KEY = 'fake-kimi-key-for-tests-0022';
+
+/** The settings core's Worker deploys with, on the test's entry and database. */
+const coreWorker = (modelUrl: string) => {
+  const { vpc_services: _tunnel, ...raw } = experimental_readRawConfig({
+    config: resolve(api, 'wrangler.jsonc'),
+  }).rawConfig;
+
+  return {
+    ...raw,
+    main: resolve(import.meta.dirname, 'worker.entry.ts'),
+    vars: {
+      ...raw.vars,
+      DATA_URL: testDatabaseUrl(),
+      DATA_ROLE: TEST_RUNTIME_ROLE,
+      CORE_JWT_SECRET: config.auth.jwtSecret,
+      CORE_SIGNING_KEY: config.auth.signingKey ?? '',
+      CORE_PLUGIN_KEYS: `hr:${HR_SECRET}`,
+      ASSISTANT_KIMI_URL: modelUrl,
+      LOG_LEVEL: 'silent',
+      // One installation's settings: at many workspaces the assistant is each person's own.
+      CORE_MULTI_ORG: 'false',
+      CORE_ACCOUNT_REGISTRATION: 'false',
+    },
+  };
+};
+
+/** Core and the compute runner in Cloudflare's own runtime (workerd), on the file's database. */
+export const useWorkers = (t: ReturnType<typeof useTwoOrgs>) => {
+  const harness = createTestHarness();
+  const started: { base: string; model?: Awaited<ReturnType<typeof fakeModel>> } = { base: '' };
+  const worker = clientsOf(() => started.base);
+
+  beforeAll(async () => {
+    started.model = await fakeModel(WORKER_MODEL_KEY);
+    await harness.update({
+      root: api,
+      workers: [
+        { config: coreWorker(started.model.url) },
+        { configPath: resolve(api, 'wrangler.compute.jsonc') },
+      ],
+    });
+    started.base = (await harness.listen()).url.origin;
+    await harness.getWorker('erxes-core').scheduled({ cron: '* * * * *' });
+  });
+
+  afterAll(async () => {
+    await harness.close();
+    await started.model?.close();
+  });
+
+  return {
+    worker,
+    model: () => {
+      if (!started.model) throw new Error('the model has not started');
+
+      return started.model;
+    },
+    owner: () => worker.client({ user: t.ids.owner, org: t.ids.org }),
+    other: () => worker.client({ user: t.ids.otherOwner, org: t.ids.otherOrg }),
+    /** Ends an organisation's core as a crash does (`./worker.entry.ts`). */
+    crash: (orgId: string) => fetch(`${started.base}/__crash?org=${orgId}`),
+  };
+};

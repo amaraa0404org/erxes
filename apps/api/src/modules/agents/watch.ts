@@ -10,7 +10,8 @@ import { Repeater } from '@repeaterjs/repeater';
 import { isDraining } from '~/lib/lifecycle';
 import { liveHub } from '~/modules/live/hub';
 import type { Agent, AgentScope } from './agent';
-import { holdHere, open, watchHold } from './host';
+import { holdHere, watchHold } from './host';
+import { openHarness } from './openHarness';
 import { StorageBusy } from './storage';
 
 const WINDOW = { min: 100, max: 200 };
@@ -20,7 +21,7 @@ const readOnly = async <T>(
   scope: AgentScope,
   read: (harness: Harness) => Promise<T>,
 ) => {
-  const { harness } = await open(agent, scope, true);
+  const { harness } = await openHarness(agent, scope, true);
 
   try {
     return await read(harness);

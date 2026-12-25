@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { AnswerOf, ThreadEnd, WorkerJob } from './thread';
 import type { WorkerName } from './workers';
 
@@ -37,11 +38,14 @@ export const runBound = <T>(
       runner.stop().catch(() => undefined);
     };
 
+    // The runner calls back from outside this call: without it, core wouldn't know which core it is.
+    const inThisCall = AsyncLocalStorage.snapshot();
+
     const take: TakeMessage = (message) =>
       new Promise((reply) => {
         if (signal.aborted) return;
 
-        const answer = answerOf(message, reply);
+        const answer = inThisCall(() => answerOf(message, reply));
 
         if (answer === undefined) return;
 

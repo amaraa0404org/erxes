@@ -1,5 +1,5 @@
 import { AGENT_RUNS_MAX } from '@erxes/core-contract';
-import { agentChats, caller, customers, type Db, requestOrgId } from '@erxes/core-db';
+import { agentChats, caller, customers, type Db, requestOrgId, withOrg } from '@erxes/core-db';
 import { and, desc, eq } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
@@ -117,19 +117,18 @@ export const conversationsOf = async (client: Db, agentId: string, key: string |
 };
 
 /** Forgets what the agent said in one conversation (`removeConversation`), keeping its chat. */
-export const restartConversation = async (client: Db, agentId: string, key: string) => {
-  await reachableChat(client, agentId, key);
-  await removeConversation(client, agentNamed(madeAgentName(agentId)), {
-    orgId: requestOrgId(),
-    key,
-  });
+export const restartConversation = async (agentId: string, key: string) => {
+  const orgId = requestOrgId();
 
-  await recordAudit(client, {
-    action: 'agent.conversation_restarted',
-    targetType: 'agent',
-    targetId: agentId,
-    targetLabel: key,
-  });
+  await withOrg(orgId, (tx) => reachableChat(tx, agentId, key));
+  await removeConversation(agentNamed(madeAgentName(agentId)), { orgId, key }, (tx) =>
+    recordAudit(tx, {
+      action: 'agent.conversation_restarted',
+      targetType: 'agent',
+      targetId: agentId,
+      targetLabel: key,
+    }),
+  );
 
   return { ok: true as const };
 };

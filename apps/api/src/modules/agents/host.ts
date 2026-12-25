@@ -1,19 +1,12 @@
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
-import {
-  configure,
-  createRegistry,
-  Harness,
-  ROOT_CONVERSATION_ID,
-} from '@earendil-works/pi-durable';
+import { type Harness, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable';
 import { eq, sql } from 'drizzle-orm';
-import { type Db, perHost, schema } from '@erxes/core-db';
-import { config } from '~/config';
+import { type Db, perHost, schema, withOrg } from '@erxes/core-db';
 import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { liveHub, type LiveSignal } from '~/modules/live/hub';
-import { type Agent, type AgentScope, READ_ONLY_SETUP } from './agent';
-import { openAgentStorage } from './storage';
-import { usageHook } from './usage';
+import type { Agent, AgentScope } from './agent';
+import { openHarness, storageKeyOf } from './openHarness';
 import { discardWorkspaceFiles } from './workspace/workspaceDoc';
 
 /** How long a conversation nothing uses or runs stays open on this server. */
@@ -41,68 +34,17 @@ const running = perHost(() => {
 /** Whether a conversation is open on this server. */
 export const runsAgents = () => running.get().size > 0;
 
-export const storageKeyOf = (agent: Agent, key: string) => `${agent.name}:${key}`;
+/** Whether an agent works on this server, or a caller waits for one. */
+export const agentsWork = async () => {
+  const work = await Promise.all(
+    [...running.get().entries()].map(async ([storageKey, started]) => {
+      const entry = await started.catch(() => null);
 
-export const open = async (agent: Agent, scope: AgentScope, readOnly: boolean) => {
-  const storageKey = storageKeyOf(agent, scope.key);
-  const storage = await openAgentStorage(scope.orgId, storageKey, { readOnly });
+      return entry !== null && inUse(storageKey, entry);
+    }),
+  );
 
-  try {
-    const served = readOnly ? null : await agent.setup(scope);
-    const setup = served ?? READ_ONLY_SETUP;
-    const registry = createRegistry();
-    const { maxTurns } = config.agents;
-
-    const usage = served && usageHook(scope, served.usedBy);
-
-    setup.extensions.forEach((extension, index) => {
-      registry.install(
-        usage && index === 0
-          ? { ...extension, hooks: [...(extension.hooks ?? []), usage] }
-          : extension,
-      );
-    });
-
-    const harness = await Harness.open(
-      storage,
-      {
-        models: setup.models,
-        registry,
-        readOnly,
-        ...(setup.settings ? { settings: setup.settings } : {}),
-        conversationCreated: async (tx, conversation) => {
-          if (maxTurns !== undefined) await configure(tx, conversation.id, { maxTurns });
-        },
-        onReport: (report) =>
-          log.warn(
-            { err: report.error, kind: report.kind, storageKey },
-            'agents: the harness reported a failure',
-          ),
-      },
-      BACKGROUND_CONTEXT,
-    );
-
-    if (!readOnly) {
-      const root = await harness.root(
-        BACKGROUND_CONTEXT,
-        setup.agent ? { agent: setup.agent } : {},
-      );
-
-      const current = await root.agent(BACKGROUND_CONTEXT);
-
-      if (
-        maxTurns === undefined &&
-        setup.agent?.maxTurns === undefined &&
-        current.maxTurns !== undefined
-      )
-        await root.configure({ maxTurns: null }, BACKGROUND_CONTEXT);
-    }
-
-    return { harness, shouldReopen: setup.shouldReopen };
-  } catch (error) {
-    await storage.close(BACKGROUND_CONTEXT).catch(() => undefined);
-    throw error;
-  }
+  return work.includes(true);
 };
 
 const closeHarness = (storageKey: string, harness: Harness) =>
@@ -151,7 +93,7 @@ const closeWhenIdle = (storageKey: string, entry: Running) => {
 };
 
 const start = (agent: Agent, scope: AgentScope, storageKey: string) => {
-  const started = open(agent, scope, false).then(({ harness, shouldReopen }) => {
+  const started = openHarness(agent, scope, false).then(({ harness, shouldReopen }) => {
     const entry: Running = {
       harness,
       holds: 0,
@@ -297,10 +239,10 @@ const stopHere = async (storageKey: string) => {
 };
 
 /**
- * Stops the root conversation's run: here when this server runs it, else on the server that
- * does, once `client`'s transaction commits. What the run wrote stays.
+ * Stops the root conversation's run, here or on the server that runs it. What the run wrote stays.
+ * Call it outside a transaction: the run writes on connections of its own.
  */
-export const stopAgent = async (client: Db, agent: Agent, scope: AgentScope) => {
+export const stopAgent = async (agent: Agent, scope: AgentScope) => {
   const storageKey = storageKeyOf(agent, scope.key);
 
   if (running.get().has(storageKey)) {
@@ -311,7 +253,7 @@ export const stopAgent = async (client: Db, agent: Agent, scope: AgentScope) => 
 
   const signal = JSON.stringify({ o: scope.orgId, k: 'agent-stop', s: storageKey });
 
-  await client.execute(sql`select pg_notify('core_live', ${signal})`);
+  await withOrg(scope.orgId, (tx) => tx.execute(sql`select pg_notify('core_live', ${signal})`));
 };
 
 const evictHere = (prefixes: readonly string[]) =>
@@ -336,8 +278,10 @@ const evictLogged = (prefixes: readonly string[]) =>
 
 const EVICT_CHUNK = 100;
 
+/** Closes the conversations here and, once `client`'s transaction commits, on every server. */
 export const evictConversations = async (client: Db, orgId: string, prefixes: string[]) => {
-  await evictHere(prefixes);
+  // Not awaited: closing one writes on a connection of its own while `client` holds another.
+  void evictLogged(prefixes);
 
   const chunks = Array.from({ length: Math.ceil(prefixes.length / EVICT_CHUNK) }, (_, index) =>
     prefixes.slice(index * EVICT_CHUNK, (index + 1) * EVICT_CHUNK),
@@ -380,10 +324,15 @@ const STORAGE_TABLES = [
 ];
 
 /**
- * Deletes everything `scope`'s storage holds, in `client`'s transaction, discards its workspace
- * files and closes it on this server. A server that still runs it loses its lease at its next commit.
+ * Closes the conversation on this server, then deletes everything its storage holds, discards its
+ * workspace files and runs `also`, in one transaction. A server that still runs it loses its lease at
+ * its next commit. Call it outside a transaction: closing writes on a connection of its own.
  */
-export const removeAgent = async (client: Db, agent: Agent, scope: AgentScope) => {
+export const removeAgent = async (
+  agent: Agent,
+  scope: AgentScope,
+  also?: (tx: Db) => Promise<unknown>,
+) => {
   const storageKey = storageKeyOf(agent, scope.key);
 
   const entry = await running
@@ -394,10 +343,13 @@ export const removeAgent = async (client: Db, agent: Agent, scope: AgentScope) =
   if (entry) await close(storageKey, entry);
 
   // After the writer is closed, so a file it was saving is in the manifest by now.
-  await discardWorkspaceFiles(client, storageKey);
-  await Promise.all(
-    STORAGE_TABLES.map((table) => client.delete(table).where(eq(table.storageKey, storageKey))),
-  );
+  await withOrg(scope.orgId, async (tx) => {
+    await discardWorkspaceFiles(tx, storageKey);
+    await Promise.all(
+      STORAGE_TABLES.map((table) => tx.delete(table).where(eq(table.storageKey, storageKey))),
+    );
+    await also?.(tx);
+  });
 };
 
 /** Closes every conversation this server runs, at shutdown; their tasks resume elsewhere. */

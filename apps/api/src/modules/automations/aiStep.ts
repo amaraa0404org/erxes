@@ -45,6 +45,7 @@ export const askEmployee = async (
   step: AiStep,
   goal: string,
   context: RunContext,
+  runKey: string,
 ) => {
   const task = goal.trim();
   const { userId } = caller('user');
@@ -52,6 +53,7 @@ export const askEmployee = async (
   const { answer, link, threadId } = await askTeamAgent(orgId, userId, {
     agentId: step.agentId,
     title: workflow.name,
+    runKey,
     content: unattended(workflow.name, task, context),
     entry: {
       kind: MEMBER_ENTRY,

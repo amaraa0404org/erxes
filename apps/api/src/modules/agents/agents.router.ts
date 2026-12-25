@@ -24,7 +24,8 @@ import {
   saveAgentSkill,
 } from './agentMind.service';
 import { askAgent, startRun } from './agentRun';
-import { removeAgent as removeConversation, storageKeyOf } from './host';
+import { removeAgent as removeConversation } from './host';
+import { storageKeyOf } from './openHarness';
 import { agentNamed } from './names';
 import { conversationRuns, type RunUsage, whenUnanswered } from './runs';
 import { busy } from './storage';
@@ -77,7 +78,7 @@ const tryAgent = async (id: string, text: string, restart: boolean) => {
 
   await refuseOverLimit(orgId, await withOrg(orgId, (tx) => agentOrThrow(tx, id)));
 
-  if (restart) await withOrg(orgId, (tx) => removeConversation(tx, agent, scope));
+  if (restart) await removeConversation(agent, scope);
 
   return askAgent(agent, scope, { type: 'input', content: text }).catch(busy);
 };
@@ -108,9 +109,7 @@ export const agentsRouter = {
   remove: scoped.agents.remove.handler(({ input }) => removeAgentWithMind(db(), input.id)),
   try: unscoped.agents.try.handler(({ input }) => tryAgent(input.id, input.text, input.restart)),
   runs: unscoped.agents.runs.handler(({ input }) => runsOf(input.id, input.key)),
-  restart: scoped.agents.restart.handler(({ input }) =>
-    restartConversation(db(), input.id, input.key),
-  ),
+  restart: unscoped.agents.restart.handler(({ input }) => restartConversation(input.id, input.key)),
   submit: unscoped.agents.submit.handler(({ input }) => submitToAgent(input)),
   memories: scoped.agents.memories.handler(({ input }) => agentMemories(db(), input.id)),
   saveMemory: scoped.agents.saveMemory.handler(({ input: { id, ...change } }) =>

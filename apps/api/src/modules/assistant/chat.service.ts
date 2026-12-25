@@ -217,10 +217,9 @@ export const sendMessage = async (request: AssistantSendRequest) => {
         },
   ).catch(async (error: unknown) => {
     if (!request.threadId) {
-      await withOrg(orgId, async (tx) => {
-        await removeAgent(tx, agent, scope);
-        await tx.delete(assistantThreads).where(eq(assistantThreads.id, thread.id));
-      });
+      await removeAgent(agent, scope, (tx) =>
+        tx.delete(assistantThreads).where(eq(assistantThreads.id, thread.id)),
+      );
     }
 
     if (error instanceof StorageBusy) {
@@ -282,20 +281,22 @@ export const threadEntries = async ({
 };
 
 /** Stops the thread's reply on whichever server writes it; what it wrote stays. */
-export const stopThread = async (client: Db, id: string) => {
-  const { agent, scope } = threadAgent(await findThread(client, id));
+export const stopThread = async (id: string) => {
+  const orgId = requestOrgId();
+  const { agent, scope } = threadAgent(await withOrg(orgId, (tx) => findThread(tx, id)));
 
-  await stopAgent(client, agent, scope);
-  await stopSubagents(client, id);
+  await stopAgent(agent, scope);
+  await withOrg(orgId, (tx) => stopSubagents(tx, id));
 
   return { ok: true as const };
 };
 
 /** Deletes a thread with its conversation. */
-export const deleteThread = async (client: Db, id: string) => {
-  const { agent, scope } = threadAgent(await removableThread(client, id));
+export const deleteThread = async (id: string) => {
+  const thread = await withOrg(requestOrgId(), (tx) => removableThread(tx, id));
+  const { agent, scope } = threadAgent(thread);
 
-  await removeAgent(client, agent, scope);
+  await removeAgent(agent, scope, (tx) => removeThread(tx, id));
 
-  return removeThread(client, id);
+  return { ok: true as const };
 };

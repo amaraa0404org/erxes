@@ -4,7 +4,7 @@ import { ORPCError } from '@orpc/server';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { assertTimelineAccess } from '~/modules/activities/timelineAccess';
-import { defineJob } from '~/modules/jobs/jobs';
+import { AGENT_JOB, defineJob } from '~/modules/jobs/jobs';
 import { MEMBER_ENTRY, WORK_QUEUE } from '../names';
 import { askTeamAgent } from '../teamAgentTask';
 import { TurnPayload } from './turnPayload';
@@ -19,11 +19,17 @@ type Outcome =
   | { answer: string; permissions: readonly string[] }
   | { error: ORPCError<string, unknown> };
 
-const turn = (orgId: string, memberId: string, work: WorkRow, input?: string): Promise<Outcome> =>
+const turn = (
+  orgId: string,
+  { memberId, input }: TurnPayload,
+  work: WorkRow,
+  runKey: string,
+): Promise<Outcome> =>
   askTeamAgent(orgId, memberId, {
     agentId: work.agentId,
     title: work.recordId,
     threadId: work.threadId,
+    runKey,
     content: input ?? firstTurn(work),
     entry: { kind: MEMBER_ENTRY, data: [{ type: 'text', text: input ?? firstTurn(work) }] },
     check: (tx) => assertTimelineAccess(tx, work.recordType, work.recordId),
@@ -86,16 +92,19 @@ const settle = async (tx: Db, id: string, outcome: Outcome) => {
 export const workTurnJob = defineJob({
   queue: WORK_QUEUE,
   payload: TurnPayload,
-  retry: { attempts: 1 },
-  timeoutSeconds: 600,
-  async handle({ orgId, payload }) {
+  ...AGENT_JOB,
+  async handle({ id, orgId, payload, attempt, finish }) {
     const work = await withOrg(orgId, (tx) => workOf(tx, payload.workId));
 
-    if (work?.status !== 'working') return;
+    // A retry still tells how a turn ended that a restart cut off after the work did.
+    if (!work || (work.status !== 'working' && attempt === 1)) return;
 
-    const outcome = await turn(orgId, payload.memberId, work, payload.input);
+    const outcome = await turn(orgId, payload, work, id);
 
-    await withOrg(orgId, (tx) => settle(tx, work.id, outcome));
+    await withOrg(orgId, async (tx) => {
+      await finish(tx);
+      await settle(tx, work.id, outcome);
+    });
   },
   async onDead({ payload }, _error, tx) {
     await tx

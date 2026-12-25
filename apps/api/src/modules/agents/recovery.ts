@@ -54,7 +54,7 @@ const unfinished = () =>
 /** A stored conversation: `storageKey` is `<agent>:<key>`. */
 export type Conversation = Awaited<ReturnType<typeof unfinished>>[number];
 
-/** Opens the conversation on this server and resumes its tasks; it closes again once they are done. */
+/** Opens the conversation on this server, which resumes its tasks; it closes again once they are done. */
 export const resumeAgent = async ({ orgId, storageKey }: Conversation) => {
   const split = storageKey.indexOf(':');
   const agent = split > 0 ? agentByName(storageKey.slice(0, split)) : undefined;
@@ -66,9 +66,7 @@ export const resumeAgent = async ({ orgId, storageKey }: Conversation) => {
   }
 
   try {
-    await withHarness(agent, { orgId, key: storageKey.slice(split + 1) }, async (harness) => {
-      harness.resume();
-    });
+    await withHarness(agent, { orgId, key: storageKey.slice(split + 1) }, async () => undefined);
 
     return true;
   } catch (error) {

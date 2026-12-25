@@ -11,7 +11,8 @@ import { verifyJwt } from '~/lib/signing';
 import { apiKeyOfToken, isApiKey, markKeyUsed, orgAppOf } from '~/modules/apiKeys/apiKeys.service';
 import { keyCaller } from '~/modules/apiKeys/keyCaller';
 import { resolveMemberChat } from '~/http/memberChat';
-import { PLUGIN_ACCESS_TYP, resolvePlugin } from '~/http/pluginAuth';
+import { resolvePlugin } from '~/http/pluginAuth';
+import { PLUGIN_TOKEN } from '~/http/pluginToken';
 import { memberOf } from '~/http/members';
 import { MEMBER_CHAT_TYP } from '~/modules/plugins/memberChat';
 import { livePortal } from '~/modules/customerAuth/customerPortals';
@@ -302,7 +303,7 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
   // Nobody else's token works on the customer's own routes.
   const resolved = /^\/portal\/me(\/|$)/.test(req.path)
     ? await resolveCustomer(req, bearer)
-    : typ === PLUGIN_ACCESS_TYP
+    : typ === PLUGIN_TOKEN.typ
       ? await resolvePlugin(req, bearer)
       : typ === MEMBER_CHAT_TYP
         ? await resolveMemberChat(req, bearer)

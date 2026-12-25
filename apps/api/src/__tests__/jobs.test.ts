@@ -1,5 +1,5 @@
 import { newId, tags, withOrg } from '@erxes/core-db';
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { failedJobs, retryJobs } from '~/modules/jobs/failed';
@@ -130,6 +130,38 @@ describe('job queue', () => {
 
     expect(runs).toBe(1);
     expect(await adminDb().select().from(tags).where(eq(tags.id, tagId))).toEqual([]);
+  });
+
+  it('makes the last writes of a job outside a transaction only while its attempt lasts', async () => {
+    const [kept, late] = [newId(), newId()];
+
+    const open = await testJob({
+      queue: 'test.finish',
+      payload: z.object({}),
+      retry: { attempts: 1 },
+      handle: async (job) => {
+        const write = (id: string) =>
+          withOrg(orgId, async (tx) => {
+            await tx.insert(tags).values({ id, orgId, type: 'customer', name: id });
+            await job.finish(tx);
+          });
+
+        await write(kept);
+        await write(late);
+      },
+    });
+
+    const id = await withOrg(orgId, (tx) => open.enqueue(tx, { orgId, payload: {} }));
+
+    await settle();
+
+    const saved = await adminDb()
+      .select({ id: tags.id })
+      .from(tags)
+      .where(inArray(tags.id, [kept, late]));
+
+    expect(saved).toEqual([{ id: kept }]);
+    expect((await jobRow(id))?.state).toBe('completed');
   });
 
   it('waits for runAt', async () => {

@@ -10,5 +10,7 @@
   "define": { "process.env.NODE_ENV": "\"production\"" },
   "durable_objects": { "bindings": [{ "name": "RUNNER", "class_name": "Runner" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Runner"] }],
+  // A member's program may work for 3 minutes; Cloudflare's default is 30 s.
+  "limits": { "cpu_ms": 180000 },
   "observability": { "enabled": true },
 }

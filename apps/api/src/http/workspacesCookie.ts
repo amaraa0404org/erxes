@@ -1,6 +1,5 @@
-import { createPublicKey } from '~/lib/crypto';
-import { jwtVerify } from 'jose';
 import { z } from 'zod';
+import { readSigned } from './signedToken';
 
 /**
  * The person at this browser and the workspaces they have, next to their session's cookie: only
@@ -13,11 +12,5 @@ export const WORKSPACES_TOKEN = { typ: 'erxes-workspaces+jwt', audience: 'erxes-
 const WorkspacesClaims = z.object({ sub: z.string().min(1), orgs: z.array(z.string()) });
 
 /** The claims of that cookie signed with core's `signingKey` (PEM); undefined for any other. */
-export const verifyWorkspacesToken = async (token: string, signingKey: string) => {
-  const verified = await jwtVerify(token, createPublicKey(signingKey.replace(/\\n/g, '\n')), {
-    algorithms: ['ES256'],
-    ...WORKSPACES_TOKEN,
-  }).catch(() => null);
-
-  return WorkspacesClaims.safeParse(verified?.payload).data;
-};
+export const verifyWorkspacesToken = (token: string, signingKey: string) =>
+  readSigned(token, signingKey, WORKSPACES_TOKEN, WorkspacesClaims);
