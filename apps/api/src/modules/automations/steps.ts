@@ -91,7 +91,7 @@ const runLocalAction = async (
   run: (ctx: ActionContext) => Promise<unknown>,
 ): Promise<StepOutcome> => {
   const { tx, automation, context } = state;
-  const { input, html } = await renderActionInput(tx, step, context);
+  const { input, html } = await renderActionInput(tx, step, state);
 
   const member = await automationMember(state.run.orgId, automation.activatedBy);
 

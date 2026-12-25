@@ -7,7 +7,7 @@ const ALLOWED_ROOTS = new Set(['event', 'subject', 'steps', 'run']);
 const ownValue = (context: Record<string, unknown>, path: string) =>
   ALLOWED_ROOTS.has(path.split('.')[0] ?? '') ? valueAt(context, path) : undefined;
 
-const REFERENCE = '->';
+export const REFERENCE = '->';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -21,7 +21,7 @@ export const referenceOf = (path: string) => {
 
 export const referenceKey = (type: string, id: unknown) => `${type}:${String(id)}`;
 
-const lookup = (context: Record<string, unknown>, path: string) => {
+export const lookup = (context: Record<string, unknown>, path: string) => {
   if (!path.includes(REFERENCE)) return ownValue(context, path);
 
   const { idPath, type, field } = referenceOf(path);
@@ -34,18 +34,39 @@ const lookup = (context: Record<string, unknown>, path: string) => {
   return isRecord(record) ? valueAt(record, field) : undefined;
 };
 
-export const referencesIn = (value: unknown): string[] => {
+/** Every path the placeholders in `value` name. */
+export const pathsIn = (value: unknown): string[] => {
   if (typeof value === 'string')
-    return [...value.matchAll(PART)].flatMap((match) => {
-      const path = (match[1] ?? '').split('|')[0]?.trim() ?? '';
+    return [...value.matchAll(PART)].map((match) => (match[1] ?? '').split('|')[0]?.trim() ?? '');
 
-      return path.includes(REFERENCE) ? [path] : [];
-    });
+  if (Array.isArray(value)) return value.flatMap(pathsIn);
 
-  if (Array.isArray(value)) return value.flatMap(referencesIn);
-
-  return value && typeof value === 'object' ? Object.values(value).flatMap(referencesIn) : [];
+  return value && typeof value === 'object' ? Object.values(value).flatMap(pathsIn) : [];
 };
+
+export const referencesIn = (value: unknown) =>
+  pathsIn(value).filter((path) => path.includes(REFERENCE));
+
+/** An amount of money in whole units: 1500, and as text shows it ("1,500", "12.50"). */
+export interface Amount {
+  value: number;
+  text: string;
+}
+
+const isAmount = (value: unknown): value is Amount => isRecord(value) && 'text' in value;
+
+/** The amount of money `path` names, when `loadAmounts` found one. */
+const amountAt = (context: Record<string, unknown>, path: string) => {
+  const amount: unknown = context.amounts instanceof Map ? context.amounts.get(path) : undefined;
+
+  return isAmount(amount) ? amount : undefined;
+};
+
+/**
+ * Where a placeholder gives an amount in whole units: `everywhere`, only inside `text` (a value
+ * that is just the placeholder stays as erxes keeps it, in the smallest unit), or `nowhere`.
+ */
+export type WholeUnits = 'everywhere' | 'text' | 'nowhere';
 
 /** `name: "arg"` or `name: 3` or `name`. */
 const parseFilter = (raw: string) => {
@@ -131,11 +152,18 @@ const FILTERS: Record<string, (value: unknown, arg: string | number | undefined)
 };
 
 /** `subject.firstName | default: "there" | upper` → its value. Unknown filters are a mistake, reported. */
-const evaluateExpression = (expression: string, context: Record<string, unknown>) => {
+const evaluateExpression = (
+  expression: string,
+  context: Record<string, unknown>,
+  wholeUnits: boolean,
+) => {
   const [path = '', ...filters] = expression.split('|');
   const name = path.trim();
+  const amount = wholeUnits ? amountAt(context, name)?.value : undefined;
+
   // `now` is the moment the step runs.
-  let value: unknown = name === 'now' ? new Date().toISOString() : lookup(context, name);
+  let value: unknown =
+    name === 'now' ? new Date().toISOString() : (amount ?? lookup(context, name));
 
   for (const raw of filters) {
     const filter = parseFilter(raw);
@@ -149,8 +177,25 @@ const evaluateExpression = (expression: string, context: Record<string, unknown>
   return value;
 };
 
-export const expressionText = (expression: string, context: Record<string, unknown>) => {
-  const found = evaluateExpression(expression, context);
+/** An amount as text shows it, unless a filter asks for something else (`number`: 1500). */
+const amountText = (expression: string, context: Record<string, unknown>) => {
+  const [path = '', ...filters] = expression.split('|');
+
+  return filters.every((filter) => parseFilter(filter)?.name === 'default')
+    ? amountAt(context, path.trim())?.text
+    : undefined;
+};
+
+export const expressionText = (
+  expression: string,
+  context: Record<string, unknown>,
+  wholeUnits = true,
+) => {
+  const amount = wholeUnits ? amountText(expression, context) : undefined;
+
+  if (amount !== undefined) return amount;
+
+  const found = evaluateExpression(expression, context, wholeUnits);
 
   if (found === undefined || found === null) return '';
 
@@ -168,22 +213,28 @@ export const replaceExpressions = (value: string, fill: (expression: string) => 
  * Fills `{{path | filter}}` placeholders from the run's context. A string that
  * is only one placeholder becomes that value as it is (a number stays a
  * number, a list a list); inside text, values are written out; missing ones
- * are empty.
+ * are empty. Amounts of money (`loadAmounts`) are in whole units where `wholeUnits` says.
  */
-export const render = (value: unknown, context: Record<string, unknown>): unknown => {
+export const render = (
+  value: unknown,
+  context: Record<string, unknown>,
+  wholeUnits: WholeUnits = 'everywhere',
+): unknown => {
   if (typeof value === 'string') {
     const whole = WHOLE.exec(value)?.[1];
 
-    if (whole) return evaluateExpression(whole, context) ?? null;
+    if (whole) return evaluateExpression(whole, context, wholeUnits === 'everywhere') ?? null;
 
-    return replaceExpressions(value, (expression) => expressionText(expression, context));
+    return replaceExpressions(value, (expression) =>
+      expressionText(expression, context, wholeUnits !== 'nowhere'),
+    );
   }
 
-  if (Array.isArray(value)) return value.map((item) => render(item, context));
+  if (Array.isArray(value)) return value.map((item) => render(item, context, wholeUnits));
 
   if (value && typeof value === 'object') {
     return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, render(item, context)]),
+      Object.entries(value).map(([key, item]) => [key, render(item, context, wholeUnits)]),
     );
   }
 

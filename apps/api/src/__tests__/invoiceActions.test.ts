@@ -50,11 +50,13 @@ describe('invoice actions', { timeout: 180_000 }, () => {
     expect(outputs.part).toEqual({
       refundId: refunds[0]?.id,
       amount: 30_000,
+      currency: 'MNT',
       status: 'paid',
     });
     expect(outputs.rest).toEqual({
       refundId: refunds[1]?.id,
       amount: 70_000,
+      currency: 'MNT',
       status: 'refunded',
     });
 

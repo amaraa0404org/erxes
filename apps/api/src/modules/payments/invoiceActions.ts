@@ -23,7 +23,8 @@ const INVOICE_FIELD: ActionField = {
 
 const INVOICE_OUTPUTS: DataField[] = [
   { key: 'invoiceId', label: 'Invoice', type: 'text' },
-  { key: 'amount', label: 'Amount', type: 'number' },
+  { key: 'amount', label: 'Amount', type: 'number', money: true },
+  { key: 'currency', label: 'Currency', type: 'text' },
   { key: 'status', label: 'Status', type: 'text' },
   { key: 'payUrl', label: 'Pay link', type: 'text' },
   { key: 'qrText', label: 'QR code text', type: 'text' },
@@ -32,6 +33,7 @@ const INVOICE_OUTPUTS: DataField[] = [
 const answer = (invoice: Awaited<ReturnType<typeof getInvoice>>) => ({
   invoiceId: invoice.id,
   amount: invoice.amount,
+  currency: invoice.currency,
   status: invoice.status,
   payUrl: invoice.payment.shortUrl,
   qrText: invoice.payment.qrText,
@@ -175,7 +177,8 @@ export const INVOICE_ACTIONS: KeyedAction<unknown>[] = [
     ],
     outputs: [
       { key: 'refundId', label: 'Refund', type: 'text' },
-      { key: 'amount', label: 'Refunded', type: 'number' },
+      { key: 'amount', label: 'Refunded', type: 'number', money: true },
+      { key: 'currency', label: 'Currency', type: 'text' },
       { key: 'status', label: 'Invoice status', type: 'text' },
     ],
     async call(ctx) {
@@ -197,7 +200,12 @@ export const INVOICE_ACTIONS: KeyedAction<unknown>[] = [
         throw fail('GATEWAY_REFUSED', refund.error ?? `${ctx.integration.name} refused the refund`);
       }
 
-      return { refundId: refund.id, amount: refund.amount, status: invoice.status };
+      return {
+        refundId: refund.id,
+        amount: refund.amount,
+        currency: invoice.currency,
+        status: invoice.status,
+      };
     },
   },
 ];

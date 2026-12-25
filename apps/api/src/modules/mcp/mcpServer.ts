@@ -16,7 +16,7 @@ const gate = programGate();
 
 const INSTRUCTIONS = `erxes is the organisation's business workspace: contacts, products, automations, broadcasts and what each installed plugin adds. You act as the member who connected you, with their permissions.
 
-Find procedures with search, in plain words. Run one with read when it changes nothing, and with write when it does; a write asks the member first. Pass one input object with path, query and body fields together, as the procedure's input schema says. Lists take a limit and return a cursor page with totalCount: ask for what you need, with filters. Sign-in and credentials stay with people.`;
+Find procedures with search, in plain words. Run one with read when it changes nothing, and with write when it does; a write asks the member first. Pass one input object with path, query and body fields together, as the procedure's input schema says. Lists take a limit and return a cursor page with totalCount: ask for what you need, with filters. Money, read or sent, is in its currency's smallest unit: divide by 100 before you show it and multiply by 100 before you send it, so ₮1,500 is 150000. Sign-in and credentials stay with people.`;
 
 const Search = z.object({
   query: z.string().trim().min(1).max(200).describe('Plain words, e.g. "customers by email"'),

@@ -57,6 +57,7 @@ export const payloadFields = (payload: z.ZodObject, prefix = ''): DataField[] =>
             type,
             ...(recordType && { recordType }),
             ...(refersTo && { refersTo }),
+            ...(meta?.money === true && { money: true }),
           },
         ]
       : [];

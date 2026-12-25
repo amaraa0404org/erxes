@@ -13,7 +13,7 @@ import type { AutomationStep } from '@erxes/core-contract';
 import { coreAction } from './actions/catalog';
 import { type AiStep, aiGoal, askEmployee } from './aiStep';
 import { type CallContext, text } from './actions/context';
-import { pluginForAction, runPluginAction } from './actions/plugin';
+import { actionSender } from './actions/sender';
 import { automationChecker } from './conditionCheck';
 import { type Cursor, enterArm, nextCursor, sameCursor, stepAt } from './cursor';
 import { type DecideStep, decide, decisionOutput } from './decide';
@@ -33,7 +33,7 @@ import {
   subjectRefOf,
 } from './runs';
 import { subjectOf } from './subjects';
-import { renderInput } from './stepInput';
+import { renderActionInput, renderWords } from './stepInput';
 import { armConditions, finalError, runStep } from './steps';
 
 /** A run that loops through steps (branches can't, but be safe) stops after this many. */
@@ -176,23 +176,24 @@ const prepareAction = async (
   { orgId, run, automation, steps, context, member }: CallSetup,
   step: Extract<AutomationStep, { type: 'action' }>,
 ): Promise<PreparedCall> => {
+  const { fields, send, learns } = await actionSender(tx, step.action);
+  const { input } = await renderActionInput(tx, step, { context, steps }, fields);
+
   const ctx: CallContext = {
     orgId,
     automation: { id: automation.id, name: automation.name },
     run: { id: run.id, depth: run.depth },
     step: { id: step.id },
     subject: subjectRefOf(run),
-    input: await renderInput(tx, step.input, context),
+    input,
     context,
   };
 
-  const { send, learns } = await actionSender(tx, ctx, step.action);
-
   return {
     step,
-    input: ctx.input,
+    input,
     call: async () => ({
-      output: await enterScope(member, orgId, send),
+      output: await enterScope(member, orgId, () => send(ctx)),
       next: nextCursor(steps, run.cursor),
     }),
     async remember(rememberTx, output) {
@@ -203,22 +204,13 @@ const prepareAction = async (
   };
 };
 
-const actionSender = async (tx: Db, ctx: CallContext, type: string) => {
-  const action = coreAction(type);
-
-  if (action && 'call' in action) return { send: () => action.call(ctx), learns: false };
-
-  const plugin = await pluginForAction(tx, type);
-
-  return { send: () => runPluginAction(ctx, plugin, type), learns: true };
-};
-
 const prepareDecision = async (
   tx: Db,
   { orgId, run, steps, context, member }: CallSetup,
   step: DecideStep,
 ): Promise<PreparedCall> => {
-  const filled = await renderInput(tx, { question: step.question, state: step.state }, context);
+  const words = { question: step.question, state: step.state };
+  const filled = await renderWords(tx, words, { context, steps });
 
   const asked = {
     question: text(filled.question) ?? '',
@@ -242,7 +234,7 @@ const prepareAi = async (
   { orgId, run, automation, steps, context, member }: CallSetup,
   step: AiStep,
 ): Promise<PreparedCall> => {
-  const goal = await aiGoal(tx, step, context);
+  const goal = await aiGoal(tx, step, { context, steps });
   const workflow = { id: automation.id, name: automation.name };
 
   return {

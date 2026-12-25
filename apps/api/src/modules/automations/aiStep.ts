@@ -6,7 +6,7 @@ import { askTeamAgent } from '~/modules/assistant/teamAgentTask';
 import { text } from './actions/context';
 import { tellFinished } from './aiNotice';
 import type { RunContext } from './runs';
-import { renderInput } from './stepInput';
+import { renderWords, type StepSource } from './stepInput';
 
 export type AiStep = Extract<AutomationStep, { type: 'ai' }>;
 
@@ -21,7 +21,7 @@ const startedBy = (context: RunContext) => {
 const unattended = (workflow: string, goal: string, context: RunContext) => {
   const task = goal.trim() || 'Follow your instructions for what started this.';
 
-  return `The AI workflow "${workflow}" started this on its own: nobody is there to answer a question or fill a form. Do it with what you can look up and your tools, and deliver what it asks for.\n\nWhat started it: ${startedBy(context)}\n\n${task}`;
+  return `The AI workflow "${workflow}" started this on its own: nobody is there to answer a question or fill a form. Do it with what you can look up and your tools, and deliver what it asks for.\n\nWhat started it (its amounts of money are in the currency's smallest unit, so 150000 MNT is ₮1,500): ${startedBy(context)}\n\n${task}`;
 };
 
 export const aiProblems = async (client: Db, steps: AutomationStep[]) => {
@@ -36,8 +36,8 @@ export const aiProblems = async (client: Db, steps: AutomationStep[]) => {
     : ['The AI employee is not on the team any more. Choose another one'];
 };
 
-export const aiGoal = async (tx: Db, step: AiStep, context: RunContext) =>
-  text((await renderInput(tx, { goal: step.goal }, context)).goal) ?? step.goal;
+export const aiGoal = async (tx: Db, step: AiStep, source: StepSource) =>
+  text((await renderWords(tx, { goal: step.goal }, source)).goal) ?? step.goal;
 
 export const askEmployee = async (
   orgId: string,
