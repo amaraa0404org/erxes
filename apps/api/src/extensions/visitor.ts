@@ -46,7 +46,7 @@ const memberVisitor = async (): Promise<Visitor> => {
 export const visitorOf = async (req: Request): Promise<Visitor> => {
   if (!req.personal || requestedOrg(req)) return memberVisitor();
 
-  const { profile, login } = await profileOf(req.personal);
+  const { email, fullName } = await profileOf(req.personal);
 
-  return { email: login.email, fullName: profile.fullName, workspace: null };
+  return { email, fullName, workspace: null };
 };

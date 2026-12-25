@@ -1,4 +1,4 @@
-import { orpc } from '@erxes/core-contract/client';
+import { messageOf, orpc } from '@erxes/core-contract/client';
 import { useMutation } from '@tanstack/react-query';
 import { useToast } from 'erxes-ui';
 import { type SubmitEvent, useState } from 'react';
@@ -10,6 +10,7 @@ import {
   SubmitButton,
   TextButton,
 } from '~/modules/auth/components/AuthParts';
+import { CodeField } from '~/modules/auth/components/CodeField';
 import { isEmail } from '~/modules/auth/emailAddress';
 import { ResendCode } from '~/modules/auth/ResendCode';
 import { type LockedWorkspace, LockedWorkspaces } from './LockedWorkspaces';
@@ -87,14 +88,6 @@ const OtherEmailCode = ({
     }),
   );
 
-  const type = (value: string) => {
-    const digits = value.replace(/\D/g, '').slice(0, 6);
-
-    setCode(digits);
-
-    if (digits.length === 6 && !claim.isPending) claim.mutate({ email, code: digits });
-  };
-
   return (
     <div className="grid gap-4">
       <AuthForm
@@ -105,14 +98,16 @@ const OtherEmailCode = ({
         }}
         className="grid gap-4"
       >
-        <AuthField
+        <CodeField
+          labelled
           label={t('code-sent', { email })}
           value={code}
-          onChange={type}
-          code="digits"
-          autoComplete="one-time-code"
+          onChange={setCode}
+          onComplete={(digits) => {
+            if (!claim.isPending) claim.mutate({ email, code: digits });
+          }}
+          error={code === '' && claim.error ? messageOf(claim.error) : false}
         />
-        <ErrorLine error={claim.error} />
         <SubmitButton pending={claim.isPending}>{t('add-workspaces')}</SubmitButton>
       </AuthForm>
       <div className="flex flex-wrap items-start justify-between gap-3">

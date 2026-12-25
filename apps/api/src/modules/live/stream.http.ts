@@ -4,7 +4,7 @@ import { caller, perHost, requestOrgId, users, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { Router, type Request } from 'express';
 import { config } from '~/config';
-import { loginAt } from '~/http/accountSession';
+import { sessionLives } from '~/http/accountSession';
 import { sessionClaims } from '~/http/auth';
 import { fail } from '~/http/errors';
 import { onWorkers } from '~/lib/platform';
@@ -98,13 +98,10 @@ const signalBatcher = (actor: Listener, send: Send) => {
  */
 const endReason = async (req: Request, actor: Listener) => {
   if (req.personal) {
-    const { accountId, version, expiresAt } = req.personal;
+    // Renewed by the person's other requests, so there is no cookie to come back with.
+    if (!(await sessionLives(req.personal))) return 'session-ended';
 
-    if (!(await loginAt(accountId, version))) return 'session-ended';
-
-    if (expiresAt * 1000 <= Date.now()) return 'reconnect';
-
-    const [membership] = await membershipsOf(accountId, actor.orgId);
+    const [membership] = await membershipsOf(req.personal.accountId, actor.orgId);
 
     if (membership?.userId !== actor.userId) return 'session-ended';
   } else if (!req.headers.authorization && !(await sessionClaims(req))) return 'reconnect';

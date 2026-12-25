@@ -165,7 +165,7 @@
   "activityPasswordChanged": "Password changed",
   "activityTwoFactorEnabled": "Two-factor authentication enabled",
   "activityTwoFactorDisabled": "Two-factor authentication disabled",
-  "activitySessionsEnded": "Signed out of all devices",
+  "activitySessionsEnded": "Signed out of other devices",
   "failedBadge": "Failed",
   "recentActivity": "Recent sign-ins & activity",
   "noActivity": "No account activity recorded yet.",
@@ -193,5 +193,7 @@
   "activityMethodRemoved": "Sign-in method disconnected",
   "spaceBilling": "Billing",
   "group-server": "Server",
-  "onlyYou": "Only you"
+  "onlyYou": "Only you",
+  "devices": "Where you are signed in",
+  "thisDevice": "This device"
 }

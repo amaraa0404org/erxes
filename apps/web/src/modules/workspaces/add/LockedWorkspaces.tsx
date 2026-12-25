@@ -50,7 +50,7 @@ const LockedRow = ({
           label={t('unlock-code')}
           value={code}
           onChange={setCode}
-          code="text"
+          code
           autoComplete="one-time-code"
           hint={t('unlock-hint')}
         />

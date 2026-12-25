@@ -1,25 +1,23 @@
 import { paths } from '~/lib/paths';
-import { IconEye, IconEyeOff } from '@tabler/icons-react';
-import { Button, Input, InputGroup, Label, Spinner, useFocusFirstField } from 'erxes-ui';
+import { Button, Input, Label, PasswordInput, useFocusFirstField } from 'erxes-ui';
 import {
   type ChangeEvent,
-  type ComponentProps,
   type ReactNode,
   type SubmitEvent,
   useEffect,
   useId,
   useRef,
-  useState,
 } from 'react';
 import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { Link } from 'react-router-dom';
 import { messageOf } from '@erxes/core-contract/client';
 import { AuthenticationLayout } from './AuthenticationLayout';
+import { useFieldSize } from './fieldSize';
 
 /** A page's name and a line on what to do there. */
 export const AuthHeading = ({ title, subtitle }: { title: string; subtitle?: ReactNode }) => (
   <div className="grid gap-1.5">
-    <h1 className="text-2xl leading-tight font-semibold tracking-tight">{title}</h1>
+    <h1 className="text-3xl leading-tight font-semibold tracking-tight text-balance">{title}</h1>
     {subtitle && <p className="text-sm leading-relaxed text-muted-foreground">{subtitle}</p>}
   </div>
 );
@@ -65,14 +63,20 @@ export const SubmitButton = ({
   children: ReactNode;
 }) => {
   const ref = useRef<HTMLButtonElement>(null);
+  const size = useFieldSize();
 
   useEffect(() => {
     if (takesFocus && document.activeElement === document.body) ref.current?.focus();
   }, [takesFocus]);
 
   return (
-    <Button ref={ref} type="submit" size="lg" className="w-full" disabled={pending}>
-      {pending && <Spinner size="sm" />}
+    <Button
+      ref={ref}
+      type="submit"
+      size={size === 'xl' ? 'xl' : 'lg'}
+      className="w-full"
+      pending={pending}
+    >
       {children}
     </Button>
   );
@@ -137,41 +141,6 @@ export const ErrorLine = ({ error }: { error: Error | null }) =>
     </p>
   ) : null;
 
-const PASSWORD_REVEAL_MS = 10_000;
-
-/** A password with a button that shows it; it hides itself again after 10 seconds. */
-const PasswordInput = (props: ComponentProps<typeof InputGroup.Input>) => {
-  const { t } = useAuthWords();
-  const [shown, setShown] = useState(false);
-
-  useEffect(() => {
-    if (!shown) return undefined;
-
-    const timer = setTimeout(() => setShown(false), PASSWORD_REVEAL_MS);
-
-    return () => clearTimeout(timer);
-  }, [shown]);
-
-  return (
-    <InputGroup>
-      <InputGroup.Input {...props} type={shown ? 'text' : 'password'} />
-      <InputGroup.Addon align="end">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          tone="muted"
-          onClick={() => setShown((value) => !value)}
-          aria-label={shown ? t('hide-password') : t('show-password')}
-          className="size-6"
-        >
-          {shown ? <IconEyeOff /> : <IconEye />}
-        </Button>
-      </InputGroup.Addon>
-    </InputGroup>
-  );
-};
-
 /** A labelled input, as on the sign-in form; `error` shows under it in place of the hint. */
 export const AuthField = ({
   label,
@@ -180,7 +149,7 @@ export const AuthField = ({
   onBlur,
   type = 'text',
   autoComplete,
-  code,
+  code = false,
   hint,
   error,
   aside,
@@ -192,8 +161,8 @@ export const AuthField = ({
   onBlur?: () => void;
   type?: string;
   autoComplete?: string;
-  /** A one-time code: digits on a phone's keyboard, spaced and centred. */
-  code?: 'digits' | 'text';
+  /** A recovery code: spaced and centred. */
+  code?: boolean;
   /** What the field takes, under the input while it has no error. */
   hint?: ReactNode;
   error?: string | false;
@@ -206,6 +175,7 @@ export const AuthField = ({
 
   const input = {
     id,
+    size: useFieldSize(),
     autoComplete,
     value,
     placeholder,
@@ -224,12 +194,7 @@ export const AuthField = ({
       {type === 'password' ? (
         <PasswordInput {...input} />
       ) : (
-        <Input
-          {...input}
-          type={type}
-          inputMode={code === 'digits' ? 'numeric' : undefined}
-          text={code ? 'otp' : undefined}
-        />
+        <Input {...input} type={type} text={code ? 'otp' : undefined} />
       )}
       {error ? (
         <p id={messageId} className="text-xs text-destructive-text">

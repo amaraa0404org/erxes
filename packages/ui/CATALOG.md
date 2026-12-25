@@ -206,6 +206,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `Accordion.{Item, Trigger, Panel}` Stacked sections whose headers fold their content open and shut.
 - `Alert.{Title, Description}` An inline notice: icon, title and text, plain, warning or destructive.
 - `AlertDialog.{Action, Cancel, Content, Description, Footer, …}` A modal that asks the member to confirm or cancel one action.
+- `<Aurora>` The brand's night sky, slow lights behind `children`.
 - `Avatar.{Image, Fallback}` A person's picture, round or square, falling back to their initials.
 - `type AvatarProps` A `span`'s props plus `corners`, `ring` and `size`.
 - `<Badge variant size onClose>` A small tinted label for a status, tag or count; `onClose` adds an x.
@@ -248,6 +249,9 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `mountedForms()` The `Form`s mounted now, newest first.
 - `<MultipleSelector>` Picks several options from a list, shown as removable badges.
 - `type MultiSelectOption { value, label }` One option of `MultipleSelector`: its value and the label shown.
+- `<OtpInput {...OtpInputProps}>` A one-time code, a box per digit.
+- `<PasswordInput size>` A password with a button that shows it for 10 seconds.
+- `<PasswordStrength password>` Four bars that fill as the password gets harder to guess.
 - `Popover.{Trigger, Content, Close}` A floating box anchored to its trigger, for a picker or a few controls.
 - `RadioGroup.{Item}` A set of radio buttons where one value is picked.
 - `Resizable` Side-by-side panels with handles that drag their sizes.

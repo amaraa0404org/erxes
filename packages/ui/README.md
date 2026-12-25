@@ -13,9 +13,9 @@ holds the `exports` a published copy uses.
 
 ## Who imports it
 
-- `apps/web` imports `erxes-ui` and, for a few files, `erxes-ui/<path>` (the `./*` export). Parts
-  only the sign-in pages use (`components/aurora`, `otp-input`, `password-input`) stay out of the
-  root, which every page loads.
+- `apps/web` imports `erxes-ui` and, for a few files, `erxes-ui/<path>` (the `./*` export). Import a
+  component from the root: a path import splits the shared chunk and loads parts of it twice. A
+  heavy part that few pages use goes in `components/on-demand.tsx`.
 - Plugin UIs get `erxes-ui` from the host as a Module Federation singleton and import only the
   root, `src/index.ts`. A removed export breaks them at runtime, not at build time.
 

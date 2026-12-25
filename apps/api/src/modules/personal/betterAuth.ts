@@ -1,0 +1,217 @@
+import {
+  accountIdentities,
+  accounts,
+  accountSessions,
+  accountTwoFactors,
+  accountVerifications,
+  newId,
+  perHost,
+  type Transaction,
+  withSystem,
+} from '@erxes/core-db';
+import type { BetterAuthOptions, BetterAuthPlugin } from 'better-auth';
+import { betterAuth } from 'better-auth/minimal';
+import type { DBAdapter } from 'better-auth/adapters';
+import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { createAuthEndpoint } from 'better-auth/api';
+import { setSessionCookie } from 'better-auth/cookies';
+import { emailOTP } from 'better-auth/plugins/email-otp';
+import { twoFactor } from 'better-auth/plugins/two-factor';
+import { z } from 'zod';
+import { config } from '~/config';
+import { SESSION_COOKIE } from '~/http/readCookies';
+import { requestInfo } from '~/http/requestContext';
+import { RENEW_AFTER_SECONDS } from '~/http/session';
+import { deriveKey, hashPassword, hmacSha256, sha256, verifyPassword } from '~/lib/crypto';
+import { coreKey } from '~/lib/coreKey';
+import { logger } from '~/logger';
+import { newRecoveryCodes } from '../auth/twoFactor.service';
+import { deliverCode } from './codeEmail';
+import { accountCreated, newcomer } from './newAccounts';
+
+/**
+ * Better Auth keeps people's accounts: their password, emailed codes, sessions and second factor.
+ * Core calls it on the server only (`auth.get().api`); its own HTTP routes are not mounted, so
+ * every way in goes through the contract, its limits and its cross-site check.
+ */
+
+export const CODE_MINUTES = 10;
+const CODE_TRIES = 5;
+
+const log = logger.child({ component: 'better auth' });
+
+const tablesOf = (tx: Transaction, options: BetterAuthOptions) =>
+  drizzleAdapter(tx, {
+    provider: 'pg',
+    schema: {
+      user: accounts,
+      session: accountSessions,
+      account: accountIdentities,
+      verification: accountVerifications,
+      twoFactor: accountTwoFactors,
+    },
+  })(options);
+
+/**
+ * Better Auth's database. Sign-in happens before anyone's scope, so each of its calls is system
+ * work in a transaction of its own, or in the one core has open.
+ */
+const database = (options: BetterAuthOptions): DBAdapter => {
+  const inSystem = <T>(work: (tables: DBAdapter) => Promise<T>) =>
+    withSystem('account sign-in', (tx) => work(tablesOf(tx, options)));
+
+  return {
+    id: 'core',
+    create: (row) => inSystem((tables) => tables.create(row)),
+    findOne: (query) => inSystem((tables) => tables.findOne(query)),
+    findMany: (query) => inSystem((tables) => tables.findMany(query)),
+    count: (query) => inSystem((tables) => tables.count(query)),
+    update: (change) => inSystem((tables) => tables.update(change)),
+    updateMany: (change) => inSystem((tables) => tables.updateMany(change)),
+    delete: (query) => inSystem((tables) => tables.delete(query)),
+    deleteMany: (query) => inSystem((tables) => tables.deleteMany(query)),
+    consumeOne: (query) => inSystem((tables) => tables.consumeOne(query)),
+    incrementOne: (change) => inSystem((tables) => tables.incrementOne(change)),
+    transaction: (work) => inSystem(work),
+  };
+};
+
+/** Each secret under a number made from itself, so what an older one sealed still opens. */
+const secrets = () =>
+  [config.auth.encryptionKey, ...config.auth.retiredEncryptionKeys].map((secret) => {
+    const value = deriveKey(secret, 'better-auth').toString('hex');
+
+    return { version: Number.parseInt(sha256(value).slice(0, 8), 16), value };
+  });
+
+/** Signs in an account whose person was proved elsewhere: by Google, or at first-run setup. */
+const signInAs = {
+  id: 'erxes-sign-in-as',
+  endpoints: {
+    signInAs: createAuthEndpoint(
+      '/sign-in/account',
+      { method: 'POST', body: z.object({ accountId: z.string() }) },
+      async (ctx) => {
+        const user = await ctx.context.internalAdapter.findUserById(ctx.body.accountId);
+
+        if (!user) throw ctx.error('UNAUTHORIZED');
+
+        const session = await ctx.context.internalAdapter.createSession(user.id);
+
+        await setSessionCookie(ctx, { session, user });
+
+        return ctx.json({ token: session.token, user: { id: user.id } });
+      },
+    ),
+  },
+} satisfies BetterAuthPlugin;
+
+const authenticator = () => {
+  const plugin = twoFactor({
+    issuer: 'erxes',
+    // People without a password sign in with codes: their session is enough to start the setup.
+    allowPasswordless: true,
+    twoFactorCookieMaxAge: 300,
+    schema: { twoFactor: { fields: { userId: 'accountId' } } },
+    backupCodeOptions: { customBackupCodesGenerate: newRecoveryCodes },
+  });
+
+  return {
+    ...plugin,
+    // Better Auth asks for the second factor after a password only. Here every sign-in owes it.
+    hooks: {
+      after: plugin.hooks.after.map((hook) => ({
+        ...hook,
+        matcher: ({ path }: { path?: string }) => path?.startsWith('/sign-in/') ?? false,
+      })),
+    },
+  };
+};
+
+const text = { type: 'string', required: false, input: false } as const;
+
+export const auth = perHost(() =>
+  betterAuth({
+    appName: 'erxes',
+    baseURL: config.app.url,
+    secrets: secrets(),
+    telemetry: { enabled: false },
+    logger: {
+      level: 'warn',
+      log: (level, message, ...details) => log[level]({ details }, message),
+    },
+    // Core's own limits run first (`limit.signIn`).
+    rateLimit: { enabled: false },
+    database,
+    user: {
+      fields: { name: 'fullName', image: 'avatarUrl' },
+      additionalFields: { firstName: text, lastName: text },
+    },
+    session: {
+      fields: { userId: 'accountId' },
+      additionalFields: { method: text },
+      expiresIn: config.auth.sessionHours * 3600,
+      updateAge: RENEW_AFTER_SECONDS,
+    },
+    account: {
+      fields: {
+        userId: 'accountId',
+        providerId: 'method',
+        accountId: 'subject',
+        password: 'passwordHash',
+      },
+      additionalFields: { email: text },
+    },
+    emailAndPassword: {
+      enabled: config.auth.signIn.password,
+      disableSignUp: true,
+      requireEmailVerification: true,
+      password: {
+        hash: hashPassword,
+        verify: ({ hash, password }) => verifyPassword(password, hash),
+      },
+    },
+    plugins: [
+      emailOTP({
+        otpLength: 6,
+        expiresIn: CODE_MINUTES * 60,
+        allowedAttempts: CODE_TRIES,
+        // Keyed: a leaked table doesn't give the codes away.
+        storeOTP: {
+          hash: (code) => Promise.resolve(hmacSha256(coreKey('account-code'), code, 'hex')),
+        },
+        sendVerificationOTP: ({ email, otp }) => deliverCode(email, otp, CODE_MINUTES),
+      }),
+      authenticator(),
+      signInAs,
+    ],
+    databaseHooks: {
+      user: {
+        create: {
+          // Only an emailed code makes an account by itself (`createAccount` checks its own).
+          before: async ({ email }, ctx) =>
+            ctx?.path === '/sign-in/email-otp' ? { data: await newcomer(email) } : undefined,
+          after: async (user, ctx) => {
+            if (ctx?.path === '/sign-in/email-otp') await accountCreated(user.id, null);
+          },
+        },
+      },
+      session: {
+        create: {
+          before: () => {
+            const { ip, userAgent } = requestInfo();
+
+            return Promise.resolve({ data: { ipAddress: ip, userAgent } });
+          },
+        },
+      },
+    },
+    advanced: {
+      useSecureCookies: false,
+      defaultCookieAttributes: { secure: config.app.url.startsWith('https:') },
+      cookiePrefix: 'erxes',
+      cookies: { session_token: { name: SESSION_COOKIE } },
+      database: { generateId: () => newId() },
+    },
+  }),
+);

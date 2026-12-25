@@ -13,13 +13,10 @@ import { atSubdomain, notDeleted } from '~/modules/organizations/live';
 import { fail } from '~/http/errors';
 import { verifyPassword } from '~/lib/crypto';
 import { asMember } from './account.service';
-import { assertNotLockedOut, isLockedOut, lockedOut } from './twoFactor.service';
+import { assertNotLockedOut } from './twoFactor.service';
 
 /** The organisation a sign-in names: by its id (CORE_MULTI_ORG) or its subdomain. None: any. */
 export type SignInScope = { organizationId: string } | { subdomain: string } | undefined;
-
-/** The most accounts one email is checked against before an organisation is named. */
-const MAX_ACCOUNTS = 10;
 
 export const invalidCredentials = () => fail('INVALID_CREDENTIALS', 'Wrong email or password');
 
@@ -37,7 +34,7 @@ const organizationIn = (scope: SignInScope): SQL | undefined => {
  * every one. Named by id, the lookup runs in that organisation's scope; else it is the one narrow
  * lookup across organisations, by email.
  */
-const accountsWith = (email: string, scope: SignInScope, limit: number) => {
+const accountsWith = (email: string, scope: SignInScope) => {
   const lookup = (tx: Transaction) =>
     tx
       .select({ user: users, organization: organizations })
@@ -52,7 +49,8 @@ const accountsWith = (email: string, scope: SignInScope, limit: number) => {
           organizationIn(scope),
         ),
       )
-      .limit(limit);
+      // Two are enough to know the organisation must be named.
+      .limit(2);
 
   return scope && 'organizationId' in scope
     ? withOrg(scope.organizationId, lookup)
@@ -111,7 +109,7 @@ const recordFailure = async (
  * failure answers the same, so the response never tells whether an email exists.
  */
 export const checkAccount = async (email: string, password: string, scope: SignInScope) => {
-  const rows = await accountsWith(email, scope, 2);
+  const rows = await accountsWith(email, scope);
 
   if (rows.length > 1) {
     throw fail(
@@ -133,43 +131,4 @@ export const checkAccount = async (email: string, password: string, scope: SignI
   }
 
   return match;
-};
-
-/**
- * The active members, in any organisation, that this email and password open: how a person with
- * no account of their own yet first proves who they are (CORE_MULTI_ORG). Nothing is said about
- * an email before its password is right.
- */
-export const matchAccounts = async (email: string, password: string) => {
-  const rows = await accountsWith(email, undefined, MAX_ACCOUNTS);
-  const locked = await Promise.all(rows.map((row) => isLockedOut(row.user.orgId, row.user.id)));
-  // A locked account isn't tried; with every one locked, the answer says so, as for one account.
-  const open = rows.filter((_, index) => !locked[index]);
-
-  if (rows.length > 0 && open.length === 0) throw lockedOut();
-
-  // An unknown email takes as long as a known one.
-  if (open.length === 0) await verifyPassword(password, null);
-
-  const checked = await Promise.all(
-    open.map(async (row) => ({
-      row,
-      valid: await verifyPassword(password, row.user.passwordHash),
-    })),
-  );
-
-  const matches = checked.flatMap(({ row, valid }) =>
-    valid && row.user.status === 'active' ? [row] : [],
-  );
-
-  if (matches.length > 0) return matches;
-
-  // Only a sign-in that opened nothing counts against the accounts it tried.
-  await Promise.all(
-    open.length > 0
-      ? checked.map(({ row, valid }) => recordFailure(row, valid, email, undefined))
-      : [recordFailure(undefined, false, email, undefined)],
-  );
-
-  throw invalidCredentials();
 };

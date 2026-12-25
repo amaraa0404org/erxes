@@ -59,6 +59,7 @@
     "@phi-ag/argon2": "^0.6.5",
     "@repeaterjs/repeater": "^3.1.0",
     "bcryptjs": "^3.0.3",
+    "better-auth": "1.7.32",
     "cheerio": "^1.2.0",
     "csv-parse": "^7.0.3",
     "csv-stringify": "^6.9.0",

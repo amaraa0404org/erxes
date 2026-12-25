@@ -12,14 +12,15 @@ export const deviceOf = (agent: string | null) => {
           ? 'Safari'
           : (agent.split(' ')[0] ?? agent);
 
-  const system = /Mac OS X/.test(agent)
-    ? 'macOS'
-    : /Windows/.test(agent)
-      ? 'Windows'
-      : /Android/.test(agent)
-        ? 'Android'
-        : /iPhone|iPad/.test(agent)
-          ? 'iOS'
+  // An iPhone says "like Mac OS X" too.
+  const system = /iPhone|iPad/.test(agent)
+    ? 'iOS'
+    : /Mac OS X/.test(agent)
+      ? 'macOS'
+      : /Windows/.test(agent)
+        ? 'Windows'
+        : /Android/.test(agent)
+          ? 'Android'
           : /Linux/.test(agent)
             ? 'Linux'
             : '';

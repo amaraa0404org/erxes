@@ -1,10 +1,16 @@
-import { accountCodes, accountLogins, accounts, newId } from '@erxes/core-db';
+import {
+  accountCodes,
+  accountIdentities,
+  accounts,
+  newId,
+  PASSWORD_IDENTITY,
+} from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
 import { hashPassword } from '~/lib/crypto';
 import { adminDb, useTestDatabase } from './db';
-import { emailedCode, repeat, signUp, verifyEmail } from './people';
+import { repeat, signUp, verifyEmail } from './people';
 import { eventsOf, PAT_ACME, useWorkspaces } from './workspaces.fixture';
 
 const NARA = { email: 'nara@example.test', fullName: 'Nara Bat', password: 'Personal-pass-1' };
@@ -13,10 +19,16 @@ const NARA = { email: 'nara@example.test', fullName: 'Nara Bat', password: 'Pers
 const unproven = async (email: string, password: string) => {
   const id = newId();
 
-  await adminDb().insert(accounts).values({ id, fullName: 'Someone' });
+  await adminDb().insert(accounts).values({ id, email, fullName: 'Someone' });
   await adminDb()
-    .insert(accountLogins)
-    .values({ accountId: id, email, passwordHash: await hashPassword(password) });
+    .insert(accountIdentities)
+    .values({
+      id: newId(),
+      accountId: id,
+      method: PASSWORD_IDENTITY,
+      subject: id,
+      passwordHash: await hashPassword(password),
+    });
 
   return id;
 };
@@ -34,26 +46,17 @@ describe('a person’s password', () => {
     config.auth.registration = registration;
   });
 
-  it("opens an account with a member's password once their email is proved", async () => {
-    const browser = t.server.browser();
+  it("is the account's own: a member's password opens nothing before their email is proved", async () => {
     const { email, password } = PAT_ACME;
-    const first = await browser.api.auth.signIn({ email, password });
+    const signIn = () => t.server.browser().api.auth.signIn({ email, password });
+    const browser = t.server.browser();
 
-    if (!('confirmEmail' in first)) throw new Error('expected the email to need proof');
-    expect(browser.cookie()).toBe('');
+    await expect(signIn()).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
     expect(await adminDb().select().from(accounts)).toEqual([]);
-    await expect(
-      browser.api.personal.verify({ email, code: emailedCode(email), proof: first.proof }),
-    ).resolves.toEqual({ personal: true });
-    expect((await browser.inOrg(t.ids.acme).auth.me({})).user.id).toBe(t.ids.patAcme);
 
-    // The next time the password alone is enough, and it is the account's own.
-    await expect(t.server.browser().api.auth.signIn({ email, password })).resolves.toEqual({
-      personal: true,
-    });
-    await expect(
-      t.server.browser().api.auth.signIn({ email, password: 'Not-this-1' }),
-    ).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
+    await verifyEmail(browser.api, email);
+    expect((await browser.inOrg(t.ids.acme).auth.me({})).user.id).toBe(t.ids.patAcme);
+    await expect(signIn()).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
   });
 
   it('never keeps a password that someone else chose for the address', async () => {
@@ -64,7 +67,7 @@ describe('a person’s password', () => {
     // The planter knows the password but can't read the mailbox.
     await expect(
       t.server.browser().api.auth.signIn({ email: NARA.email, password: planted }),
-    ).resolves.toMatchObject({ confirmEmail: true });
+    ).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
     // The owner signs in with a code only.
     await verifyEmail(owner.api, NARA.email);
     expect(await owner.api.personal.get({})).toMatchObject({ hasPassword: false });
@@ -72,26 +75,6 @@ describe('a person’s password', () => {
       t.server.browser().api.auth.signIn({ email: NARA.email, password: planted }),
     ).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
     expect(await adminDb().select().from(accounts).where(eq(accounts.id, id))).toHaveLength(1);
-  });
-
-  it('keeps the password of a moved account for the person who proves both', async () => {
-    const password = 'Moved-pass-1';
-
-    await unproven(NARA.email, password);
-
-    const { api } = t.server.browser();
-    const first = await api.auth.signIn({ email: NARA.email, password });
-
-    if (!('confirmEmail' in first)) throw new Error('expected the email to need proof');
-    // Someone else's proof is worth nothing here.
-    await api.personal.verify({
-      email: NARA.email,
-      code: emailedCode(NARA.email),
-      proof: first.proof,
-    });
-    await expect(
-      t.server.browser().api.auth.signIn({ email: NARA.email, password }),
-    ).resolves.toEqual({ personal: true });
   });
 
   it('replaces a forgotten password with a code, ending every other session', async () => {

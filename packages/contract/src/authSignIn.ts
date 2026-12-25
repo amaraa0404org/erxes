@@ -15,12 +15,6 @@ const SignedIn = z.union([
 /** CORE_MULTI_ORG: a person's own account is signed in; it works in every workspace they are in. */
 const PersonSignedIn = z.object({ personal: z.literal(true) });
 
-/**
- * CORE_MULTI_ORG: the password is right, and the email was never proved. A code was sent to it:
- * `personal.verify` with the code and this `proof`.
- */
-const EmailToConfirm = z.object({ confirmEmail: z.literal(true), proof: z.string() });
-
 /** This email signs in elsewhere (its company's own provider): send the browser to `redirect`. */
 const SignInElsewhere = z.object({ redirect: z.string() });
 
@@ -47,7 +41,7 @@ export const signInContract = {
       path: '/auth/sign-in',
       summary: 'Sign in with email and password',
       description:
-        'Sets the session cookie. An email several organisations have: 400 ORGANIZATION_REQUIRED, to name one by `subdomain`; under CORE_MULTI_ORG the person signs in to all of them (`personal`), after proving the email once (`confirmEmail`). `redirect` when the email signs in elsewhere',
+        'Sets the session cookie. An email several organisations have: 400 ORGANIZATION_REQUIRED, to name one by `subdomain`; under CORE_MULTI_ORG the person signs in to all of them (`personal`), with the password of their account. `redirect` when the email signs in elsewhere',
     })
     .input(
       z.object({
@@ -58,7 +52,7 @@ export const signInContract = {
         organizationId: OrganizationId,
       }),
     )
-    .output(z.union([SignedIn, PersonSignedIn, EmailToConfirm, SignInElsewhere])),
+    .output(z.union([SignedIn, PersonSignedIn, SignInElsewhere])),
   signInAt: base
     .route({
       method: 'GET',
@@ -76,7 +70,7 @@ export const signInContract = {
       path: '/auth/sign-in/method',
       summary: 'Sign in with a login and password kept elsewhere',
       description:
-        'For a method of kind `password` (`setupStatus`): this server checks the login with its own code. `signUp` is a ticket for `personal.register` when the person has no account yet. 401 INVALID_CREDENTIALS; 400 SIGN_IN_UNAVAILABLE for a method this server lacks',
+        'For a method of kind `password` (`setupStatus`): this server checks the login with its own code. Under CORE_MULTI_ORG a person with no account yet gets one. 401 INVALID_CREDENTIALS; 400 SIGN_IN_UNAVAILABLE for a method this server lacks',
     })
     .input(
       z.object({
@@ -85,7 +79,7 @@ export const signInContract = {
         password: z.string().min(1).max(200),
       }),
     )
-    .output(z.union([SignedIn, PersonSignedIn, z.object({ signUp: z.string() })])),
+    .output(z.union([SignedIn, PersonSignedIn])),
   signInProviders: base
     .route({
       method: 'GET',

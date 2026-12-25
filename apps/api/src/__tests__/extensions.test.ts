@@ -74,11 +74,12 @@ describe('sign-in and accounts of a server’s own code', () => {
 
     await expect(signIn('wrong')).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
 
-    const first = await signIn('pin');
-
-    if (!('signUp' in first)) throw new Error('expected a sign-up ticket');
-    await browser.api.personal.register({ ticket: first.signUp, fullName: 'Staff' });
+    // The first time makes the account.
     await expect(signIn('pin')).resolves.toEqual({ personal: true });
+
+    await expect(signIn('pin')).resolves.toEqual({ personal: true });
+    // The next time it is the same account's.
+    expect(await browser.api.personal.sessions({})).toHaveLength(2);
     await expect(
       browser.api.auth.signInWithMethod({ method: 'sso', login: 'a', password: 'b' }),
     ).rejects.toMatchObject({ code: 'SIGN_IN_UNAVAILABLE' });

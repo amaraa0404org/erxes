@@ -11,6 +11,7 @@ import { AccountActivityCard } from './AccountActivityCard';
 import { AuthorizedAppsCard } from './AuthorizedAppsCard';
 import { PasswordCard } from './PasswordCard';
 import { PROFILE_SURFACE, ProfileCard, ProfileSection } from './ProfileSection';
+import { SessionsCard } from './SessionsCard';
 import { SignInMethodsCard } from './SignInMethodsCard';
 
 /** Signs the person out on every device, this one too. */
@@ -56,8 +57,9 @@ export const SecurityPage = ({ person }: { person: PersonalIdentity }) => {
       <SignInMethodsCard person={person} />
       {/* Two-factor sign-in titles itself. */}
       <section className={cn(PROFILE_SURFACE, 'p-5')}>
-        <FactorControls enabled={person.twoFactor} account />
+        <FactorControls enabled={person.twoFactor} account={person} />
       </section>
+      <SessionsCard person={person} />
       <AuthorizedAppsCard />
       <AccountActivityCard />
       <SignOutEverywhere />

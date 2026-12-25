@@ -12,7 +12,7 @@ import { profileOf } from './profile';
 import { type Person, registrationOpen } from './session';
 import { applyPatchToMember } from './syncProfile';
 
-type Profile = Awaited<ReturnType<typeof profileOf>>['profile'];
+type Profile = Awaited<ReturnType<typeof profileOf>>;
 
 /** The person's own details on their new member in a workspace. */
 const seedNewMember = (orgId: string, userId: string, profile: Profile) =>
@@ -33,7 +33,7 @@ const seedNewMember = (orgId: string, userId: string, profile: Profile) =>
 export const createSpace = async (person: Person, name: string) => {
   if (!registrationOpen()) throw fail('NOT_ENABLED', 'New workspaces are not open here');
 
-  const { profile } = await profileOf(person);
+  const profile = await profileOf(person);
 
   const { owner, organization } = await withSystem('new workspace', async (tx) => {
     const created = await insertOrganization(tx, {
@@ -78,7 +78,7 @@ export const settleIn = async (person: Person, orgId: string, userId: string) =>
 
   if (!member) throw fail('NOT_FOUND', 'Membership unavailable');
 
-  const { profile } = await profileOf(person);
+  const profile = await profileOf(person);
 
   await withSystem('join a workspace', (tx) => attach(tx, person.accountId, member));
   await seedNewMember(orgId, userId, profile);

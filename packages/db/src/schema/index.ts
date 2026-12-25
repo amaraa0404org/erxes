@@ -112,6 +112,8 @@ export * from './publishedArtifacts';
 
 export * from './accounts';
 
+export * from './accountSignIn';
+
 export * from './personal';
 
 export * from './chat';

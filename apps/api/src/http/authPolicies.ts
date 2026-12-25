@@ -4,8 +4,9 @@ import { MEMBER, PUBLIC } from './policyRules';
 export const AUTH_ACCESS = {
   'personal.start': PUBLIC,
   'personal.verify': PUBLIC,
-  'personal.ticket': PUBLIC,
-  'personal.register': PUBLIC,
+  'personal.introduce': { personal: true },
+  'personal.sessions': { personal: true },
+  'personal.endSession': { personal: true },
   'personal.disconnectMethod': { personal: true },
   'personal.claim': { personal: true },
   'personal.unlock': { personal: true },

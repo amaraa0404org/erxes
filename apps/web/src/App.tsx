@@ -58,6 +58,8 @@ const ConnectWorkspacePage = lazyNamed(
   'ConnectWorkspacePage',
 );
 
+const IntroducePage = lazyNamed(() => import('~/modules/auth/IntroducePage'), 'IntroducePage');
+
 const SignUpPage = lazyNamed(() => import('~/modules/auth/SignUpPage'), 'SignUpPage');
 
 const RecoverAccountPage = lazyNamed(
@@ -165,6 +167,9 @@ const PersonalScreen = ({ page }: { page: (person: PersonalIdentity) => ReactNod
 
   if (query.isError)
     return <FullScreenError error={query.error} onRetry={() => void query.refetch()} />;
+
+  // They just signed up with an emailed code: it knows no name.
+  if (!query.data.fullName) return <IntroducePage person={query.data} />;
 
   return page(query.data);
 };

@@ -1,9 +1,10 @@
 import { useQueryState } from 'nuqs';
+import { Button } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
-import { AuthHeading, ErrorLine, OrDivider } from './components/AuthParts';
+import { AuthHeading, OrDivider } from './components/AuthParts';
 import { AuthenticationLayout } from './components/AuthenticationLayout';
 import { EmailStep } from './EmailStep';
 import { type LoginMethod, LoginMethodForm, MethodButtons } from './MethodButtons';
@@ -52,11 +53,33 @@ const Ways = ({
   );
 };
 
-/** The email form this server takes: with a password, or with a code alone. */
-const emailWay = (signIn: SetupStatus['signIn'], steps: SignInSteps, label: string) => {
-  if (signIn.password) return <PasswordSignIn steps={steps} signIn={signIn} />;
+/**
+ * The email form this server takes. A person types their email and gets a code; a password is one
+ * press away. Where only members sign in, it is the email and the password at once.
+ */
+const EmailWay = ({ setup, steps }: { setup: SetupStatus; steps: SignInSteps }) => {
+  const { t } = useAuthWords();
+  const { signIn, multiOrg } = setup;
+  const codeFirst = multiOrg && signIn.emailCode;
+  const [given, setGiven] = useState<string | null>(null);
 
-  return signIn.emailCode ? <EmailStep label={label} onSent={steps.toCode} /> : null;
+  if (signIn.password && (given !== null || !codeFirst)) {
+    return <PasswordSignIn steps={steps} signIn={signIn} given={given ?? ''} />;
+  }
+
+  if (!signIn.emailCode) return null;
+
+  return (
+    <EmailStep label={t('continue')} onSent={steps.toCode}>
+      {(email) =>
+        signIn.password && (
+          <Button variant="ghost" size="xl" className="w-full" onClick={() => setGiven(email)}>
+            {t('use-password', 'Use a password')}
+          </Button>
+        )
+      }
+    </EmailStep>
+  );
 };
 
 /** Signing in: the server's ways in, then the steps they lead to. */
@@ -65,7 +88,7 @@ export const SignInPage = ({ setup }: { setup: SetupStatus }) => {
   const steps = useSignInSteps();
   const [login, setLogin] = useState<LoginMethod | null>(null);
 
-  if (login && steps.step.at === 'start' && !steps.opening) {
+  if (login && steps.step.at === 'start') {
     return (
       <AuthenticationLayout>
         <LoginMethodForm method={login} steps={steps} onBack={() => setLogin(null)} />
@@ -78,9 +101,10 @@ export const SignInPage = ({ setup }: { setup: SetupStatus }) => {
       <LaterSteps steps={steps}>
         <AuthHeading title={setup.multiOrg ? t('account-title') : t('welcome')} />
         <Problem />
-        <ErrorLine error={steps.arrivalError} />
         <Ways signIn={setup.signIn} onLogin={setLogin}>
-          {emailWay(setup.signIn, steps, t('continue'))}
+          {(setup.signIn.password || setup.signIn.emailCode) && (
+            <EmailWay setup={setup} steps={steps} />
+          )}
         </Ways>
         {setup.registration && (
           <p className="text-sm text-muted-foreground">

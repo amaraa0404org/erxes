@@ -15,6 +15,7 @@ import {
 } from './components/AuthParts';
 import { AuthenticationLayout } from './components/AuthenticationLayout';
 import { useEmailCode } from './EmailStep';
+import { IntroducePage } from './IntroducePage';
 import { MethodButtons } from './MethodButtons';
 import { NewPasswordForm, useEnterApp } from './NewPasswordForm';
 import { type SetupStatus, useSetupStatus, useSignOut } from './session';
@@ -38,17 +39,6 @@ const InvitationHeading = ({ organization, inviter, email }: Invitation) => {
   );
 };
 
-/** Joins the workspace and opens it. */
-const useJoin = (token: string) => {
-  const join = useMutation(
-    orpc.personal.join.mutationOptions({
-      onSuccess: ({ orgId }) => window.location.assign(workspaceAddress(orgId)),
-    }),
-  );
-
-  return { join, joinNow: () => join.mutate({ token }) };
-};
-
 /** Signed in already: one click joins, unless the invitation is for somebody else. */
 const JoinAs = ({
   person,
@@ -60,7 +50,13 @@ const JoinAs = ({
   token: string;
 }) => {
   const { t } = useAuthWords();
-  const { join, joinNow } = useJoin(token);
+
+  const join = useMutation(
+    orpc.personal.join.mutationOptions({
+      onSuccess: ({ orgId }) => window.location.assign(workspaceAddress(orgId)),
+    }),
+  );
+
   const signOut = useSignOut(() => window.location.reload());
   const invited = person.email.toLowerCase() === invitation.email.toLowerCase();
 
@@ -68,9 +64,12 @@ const JoinAs = ({
     <AuthenticationLayout>
       <InvitationHeading {...invitation} />
       {invited ? (
-        <Button size="lg" disabled={join.isPending || join.isSuccess} onClick={joinNow}>
-          {join.isPending && <Spinner size="sm" />}
-          {t('invite-accept-as', 'Join as {{email}}', { email: person.email })}
+        <Button
+          size="xl"
+          pending={join.isPending || join.isSuccess}
+          onClick={() => join.mutate({ token })}
+        >
+          {t('invite-accept', 'Join')}
         </Button>
       ) : (
         <p className="text-sm leading-relaxed">
@@ -83,8 +82,8 @@ const JoinAs = ({
       )}
       <Button
         variant={invited ? 'outline' : 'default'}
-        size="lg"
-        disabled={signOut.isPending}
+        size="xl"
+        pending={signOut.isPending}
         onClick={() => signOut.mutate()}
       >
         {t('switch-account', 'Use another account')}
@@ -94,29 +93,12 @@ const JoinAs = ({
   );
 };
 
-/** Signed out: prove the invited email, or bring it from another service, and join at once. */
-const SignInToJoin = ({
-  setup,
-  invitation,
-  token,
-}: {
-  setup: SetupStatus;
-  invitation: Invitation;
-  token: string;
-}) => {
+/** Signed out: prove the invited email, or bring it from another service, and come back here. */
+const SignInToJoin = ({ setup, invitation }: { setup: SetupStatus; invitation: Invitation }) => {
   const { t } = useAuthWords();
-  const { join, joinNow } = useJoin(token);
-  const steps = useSignInSteps(joinNow);
+  const steps = useSignInSteps();
   const code = useEmailCode(steps.toCode);
   const redirects = setup.signIn.methods.filter(({ kind }) => kind === 'redirect');
-
-  if (join.isPending || join.isSuccess) {
-    return (
-      <AuthenticationLayout>
-        <Spinner area="lg" />
-      </AuthenticationLayout>
-    );
-  }
 
   return (
     <AuthenticationLayout>
@@ -138,11 +120,9 @@ const SignInToJoin = ({
               code.mutate({ email: invitation.email });
             }}
           >
-            <SubmitButton pending={code.isPending}>
-              {t('invite-continue', 'Continue as {{email}}', { email: invitation.email })}
-            </SubmitButton>
+            <SubmitButton pending={code.isPending}>{t('continue', 'Continue')}</SubmitButton>
           </form>
-          <ErrorLine error={code.error ?? steps.arrivalError ?? join.error} />
+          <ErrorLine error={code.error} />
         </div>
       </LaterSteps>
     </AuthenticationLayout>
@@ -202,10 +182,12 @@ export const AcceptInvitationPage = () => {
     );
   }
 
+  if (me.data && !me.data.fullName) return <IntroducePage person={me.data} />;
+
   if (me.data) return <JoinAs person={me.data} invitation={info.data} token={token} />;
 
   return multiOrg ? (
-    <SignInToJoin setup={setup.data} invitation={info.data} token={token} />
+    <SignInToJoin setup={setup.data} invitation={info.data} />
   ) : (
     <SetPasswordToJoin invitation={info.data} token={token} />
   );

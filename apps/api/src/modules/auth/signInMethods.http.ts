@@ -187,9 +187,9 @@ const signIn = async (req: Request, res: Response, method: RedirectSignIn, attem
         await signInMemberWithIdentity(method, identity, req.get('host')),
       );
 
-  if ('challenge' in answer) return signInPage(attempt.next, { challenge: answer.challenge });
-
-  return 'ticket' in answer ? signInPage(attempt.next, { ticket: answer.ticket }) : attempt.next;
+  return 'challenge' in answer
+    ? signInPage(attempt.next, { challenge: answer.challenge })
+    : attempt.next;
 };
 
 const finish = async (req: Request, res: Response) => {

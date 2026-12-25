@@ -128,15 +128,7 @@ describe('one account in many workspaces', () => {
     await expect(api.personal.join({ token })).rejects.toMatchObject({ status: 401 });
 
     // Registration is closed, and an invited person may still sign up.
-    const verified = await verifyEmail(api, email);
-
-    expect(verified).toMatchObject({
-      email,
-      invitations: [{ orgId: t.ids.acme, organization: 'Acme' }],
-    });
-
-    if (!('ticket' in verified)) throw new Error('expected a sign-up ticket');
-    await api.personal.register({ ticket: verified.ticket, fullName: 'Invited' });
+    await signUp(api, { email, fullName: 'Invited' });
     expect(await api.personal.invitations({})).toMatchObject([{ orgId: t.ids.acme }]);
     await expect(api.personal.join({ token })).resolves.toEqual({ orgId: t.ids.acme });
     expect(await api.personal.invitations({})).toEqual([]);

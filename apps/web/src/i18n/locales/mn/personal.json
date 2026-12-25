@@ -165,7 +165,7 @@
   "activityPasswordChanged": "Нууц үг солигдсон",
   "activityTwoFactorEnabled": "Хоёр шаттай баталгаажуулалт идэвхжсэн",
   "activityTwoFactorDisabled": "Хоёр шаттай баталгаажуулалт унтарсан",
-  "activitySessionsEnded": "Бүх төхөөрөмжөөс гарсан",
+  "activitySessionsEnded": "Бусад төхөөрөмжөөс гарсан",
   "failedBadge": "Амжилтгүй",
   "recentActivity": "Сүүлийн нэвтрэлт ба үйлдлүүд",
   "noActivity": "Одоогоор бүртгэлийн үйлдэл бүртгэгдээгүй байна.",
@@ -193,5 +193,7 @@
   "activityMethodRemoved": "Нэвтрэх арга салгагдсан",
   "spaceBilling": "Төлбөр",
   "group-server": "Сервер",
-  "onlyYou": "Зөвхөн та"
+  "onlyYou": "Зөвхөн та",
+  "devices": "Нэвтэрсэн төхөөрөмжүүд",
+  "thisDevice": "Энэ төхөөрөмж"
 }

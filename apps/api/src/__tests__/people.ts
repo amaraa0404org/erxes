@@ -19,7 +19,7 @@ export const wrongCode = (email: string) => (emailedCode(email) === '111111' ? '
 export const verifyEmail = async (
   api: CoreClient,
   email: string,
-  extra: { proof?: string; newPassword?: string } = {},
+  extra: { newPassword?: string } = {},
 ) => {
   await api.personal.start({ email });
 
@@ -34,11 +34,8 @@ interface NewPerson {
 
 /** Signs up someone no workspace knows. */
 export const signUp = async (api: CoreClient, { email, fullName, password }: NewPerson) => {
-  const verified = await verifyEmail(api, email);
-
-  if (!('ticket' in verified)) throw new Error(`${email} has an account already`);
-
-  await api.personal.register({ ticket: verified.ticket, fullName, password });
+  await verifyEmail(api, email);
+  await api.personal.introduce({ fullName, password });
 };
 
 /** The token in the last link of this kind emailed to an address. */

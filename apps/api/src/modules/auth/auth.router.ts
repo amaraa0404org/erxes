@@ -26,11 +26,10 @@ import { listSignInProviders, signInWithProvider } from '~/modules/auth/provider
 import { runSetup, setupRequired } from '~/modules/setup/setup.service';
 import { httpOf, scoped, unscoped, type CoreContext } from '~/orpc';
 import { config } from '~/config';
-import { personOfCookie } from '~/http/accountSession';
+import { endAccountSession, personOfCookie } from '~/http/accountSession';
 import { fail } from '~/http/errors';
-import { startSession } from '../personal/enter';
 import { membershipsOf } from '../personal/membership';
-import { verifyAccountFactor } from '../personal/security';
+import { finishWithFactor } from '../personal/secondFactor';
 import { registrationOpen } from '../personal/session';
 import { elsewhere, signInWithPassword } from '../personal/signIn';
 import { finishSignIn, startMemberSession } from './memberSession';
@@ -120,14 +119,9 @@ export const authRouter = {
     finishSignIn(context, await signInWithProvider(input, httpOf(context).req.get('host'))),
   ),
   signInTwoFactor: unscoped.auth.signInTwoFactor.handler(async ({ input, context }) => {
-    const account = await verifyAccountFactor(input);
+    const person = await finishWithFactor(context, input);
 
-    if (account) {
-      return startSession(context, account.login, {
-        method: account.method,
-        how: input.code ? 'authenticator' : 'recovery code',
-      });
-    }
+    if (person) return person;
 
     const { orgId, userId } = await completeTwoFactor(input);
     const session = await getSession(orgId, userId);
@@ -153,7 +147,7 @@ export const authRouter = {
     regenerateRecoveryCodes(db(), input.password),
   ),
   signOut: unscoped.auth.signOut.handler(async ({ context }) => {
-    const { req } = httpOf(context);
+    const { req, res } = httpOf(context);
     const person = await personOfCookie(req);
 
     const signedIn = person
@@ -165,7 +159,8 @@ export const authRouter = {
 
     await Promise.all(signedIn.map(forgetSession));
 
-    endSession(context);
+    if (person) await endAccountSession(req, res);
+    else endSession(context);
 
     return { ok: true as const };
   }),

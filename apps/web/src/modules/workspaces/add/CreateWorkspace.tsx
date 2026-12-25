@@ -1,12 +1,15 @@
 import { orpc } from '@erxes/core-contract/client';
 import { useMutation } from '@tanstack/react-query';
+import { useSetAtom } from 'jotai';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AuthField, AuthForm, ErrorLine, SubmitButton } from '~/modules/auth/components/AuthParts';
+import { previewNamesState } from '~/modules/auth/components/previewNames';
 
 /** Names a new workspace and opens it once it exists. */
 export const CreateWorkspace = ({ onOpen }: { onOpen: (orgId: string) => void }) => {
   const { t } = useTranslation('workspace', { keyPrefix: 'add' });
+  const setPreview = useSetAtom(previewNamesState);
   const [name, setName] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
@@ -26,7 +29,10 @@ export const CreateWorkspace = ({ onOpen }: { onOpen: (orgId: string) => void })
       <AuthField
         label={t('name')}
         value={name}
-        onChange={setName}
+        onChange={(value) => {
+          setName(value);
+          setPreview((names) => ({ ...names, workspace: value }));
+        }}
         autoComplete="organization"
         placeholder={t('name-example')}
         error={submitted && !name.trim() && t('name-required')}

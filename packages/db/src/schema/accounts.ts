@@ -23,7 +23,7 @@ import { type AppearanceChoices } from './users';
 
 /**
  * A person's own account: their profile and preferences, apart from any organisation. They sign
- * in to it (`accountLogins`) and work in the workspaces `accountMembers` lists. Row level security shows a row only to a
+ * in to it (`accountSessions`) and work in the workspaces `accountMembers` lists. Row level security shows a row only to a
  * transaction working for that account (`withAccount`, `app.account_id`); system work sees all.
  * It has no `org_id`, so losing a workspace leaves it in place.
  */
@@ -31,6 +31,13 @@ export const accounts = pgTable(
   'accounts',
   {
     id: text().primaryKey(),
+    /** The address they sign in with, in lower case. */
+    email: text().notNull(),
+    /** Whether they proved they read that mailbox. */
+    emailVerified: boolean().default(false).notNull(),
+    /** Whether signing in also takes a code from their authenticator app. */
+    twoFactorEnabled: boolean().default(false).notNull(),
+    /** Null until the person says who they are, right after signing up. */
     fullName: text(),
     firstName: text(),
     lastName: text(),
@@ -70,6 +77,7 @@ export const accounts = pgTable(
     updatedAt: updatedAt(),
   },
   (table) => [
+    uniqueIndex('core_accounts_email_key').on(table.email),
     check('core_accounts_language_check', inList(table.language, LANGUAGES)),
     check('core_accounts_timezone_check', sql`char_length(${table.timezone}) <= 64`),
     check(

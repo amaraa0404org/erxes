@@ -1,25 +1,20 @@
-import { Spinner } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { CodeStep } from './CodeStep';
-import { ProfileStep } from './ProfileStep';
 import type { SignInSteps } from './signInFlow';
 import { TwoFactorStep } from './TwoFactorStep';
 
-/** The step after the first one: a code, a name, or the second factor; else `children`. */
+/** The step after the first one, a code or the second factor; else `children`. Each slides in. */
 export const LaterSteps = ({ steps, children }: { steps: SignInSteps; children: ReactNode }) => {
-  const { step } = steps;
+  const { step, restart } = steps;
 
-  if (steps.opening) return <Spinner area="lg" />;
-
-  if (step.at === 'code') {
-    return <CodeStep steps={steps} email={step.email} proof={step.proof} onBack={steps.restart} />;
-  }
-
-  if (step.at === 'profile') return <ProfileStep {...step} onDone={steps.enter} />;
-
-  if (step.at === 'second') {
-    return <TwoFactorStep challenge={step.challenge} onBack={steps.restart} />;
-  }
-
-  return children;
+  return (
+    <div
+      key={step.at}
+      className="grid animate-in gap-8 duration-300 fade-in slide-in-from-right-4 motion-reduce:animate-none"
+    >
+      {step.at === 'start' && children}
+      {step.at === 'code' && <CodeStep steps={steps} email={step.email} onBack={restart} />}
+      {step.at === 'second' && <TwoFactorStep challenge={step.challenge} onBack={restart} />}
+    </div>
+  );
 };

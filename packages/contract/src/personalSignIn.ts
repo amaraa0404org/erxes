@@ -21,18 +21,6 @@ const EmailedCode = z
 
 const FullName = z.string().trim().min(1).max(100);
 
-/** A proved email with no account yet: `register` with the ticket within 30 minutes. */
-export const SignUpTicket = z.object({
-  ticket: z.string(),
-  email: z.string(),
-  /** The name another service gave, to start the form from. */
-  fullName: z.string().nullable(),
-  /** The workspaces this email is invited to. */
-  invitations: z.array(z.object({ orgId: Id, organization: z.string() })),
-});
-
-export type SignUpTicket = z.infer<typeof SignUpTicket>;
-
 /** Signing in and up as a person, on a server many workspaces share (CORE_MULTI_ORG). */
 export const personalSignInRoutes = {
   start: route
@@ -51,13 +39,12 @@ export const personalSignInRoutes = {
       path: '/personal/verify',
       summary: 'Sign in with an emailed code',
       description:
-        'Signs in (`personal`), asks for the second step (`twoFactorRequired`), or answers a sign-up ticket for an email with no account. `proof` is what a password sign-in answered: it keeps that password. `newPassword` replaces a forgotten one. 400 WRONG_CODE for a wrong or expired code, 5 tries each; 409 NOT_ENABLED when the email has no account and nobody may sign up',
+        'Signs in (`personal`) or asks for the second step (`twoFactorRequired`). An email with no account gets one: `introduce` gives it a name. `newPassword` replaces a forgotten one. 400 WRONG_CODE for a wrong or expired code, 5 tries each; 409 NOT_ENABLED when the email has no account and nobody may sign up',
     })
     .input(
       z.object({
         email: Email,
         code: EmailedCode,
-        proof: z.string().min(10).max(2000).optional(),
         newPassword: NewPassword.optional(),
       }),
     )
@@ -65,34 +52,17 @@ export const personalSignInRoutes = {
       z.union([
         z.object({ personal: z.literal(true) }),
         z.object({ twoFactorRequired: z.literal(true), challenge: z.string() }),
-        SignUpTicket,
       ]),
     ),
-  ticket: route
+  introduce: route
     .route({
       method: 'POST',
-      path: '/personal/ticket',
-      summary: 'Read a sign-up ticket',
+      path: '/personal/introduce',
+      summary: 'Say who I am, after signing up',
       description:
-        'Whom a sign-up ticket is for, when another service (Google) signed them in and they have no account yet. 400 INVALID_LINK once it expired or was used',
+        'The name of an account an emailed code just made (`get` answers `fullName: null`), and a password if they want one. Without a password, they sign in with emailed codes or a connected service. Once: 403 NOT_ALLOWED when the account has a name',
     })
-    .input(z.object({ ticket: z.string().min(10).max(4000) }))
-    .output(SignUpTicket),
-  register: route
-    .route({
-      method: 'POST',
-      path: '/personal/register',
-      summary: 'Create a personal account',
-      description:
-        'Creates the account a sign-up ticket is for and signs in. Without a password, they sign in with emailed codes or the service they came from. 409 TAKEN when the email got an account meanwhile',
-    })
-    .input(
-      z.object({
-        ticket: z.string().min(10).max(4000),
-        fullName: FullName,
-        password: NewPassword.optional(),
-      }),
-    )
+    .input(z.object({ fullName: FullName, password: NewPassword.optional() }))
     .output(ok),
   password: route
     .route({

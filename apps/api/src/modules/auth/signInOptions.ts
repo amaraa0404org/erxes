@@ -6,9 +6,9 @@ import { config } from '~/config';
 import { signInMethod, signInMethods } from '~/extensions/extensions';
 import { fail } from '~/http/errors';
 import type { CoreContext } from '~/orpc';
-import { createAccount } from '../personal/accounts';
-import { canEmailCodes } from '../personal/codes';
-import { startSession } from '../personal/enter';
+import { createAccount, normalEmail } from '../personal/accounts';
+import { canEmailCodes } from '../personal/codeEmail';
+import { enterAs } from '../personal/enter';
 import { attach } from '../personal/membership';
 import { enterWithIdentity } from '../personal/methods';
 import { httpOf } from '~/orpc';
@@ -55,9 +55,7 @@ export const signInWithMethod = async (
     return finishSignIn(context, await signInMemberWithIdentity(method, identity, host));
   }
 
-  const answer = await enterWithIdentity(context, method, identity);
-
-  return 'ticket' in answer ? { signUp: answer.ticket } : answer;
+  return enterWithIdentity(context, method, identity);
 };
 
 /**
@@ -78,8 +76,8 @@ export const openOwnersAccount = async (
 
   if (!member?.email) throw new Error('setup: the new owner has no email');
 
-  const login = await createAccount({ ...member, email: member.email });
+  const accountId = await createAccount({ ...member, email: normalEmail(member.email) });
 
-  await withSystem('setup: the owner’s account', (tx) => attach(tx, login.accountId, owner));
-  await startSession(context, login, { method: null, how: 'password' });
+  await withSystem('setup: the owner’s account', (tx) => attach(tx, accountId, owner));
+  await enterAs(context, accountId, { method: null, how: 'password' });
 };

@@ -1,76 +1,51 @@
 import { type SubmitEvent, useState } from 'react';
-import { Trans } from 'react-i18next';
 import { useAuthWords } from '~/modules/auth/useAuthWords';
-import { orpc } from '@erxes/core-contract/client';
+import { messageOf, orpc } from '@erxes/core-contract/client';
 import { useMutation } from '@tanstack/react-query';
+import { Mailbox } from './Mailbox';
 import { isStrongPassword, usePasswordRule } from './passwordRule';
 import { ResendCode } from './ResendCode';
 import type { SignInSteps } from './signInFlow';
-import {
-  AuthField,
-  AuthForm,
-  AuthHeading,
-  ErrorLine,
-  SubmitButton,
-  TextButton,
-} from './components/AuthParts';
-
-const CodeHeading = ({ email, newPassword }: { email: string; newPassword: boolean }) => {
-  const { t } = useAuthWords();
-
-  return (
-    <AuthHeading
-      title={
-        newPassword
-          ? t('reset-title', 'Choose a new password')
-          : t('code-title', 'Check your email')
-      }
-      subtitle={
-        <Trans
-          t={t}
-          i18nKey="code-subtitle"
-          defaults="We sent a 6-digit code to <b>{{email}}</b>. It works for 10 minutes."
-          values={{ email }}
-          components={{ b: <strong className="font-medium text-foreground" /> }}
-        />
-      }
-    />
-  );
-};
+import { AuthForm, AuthHeading, SubmitButton } from './components/AuthParts';
+import { CodeField } from './components/CodeField';
+import { NewPasswordField } from './NewPasswordField';
 
 /** The code, the password beside it, and the call that checks them. */
-const useCodeForm = (
-  steps: SignInSteps,
-  { email, proof, newPassword }: { email: string; proof?: string; newPassword: boolean },
-) => {
+const useCodeForm = (steps: SignInSteps, email: string, newPassword: boolean) => {
+  const { t } = useAuthWords();
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  // Counts the codes refused: a new form each time, empty and with the cursor in its first box.
+  const [refused, setRefused] = useState(0);
   const weak = newPassword && !isStrongPassword(password);
 
   const verify = useMutation(
     orpc.personal.verify.mutationOptions({
-      onSuccess: (answer) => steps.follow(answer, email),
-      onError: () => setCode(''),
+      onSuccess: steps.follow,
+      onError: () => {
+        setCode('');
+        setRefused((count) => count + 1);
+      },
     }),
   );
 
   const send = (digits: string) =>
-    verify.mutate({ email, code: digits, proof, newPassword: newPassword ? password : undefined });
+    verify.mutate({ email, code: digits, newPassword: newPassword ? password : undefined });
+
+  const missing = submitted && code.length !== 6 && t('code-required', 'Enter the 6 digits');
 
   return {
     code,
     password,
+    refused,
     setPassword,
-    verify,
-    codeMissing: submitted && code.length !== 6,
+    setCode,
+    sending: verify.isPending || verify.isSuccess,
+    codeError: code === '' && verify.error ? messageOf(verify.error) : missing,
     passwordWeak: submitted && weak,
-    typeCode: (value: string) => {
-      const digits = value.replace(/\D/g, '').slice(0, 6);
-
-      setCode(digits);
-
-      if (digits.length === 6 && !newPassword && !verify.isPending) send(digits);
+    complete: (digits: string) => {
+      if (!newPassword && !verify.isPending) send(digits);
     },
     submit: (event: SubmitEvent) => {
       event.preventDefault();
@@ -88,52 +63,49 @@ const useCodeForm = (
 export const CodeStep = ({
   steps,
   email,
-  proof,
   newPassword = false,
   onBack,
 }: {
   steps: SignInSteps;
   email: string;
-  proof?: string;
   newPassword?: boolean;
   onBack: () => void;
 }) => {
   const { t } = useAuthWords();
   const rule = usePasswordRule();
-  const form = useCodeForm(steps, { email, proof, newPassword });
+  const form = useCodeForm(steps, email, newPassword);
 
   return (
     <>
-      <CodeHeading email={email} newPassword={newPassword} />
-      <AuthForm onSubmit={form.submit} className="grid gap-5">
-        <AuthField
+      <AuthHeading
+        title={
+          newPassword
+            ? t('reset-title', 'Choose a new password')
+            : t('code-title', 'Check your email')
+        }
+      />
+      <Mailbox email={email} onChange={onBack} />
+      <AuthForm key={form.refused} onSubmit={form.submit} className="grid gap-5">
+        <CodeField
           label={t('code', 'Code from the email')}
           value={form.code}
-          onChange={form.typeCode}
-          code="digits"
-          autoComplete="one-time-code"
-          error={form.codeMissing && t('code-required', 'Enter the 6 digits')}
+          onChange={form.setCode}
+          onComplete={form.complete}
+          error={form.codeError}
         />
         {newPassword && (
-          <AuthField
+          <NewPasswordField
             label={t('new-password', 'New password')}
-            type="password"
-            autoComplete="new-password"
             value={form.password}
             onChange={form.setPassword}
-            hint={rule}
             error={form.passwordWeak && rule}
           />
         )}
-        <ErrorLine error={form.verify.error} />
-        <SubmitButton pending={form.verify.isPending || form.verify.isSuccess}>
+        <SubmitButton pending={form.sending}>
           {newPassword ? t('reset-save', 'Save and sign in') : t('continue', 'Continue')}
         </SubmitButton>
       </AuthForm>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <TextButton onClick={onBack}>{t('back', 'Back')}</TextButton>
-        <ResendCode email={email} />
-      </div>
+      <ResendCode email={email} />
     </>
   );
 };

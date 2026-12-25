@@ -16,14 +16,20 @@ const FactorProof = z
   .refine((value) => Boolean(value.code || value.recoveryCode), 'a code or a recovery code');
 
 /** Turning two-factor sign-in on and off, proving who asks with `proof`. */
-const factorsFor = <Proof extends z.ZodType>(group: 'auth' | 'personal', proof: Proof) => ({
+const factorsFor = <Start extends z.ZodType, Proof extends z.ZodType>(
+  group: 'auth' | 'personal',
+  start: Start,
+  proof: Proof,
+) => ({
   twoFactorSetup: base
     .route({
       method: 'POST',
       path: `/${group}/2fa/setup` as const,
       summary: 'Start two-factor setup',
-      description: 'Start turning on two-factor sign-in: a new secret for an authenticator app',
+      description:
+        'Start turning on two-factor sign-in: a new secret for an authenticator app. A person with a password gives it: 400 WRONG_PASSWORD',
     })
+    .input(start)
     .output(z.object({ secret: z.string(), uri: z.string() })),
   twoFactorEnable: base
     .route({
@@ -62,5 +68,5 @@ const factorsFor = <Proof extends z.ZodType>(group: 'auth' | 'personal', proof: 
     .output(z.object({ recoveryCodes: z.array(z.string()) })),
 });
 
-export const twoFactorContract = factorsFor('auth', Password);
-export const personalTwoFactorContract = factorsFor('personal', FactorProof);
+export const twoFactorContract = factorsFor('auth', z.object({}), Password);
+export const personalTwoFactorContract = factorsFor('personal', Password.partial(), FactorProof);

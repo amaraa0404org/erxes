@@ -109,6 +109,7 @@ value AlertDialog
 value AppBreadcrumb
 value AppLayout
 value AppLayoutFooterLink
+value Aurora
 value Avatar
 value Badge
 value Board
@@ -190,6 +191,7 @@ value MultipleSelector
 value NavigationMenuGroup
 value NavigationMenuLinkItem
 value NumberField
+value OtpInput
 value PageContainer
 value PageHeader
 value PageSubHeader
@@ -202,6 +204,8 @@ value PanelFormLayout
 value PanelFormRow
 value PanelLabel
 value PanelSection
+value PasswordInput
+value PasswordStrength
 value PhoneDisplay
 value PhoneField
 value PhoneInput

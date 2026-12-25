@@ -18,12 +18,16 @@ production without them.
 
 ## Signing in
 
-1. The person types their email. Someone with a password gets the password field; anyone else gets
-   a 6-digit code by email. A code lasts 10 minutes and allows 5 tries.
-2. A new person types their name and may choose a password. Then they create a workspace or join one
-   that invited them.
+1. The person types their email and gets a 6-digit code, new or not. A code lasts 10 minutes and
+   allows 5 tries. "Use a password" asks for the password instead.
+2. The code makes a new person's account. They type their name, may choose a password, then create a
+   workspace or join one that invited them.
 3. Every workspace whose member has their proven email is theirs at once. A member with two-factor
    sign-in is added only after that member's own code.
+
+[Better Auth](https://better-auth.com) keeps passwords, codes, sessions and the second factor
+(`betterAuth.ts`). Core calls it on the server and doesn't mount its routes, so every way in goes
+through the contract and its limits.
 
 "Continue with Google" shows once `GOOGLE_SIGN_IN_CLIENT_ID` and `GOOGLE_SIGN_IN_CLIENT_SECRET` are
 set, and any OpenID Connect provider with `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`.
@@ -32,8 +36,8 @@ Register `<APP_URL>/core/v1/sign-in/google/callback` (or `/oidc/callback`) at th
 [extension](extensions.md).
 
 Forgot the password: a code to the same email sets a new one. Changing it needs the current password
-or a code, and signs out the other devices. Two-factor sign-in and its recovery codes are in
-**Profile › Password & security**.
+or a code, and signs out the other devices. Two-factor sign-in, its recovery codes and the devices
+signed in, each with a way to sign it out, are in **Profile › Password & security**.
 
 ## What proves what
 
@@ -50,14 +54,17 @@ or a code, and signs out the other devices. Two-factor sign-in and its recovery 
   leave.
 - Plugins, API keys, erxes support visits and AI employees never reach the personal API.
 
-| Table                                          | What it holds                                                                   |
-| ---------------------------------------------- | ------------------------------------------------------------------------------- |
-| `core_accounts`, `core_account_events`         | Name, preferences, and what happened to the account                             |
-| `core_account_logins`                          | Email, password hash, two-factor secret (sealed) and recovery codes (hashed)    |
-| `core_account_members`                         | Which member of which workspace the account is                                  |
-| `core_personal_connections`                    | The person's own keys, sealed for that account                                  |
-| `core_personal_threads`, `core_personal_notes` | Personal assistant chats, memory and skills                                     |
-| `core_users`                                   | The member in each workspace: role, department, and the history that names them |
+| Table                                              | What it holds                                                                    |
+| -------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `core_accounts`, `core_account_events`             | Name, email, preferences, and what happened to the account                       |
+| `core_account_identities`                          | How they sign in: a password hash, or who they are at Google or another provider |
+| `core_account_sessions`                            | The browsers signed in                                                           |
+| `core_account_two_factors`                         | The authenticator's secret and the recovery codes, encrypted                     |
+| `core_account_verifications`, `core_account_codes` | Codes and second steps not used yet (hashed), and how many codes an address got  |
+| `core_account_members`                             | Which member of which workspace the account is                                   |
+| `core_personal_connections`                        | The person's own keys, sealed for that account                                   |
+| `core_personal_threads`, `core_personal_notes`     | Personal assistant chats, memory and skills                                      |
+| `core_users`                                       | The member in each workspace: role, department, and the history that names them  |
 
 ## Turning it on for a server in use
 
@@ -67,6 +74,9 @@ or a code, and signs out the other devices. Two-factor sign-in and its recovery 
    personal connection: connect the service for the workspace instead.
 3. Set `CORE_MULTI_ORG=true` and restart. People sign in with the email they had, once with a code,
    and find their workspaces.
+
+A server that had accounts before `0220_account_sign_in` keeps their emails and passwords. Everyone
+signs in again, and sets up two-factor sign-in again.
 
 To go back, turn `CORE_MULTI_ORG` off and restart. Members sign in to the workspace again with the
 password their member had. Keep the account tables and the encryption key.

@@ -105,9 +105,6 @@ export const AddWorkspace = ({
           />
         </WayCard>
       </ul>
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        {t('ask-admin', { email: person.email })}
-      </p>
     </div>
   );
 };

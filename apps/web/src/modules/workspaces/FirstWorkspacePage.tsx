@@ -2,7 +2,9 @@ import type { PersonalIdentity } from '@erxes/core-contract';
 import { useQueryState } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 import { nextPageQuery } from '~/lib/nextPage';
-import { AuthShell } from '~/modules/auth/components/AuthParts';
+import { AuthenticationLayout } from '~/modules/auth/components/AuthenticationLayout';
+import { AuthHeading } from '~/modules/auth/components/AuthParts';
+import { SignUpProgress } from '~/modules/auth/SignUpProgress';
 import { AddWorkspace } from './add/AddWorkspace';
 import { authorizeIn, isAuthorizeRequest } from './authorizeRequest';
 import { AccountFooter } from './WorkspaceChooser';
@@ -18,7 +20,9 @@ export const FirstWorkspacePage = ({ person }: { person: PersonalIdentity }) => 
   const name = person.firstName || person.fullName;
 
   return (
-    <AuthShell title={name ? t('first-title-name', { name }) : t('first-title')}>
+    <AuthenticationLayout>
+      {person.canCreate && <SignUpProgress step={2} />}
+      <AuthHeading title={name ? t('first-title-name', { name }) : t('first-title')} />
       <AddWorkspace
         first
         person={person}
@@ -29,6 +33,6 @@ export const FirstWorkspacePage = ({ person }: { person: PersonalIdentity }) => 
         }
       />
       <AccountFooter />
-    </AuthShell>
+    </AuthenticationLayout>
   );
 };

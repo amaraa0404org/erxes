@@ -3,7 +3,7 @@ import { OTPField } from '@base-ui/react/otp-field';
 import { useTranslation } from 'react-i18next';
 import { cn } from '../lib/utils';
 
-type OtpInputProps = Pick<
+export type OtpInputProps = Pick<
   OTPField.Root.Props,
   'id' | 'value' | 'onValueChange' | 'onValueComplete' | 'disabled' | 'aria-describedby'
 > & {

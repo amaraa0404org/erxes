@@ -1,4 +1,4 @@
-import { accountCodes, accounts, newId, users } from '@erxes/core-db';
+import { accountCodes, accounts, accountVerifications, newId, users } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { config } from '~/config';
@@ -11,15 +11,20 @@ const NARA = { email: 'nara@example.test', fullName: 'Nara Bat', password: 'Pers
 const accountCount = async () =>
   (await adminDb().select({ id: accounts.id }).from(accounts)).length;
 
-/** Lets the next code go out at once, as half a minute later. */
-const later = (minutes: number) =>
-  adminDb()
+/** Makes every code sent so far that much older. */
+const later = async (minutes: number) => {
+  const age = sql`make_interval(mins => ${minutes})`;
+
+  await adminDb()
     .update(accountCodes)
     .set({
-      sentAt: sql`${accountCodes.sentAt} - make_interval(mins => ${minutes})`,
-      expiresAt: sql`${accountCodes.expiresAt} - make_interval(mins => ${minutes})`,
-      windowStartedAt: sql`${accountCodes.windowStartedAt} - make_interval(mins => ${minutes})`,
+      sentAt: sql`${accountCodes.sentAt} - ${age}`,
+      windowStartedAt: sql`${accountCodes.windowStartedAt} - ${age}`,
     });
+  await adminDb()
+    .update(accountVerifications)
+    .set({ expiresAt: sql`${accountVerifications.expiresAt} - ${age}` });
+};
 
 /** A member with Nara's email, whom Nara never heard of. */
 const naraAt = (orgId: string, more: Partial<typeof users.$inferInsert>) => ({
@@ -52,23 +57,16 @@ describe('signing up and in as a person', () => {
     vi.useRealTimers();
   });
 
-  it('signs up a proved email with a name, and in again with the password or a code', async () => {
+  it('signs up a proved email, then takes a name, and in again with the password or a code', async () => {
     const browser = t.server.browser();
-    const verified = await verifyEmail(browser.api, NARA.email);
 
-    expect(verified).toMatchObject({ email: NARA.email, fullName: null, invitations: [] });
-
-    if (!('ticket' in verified)) throw new Error('expected a sign-up ticket');
-    // Nothing is signed in until the account exists.
-    expect(browser.cookie()).toBe('');
-
-    const { ticket } = verified;
-
-    await browser.api.personal.register({
-      ticket,
-      fullName: NARA.fullName,
-      password: NARA.password,
+    await expect(verifyEmail(browser.api, NARA.email)).resolves.toEqual({ personal: true });
+    expect(await browser.api.personal.get({})).toMatchObject({
+      email: NARA.email,
+      fullName: null,
+      hasPassword: false,
     });
+    await browser.api.personal.introduce({ fullName: NARA.fullName, password: NARA.password });
     expect(await browser.api.personal.get({})).toMatchObject({
       email: NARA.email,
       fullName: NARA.fullName,
@@ -78,10 +76,10 @@ describe('signing up and in as a person', () => {
       organizations: [],
       locked: [],
     });
-    // A ticket makes one account.
+    // Only once: from then on the password changes with the old one or a code.
     await expect(
-      t.server.browser().api.personal.register({ ticket, fullName: 'Again' }),
-    ).rejects.toMatchObject({ code: 'INVALID_LINK' });
+      browser.api.personal.introduce({ fullName: 'Again', password: 'Another-pass-2' }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
 
     await expect(
       t.server.browser().api.auth.signIn({ email: 'Nara@Example.test ', password: NARA.password }),
@@ -126,7 +124,7 @@ describe('signing up and in as a person', () => {
 
     await expect(verify(first, 'other@example.test')).rejects.toMatchObject(refused);
     await expect(verify(wrongCode(email))).rejects.toMatchObject(refused);
-    await expect(verify(first)).resolves.toHaveProperty('ticket');
+    await expect(verify(first)).resolves.toEqual({ personal: true });
     await expect(verify(first)).rejects.toMatchObject(refused);
 
     // Expired.
@@ -195,25 +193,26 @@ describe('signing up and in as a person', () => {
     });
   });
 
-  it('renews the cookie with use, up to 30 days from signing in', async () => {
-    const browser = t.server.browser();
+  it('lasts while it is used, up to 30 days from signing in', async () => {
+    const { api } = t.server.browser();
+    const idle = t.server.browser();
 
-    await signUp(browser.api, NARA);
+    await signUp(api, NARA);
+    await idle.api.auth.signIn({ email: NARA.email, password: NARA.password });
+    vi.useFakeTimers({ toFake: ['Date'] });
 
-    const first = browser.cookie();
+    const useFor = (days: number) =>
+      repeat(days * 4, () => {
+        vi.setSystemTime(Date.now() + 6 * 3600_000);
 
-    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2 * 3600_000 });
-    await browser.api.personal.get({});
-    expect(browser.cookie()).not.toBe(first);
+        return api.personal.get({}).catch(() => null);
+      });
 
-    // Used every few hours it lasts, but not past the sign-in's own end.
-    await repeat(125, () => {
-      vi.setSystemTime(Date.now() + 6 * 3600_000);
-
-      return browser.api.personal.get({}).catch(() => null);
-    });
-
-    await expect(browser.api.personal.get({})).rejects.toMatchObject({ status: 401 });
+    await useFor(29);
+    expect((await api.personal.get({})).email).toBe(NARA.email);
+    await expect(idle.api.personal.get({})).rejects.toMatchObject({ status: 401 });
+    await useFor(2);
+    await expect(api.personal.get({})).rejects.toMatchObject({ status: 401 });
   });
 
   it('refuses sign-ins another site sends', async () => {

@@ -1,9 +1,11 @@
 -- Core's tables without org_id, each with the reason; tools/check-rls.sql reads
 -- them. A tenant_key names the column the table's core_tenant policy keys on.
 insert into no_org_id (table_name, tenant_key, reason) values
-  ('core_account_logins', null, 'Account sign-in before selecting a workspace. Forced account RLS.'),
-  ('core_account_identities', null, 'A person at Google or another sign-in method. Forced account RLS.'),
-  ('core_account_codes', null, 'Emailed sign-in codes, before any account exists: system work only.'),
+  ('core_account_sessions', null, 'The browsers a person is signed in on. Forced account RLS.'),
+  ('core_account_identities', null, 'A person''s password, and who they are at Google or another sign-in method. Forced account RLS.'),
+  ('core_account_two_factors', null, 'A person''s authenticator app. Forced account RLS.'),
+  ('core_account_verifications', null, 'Emailed codes and pending second steps, some before any account exists: system work only.'),
+  ('core_account_codes', null, 'How many codes an address was sent, before any account exists: system work only.'),
   ('core_personal_connections', null, 'Personal grants protected by account RLS.'),
   ('core_personal_notes', null, 'Private memory and skills protected by account RLS.'),
   ('core_personal_threads', null, 'Personal chats protected by account RLS.'),

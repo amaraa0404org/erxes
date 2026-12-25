@@ -1,6 +1,3 @@
-import type { SignUpTicket } from '@erxes/core-contract';
-import { orpc } from '@erxes/core-contract/client';
-import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { nextPage } from '~/lib/nextPage';
 import { paths } from '~/lib/paths';
@@ -36,87 +33,44 @@ export const methodAddress = (id: string) => `/core/v1/sign-in/${encodeURICompon
 /** What signing in still needs from the person. */
 export type SignInStep =
   | { at: 'start' }
-  /** Type the code emailed to `email`. `proof` keeps the password they typed before it. */
-  | { at: 'code'; email: string; proof?: string }
-  /** Their email is proved and has no account yet. */
-  | { at: 'profile'; ticket: string; email: string; fullName: string | null }
+  /** Type the code emailed to `email`. */
+  | { at: 'code'; email: string }
   | { at: 'second'; challenge: string };
 
 const START: SignInStep = { at: 'start' };
 
-type Answer =
-  | { personal: true }
-  | { challenge: string }
-  | { confirmEmail: true; proof: string }
-  | { redirect: string }
-  | SignUpTicket;
+type Answer = { personal: true } | { challenge: string } | { redirect: string };
 
-/** The step an answer to signing in leads to; null when the page is being left. */
-const stepAfter = (answer: Answer, email: string, enter: () => void): SignInStep | null => {
-  if ('ticket' in answer) {
-    return { at: 'profile', ...answer };
-  }
-
-  if ('challenge' in answer) return { at: 'second', challenge: answer.challenge };
-
-  if ('proof' in answer) return { at: 'code', email, proof: answer.proof };
-
-  if ('redirect' in answer) leaveToSignIn(answer.redirect);
-  else enter();
-
-  return null;
-};
-
-/**
- * What another service's sign-in brought back after `#`: a new person's ticket, or the challenge
- * of their second step. Read once, and taken out of the address.
- */
-const readArrival = () => {
-  const given = new URLSearchParams(window.location.hash.slice(1));
-
-  return { ticket: given.get('ticket'), challenge: given.get('challenge') };
-};
+/** The challenge of a second step that another service's sign-in brought back after `#`. */
+const arrivedChallenge = () => new URLSearchParams(window.location.hash.slice(1)).get('challenge');
 
 /** The steps of signing in or up as a person, from what they arrived with. */
-export const useSignInSteps = (enter: () => void = enterAsPerson) => {
-  const [arrival] = useState(readArrival);
+export const useSignInSteps = () => {
+  const [arrived] = useState(arrivedChallenge);
 
-  const [step, setStep] = useState<SignInStep>(() =>
-    arrival.challenge ? { at: 'second', challenge: arrival.challenge } : START,
+  const [step, setStep] = useState<SignInStep>(
+    arrived ? { at: 'second', challenge: arrived } : START,
   );
-
-  const ticket = useMutation(
-    orpc.personal.ticket.mutationOptions({
-      onSuccess: (person) => setStep({ at: 'profile', ...person }),
-    }),
-  );
-
-  const { mutate: openTicket } = ticket;
 
   useEffect(() => {
-    if (!arrival.ticket && !arrival.challenge) return;
+    if (!arrived) return;
 
+    // Read once, and taken out of the address.
     window.history.replaceState(
       window.history.state,
       '',
       `${window.location.pathname}${window.location.search}`,
     );
-
-    if (arrival.ticket) openTicket({ ticket: arrival.ticket });
-  }, [arrival, openTicket]);
+  }, [arrived]);
 
   return {
     step,
-    opening: Boolean(arrival.ticket) && (ticket.isIdle || ticket.isPending),
-    arrivalError: ticket.error,
     restart: () => setStep(START),
     toCode: (email: string) => setStep({ at: 'code', email }),
-    openTicket: (given: string) => openTicket({ ticket: given }),
-    enter,
-    follow: (answer: Answer, email: string) => {
-      const next = stepAfter(answer, email, enter);
-
-      if (next) setStep(next);
+    follow: (answer: Answer) => {
+      if ('challenge' in answer) setStep({ at: 'second', challenge: answer.challenge });
+      else if ('redirect' in answer) leaveToSignIn(answer.redirect);
+      else enterAsPerson();
     },
   };
 };

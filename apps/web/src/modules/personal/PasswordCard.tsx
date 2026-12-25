@@ -6,6 +6,8 @@ import { Button, Spinner, useToast } from 'erxes-ui';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AuthField, ErrorLine, TextButton } from '~/modules/auth/components/AuthParts';
+import { CodeField } from '~/modules/auth/components/CodeField';
+import { NewPasswordField } from '~/modules/auth/NewPasswordField';
 import { isStrongPassword, usePasswordRule } from '~/modules/auth/passwordRule';
 import { ProfileCard } from './ProfileSection';
 
@@ -22,11 +24,11 @@ const SendCode = ({ email, onSent }: { email: string; onSent: () => void }) => {
       <Button
         type="button"
         variant="outline"
-        disabled={start.isPending}
+        className="max-w-full"
+        pending={start.isPending}
         onClick={() => start.mutate({ email })}
       >
-        {start.isPending && <Spinner size="sm" />}
-        {t('passwordSendCode', { email })}
+        <span className="truncate">{t('passwordSendCode', { email })}</span>
       </Button>
       <ErrorLine error={start.error} />
     </div>
@@ -67,12 +69,11 @@ const PasswordForm = ({
     <form className="grid gap-4" onSubmit={submit} noValidate>
       <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
         {proof === 'code' ? (
-          <AuthField
+          <CodeField
+            labelled
             label={t('passwordCode', { email })}
-            code="digits"
-            autoComplete="one-time-code"
             value={secret}
-            onChange={(value) => setSecret(value.replace(/\D/g, '').slice(0, 6))}
+            onChange={setSecret}
             error={submitted && missing && t('passwordCodeRequired')}
           />
         ) : (
@@ -85,13 +86,10 @@ const PasswordForm = ({
             error={submitted && missing && t('currentRequired')}
           />
         )}
-        <AuthField
+        <NewPasswordField
           label={t('new')}
-          type="password"
-          autoComplete="new-password"
           value={newPassword}
           onChange={setNewPassword}
-          hint={rule}
           error={submitted && weak && rule}
         />
       </div>
@@ -125,7 +123,7 @@ export const PasswordCard = ({ person }: { person: PersonalIdentity }) => {
 
   return (
     <ProfileCard icon={IconKey} title={hasPassword ? t('changePassword') : t('passwordFirst')}>
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         {proof && (
           // A new key once saved, so the fields empty.
           <PasswordForm key={`${proof}-${saves}`} proof={proof} email={email} onSaved={saved} />

@@ -30,7 +30,7 @@ const MethodButton = ({
   onClick: () => void;
   children: ReactNode;
 }) => (
-  <Button type="button" variant="outline" size="lg" className="w-full" onClick={onClick}>
+  <Button type="button" variant="outline" size="xl" className="w-full" onClick={onClick}>
     {icon && <img src={icon} alt="" className="size-4" />}
     {children}
   </Button>
@@ -82,15 +82,14 @@ const useLogin = (method: LoginMethod, steps: SignInSteps) => {
     orpc.auth.signInWithMethod.mutationOptions({
       onSuccess: (answer) => {
         if ('user' in answer) signedIn(answer);
-        else if ('signUp' in answer) steps.openTicket(answer.signUp);
-        else steps.follow(answer, '');
+        else steps.follow(answer);
       },
     }),
   );
 
   const byPlugin = useMutation(
     orpc.auth.signInWithProvider.mutationOptions({
-      onSuccess: (answer) => ('user' in answer ? signedIn(answer) : steps.follow(answer, '')),
+      onSuccess: (answer) => ('user' in answer ? signedIn(answer) : steps.follow(answer)),
     }),
   );
 

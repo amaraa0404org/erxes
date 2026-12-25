@@ -21,13 +21,7 @@ const ANSWERS: Record<string, () => Response> = {
   '/core/v1/setup': () => Response.json(SETUP),
   '/core/v1/auth/sign-in/providers': () => Response.json({ providers: [] }),
   '/core/v1/auth/sign-in/at': () => Response.json({ redirect: '/core/v1/sign-in/sso?email=x' }),
-  '/core/v1/personal/ticket': () =>
-    Response.json({
-      ticket: 'a-ticket-of-erin',
-      email: 'erin@example.test',
-      fullName: 'Erin Test',
-      invitations: [],
-    }),
+  '/core/v1/personal/start': () => Response.json({ ok: true }),
 };
 
 let root: Root | undefined;
@@ -74,26 +68,42 @@ const typeEmail = (email: string) =>
     field.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
   });
 
-const nameField = () =>
-  [...document.querySelectorAll('input')].find((input) => input.value === 'Erin Test');
+const press = (name: string) =>
+  act(async () => {
+    const button = [...document.querySelectorAll('button')].find(
+      ({ textContent }) => textContent === name,
+    );
 
-it('keeps a new person on the step they reached when the sign-in is checked again', async () => {
-  // How another service's sign-in brings back someone without an account.
-  window.history.replaceState(null, '', '/#ticket=a-ticket-of-erin');
+    if (!button) throw new Error(`no ${name} button`);
 
+    button.click();
+  });
+
+const firstDigit = () => document.querySelector('input[autocomplete="one-time-code"]');
+
+it('keeps a person on the code they are typing when the sign-in is checked again', async () => {
+  window.history.replaceState(null, '', '/');
   await openApp();
-  await vi.waitFor(() => expect(nameField()).toBeDefined());
+  await vi.waitFor(() => expect(inputOf('email')).not.toBeNull());
+  await typeEmail('erin@example.test');
+  await press('Continue');
+  await vi.waitFor(() => expect(firstDigit()).not.toBeNull());
+  expect(document.body.textContent).toContain('erin@example.test');
 
-  const field = nameField();
+  const field = firstDigit();
 
   await act(() => recheckSession());
 
-  expect(nameField()).toBe(field);
+  expect(firstDigit()).toBe(field);
 });
 
 it('asks for no password where the email signs in at its company', async () => {
   window.history.replaceState(null, '', '/');
   await openApp();
+  await vi.waitFor(() => expect(inputOf('email')).not.toBeNull());
+  // A code comes first; the password is asked for on request.
+  expect(inputOf('password')).toBeNull();
+  await press('Use a password');
   await vi.waitFor(() => expect(inputOf('password')).not.toBeNull());
 
   await typeEmail('erin@company.test');

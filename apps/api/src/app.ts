@@ -135,8 +135,7 @@ const registerAgents = () => {
 const SIGN_IN_PATHS = [
   '/core/v1/personal/start',
   '/core/v1/personal/verify',
-  '/core/v1/personal/ticket',
-  '/core/v1/personal/register',
+  '/core/v1/personal/introduce',
   '/core/v1/personal/2fa',
   '/core/v1/personal/claim',
   '/core/v1/personal/unlock',

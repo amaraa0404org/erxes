@@ -15,7 +15,7 @@ const CHALLENGE_TYP = 'erxes-2fa-challenge+jwt';
 
 const ChallengeClaims = z.object({ org: z.string(), sub: z.string() });
 
-export const hashCode = (code: string) => sha256(code.replace(/[\s-]/g, '').toLowerCase());
+const hashCode = (code: string) => sha256(code.replace(/[\s-]/g, '').toLowerCase());
 
 export const newRecoveryCodes = () =>
   Array.from({ length: 10 }, () => {
@@ -247,7 +247,7 @@ export const completeTwoFactor = async (
 };
 
 /** Lockout per account, across replicas: 10 failed sign-in steps in 15 minutes. */
-export const isLockedOut = async (orgId: string, userId: string) => {
+const isLockedOut = async (orgId: string, userId: string) => {
   const [recent] = await withOrg(orgId, (tx) =>
     tx
       .select({ failures: sql<number>`count(*)::int` })

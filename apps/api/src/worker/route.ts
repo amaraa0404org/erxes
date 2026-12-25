@@ -1,8 +1,8 @@
 import { ORG_QUERY } from '@erxes/core-contract/workspacePaths';
 import { decodeJwt } from 'jose';
 import { verifyAccessToken } from '~/http/accessToken';
-import { verifyAccountToken } from '~/http/accountToken';
 import { readCookies, SESSION_COOKIE } from '~/http/readCookies';
+import { verifyWorkspacesToken, WORKSPACES_COOKIE } from '~/http/workspacesCookie';
 
 /** The core that works for every organisation: the job queue, schedules, live updates. */
 export const BACKGROUND = 'background';
@@ -56,12 +56,14 @@ interface Secrets {
  */
 export const coreFor = async (request: Request, { jwtSecret, signingKey }: Secrets) => {
   const [, bearer] = /^Bearer (.+)$/i.exec(request.headers.get('authorization') ?? '') ?? [];
-  const token = bearer ?? readCookies(request.headers.get('cookie') ?? '')[SESSION_COOKIE];
+  const cookies = readCookies(request.headers.get('cookie') ?? '');
+  const token = bearer ?? cookies[SESSION_COOKIE];
   const session = token ? await verifyAccessToken(token, jwtSecret) : undefined;
 
   if (session) return coreOfOrg(session.org);
 
-  const person = token && !bearer ? await verifyAccountToken(token, signingKey) : undefined;
+  const mine = bearer ? undefined : cookies[WORKSPACES_COOKIE];
+  const person = mine ? await verifyWorkspacesToken(mine, signingKey) : undefined;
 
   if (person) {
     const named = namedOrg(request);

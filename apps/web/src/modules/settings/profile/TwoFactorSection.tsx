@@ -1,7 +1,7 @@
 import { IconShieldLock } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Input, useToast } from 'erxes-ui';
-import { useState } from 'react';
+import { Badge, Button, Input, PasswordInput, useToast } from 'erxes-ui';
+import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { useSession } from '~/modules/auth/session';
@@ -209,23 +209,71 @@ export const TwoFactorSection = () => {
   return <FactorControls enabled={Boolean(user.totpEnabledAt)} />;
 };
 
+/** Starts the setup; a person with a password types it first. */
+const StartStep = ({
+  asksPassword,
+  pending,
+  onStart,
+}: {
+  asksPassword: boolean;
+  pending: boolean;
+  onStart: (password?: string) => void;
+}) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'profile' });
+  const [password, setPassword] = useState('');
+  const label = t('password-to-confirm', 'Your password');
+
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    onStart(password || undefined);
+  };
+
+  return (
+    <form className="flex flex-wrap items-center gap-2" onSubmit={submit}>
+      {asksPassword && (
+        <div className="w-56">
+          <PasswordInput
+            autoComplete="current-password"
+            placeholder={label}
+            aria-label={label}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </div>
+      )}
+      <Button
+        type="submit"
+        variant="outline"
+        pending={pending}
+        disabled={asksPassword && !password}
+      >
+        {t('two-factor-start', 'Set up')}
+      </Button>
+    </form>
+  );
+};
+
+/** A member's own second step, or with `account` that of the person's account. */
 export const FactorControls = ({
   enabled,
-  account = false,
+  account,
 }: {
   enabled: boolean;
-  account?: boolean;
+  account?: { hasPassword: boolean };
 }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'profile' });
   const onError = useTwoFactorError();
   const [setup, setSetup] = useState<Setup | null>(null);
   const [codes, setCodes] = useState<string[] | null>(null);
+  const ofPerson = account !== undefined;
 
   const start = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (password?: string) => {
       // The QR encoder loads when setup starts, beside the secret: settings pages don't carry it.
       const [{ secret, uri }, { toDataURL }] = await Promise.all([
-        (account ? orpc.personal : orpc.auth).twoFactorSetup.call(),
+        ofPerson
+          ? orpc.personal.twoFactorSetup.call({ password })
+          : orpc.auth.twoFactorSetup.call({}),
         import('qrcode'),
       ]);
 
@@ -248,13 +296,15 @@ export const FactorControls = ({
       </div>
       {codes && <RecoveryCodes codes={codes} />}
       {!enabled && !setup && (
-        <Button variant="outline" disabled={start.isPending} onClick={() => start.mutate()}>
-          {t('two-factor-start', 'Set up')}
-        </Button>
+        <StartStep
+          asksPassword={account?.hasPassword ?? false}
+          pending={start.isPending}
+          onStart={(password) => start.mutate(password)}
+        />
       )}
       {setup && (
         <SetupStep
-          account={account}
+          account={ofPerson}
           setup={setup}
           onEnabled={(recoveryCodes) => {
             setCodes(recoveryCodes);
@@ -262,7 +312,7 @@ export const FactorControls = ({
           }}
         />
       )}
-      {enabled && <EnabledActions account={account} onCodes={setCodes} />}
+      {enabled && <EnabledActions account={ofPerson} onCodes={setCodes} />}
     </div>
   );
 };

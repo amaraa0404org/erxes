@@ -1,55 +1,45 @@
 import {
   accountIdentities,
-  accountLogins,
   accounts,
+  accountSessions,
+  accountVerifications,
   newId,
+  PASSWORD_IDENTITY,
   type Transaction,
-  withAccount,
   withSystem,
 } from '@erxes/core-db';
-import { eq, sql } from 'drizzle-orm';
-import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
-import { extensions } from '~/extensions/extensions';
-import { fail } from '~/http/errors';
-import { inTurn } from '~/lib/inTurn';
-import { setupRequired } from '../setup/setup.service';
-import { splitFullName } from '../users/userProfile';
-import { recordAccountEvent } from './activity';
-import { isKnownEmail } from './membership';
-import { registrationOpen } from './session';
-
-export type Login = typeof accountLogins.$inferSelect;
+import { and, eq, like, ne, sql } from 'drizzle-orm';
+import { fail, pgCode } from '~/http/errors';
+import { hashPassword } from '~/lib/crypto';
+import { auth } from './betterAuth';
+import { accountCreated, namesOf } from './newAccounts';
 
 export const normalEmail = (email: string) => email.trim().toLowerCase();
 
-export const loginByEmail = async (email: string) => {
-  const [login] = await withSystem('find account by email', (tx) =>
-    tx.select().from(accountLogins).where(eq(accountLogins.email, email)).limit(1),
-  );
-
-  return login;
-};
-
-/** Changes the login, and returns it as it is now. */
-export const updateLogin = async (
-  accountId: string,
-  changes: PgUpdateSetSource<typeof accountLogins>,
-) => {
-  const [login] = await withAccount(accountId, (tx) =>
+/** The account an email signs in to, with its password's hash; undefined when it has none. */
+export const accountByEmail = async (email: string) => {
+  const [row] = await withSystem('find account by email', (tx) =>
     tx
-      .update(accountLogins)
-      .set({ ...changes, updatedAt: sql`now()` })
-      .where(eq(accountLogins.accountId, accountId))
-      .returning(),
+      .select({
+        id: accounts.id,
+        email: accounts.email,
+        emailVerified: accounts.emailVerified,
+        passwordHash: accountIdentities.passwordHash,
+      })
+      .from(accounts)
+      .leftJoin(
+        accountIdentities,
+        and(
+          eq(accountIdentities.accountId, accounts.id),
+          eq(accountIdentities.method, PASSWORD_IDENTITY),
+        ),
+      )
+      .where(eq(accounts.email, email))
+      .limit(1),
   );
 
-  if (!login) throw fail('UNAUTHORIZED', 'Sign in again');
-
-  return login;
+  return row;
 };
-
-/** Ends every session of the login: a cookie is signed at the version before. */
-export const nextVersion = { sessionVersion: sql`${accountLogins.sessionVersion} + 1` };
 
 export interface Identity {
   method: string;
@@ -72,8 +62,69 @@ export const connectIdentity = async (
   return Boolean(row);
 };
 
+const storePassword = (tx: Transaction, accountId: string, passwordHash: string) =>
+  tx
+    .insert(accountIdentities)
+    .values({
+      id: newId(),
+      accountId,
+      method: PASSWORD_IDENTITY,
+      subject: accountId,
+      passwordHash,
+    })
+    .onConflictDoUpdate({
+      target: [accountIdentities.accountId, accountIdentities.method],
+      set: { passwordHash, updatedAt: sql`now()` },
+    });
+
+/** What stays signed in when the rest ends: this browser's session, or its pending second step. */
+interface Kept {
+  sessionId?: string;
+  token?: string;
+  challenge?: string;
+}
+
+/** Signs the person out everywhere else, sign-ins waiting for their second step included. */
+export const endOtherSessions = async (tx: Transaction, accountId: string, kept: Kept) => {
+  await tx
+    .delete(accountSessions)
+    .where(
+      and(
+        eq(accountSessions.accountId, accountId),
+        kept.sessionId ? ne(accountSessions.id, kept.sessionId) : undefined,
+        kept.token ? ne(accountSessions.token, kept.token) : undefined,
+      ),
+    );
+  await tx
+    .delete(accountVerifications)
+    .where(
+      and(
+        eq(accountVerifications.value, accountId),
+        like(accountVerifications.identifier, '2fa-%'),
+        kept.challenge ? ne(accountVerifications.identifier, kept.challenge) : undefined,
+      ),
+    );
+};
+
+/** A new password, which ends every other session. */
+export const changePassword = async (accountId: string, password: string, kept: Kept) => {
+  const passwordHash = await hashPassword(password);
+
+  await withSystem('new account password', async (tx) => {
+    await storePassword(tx, accountId, passwordHash);
+    await endOtherSessions(tx, accountId, kept);
+  });
+};
+
+/** Stores a password again as core hashes them now, or the first one of a new account. */
+export const keepPassword = async (accountId: string, password: string) => {
+  const passwordHash = await hashPassword(password);
+
+  await withSystem('store account password', (tx) => storePassword(tx, accountId, passwordHash));
+};
+
 interface NewAccount {
-  /** Proved: the person read a code there, or a service vouched for it. */
+  /** Proved: a service vouched for it, or its owner is installing this server. */
   email: string;
   fullName: string | null;
   passwordHash?: string | null;
@@ -81,58 +132,31 @@ interface NewAccount {
   identity?: Identity | null;
 }
 
-/** An account for a person whose email is proved. 409 TAKEN when the email has one. */
+const taken = () =>
+  fail('TAKEN', 'You already have an account: sign in instead', { field: 'email' });
+
+/** An account for a person whose email is proved without a code. 409 TAKEN when it has one. */
 export const createAccount = async (person: NewAccount) => {
-  const { email, fullName, identity } = person;
-  const accountId = newId();
+  const { email, identity, passwordHash } = person;
+  const { fullName, ...parts } = namesOf(person.fullName);
+  const { internalAdapter } = await auth.get().$context;
 
-  const login = await withSystem('create an account', async (tx) => {
-    await tx.insert(accounts).values({
-      id: accountId,
-      fullName,
-      ...(fullName ? splitFullName(fullName) : {}),
-      avatarUrl: person.avatarUrl ?? null,
-    });
+  const accountId = await withSystem('create an account', async (tx) => {
+    const user = await internalAdapter.createUser(
+      { ...parts, email, emailVerified: true, name: fullName ?? '', image: person.avatarUrl },
+      { method: identity?.method ?? 'setup' },
+    );
 
-    const [row] = await tx
-      .insert(accountLogins)
-      .values({
-        accountId,
-        email,
-        passwordHash: person.passwordHash ?? null,
-        emailVerifiedAt: sql`now()`,
-      })
-      .onConflictDoNothing()
-      .returning();
+    if (identity && !(await connectIdentity(tx, user.id, email, identity))) throw taken();
 
-    if (!row || (identity && !(await connectIdentity(tx, accountId, email, identity)))) {
-      throw fail('TAKEN', 'You already have an account: sign in instead', { field: 'email' });
-    }
+    if (passwordHash) await storePassword(tx, user.id, passwordHash);
 
-    await recordAccountEvent(tx, accountId, 'account.created', {
-      method: identity?.method ?? 'email',
-    });
-
-    return row;
+    return user.id;
+  }).catch((error: unknown) => {
+    throw pgCode(error) === '23505' ? taken() : error;
   });
 
-  await inTurn(extensions(), (extension) =>
-    extension.accounts?.created?.({ id: accountId, email, fullName }),
-  );
+  await accountCreated(accountId, identity?.method ?? null);
 
-  return login;
-};
-
-/**
- * Whether a person with a proved email may have an account: an extension's word first, then
- * anyone while registration is open, else people some workspace has or invited.
- */
-export const mayHaveAccount = async (email: string, method: string | null) => {
-  if (await withSystem('setup status', (tx) => setupRequired(tx))) return false;
-
-  const decided = await inTurn(extensions(), (extension) =>
-    extension.accounts?.mayCreate?.({ email, method }),
-  );
-
-  return decided ?? (registrationOpen() || isKnownEmail(email));
+  return accountId;
 };

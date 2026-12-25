@@ -74,7 +74,7 @@ describe('signing in through another service', () => {
     };
   };
 
-  it('is offered on the sign-in page, and signs up a newcomer with their name there', async () => {
+  it('is offered on the sign-in page, and signs up a newcomer under their name there', async () => {
     expect((await t.server.client().auth.setupStatus({})).signIn).toEqual({
       password: true,
       emailCode: true,
@@ -84,19 +84,10 @@ describe('signing in through another service', () => {
 
     const { page, session } = await through(NARA, { query: '?next=/o/abc/contacts' });
 
-    expect(session).toBe('');
-    expect(page).toMatchObject({ path: '/', query: { next: '/o/abc/contacts' } });
-
-    const browser = t.server.browser();
-    const ticket = page.fragment.ticket ?? '';
-
-    expect(await browser.api.personal.ticket({ ticket })).toMatchObject({
+    expect(page.path).toBe('/o/abc/contacts');
+    expect(await t.server.browser(session).api.personal.get({})).toMatchObject({
       email: NARA.email,
       fullName: NARA.name,
-    });
-    await browser.api.personal.register({ ticket, fullName: NARA.name });
-    expect(await browser.api.personal.get({})).toMatchObject({
-      email: NARA.email,
       hasPassword: false,
       methods: [{ id: 'google', label: 'Google', email: NARA.email }],
     });

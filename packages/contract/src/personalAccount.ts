@@ -50,8 +50,42 @@ export const AuthorizedApp = z.object({
 
 export type AuthorizedApp = z.infer<typeof AuthorizedApp>;
 
+/** A browser the person is signed in on. */
+export const PersonalSession = z.object({
+  id: Id,
+  /** The one that asks. */
+  current: z.boolean(),
+  ipAddress: z.string().nullable(),
+  userAgent: z.string().nullable(),
+  /** The sign-in method they came through; null for a password or an emailed code. */
+  method: z.string().nullable(),
+  createdAt: isoDate(),
+  /** When it was last used, to a quarter hour. */
+  updatedAt: isoDate(),
+});
+
+export type PersonalSession = z.infer<typeof PersonalSession>;
+
 /** Profile avatar, workspace invitations/leave, security activity and authorized OAuth apps. */
 export const personalAccountRoutes = {
+  sessions: route
+    .route({
+      method: 'GET',
+      path: '/personal/sessions',
+      summary: 'List where I am signed in',
+      description: 'The browsers signed in to this account, the one that asks first.',
+    })
+    .output(z.array(PersonalSession)),
+  endSession: route
+    .route({
+      method: 'POST',
+      path: '/personal/sessions/end',
+      summary: 'Sign out of one device',
+      description:
+        'End one other session of this account. 404 NOT_FOUND when it ended already or is this one.',
+    })
+    .input(z.object({ id: Id }))
+    .output(ok),
   endSessions: route
     .route({
       method: 'POST',

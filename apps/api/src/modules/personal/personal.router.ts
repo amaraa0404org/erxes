@@ -1,6 +1,7 @@
 import { newId, personalNotes as notes, personalThreads, withAccount } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
-import { unscoped } from '~/orpc';
+import { rememberWorkspaces } from '~/http/accountSession';
+import { type CoreContext, httpOf, unscoped } from '~/orpc';
 import { listActivity } from './activity';
 import { completeAvatarUpload, createAvatarUpload, removeAvatar } from './avatar';
 import { history, listThreads, send } from './conversation';
@@ -13,7 +14,7 @@ import { identity, updateIdentity } from './profile';
 import { authorize, complete, inspectConnection } from './resources';
 import { securityRoutes } from './security';
 import { personOf } from './session';
-import { readTicket, register, startWithCode, verifyCode } from './signIn';
+import { startWithCode, verifyCode } from './signIn';
 import { createSpace, joinInvitation } from './spaces';
 import { connect, disconnect, vault } from './vault';
 
@@ -23,27 +24,41 @@ const done = async (task: Promise<unknown>) => {
   return { ok: true as const };
 };
 
+/** For what changes the person's workspaces: the browser's next calls go to the cores of these. */
+const moving = async <T>(context: CoreContext, task: Promise<T>) => {
+  const result = await task;
+  const { req, res } = httpOf(context);
+
+  await rememberWorkspaces(req, res, personOf(context).accountId);
+
+  return result;
+};
+
 const api = unscoped.personal;
 
 export const personalRouter = {
   ...securityRoutes,
   start: api.start.handler(({ input }) => startWithCode(input.email)),
   verify: api.verify.handler(({ context, input }) => verifyCode(context, input)),
-  ticket: api.ticket.handler(({ input }) => readTicket(input.ticket)),
-  register: api.register.handler(({ context, input }) => register(context, input)),
   disconnectMethod: api.disconnectMethod.handler(({ context, input }) =>
     done(disconnectMethod(personOf(context), input.method)),
   ),
   claim: api.claim.handler(({ context, input }) =>
-    claimWorkspaces(personOf(context), input.email, input.code),
+    moving(context, claimWorkspaces(personOf(context), input.email, input.code)),
   ),
-  unlock: api.unlock.handler(({ context, input }) => unlockWorkspace(personOf(context), input)),
+  unlock: api.unlock.handler(({ context, input }) =>
+    moving(context, unlockWorkspace(personOf(context), input)),
+  ),
   get: api.get.handler(({ context }) => identity(personOf(context))),
   update: api.update.handler(({ context, input }) =>
     done(updateIdentity(personOf(context), input)),
   ),
-  create: api.create.handler(({ context, input }) => createSpace(personOf(context), input.name)),
-  join: api.join.handler(({ context, input }) => joinInvitation(personOf(context), input.token)),
+  create: api.create.handler(({ context, input }) =>
+    moving(context, createSpace(personOf(context), input.name)),
+  ),
+  join: api.join.handler(({ context, input }) =>
+    moving(context, joinInvitation(personOf(context), input.token)),
+  ),
   avatarUpload: api.avatarUpload.handler(({ context, input }) =>
     createAvatarUpload(personOf(context), input),
   ),
@@ -53,13 +68,13 @@ export const personalRouter = {
   avatarRemove: api.avatarRemove.handler(({ context }) => removeAvatar(personOf(context))),
   invitations: api.invitations.handler(({ context }) => invitationsFor(personOf(context).email)),
   acceptInvitation: api.acceptInvitation.handler(({ context, input }) =>
-    acceptPendingInvitation(personOf(context), input.organizationId),
+    moving(context, acceptPendingInvitation(personOf(context), input.organizationId)),
   ),
   declineInvitation: api.declineInvitation.handler(({ context, input }) =>
     done(declinePendingInvitation(personOf(context), input.organizationId)),
   ),
   leave: api.leave.handler(({ context, input }) =>
-    done(leaveWorkspace(personOf(context), input.organizationId)),
+    done(moving(context, leaveWorkspace(personOf(context), input.organizationId))),
   ),
   activity: api.activity.handler(({ context }) => listActivity(personOf(context).accountId)),
   authorizedApps: api.authorizedApps.handler(({ context }) =>

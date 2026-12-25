@@ -1,6 +1,6 @@
 import { isApiError, orpc } from '@erxes/core-contract/client';
 import { useMutation } from '@tanstack/react-query';
-import { Button, Spinner } from 'erxes-ui';
+import { Button } from 'erxes-ui';
 import { type SubmitEvent, useState } from 'react';
 import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { Link } from 'react-router-dom';
@@ -30,12 +30,11 @@ const CodeInstead = ({
       <Button
         type="button"
         variant="ghost"
-        size="lg"
+        size="xl"
         className="w-full"
-        disabled={code.isPending}
+        pending={code.isPending}
         onClick={() => (isEmail(email) ? code.mutate({ email: email.trim() }) : onMissing())}
       >
-        {code.isPending && <Spinner size="sm" />}
         {t('code-instead', 'Email me a code instead')}
       </Button>
       <ErrorLine error={code.error} />
@@ -82,14 +81,17 @@ const PasswordField = ({
  */
 export const PasswordSignIn = ({
   steps,
+  given = '',
   signIn: { emailCode, byEmail },
 }: {
   steps: SignInSteps;
+  /** The address already typed on another form. */
+  given?: string;
   signIn: SetupStatus['signIn'];
 }) => {
   const { t } = useAuthWords();
   const signedIn = useSignedIn();
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(given);
   const [password, setPassword] = useState('');
   const [subdomain, setSubdomain] = useState('');
   const [submitted, setSubmitted] = useState<'code' | 'password' | null>(null);
@@ -97,8 +99,7 @@ export const PasswordSignIn = ({
 
   const signIn = useMutation(
     orpc.auth.signIn.mutationOptions({
-      onSuccess: (answer) =>
-        'user' in answer ? signedIn(answer) : steps.follow(answer, email.trim()),
+      onSuccess: (answer) => ('user' in answer ? signedIn(answer) : steps.follow(answer)),
     }),
   );
 

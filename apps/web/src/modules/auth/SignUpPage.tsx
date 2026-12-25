@@ -1,7 +1,7 @@
 import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
-import { AuthHeading, ErrorLine, OrDivider } from './components/AuthParts';
+import { AuthHeading, OrDivider } from './components/AuthParts';
 import { AuthenticationLayout } from './components/AuthenticationLayout';
 import { EmailStep } from './EmailStep';
 import { MethodButtons } from './MethodButtons';
@@ -19,7 +19,6 @@ export const SignUpPage = ({ setup }: { setup: SetupStatus }) => {
     <AuthenticationLayout>
       <LaterSteps steps={steps}>
         <AuthHeading title={t('register-title', 'Create your account')} />
-        <ErrorLine error={steps.arrivalError} />
         <div className="grid gap-5">
           {redirects.length > 0 && (
             <>

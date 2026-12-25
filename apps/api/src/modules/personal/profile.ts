@@ -1,6 +1,12 @@
 import type { ProfileChange } from '@erxes/core-contract';
-import { accountLogins, accounts, type Transaction, withAccount } from '@erxes/core-db';
-import { eq, sql } from 'drizzle-orm';
+import {
+  accountIdentities,
+  accounts,
+  PASSWORD_IDENTITY,
+  type Transaction,
+  withAccount,
+} from '@erxes/core-db';
+import { eq, getTableColumns, sql } from 'drizzle-orm';
 import { billingEnabled, serverPages } from '~/extensions/web';
 import { fail } from '~/http/errors';
 import { platformManaged } from '../assistant/providers';
@@ -17,20 +23,22 @@ const signInAgain = () => fail('UNAUTHORIZED', 'Sign in again');
 export const profileOf = async (person: Person) => {
   const [row] = await withAccount(person.accountId, (tx) =>
     tx
-      .select({ profile: accounts, login: accountLogins })
+      .select({ ...getTableColumns(accounts), passwordId: accountIdentities.id })
       .from(accounts)
-      .innerJoin(accountLogins, eq(accountLogins.accountId, accounts.id))
+      .leftJoin(accountIdentities, eq(accountIdentities.method, PASSWORD_IDENTITY))
       .limit(1),
   );
 
   if (!row) throw signInAgain();
 
-  return row;
+  const { passwordId, ...profile } = row;
+
+  return { ...profile, hasPassword: passwordId !== null };
 };
 
 /** Who is signed in, what they may do and every workspace they work in, new ones included. */
 export const identity = async (person: Person) => {
-  const [{ profile, login }, { locked }, methods] = await Promise.all([
+  const [profile, { locked }, methods] = await Promise.all([
     profileOf(person),
     claimMembers(person.accountId, person.email),
     connectedMethods(person.accountId),
@@ -38,14 +46,12 @@ export const identity = async (person: Person) => {
 
   return {
     ...profile,
-    email: login.email,
-    hasPassword: login.passwordHash !== null,
-    twoFactor: login.factor?.lastStep != null,
+    twoFactor: profile.twoFactorEnabled,
     canCreate: registrationOpen(),
     billingEnabled: billingEnabled(),
     erxesAi: platformManaged('erxes'),
     serverPages: await serverPages({
-      email: login.email,
+      email: profile.email,
       fullName: profile.fullName,
       workspace: null,
     }),

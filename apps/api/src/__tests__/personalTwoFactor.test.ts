@@ -14,7 +14,7 @@ const challengeOf = (
   answer:
     | { challenge: string }
     | { personal: true }
-    | Partial<Record<'ticket' | 'user' | 'proof' | 'redirect', unknown>>,
+    | Partial<Record<'user' | 'redirect', unknown>>,
 ) => {
   if (!('challenge' in answer)) throw new Error('A challenge should come before the session');
 
@@ -40,7 +40,10 @@ describe('a second step on a person’s account', () => {
 
     await signUp(browser.api, NARA);
 
-    const { secret } = await browser.api.personal.twoFactorSetup({});
+    const { secret } = await browser.api.personal.twoFactorSetup({
+      password: NARA.password,
+    });
+
     const step = currentStep();
 
     const { recoveryCodes } = await browser.api.personal.twoFactorEnable({
@@ -63,7 +66,7 @@ describe('a second step on a person’s account', () => {
     const check = { challenge: byPassword, code: codeAt(secret, step) };
 
     await expect(other.api.auth.signInTwoFactor(check)).resolves.toEqual({ personal: true });
-    // The same code again, on another device.
+    // A challenge is answered once, and its code never works on another one.
     await expect(t.server.browser().api.auth.signInTwoFactor(check)).rejects.toMatchObject({
       code: 'WRONG_CODE',
     });
@@ -76,20 +79,28 @@ describe('a second step on a person’s account', () => {
 
     await another.api.auth.signInTwoFactor(recover);
     await expect(another.api.auth.signInTwoFactor(recover)).rejects.toMatchObject({
-      code: 'WRONG_CODE',
+      code: 'CHALLENGE_EXPIRED',
     });
 
     await adminDb().delete(accountCodes);
 
     const forgot = t.server.browser();
     const newPassword = 'New-factor-pass-3';
+
+    const before = challengeOf(
+      await other.api.auth.signIn({ email: NARA.email, password: NARA.password }),
+    );
+
     const afterReset = challengeOf(await verifyEmail(forgot.api, NARA.email, { newPassword }));
 
-    // The new password ended the challenge from before it.
+    // The new password ended the challenge from before it, and used recovery codes stay used.
     await expect(
-      other.api.auth.signInTwoFactor({ challenge: byPassword, recoveryCode: recoveryCodes[1] }),
+      other.api.auth.signInTwoFactor({ challenge: before, recoveryCode: recoveryCodes[1] }),
     ).rejects.toMatchObject({ code: 'CHALLENGE_EXPIRED' });
     expect(forgot.cookie()).toBe('');
+    await expect(
+      forgot.api.auth.signInTwoFactor({ challenge: afterReset, recoveryCode: recoveryCodes[0] }),
+    ).rejects.toMatchObject({ code: 'WRONG_CODE' });
     await forgot.api.auth.signInTwoFactor({
       challenge: afterReset,
       recoveryCode: recoveryCodes[1],
@@ -121,23 +132,44 @@ describe('a second step on a person’s account', () => {
     ).resolves.toEqual({ personal: true });
   });
 
-  it('stops after ten wrong codes', async () => {
+  it('asks for the password before it is set up', async () => {
+    const { api } = t.server.browser();
+
+    await signUp(api, NARA);
+    await expect(api.personal.twoFactorSetup({})).rejects.toMatchObject({ code: 'WRONG_PASSWORD' });
+    await expect(api.personal.twoFactorSetup({ password: 'Not-this-1' })).rejects.toMatchObject({
+      code: 'WRONG_PASSWORD',
+    });
+    expect((await api.personal.get({})).twoFactor).toBe(false);
+  });
+
+  it('stops after ten wrong codes, five for each sign-in', async () => {
     const { secret, step } = await withFactor();
     const { api } = t.server.browser();
 
-    const challenge = challengeOf(
-      await api.auth.signIn({ email: NARA.email, password: NARA.password }),
-    );
+    const signIn = async () =>
+      challengeOf(await api.auth.signIn({ email: NARA.email, password: NARA.password }));
 
-    await repeat(10, () =>
-      expect(
-        api.auth.signInTwoFactor({ challenge, recoveryCode: 'not-a-code' }),
-      ).rejects.toMatchObject({ code: 'WRONG_CODE' }),
-    );
+    const guess = (challenge: string) =>
+      repeat(5, () =>
+        expect(
+          api.auth.signInTwoFactor({ challenge, recoveryCode: 'not-a-code' }),
+        ).rejects.toMatchObject({ code: 'WRONG_CODE' }),
+      );
 
+    const code = codeAt(secret, step + 1);
+    const first = await signIn();
+    const second = await signIn();
+    const third = await signIn();
+
+    await guess(first);
     await expect(
-      api.auth.signInTwoFactor({ challenge, code: codeAt(secret, step + 1) }),
-    ).rejects.toMatchObject({ status: 429 });
+      api.auth.signInTwoFactor({ challenge: first, code: codeAt(secret, step) }),
+    ).rejects.toMatchObject({ code: 'CHALLENGE_EXPIRED' });
+    await guess(second);
+    await expect(api.auth.signInTwoFactor({ challenge: third, code })).rejects.toMatchObject({
+      status: 429,
+    });
   });
 });
 

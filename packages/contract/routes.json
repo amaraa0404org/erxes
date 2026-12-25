@@ -5968,23 +5968,13 @@
         }
       }
     },
-    "ticket": {
+    "introduce": {
       "~orpc": {
         "errorMap": {},
         "meta": {},
         "route": {
           "method": "POST",
-          "path": "/personal/ticket"
-        }
-      }
-    },
-    "register": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/personal/register"
+          "path": "/personal/introduce"
         }
       }
     },
@@ -6025,6 +6015,26 @@
         "route": {
           "method": "POST",
           "path": "/personal/unlock"
+        }
+      }
+    },
+    "sessions": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/personal/sessions"
+        }
+      }
+    },
+    "endSession": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/sessions/end"
         }
       }
     },

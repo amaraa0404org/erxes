@@ -18,7 +18,7 @@ import { livePortal } from '~/modules/customerAuth/customerPortals';
 import { portalClaimsOfCall } from '~/modules/customerAuth/portalCalls';
 import { customerOfToken } from '~/modules/customerAuth/customerSessions';
 import { config } from '~/config';
-import { personOfCookie, personSessionEndsAt, renewAccountSession } from '~/http/accountSession';
+import { personAtWork, personOfCookie } from '~/http/accountSession';
 import { requestedOrg, workspaceUnavailable } from '~/http/requestedOrg';
 import { accessible, enterWorkspace } from '~/modules/personal/membership';
 
@@ -207,15 +207,13 @@ const resolveOrgApp = async (req: Request, token: string): Promise<Resolved> => 
 
 /** The person whose account this browser is signed in to; their cookie is renewed with use. */
 const signedInPerson = async (req: Request, res: Response) => {
-  const person = await personOfCookie(req);
+  const person = await personAtWork(req, res);
 
   if (!person) throw unauthorized();
 
-  await renewAccountSession(req, res, person);
-
   req.personal = person;
   req.sessionId = person.sessionId;
-  req.sessionEndsAt = new Date(personSessionEndsAt(person) * 1000);
+  req.sessionEndsAt = person.endsAt;
 
   return person;
 };
