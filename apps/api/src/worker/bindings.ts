@@ -1,3 +1,4 @@
+import type { EmailMessage } from 'cloudflare:email';
 import type { ComputeRunner } from '~/compute/bound';
 import type { FileBucket } from '~/modules/files/r2Storage';
 import type { Core } from './core';
@@ -21,6 +22,8 @@ export interface CoreEnv {
   /** Postgres, through the tunnel beside it. */
   POSTGRES: { connect: (address: string) => TunnelConnection };
   FILES: FileBucket;
+  /** Cloudflare's email sending, for the domain `EMAIL_FROM` is on. */
+  EMAIL: { send: (message: EmailMessage) => Promise<unknown> };
   /** The deploy this code came with. */
   VERSION: { timestamp: string };
   CORE_JWT_SECRET: string;

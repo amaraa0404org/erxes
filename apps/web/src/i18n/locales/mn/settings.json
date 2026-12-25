@@ -1731,6 +1731,7 @@
           "smtp": "SMTP",
           "sendgrid": "SendGrid",
           "ses": "Amazon SES",
+          "cloudflare": "Cloudflare",
           "log": "Зөвхөн log (илгээгээгүй)"
         },
         "empty": "Имэйл алга",

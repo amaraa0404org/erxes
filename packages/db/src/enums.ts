@@ -523,7 +523,7 @@ export const TAX_RECEIPT_ISSUERS = ['core', 'own'] as const;
 
 export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 export const LOG_FORMATS = ['json', 'pretty'] as const;
-export const EMAIL_DRIVERS = ['smtp', 'log'] as const;
+export const EMAIL_DRIVERS = ['smtp', 'cloudflare', 'log'] as const;
 
 export * from './automationEnums';
 

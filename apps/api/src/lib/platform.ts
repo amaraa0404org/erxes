@@ -1,5 +1,6 @@
 import type { FileBucket } from '~/modules/files/r2Storage';
 import type { ComputeRunner } from '~/compute/bound';
+import type { SendMail } from '~/modules/email/cloudflareMail';
 import type { Conversation } from '~/modules/agents/recovery';
 
 /** Core runs as a Cloudflare Worker (`src/worker`), not in Node. */
@@ -18,6 +19,8 @@ export type Argon2id = (
 interface Bindings {
   /** The R2 bucket files are kept in with FILES_STORAGE=cloudflare. */
   files?: FileBucket;
+  /** Sends email with EMAIL_DRIVER=cloudflare. */
+  sendMail?: SendMail;
   /** Makes a compute runner for one job (`src/compute/worker.ts`). */
   runner?: () => ComputeRunner;
   /** Password hashing, where `node:crypto` has none. */

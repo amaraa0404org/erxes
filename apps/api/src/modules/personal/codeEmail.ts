@@ -1,13 +1,13 @@
-import { createTransport } from 'nodemailer';
 import { config } from '~/config';
 import { logger } from '~/logger';
 import { loggedEmails } from '../email/email';
+import { serverTransport } from '../email/transport';
 
 const log = logger.child({ component: 'account codes' });
 
 /** Whether this server can email a person before any organisation is known. */
 export const canEmailCodes = () =>
-  config.email.driver === 'log' ? !config.isProduction : Boolean(config.email.smtpUrl);
+  config.email.driver === 'log' ? !config.isProduction : serverTransport() !== null;
 
 /** The email with a code: the sign-in page's colours, and digits big enough to read off a phone. */
 const codeEmail = (code: string, minutes: number) => {
@@ -31,14 +31,16 @@ const codeEmail = (code: string, minutes: number) => {
 export const deliverCode = async (email: string, code: string, minutes: number) => {
   const { subject, html, text } = codeEmail(code, minutes);
 
-  if (config.email.driver === 'log' || !config.email.smtpUrl) {
+  const transport = serverTransport();
+
+  if (!transport) {
     loggedEmails.push({ to: email, subject, html, text });
     log.info({ to: email, subject }, 'email (not sent: EMAIL_DRIVER=log)');
 
     return;
   }
 
-  await createTransport(config.email.smtpUrl).sendMail({
+  await transport.sendMail({
     from: config.email.from,
     to: email,
     subject,

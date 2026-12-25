@@ -4,22 +4,50 @@ import { eq } from 'drizzle-orm';
 import { createTransport, type Transporter } from 'nodemailer';
 import { config } from '~/config';
 import { hmacSha256Bytes } from '~/lib/crypto';
+import { bindings } from '~/lib/platform';
 import { publicAddressOf } from '~/lib/publicAddress';
 import { openSecret } from '~/modules/secrets/vault';
+import { cloudflareMail } from './cloudflareMail';
 
 export type EmailSettingsRow = typeof emailSettings.$inferSelect;
 
 export type DeliveryProvider = (typeof EMAIL_DELIVERY_PROVIDERS)[number];
 
-/** What the server's `EMAIL_SMTP_URL` is, by its host: SendGrid's, SES's, or another SMTP server. */
+/**
+ * What the server sends through: Cloudflare, or by `EMAIL_SMTP_URL`'s host SendGrid, SES or
+ * another SMTP server.
+ */
 export const serverProvider = (): DeliveryProvider => {
-  if (config.email.driver === 'log') return 'log';
+  if (config.email.driver !== 'smtp') return config.email.driver;
 
   const host = URL.parse(config.email.smtpUrl ?? '')?.hostname ?? '';
 
   if (host === 'smtp.sendgrid.net') return 'sendgrid';
 
   return /^email-smtp\.[a-z0-9-]+\.amazonaws\.com$/.test(host) ? 'ses' : 'smtp';
+};
+
+const serverTransports = perHost(() => new Map<string, Transporter>());
+
+const makeServerTransport = () => {
+  if (config.email.driver === 'smtp') {
+    return config.email.smtpUrl ? createTransport(config.email.smtpUrl) : null;
+  }
+
+  const { sendMail } = bindings();
+
+  return config.email.driver === 'cloudflare' && sendMail ? cloudflareMail(sendMail) : null;
+};
+
+/** How the server itself sends email; null where nothing is set up, or it only logs. */
+export const serverTransport = () => {
+  const kept = serverTransports.get();
+  const key = `${config.email.driver} ${config.email.smtpUrl}`;
+  const transport = kept.get(key) ?? makeServerTransport();
+
+  if (transport) kept.set(key, transport);
+
+  return transport;
 };
 
 /** Amazon SES's SMTP password for an IAM secret access key (AWS's published derivation, version 4). */

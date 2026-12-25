@@ -234,11 +234,23 @@ const Env = z
       });
     }
 
-    if (env.CORE_MULTI_ORG && env.NODE_ENV === 'production' && !env.EMAIL_SMTP_URL) {
+    if (env.EMAIL_DRIVER === 'cloudflare' && !onWorkers) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'EMAIL_DRIVER=cloudflare works only where core runs on Cloudflare Workers',
+      });
+    }
+
+    if (
+      env.CORE_MULTI_ORG &&
+      env.NODE_ENV === 'production' &&
+      !env.EMAIL_SMTP_URL &&
+      env.EMAIL_DRIVER !== 'cloudflare'
+    ) {
       ctx.addIssue({
         code: 'custom',
         message:
-          'CORE_MULTI_ORG proves each person by a code sent to their email: set EMAIL_SMTP_URL',
+          'CORE_MULTI_ORG proves each person by a code sent to their email: set EMAIL_SMTP_URL, or EMAIL_DRIVER=cloudflare on Workers',
       });
     }
 

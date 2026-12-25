@@ -919,6 +919,7 @@
       "smtp": "SMTP",
       "sendgrid": "SendGrid",
       "ses": "Amazon SES",
+      "cloudflare": "Cloudflare",
       "log": "log"
     }
   },

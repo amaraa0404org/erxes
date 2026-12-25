@@ -177,8 +177,9 @@ export const config = {
   },
   email: {
     /**
-     * `smtp` (EMAIL_SMTP_URL) or `log` (development: written to the log, not
-     * sent). In production the log delivers nothing: what members send is refused.
+     * `smtp` (EMAIL_SMTP_URL), `cloudflare` (a Worker's own sending) or `log` (development:
+     * written to the log, not sent). In production the log delivers nothing: what members send
+     * is refused.
      */
     driver: env.EMAIL_DRIVER ?? (env.EMAIL_SMTP_URL ? 'smtp' : 'log'),
     /** `smtps://user:pass@smtp.example.com:465` (SES, Mailgun, Postmark, …). */

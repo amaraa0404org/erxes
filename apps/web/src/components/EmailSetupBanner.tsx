@@ -10,6 +10,7 @@ const PROVIDERS: Record<EmailSender['provider'], string> = {
   smtp: 'SMTP',
   sendgrid: 'SendGrid',
   ses: 'Amazon SES',
+  cloudflare: 'Cloudflare',
   log: 'log',
 };
 

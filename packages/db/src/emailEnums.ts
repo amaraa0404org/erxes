@@ -43,10 +43,11 @@ export const EMAIL_RAMP_TIERS = [500, 2000, 8000, 32_000, 128_000] as const;
 
 /**
  * What an email went out through: SMTP, SendGrid or Amazon SES (the
- * organisation's own or the server's `EMAIL_SMTP_URL`), or `log` when
- * `EMAIL_DRIVER=log` (development: nothing left the server).
+ * organisation's own or the server's `EMAIL_SMTP_URL`), Cloudflare
+ * (`EMAIL_DRIVER=cloudflare`), or `log` when `EMAIL_DRIVER=log`
+ * (development: nothing left the server).
  */
-export const EMAIL_DELIVERY_PROVIDERS = ['smtp', 'sendgrid', 'ses', 'log'] as const;
+export const EMAIL_DELIVERY_PROVIDERS = ['smtp', 'sendgrid', 'ses', 'cloudflare', 'log'] as const;
 
 /**
  * Waiting for its job (or a retry), handed to the server, or given up on; then

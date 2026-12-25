@@ -1,6 +1,5 @@
 import { orgBasePath } from '@erxes/core-contract';
-import { type Db, newId, organizations, perHost, withOrg } from '@erxes/core-db';
-import { createTransport, type Transporter } from 'nodemailer';
+import { type Db, newId, organizations, withOrg } from '@erxes/core-db';
 import { z } from 'zod';
 import { config } from '~/config';
 import { logger } from '~/logger';
@@ -11,11 +10,9 @@ import { MailConnectionOff, openMailConnection } from './mailConnections';
 import { decideAtSend } from './sendGate';
 import { connectionFrom, ownFrom, serverFrom } from './sender';
 import { EmailPayload, type InlineImage, renderEmail } from './templates';
-import { type DeliveryProvider, orgTransport, serverProvider } from './transport';
+import { type DeliveryProvider, orgTransport, serverProvider, serverTransport } from './transport';
 
 const log = logger.child({ component: 'email' });
-
-const serverTransport = perHost((): Transporter | null => null);
 
 interface Message {
   to: string;
@@ -213,10 +210,9 @@ export const routeFor = async (orgId: string, connectionId?: string | null) => {
 
       if (config.email.driver === 'log') return logEmail(message, from.name);
 
-      if (!config.email.smtpUrl) throw new Error('EMAIL_SMTP_URL is not set');
+      const transporter = serverTransport();
 
-      const transporter =
-        serverTransport.get() ?? serverTransport.set(createTransport(config.email.smtpUrl));
+      if (!transporter) throw new Error('the server has no way to send email: set EMAIL_SMTP_URL');
 
       const tag = { orgId, deliveryId, configurationSet: config.email.events.sesConfigurationSet };
 

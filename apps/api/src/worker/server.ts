@@ -1,3 +1,4 @@
+import { EmailMessage } from 'cloudflare:email';
 import { env } from 'cloudflare:workers';
 import { configureDb, runtimeRole } from '@erxes/core-db';
 import { createApp } from '~/app';
@@ -34,6 +35,7 @@ const log = logger.child({ component: 'main' });
 setBindings({
   argon2id,
   files: env.FILES,
+  sendMail: ({ from, to, raw }) => env.EMAIL.send(new EmailMessage(from, to, raw)),
   runner: () => env.RUNNER.get(env.RUNNER.newUniqueId()),
   resumeAgent: (conversation) => coreNamed(coreOfOrg(conversation.orgId)).resumeAgent(conversation),
 });

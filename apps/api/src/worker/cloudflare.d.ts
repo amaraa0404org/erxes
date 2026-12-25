@@ -30,6 +30,15 @@ declare module 'cloudflare:sockets' {
   export const connect: (address: string) => TunnelConnection;
 }
 
+declare module 'cloudflare:email' {
+  /** A finished message for one address. */
+  export class EmailMessage {
+    constructor(from: string, to: string, raw: string);
+    readonly from: string;
+    readonly to: string;
+  }
+}
+
 declare module 'cloudflare:node' {
   /** Hands a request to the `node:http` server listening on `port` in this Worker. */
   export const handleAsNodeRequest: (port: number, request: Request) => Promise<Response>;
