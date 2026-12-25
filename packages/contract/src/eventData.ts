@@ -9,6 +9,11 @@ const maybeText = (title: string) => z.string().nullable().meta({ title });
 
 const number = (title: string) => z.number().meta({ title });
 
+/** An amount in its currency's smallest unit (`DataField.money`). */
+const money = (title: string) => z.number().meta({ title, money: true });
+
+const maybeMoney = (title: string) => z.number().nullable().meta({ title, money: true });
+
 const ids = (title: string, fieldType: 'list' | 'tags' = 'list') =>
   z.array(z.string()).meta({ title, fieldType });
 
@@ -26,7 +31,7 @@ const Stage = (title: string) =>
 
 const InvoicePayload = z.object({
   invoiceId: text('Invoice'),
-  amount: number('Amount'),
+  amount: money('Amount'),
   currency: text('Currency'),
   method: text('Method'),
   // A recorded payment taken with several methods: each one's share (`method` is the largest).
@@ -37,7 +42,7 @@ const InvoicePayload = z.object({
   metadata: z.record(z.string(), z.unknown()),
   lines: z.array(InvoiceLine).meta({ title: 'Lines' }),
   // What loyalty points paid of `amount`, in money (the caller spent them first); null: none.
-  pointsAmount: z.number().nullable().meta({ title: 'Paid with points' }),
+  pointsAmount: maybeMoney('Paid with points'),
 });
 
 export const INVOICE_DATA = { record: 'Invoice', payload: InvoicePayload } as const;
@@ -45,7 +50,7 @@ export const INVOICE_DATA = { record: 'Invoice', payload: InvoicePayload } as co
 export const INVOICE_PAID_DATA = {
   record: 'Invoice',
   payload: InvoicePayload.extend({
-    paidAmount: number('Paid amount'),
+    paidAmount: money('Paid amount'),
     gateway: maybeText('Paid through'),
     // The invoice's status when the payment came: `pending`, or `cancelled` or `expired` when the
     // payer paid after it ended. By then the caller had given the points back, so `paidAmount` is
@@ -61,9 +66,9 @@ export const INVOICE_REFUNDED_DATA = {
     refundId: text('Refund'),
     // The money this refund sent back; what it gave back in points is `refundPointsAmount`, and
     // `refundedAmount` counts both.
-    refundAmount: number('Refunded now'),
-    refundPointsAmount: z.number().nullable().meta({ title: 'Refunded now in points' }),
-    refundedAmount: number('Refunded in all'),
+    refundAmount: money('Refunded now'),
+    refundPointsAmount: maybeMoney('Refunded now in points'),
+    refundedAmount: money('Refunded in all'),
     full: z.boolean().meta({ title: 'Refunded in full' }),
     method: text('Refunded through'),
   }),
@@ -80,9 +85,9 @@ export const RECEIPT_DATA = {
     buyerType: text('Buyer type'),
     customerTin: maybeText('Buyer TIN'),
     customerName: maybeText('Buyer name'),
-    totalAmount: number('Total'),
-    totalVat: number('VAT'),
-    totalCityTax: number('City tax'),
+    totalAmount: money('Total'),
+    totalVat: money('VAT'),
+    totalCityTax: money('City tax'),
     previousId: maybeText('Replaces receipt'),
     source: text('Invoice created by'),
     referenceType: text('For (record type)'),
@@ -156,7 +161,7 @@ export const PRODUCT_DATA = {
     status: text('Status'),
     categoryId: maybeText('Category'),
     unit: text('Unit'),
-    price: number('Price'),
+    price: money('Price'),
     currency: text('Currency'),
     changed: z.array(z.string()).meta({ title: 'Changed fields' }),
   }),

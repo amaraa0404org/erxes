@@ -5,6 +5,7 @@ import { ConditionsEditor as Conditions, pluginJson, type TConditionField } from
 import { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
+import { useSession } from '~/modules/auth/session';
 import { tagsQuery } from '~/modules/tags/useTags';
 import { BuilderContext } from './BuilderContext';
 import { StartFromView } from './StartFromView';
@@ -18,13 +19,16 @@ const choicesOf = (options: string[] | undefined) =>
 /**
  * A field as erxes-ui's editor takes it: choices as `{ value, label }`, a relation's fields too.
  * One holding a plugin's record ids is a choice of those records (`records`), so a member picks
- * "Won" rather than typing a stage's id. An app's record ids (a Facebook page) stay values.
+ * "Won" rather than typing a stage's id. An app's record ids (a Facebook page) stay values. An
+ * amount of money is typed in whole units of `currency`.
  */
 const conditionField = (
-  { options, relation, recordType, source, ...field }: FieldInfo,
+  { options, relation, recordType, source, money, ...field }: FieldInfo,
+  currency: string,
   records?: Choices,
 ): TConditionField => ({
   ...field,
+  ...(money && { currency }),
   ...(recordType && source
     ? { type: 'select', options: records ?? [] }
     : { options: choicesOf(options) }),
@@ -92,6 +96,7 @@ export const ConditionsEditor = ({
   const own = subject ? fields : fields.filter((field) => !field.path.startsWith('subject.'));
   const all = [...own, ...extraFields];
   const records = useRecordChoices(all);
+  const { currency } = useSession().organization;
   const { t } = useTranslation('automations');
 
   return (
@@ -107,7 +112,7 @@ export const ConditionsEditor = ({
       <Conditions
         {...props}
         customPath
-        fields={all.map((field) => conditionField(field, records.recordsOf(field)))}
+        fields={all.map((field) => conditionField(field, currency, records.recordsOf(field)))}
         members={memberQueries}
         products={productSearchQueries}
         tags={subject ? tagsQuery(subject) : undefined}

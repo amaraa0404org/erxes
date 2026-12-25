@@ -1,9 +1,10 @@
 import type { AutomationStep, AutomationTrigger, ConditionGroup } from '@erxes/core-contract';
 import { memberQueries, productSearchQueries } from '@erxes/core-contract/client';
 import { useQuery } from '@tanstack/react-query';
-import { isRule, useMemberOptions, useProductOptions, useTagOptions } from 'erxes-ui';
+import { isRule, useMemberOptions, useMoney, useProductOptions, useTagOptions } from 'erxes-ui';
 import { useContext } from 'react';
 import { z } from 'zod';
+import { useSession } from '~/modules/auth/session';
 import { useLeadStages } from '~/modules/leads/useLeads';
 import { tagsQuery } from '~/modules/tags/useTags';
 import { automationsQuery } from '../automationQueries';
@@ -28,6 +29,11 @@ const useFirstValueText = (
   const tags = useTagOptions(subject ? tagsQuery(subject) : undefined, type === 'tags');
   const products = useProductOptions(productSearchQueries, type === 'product', ids);
   const records = useRecordChoices(field ? [field] : []);
+  const { organization } = useSession();
+  const money = useMoney();
+  const currency = field?.money ? organization.currency : field?.currency;
+
+  if (currency && typeof rule?.value === 'number') return money(rule.value, currency);
 
   const options = [
     ...members.options,

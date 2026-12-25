@@ -95,8 +95,10 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      else 400 `UNKNOWN_INTEGRATION`): the catalog's `ActionInfo` carries it as
      `integration: '<plugin>.<key>'` with `integrationName`, and the builder groups it there and
      lists it on the integration's page. An action's `outputs` and an event's `fields` (`DataField`: `key`, `label`,
-     `type`, `recordType?`) name what its answer or payload holds, under the event's `record`
-     ("The order"); `registerManifest` answers `warnings` for what is missing. The builder offers
+     `type`, `recordType?`, `money?`) name what its answer or payload holds, under the event's `record`
+     ("The order"). `money: true` marks an amount in the smallest unit of the `currency` next to it
+     (else the organisation's): text shows whole units, and a number input still gets the amount as
+     it is; `registerManifest` answers `warnings` for what is missing. The builder offers
      them in "Insert data" as
      `{{steps.<step id>.output.<key>}}` and `{{event.payload.<key>}}`, so renaming a key breaks
      saved automations. A field with `recordType` holds one of the plugin's record ids: conditions

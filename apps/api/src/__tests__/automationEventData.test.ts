@@ -187,7 +187,7 @@ describe('automation data learned from events', () => {
     expect((await triggerOf(t.owner(), 'core.product.created'))?.fields).toEqual(
       expect.arrayContaining([
         { key: 'name', label: 'Name', type: 'text' },
-        { key: 'price', label: 'Price', type: 'number' },
+        { key: 'price', label: 'Price', type: 'number', money: true },
         { key: 'changed', label: 'Changed fields', type: 'list' },
       ]),
     );

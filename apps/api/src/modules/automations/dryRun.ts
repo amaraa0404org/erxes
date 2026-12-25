@@ -7,7 +7,7 @@ import { findAutomation } from './automations.service';
 import { type ConditionChecker, conditionChecker, type SubjectRef } from './conditionCheck';
 import { type Cursor, enterArm, nextCursor, splitPath, stepAt } from './cursor';
 import { definitionProblems } from './definitions';
-import { renderActionInput } from './stepInput';
+import { renderActionInput, renderWords } from './stepInput';
 import { automationCatalog } from './automationCatalog';
 import { HookRequest, hookEvent } from './hooks';
 import { findHookSubject, noHookSubject } from './hookSubject';
@@ -43,13 +43,17 @@ interface Probe {
 const labelled = (index: number, label: string | null | undefined) =>
   `${index + 1}${label ? ` (${label})` : ''}`;
 
+const sourceOf = (dry: DryRun) => ({ context: dry.context, steps: dry.definition.steps });
+
 const probeAction = async (step: Extract<AutomationStep, { type: 'action' }>, dry: DryRun) => {
   const action = dry.actions.find((item) => item.type === step.action);
   let input: unknown = null;
   let problem: string | null = null;
 
   try {
-    ({ input } = await savepoint((tx) => renderActionInput(tx, step, dry.context)));
+    ({ input } = await savepoint((tx) =>
+      renderActionInput(tx, step, sourceOf(dry), action?.fields),
+    ));
   } catch (error) {
     problem = error instanceof Error ? error.message : String(error);
   }
@@ -106,17 +110,6 @@ const probeArm = (
     };
   }
 
-  if (step.type === 'decide') {
-    const asked = DECISION_INTEGRATIONS[step.provider].name;
-
-    return {
-      outcome: `Would ask ${asked} to pick a path; assumed path ${labelled(0, step.paths[0]?.label)}`,
-      input: render({ question: step.question, state: step.state }, dry.context),
-      output: { path: step.paths[0]?.label ?? null },
-      next: enterArm(steps, cursor, 'path:0'),
-    };
-  }
-
   if (step.type === 'split') {
     const path = splitPath(dry.seed, step);
 
@@ -140,12 +133,28 @@ const probeStep = async (
 
   if (step.type === 'action') return { ...(await probeAction(step, dry)), next };
 
+  if (step.type === 'decide')
+    return {
+      outcome: `Would ask ${DECISION_INTEGRATIONS[step.provider].name} to pick a path; assumed path ${labelled(0, step.paths[0]?.label)}`,
+      input: await renderWords(
+        dry.client,
+        { question: step.question, state: step.state },
+        sourceOf(dry),
+      ),
+      output: { path: step.paths[0]?.label ?? null },
+      next: enterArm(dry.definition.steps, cursor, 'path:0'),
+    };
+
   if (step.type === 'ai')
     return {
       outcome: step.goal.trim()
         ? 'Would hand the goal to the AI employee'
         : 'Would run the AI employee',
-      input: render({ agentId: step.agentId, goal: step.goal }, dry.context),
+      input: await renderWords(
+        dry.client,
+        { agentId: step.agentId, goal: step.goal },
+        sourceOf(dry),
+      ),
       output: { answer: null, link: null, threadId: null },
       next,
     };

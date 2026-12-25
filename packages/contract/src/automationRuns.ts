@@ -43,6 +43,12 @@ export const DataField = z.object({
    */
   recordType: RecordType.optional(),
   refersTo: z.enum(CORE_RECORD_REFERENCES).optional(),
+  /**
+   * The number is an amount in its currency's smallest unit (₮1,500 is 150000): text shows
+   * 1,500 and conditions take 1,500. The currency is the `currency` next to it, else the
+   * organisation's.
+   */
+  money: z.boolean().optional(),
 });
 
 export type DataField = z.infer<typeof DataField>;
