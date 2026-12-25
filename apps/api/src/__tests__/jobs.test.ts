@@ -1,7 +1,9 @@
 import { newId, tags, withOrg } from '@erxes/core-db';
 import { eq, inArray, sql } from 'drizzle-orm';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
+import { config } from '~/config';
 import { failedJobs, retryJobs } from '~/modules/jobs/failed';
 import { defineJob } from '~/modules/jobs/jobs';
 import { addQueues } from '~/modules/jobs/runner';
@@ -162,6 +164,55 @@ describe('job queue', () => {
 
     expect(saved).toEqual([{ id: kept }]);
     expect((await jobRow(id))?.state).toBe('completed');
+  });
+
+  it('leaves workers for the others when one organisation queues many jobs', async () => {
+    const globex = await createOrganization({
+      subdomain: 'globex',
+      name: 'Globex',
+      owner: { email: 'o@globex.mn' },
+    });
+
+    const others = Promise.withResolvers<void>();
+    let running = 0;
+    let most = 0;
+
+    // Acme's wait for the one of Globex, which was queued last (or, without a share, for a while).
+    const shared = await testJob({
+      queue: 'test.shared',
+      concurrency: 4,
+      payload: z.object({}),
+      handle: async (job) => {
+        if (job.orgId !== orgId) return others.resolve();
+
+        running += 1;
+        most = Math.max(most, running);
+        await Promise.race([others.promise, sleep(3_000)]);
+        running -= 1;
+      },
+    });
+
+    await withOrg(orgId, (tx) =>
+      shared.enqueueAll(
+        tx,
+        Array.from({ length: 12 }, () => ({ orgId, payload: {} })),
+      ),
+    );
+    await withOrg(globex.organization.id, (tx) =>
+      shared.enqueue(tx, { orgId: globex.organization.id, payload: {} }),
+    );
+
+    const { multiOrg } = config.auth;
+
+    config.auth.multiOrg = true;
+
+    try {
+      await settle();
+    } finally {
+      config.auth.multiOrg = multiOrg;
+    }
+
+    expect(most).toBe(2);
   });
 
   it('waits for runAt', async () => {

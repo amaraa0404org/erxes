@@ -167,6 +167,8 @@ const Env = z
     FILES_STORAGE: optional(z.string().toLowerCase().pipe(z.enum(FILE_STORAGES))),
     FILES_LOCAL_DIR: text,
     FILES_MAX_SIZE_MB: positive(50),
+    // All of one organisation's files in the server's storage; no limit when unset.
+    FILES_MAX_TOTAL_MB: optional(z.coerce.number().positive()),
     FILES_LINK_TTL_SECONDS: positive(300),
     FILES_PENDING_TTL_HOURS: positive(24),
     S3_BUCKET: text,

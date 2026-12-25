@@ -2,6 +2,7 @@ import { once } from 'node:events';
 import { createServer, type Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
+import { config } from '~/config';
 import { useTestDatabase } from './db';
 import { settle } from './settle';
 import { type CoreClient, useTwoOrgs } from './support';
@@ -122,5 +123,23 @@ describe('chat sections', () => {
     expect(posted.at(-1)).toMatch(
       new RegExp(`^📍 Open deals: https?://[^/]+/chat/section/${sent.id}/part-1`),
     );
+
+    // Where one address serves every organisation, the link names this one.
+    config.auth.multiOrg = true;
+
+    try {
+      const next = await t.owner().chatMessages.send({
+        channelId: channel.id,
+        body: section.title,
+        sections: [section],
+      });
+
+      await settle();
+      expect(posted.at(-1)).toContain(
+        `/o/${encodeURIComponent(t.ids.org)}/chat/section/${next.id}/part-1`,
+      );
+    } finally {
+      config.auth.multiOrg = false;
+    }
   });
 });

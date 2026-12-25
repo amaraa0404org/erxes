@@ -1,3 +1,4 @@
+import { perHost } from '@erxes/core-db';
 import {
   CUSTOMER_TOKEN_SCHEME,
   PEOPLE_ONLY_EXTENSION,
@@ -258,7 +259,9 @@ const read = async ({ plugin, audience, apiUrl, address }: Source): Promise<Plug
   );
 };
 
-const documents = new Map<string, { until: number; procedures: Promise<PluginProcedure[]> }>();
+const documents = perHost(
+  () => new Map<string, { until: number; procedures: Promise<PluginProcedure[]> }>(),
+);
 
 const proceduresOf = (
   { name: plugin, apiUrl, docs }: InstalledPlugin,
@@ -269,18 +272,19 @@ const proceduresOf = (
   if (!apiUrl || !doc) return Promise.resolve([]);
 
   const address = `${trimmed(apiUrl)}${doc}`;
-  const known = documents.get(address);
+  const kept = documents.get();
+  const known = kept.get(address);
 
   if (known && known.until > Date.now()) return known.procedures;
 
   const procedures = read({ plugin, audience, apiUrl, address }).catch((error: unknown) => {
     log.warn({ err: error, plugin, address }, 'a plugin API document could not be read');
-    documents.set(address, { until: Date.now() + RETRY_MS, procedures: Promise.resolve([]) });
+    kept.set(address, { until: Date.now() + RETRY_MS, procedures: Promise.resolve([]) });
 
     return [];
   });
 
-  documents.set(address, { until: Date.now() + FRESH_MS, procedures });
+  kept.set(address, { until: Date.now() + FRESH_MS, procedures });
 
   return procedures;
 };

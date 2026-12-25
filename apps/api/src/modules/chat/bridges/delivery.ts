@@ -1,17 +1,9 @@
 import type { ChatSection } from '@erxes/core-db';
-import {
-  chatBridgePosts,
-  chatBridges,
-  chatMessages,
-  files,
-  organizations,
-  users,
-  withOrg,
-} from '@erxes/core-db';
-import { config } from '~/config';
+import { chatBridgePosts, chatBridges, chatMessages, files, users, withOrg } from '@erxes/core-db';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
+import { appPageLink } from '~/modules/email/email';
 import { readFileBytes } from '~/modules/files/files.service';
 import { defineJob } from '~/modules/jobs/jobs';
 import { inOrder } from '~/lib/sequence';
@@ -43,8 +35,8 @@ type Attached = Pick<typeof files.$inferSelect, 'id' | 'name' | 'contentType' | 
  * Where a picked part of a page opens in erxes, for the app's readers: the page, scrolled to
  * the part (they sign in to erxes first).
  */
-const sectionLink = (subdomain: string, messageId: string, sectionId: string) =>
-  `${config.app.url.replace('{subdomain}', subdomain)}/chat/section/${messageId}/${encodeURIComponent(sectionId)}`;
+const sectionLink = (app: string, messageId: string, sectionId: string) =>
+  `${app}/chat/section/${messageId}/${encodeURIComponent(sectionId)}`;
 
 const outgoingOf = (
   row: {
@@ -58,9 +50,9 @@ const outgoingOf = (
     replyTo: string | null;
     fileIds: string[];
     sections: ChatSection[];
-    subdomain: string;
   },
   attached: Attached[],
+  app: string,
 ): Omit<Outgoing, 'files' | 'notedFiles'> => {
   const via = row.source === 'erxes' ? '' : ` (${SOURCE_NAMES[row.source]})`;
 
@@ -73,7 +65,7 @@ const outgoingOf = (
   const namesOnly = names.length > 0 && row.body === names.join(', ');
 
   const links = row.sections.map(
-    (section) => `📍 ${section.title}: ${sectionLink(row.subdomain, row.id, section.id)}`,
+    (section) => `📍 ${section.title}: ${sectionLink(app, row.id, section.id)}`,
   );
 
   return {
@@ -94,7 +86,6 @@ export const loadOutgoing = (orgId: string, { messageId, bridgeId }: z.infer<typ
         body: chatMessages.body,
         fileIds: chatMessages.fileIds,
         sections: chatMessages.sections,
-        subdomain: organizations.subdomain,
         source: chatMessages.source,
         author: chatMessages.author,
         name: users.fullName,
@@ -104,7 +95,6 @@ export const loadOutgoing = (orgId: string, { messageId, bridgeId }: z.infer<typ
       })
       .from(chatMessages)
       .innerJoin(chatBridges, eq(chatBridges.channelId, chatMessages.channelId))
-      .innerJoin(organizations, eq(organizations.id, chatMessages.orgId))
       .leftJoin(users, eq(users.id, chatMessages.userId))
       .leftJoin(root, eq(root.id, chatMessages.threadId))
       .where(
@@ -140,7 +130,7 @@ export const loadOutgoing = (orgId: string, { messageId, bridgeId }: z.infer<typ
         externalChannelId: row.bridge.externalChannelId,
       },
       attached,
-      outgoing: outgoingOf(row, attached),
+      outgoing: outgoingOf(row, attached, await appPageLink(tx, '')),
     };
   });
 

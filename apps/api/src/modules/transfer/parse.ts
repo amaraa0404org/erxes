@@ -1,8 +1,6 @@
 import { parse } from 'csv-parse/sync';
 import readXlsxFile, { type CellValue } from 'read-excel-file/node';
-
-/** More than this many rows is refused (split the file). */
-const MAX_IMPORT_ROWS = 100_000;
+import { config } from '~/config';
 
 export class ParseError extends Error {}
 
@@ -76,9 +74,11 @@ export const parseSheet = async (
 
   if (!rows.length) throw new ParseError('The file has no rows under its header');
 
-  if (rows.length > MAX_IMPORT_ROWS)
+  const { maxRows } = config.imports;
+
+  if (rows.length > maxRows)
     throw new ParseError(
-      `At most ${MAX_IMPORT_ROWS.toLocaleString('en')} rows per import (this file has ${rows.length.toLocaleString('en')})`,
+      `At most ${maxRows.toLocaleString('en')} rows per import (this file has ${rows.length.toLocaleString('en')})`,
     );
 
   return { headers: header.map((cell, index) => cell || `Column ${index + 1}`), rows };

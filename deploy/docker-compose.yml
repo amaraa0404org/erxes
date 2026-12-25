@@ -24,6 +24,7 @@ x-api-env: &api-env
   CORE_SETUP: ${CORE_SETUP:-true}
   FILES_STORAGE: ${FILES_STORAGE:-local}
   FILES_LOCAL_DIR: /app/data/files
+  FILES_MAX_TOTAL_MB: ${FILES_MAX_TOTAL_MB:-}
   # Unset: SMTP when EMAIL_SMTP_URL is set, else nothing is delivered (Settings › Integrations › Email sending).
   EMAIL_DRIVER: ${EMAIL_DRIVER:-}
   EMAIL_SMTP_URL: ${EMAIL_SMTP_URL:-}

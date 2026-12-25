@@ -21,7 +21,7 @@ import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { assertStreamable, queueCloudflareMove } from './cloudflareMove';
 import { fileWithUrl } from './fileColumns';
-import { assertUploadAllowed, fileSettingsOf } from './fileSettings';
+import { assertRoomFor, assertUploadAllowed, fileSettingsOf } from './fileSettings';
 import { storeOf, uploadedTo, uploadStore } from './bucket';
 import { linkFor } from './pluginLink';
 import { canShowInline } from './disposition';
@@ -66,6 +66,8 @@ export const createUpload = async (
   const expiresIn = config.files.linkTtlSeconds;
 
   const store = await uploadStore(client);
+
+  await assertRoomFor(client, store.name, input.size);
 
   const target = await store.bytes.uploadTarget(key, {
     contentType: input.contentType,

@@ -1,3 +1,4 @@
+import { perHost } from '@erxes/core-db';
 import type { OpenAPI } from '@orpc/openapi';
 import type { RequestHandler } from 'express';
 import { coreOpenApi, dropUnreferenced } from '~/rpc';
@@ -131,14 +132,15 @@ const buildReference = async (audience: ApiAudience): Promise<OpenAPI.Document> 
   return doc;
 };
 
-const references = new Map<ApiAudience, Promise<OpenAPI.Document>>();
+const references = perHost(() => new Map<ApiAudience, Promise<OpenAPI.Document>>());
 
 /** The OpenAPI document of what `audience` can call (`GET /core/v1/openapi/<audience>.json`). */
 export const apiReference =
   (audience: ApiAudience): RequestHandler =>
   async (_req, res) => {
-    const reference = references.get(audience) ?? buildReference(audience);
+    const kept = references.get();
+    const reference = kept.get(audience) ?? buildReference(audience);
 
-    references.set(audience, reference);
+    kept.set(audience, reference);
     res.json(await reference);
   };
