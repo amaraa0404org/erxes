@@ -1983,7 +1983,6 @@
     "remove-confirm": "Delete {{name}}?",
     "create-failed": "Could not make it",
     "hire-title": "Hire an AI employee",
-    "hire-text": "Choose a team role, then hire for a job.",
     "brief-title": "Brief it",
     "brief-text": "Write it the way you would brief a new colleague: what to check, what to do, what to leave to people.",
     "its-name": "Its name",
@@ -2007,22 +2006,6 @@
     "tasks": "Tasks to give it",
     "new-chat": "New chat",
     "try-tip": "It answers as a visitor would see it, with the portal's guest routes.",
-    "starter": {
-      "daily-report": "Daily reporter",
-      "sales-follow-up": "Sales assistant",
-      "support-triage": "Triage assistant",
-      "contact-cleanup": "Contact keeper",
-      "account-brief": "Account briefer",
-      "blank": "Something else",
-      "any": "Team assistant"
-    },
-    "starter-text": {
-      "daily-report": "Sums up new customers, leads and orders each day.",
-      "sales-follow-up": "Reviews new leads and flags the ones worth a call.",
-      "support-triage": "Tags what customers ask and says what needs a person.",
-      "contact-cleanup": "Finds incomplete and duplicate contacts and tidies them.",
-      "account-brief": "Sums up a customer's history before you meet them."
-    },
     "workflows": {
       "new": "New workflow",
       "edit-title": "Edit workflow",
@@ -2091,6 +2074,7 @@
     "summary-memory-off": "Memory off",
     "summary-web-on": "Web on",
     "failed": "Not saved",
-    "view-product": "View product"
+    "view-product": "View product",
+    "shuffle": "Shuffle"
   }
 }

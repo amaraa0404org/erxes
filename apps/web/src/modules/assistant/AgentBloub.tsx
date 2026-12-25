@@ -35,6 +35,7 @@ const SIZES = {
   md: { frame: 'size-9', avatar: 32, dot: 'size-2.5', corner: 'right-1 bottom-1' },
   lg: { frame: 'size-12', avatar: 44, dot: 'size-3', corner: 'right-1 bottom-1' },
   xl: { frame: 'size-20', avatar: 72, dot: 'size-3.5', corner: 'right-3 bottom-3' },
+  hero: { frame: 'size-48', avatar: 184, dot: 'size-5', corner: 'right-8 bottom-8' },
 } as const;
 
 const DOTS = {
@@ -71,7 +72,7 @@ export const AgentBloub = ({
         appearance={appearance}
         size={avatarSize}
         state={state}
-        animated={animated ?? (size === 'lg' || size === 'xl' || active)}
+        animated={animated ?? (size === 'lg' || size === 'xl' || size === 'hero' || active)}
       />
       {dot && (
         <span
@@ -111,7 +112,7 @@ const FaceButton = ({
 );
 
 /** A face that opens its picker on a click. */
-export const PickableBloub = ({
+const PickableBloub = ({
   look,
   onPick,
   ...bloub
