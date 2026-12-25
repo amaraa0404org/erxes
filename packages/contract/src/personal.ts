@@ -23,7 +23,10 @@ const identity = PersonalProfile.extend({
   email: z.string(),
   hasPassword: z.boolean(),
   twoFactor: z.boolean(),
+  /** This server lets people create workspaces, up to `workspaceLimit` of their own. */
   canCreate: z.boolean(),
+  ownedWorkspaces: z.int(),
+  workspaceLimit: z.int(),
   /** This server bills workspaces: each has a Billing page. */
   billingEnabled: z.boolean(),
   /** This server has Erxes AI: a workspace's credits pay for people without a provider of their own. */
@@ -88,8 +91,9 @@ export const personalContract = {
       path: '/personal/workspace',
       summary: 'Create a workspace',
       description:
-        'Provision a workspace with the signed-in person as owner when registration is enabled.',
+        'Provision a workspace with the signed-in person as owner when registration is enabled. 400 LIMIT_EXCEEDED once they own `workspaceLimit`; ones they were invited to don’t count',
     })
+    .errors({ LIMIT_EXCEEDED: ERRORS.LIMIT_EXCEEDED })
     .input(z.object({ name }))
     .output(z.object({ orgId: Id })),
   join: route
@@ -144,6 +148,8 @@ export const personalContract = {
           z.object({
             key: z.string(),
             name: z.string(),
+            /** Where to get its key. */
+            dashboard: z.string().nullable(),
             /** The model a new connection starts on and the catalog's models; none for a non-AI provider. */
             model: z.string().nullable(),
             models: z.array(z.object({ id: z.string(), name: z.string() })),

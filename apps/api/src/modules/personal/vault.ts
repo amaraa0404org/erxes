@@ -29,12 +29,19 @@ const providers = () => [
     name: providerLabel(key),
     model: defaultModelOf(key) ?? null,
     models: providerModels(key),
+    dashboard: MODEL_PROVIDERS[key].dashboard ?? null,
   })),
   ...(serverClient('googlesheets')
-    ? [{ key: 'googlesheets', name: 'Google Sheets', model: null, models: [] }]
+    ? [{ key: 'googlesheets', name: 'Google Sheets', model: null, models: [], dashboard: null }]
     : []),
-  { key: 'github', name: 'GitHub', model: null, models: [] },
-  { key: 'mcp', name: 'MCP server', model: null, models: [] },
+  {
+    key: 'github',
+    name: 'GitHub',
+    model: null,
+    models: [],
+    dashboard: 'https://github.com/settings/personal-access-tokens',
+  },
+  { key: 'mcp', name: 'MCP server', model: null, models: [], dashboard: null },
 ];
 
 export const bound = (accountId: string, key: string, id: string) =>

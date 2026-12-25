@@ -7,7 +7,7 @@ for the existing dependencies, migration rules and checks needed before rollout.
 
 | Where the person starts | What they see next                                                                  | What must survive                                        |
 | ----------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| First visit             | **Sign in** and, where enabled, **Create account**                                  | A link to an invitation or a specific record             |
+| First visit             | One **Sign in** page, which also creates an account                                 | A link to an invitation or a specific record             |
 | New account             | Their own Profile with **Create workspace** and **Join from invitation**            | They can leave and return without creating a company     |
 | Existing member         | Their intended destination, or a choice of workspaces with Profile always available | Their personal assistant and preferences                 |
 | Invitation              | Workspace name, invited identity, and a way to accept or switch account             | Existing memberships, even if the invitation has expired |

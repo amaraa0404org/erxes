@@ -1,4 +1,4 @@
-import { newId, runAs, users, withOrg, withSystem } from '@erxes/core-db';
+import { accounts, newId, runAs, users, withOrg, withSystem } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { extensions } from '~/extensions/extensions';
 import { fail } from '~/http/errors';
@@ -7,7 +7,7 @@ import { recordAudit } from '../audit/audit.service';
 import { asMember } from '../auth/account.service';
 import { invitationInfo, joinWithInvitation } from '../auth/tokens.service';
 import { insertOrganization } from '../organizations/organizations.service';
-import { attach, membershipsOf } from './membership';
+import { attach, membershipsOf, ownWorkspaces } from './membership';
 import { profileOf } from './profile';
 import { type Person, registrationOpen } from './session';
 import { applyPatchToMember } from './syncProfile';
@@ -36,6 +36,19 @@ export const createSpace = async (person: Person, name: string) => {
   const profile = await profileOf(person);
 
   const { owner, organization } = await withSystem('new workspace', async (tx) => {
+    // Two new workspaces at once are counted one after the other.
+    await tx
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(eq(accounts.id, person.accountId))
+      .for('update');
+
+    const { ownedWorkspaces, workspaceLimit } = await ownWorkspaces(tx, person.accountId);
+
+    if (ownedWorkspaces >= workspaceLimit) {
+      throw fail('LIMIT_EXCEEDED', `You can own up to ${workspaceLimit} workspaces`);
+    }
+
     const created = await insertOrganization(tx, {
       name,
       subdomain: `org-${newId().toLowerCase()}`,

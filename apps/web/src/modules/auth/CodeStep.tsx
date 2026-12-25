@@ -63,12 +63,12 @@ const useCodeForm = (steps: SignInSteps, email: string, newPassword: boolean) =>
 export const CodeStep = ({
   steps,
   email,
-  newPassword = false,
+  newPassword,
   onBack,
 }: {
   steps: SignInSteps;
   email: string;
-  newPassword?: boolean;
+  newPassword: boolean;
   onBack: () => void;
 }) => {
   const { t } = useAuthWords();

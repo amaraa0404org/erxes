@@ -4,11 +4,9 @@ import { messageOf, orpc } from '@erxes/core-contract/client';
 import {
   IconAdjustments,
   IconDeviceLaptop,
-  IconLayout,
   IconLayoutSidebarRight,
   IconMaximize,
   IconMoon,
-  IconPalette,
   IconSun,
 } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -106,7 +104,7 @@ const DisplayCard = ({ person }: { person: PersonalIdentity }) => {
   const changeLanguage = useChangeLanguage();
 
   return (
-    <ProfileCard icon={IconPalette} title={t('displaySection')}>
+    <ProfileCard title={t('displaySection')}>
       <div className="divide-y divide-border/70 border-t border-border/70 pt-4">
         <ChoiceRow
           title={t('language')}
@@ -151,7 +149,7 @@ export const PreferencesPage = ({ person }: { person: PersonalIdentity }) => {
     <ProfileSection to={paths.personal.preferences} title={t('preferences')} icon={IconAdjustments}>
       <DisplayCard person={person} />
       <StartupCard editor={editor} />
-      <ProfileCard icon={IconLayout} title={t('appearanceSection')}>
+      <ProfileCard title={t('appearanceSection')}>
         <div className="flex flex-col gap-6 border-t border-border/70 pt-4">
           <FrameSections editor={editor} />
         </div>

@@ -21,3 +21,6 @@ export const orgOfPath = (pathname: string) => {
 
 /** The app's base for an organisation's pages: `/o/<orgId>`, where one address serves several. */
 export const orgBasePath = (orgId: string) => `/o/${encodeURIComponent(orgId)}`;
+
+/** The one page to sign in, sign up and get past a forgotten password; `?next=` is where to. */
+export const SIGN_IN_PATH = '/sign-in';

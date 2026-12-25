@@ -5,6 +5,7 @@ import {
   PASSWORD_IDENTITY,
   type Transaction,
   withAccount,
+  withSystem,
 } from '@erxes/core-db';
 import { eq, getTableColumns, sql } from 'drizzle-orm';
 import { billingEnabled, serverPages } from '~/extensions/web';
@@ -12,7 +13,7 @@ import { fail } from '~/http/errors';
 import { platformManaged } from '../assistant/providers';
 import { linkChanges } from '../users/userProfile';
 import { recordAccountEvent } from './activity';
-import { claimMembers, workspacesOf } from './membership';
+import { claimMembers, ownWorkspaces, workspacesOf } from './membership';
 import { connectedMethods } from './connectedMethods';
 import { type Person, registrationOpen } from './session';
 import { syncWorkspaces } from './syncProfile';
@@ -48,6 +49,7 @@ export const identity = async (person: Person) => {
     ...profile,
     twoFactor: profile.twoFactorEnabled,
     canCreate: registrationOpen(),
+    ...(await withSystem('own workspaces', (tx) => ownWorkspaces(tx, person.accountId))),
     billingEnabled: billingEnabled(),
     erxesAi: platformManaged('erxes'),
     serverPages: await serverPages({

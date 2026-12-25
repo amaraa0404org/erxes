@@ -1,5 +1,5 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
-import { IconChevronRight, IconMailShare, IconPlus } from '@tabler/icons-react';
+import { IconChevronRight, IconLock, IconMailShare, IconPlus } from '@tabler/icons-react';
 import { cn } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { CreateWorkspace } from './CreateWorkspace';
 import { LockedWorkspaces } from './LockedWorkspaces';
 import { useRefreshWorkspaces } from './useRefreshWorkspaces';
 import { WorkspaceInvitations } from './WorkspaceInvitations';
+import { WorkspaceQuota } from './WorkspaceQuota';
 
 type Way = 'create' | 'claim';
 
@@ -15,12 +16,16 @@ type Way = 'create' | 'claim';
 const WayCard = ({
   icon,
   title,
+  aside,
+  disabled = false,
   open,
   onToggle,
   children,
 }: {
   icon: ReactNode;
   title: string;
+  aside?: ReactNode;
+  disabled?: boolean;
   open: boolean;
   onToggle: () => void;
   children: ReactNode;
@@ -29,8 +34,9 @@ const WayCard = ({
     <button
       type="button"
       aria-expanded={open}
+      disabled={disabled}
       onClick={onToggle}
-      className="flex w-full cursor-pointer items-center gap-3 p-4 text-left outline-none hover:bg-accent/50 focus-visible:bg-accent/50"
+      className="flex w-full cursor-pointer items-center gap-3 p-4 text-left outline-none hover:bg-accent/50 focus-visible:bg-accent/50 disabled:cursor-default disabled:hover:bg-transparent"
     >
       <span
         aria-hidden
@@ -38,14 +44,23 @@ const WayCard = ({
       >
         {icon}
       </span>
-      <span className="min-w-0 flex-1 text-sm font-medium">{title}</span>
-      <IconChevronRight
-        aria-hidden
-        className={cn(
-          'size-4 shrink-0 text-muted-foreground transition-transform',
-          open && 'rotate-90',
-        )}
-      />
+      <span
+        className={cn('min-w-0 flex-1 text-sm font-medium', disabled && 'text-muted-foreground')}
+      >
+        {title}
+      </span>
+      {aside}
+      {disabled ? (
+        <IconLock aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      ) : (
+        <IconChevronRight
+          aria-hidden
+          className={cn(
+            'size-4 shrink-0 text-muted-foreground transition-transform',
+            open && 'rotate-90',
+          )}
+        />
+      )}
     </button>
     {open && <div className="border-t p-4">{children}</div>}
   </li>
@@ -70,7 +85,8 @@ export const AddWorkspace = ({
 }) => {
   const { t } = useTranslation('workspace', { keyPrefix: 'add' });
   const refresh = useRefreshWorkspaces();
-  const [way, setWay] = useState<Way | null>(first && person.canCreate ? 'create' : null);
+  const full = person.ownedWorkspaces >= person.workspaceLimit;
+  const [way, setWay] = useState<Way | null>(first && person.canCreate && !full ? 'create' : null);
   const toggle = (next: Way) => setWay(way === next ? null : next);
 
   return (
@@ -84,6 +100,8 @@ export const AddWorkspace = ({
           <WayCard
             icon={<IconPlus />}
             title={t('create-title')}
+            aside={<WorkspaceQuota person={person} />}
+            disabled={full}
             open={way === 'create'}
             onToggle={() => toggle('create')}
           >

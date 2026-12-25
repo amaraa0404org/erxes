@@ -75,7 +75,7 @@
   "group-account": "Бүртгэл",
   "group-tools": "Хувийн AI ба хэрэгслүүд",
   "group-workspaces": "Ажлын орчин",
-  "identity": "Таны мэдээлэл",
+  "identity": "Мэдээлэл",
   "spacesCount_one": "Та {{count}} ажлын орчинд харьяалагддаг.",
   "spacesCount_other": "Та {{count}} ажлын орчинд харьяалагддаг.",
   "manage": "Удирдах",
@@ -195,5 +195,9 @@
   "group-server": "Сервер",
   "onlyYou": "Зөвхөн та",
   "devices": "Нэвтэрсэн төхөөрөмжүүд",
-  "thisDevice": "Энэ төхөөрөмж"
+  "thisDevice": "Энэ төхөөрөмж",
+  "removeLink": "{{name}} хасах",
+  "connectName": "{{name}} холбох",
+  "getKey": "Түлхүүр авах",
+  "makeDefault": "Үндсэн болгох"
 }

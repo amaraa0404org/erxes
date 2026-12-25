@@ -1,6 +1,6 @@
 import type { AuthorizedApp } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
-import { IconApps, IconBan } from '@tabler/icons-react';
+import { IconBan } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, RelativeDateDisplay, Spinner, useConfirm, useToast } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -82,7 +82,7 @@ export const AuthorizedAppsCard = () => {
   );
 
   return (
-    <ProfileCard icon={IconApps} title={t('authorizedApps')}>
+    <ProfileCard title={t('authorizedApps')}>
       <QueryState
         query={apps}
         className="py-4"

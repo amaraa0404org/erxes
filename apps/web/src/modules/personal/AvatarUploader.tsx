@@ -1,10 +1,11 @@
-import { AVATAR_MAX_BYTES, AvatarContentType } from '@erxes/core-contract';
+import { AVATAR_MAX_BYTES, AvatarContentType, type PersonalIdentity } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { IconCamera, IconTrash } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Spinner, useToast } from 'erxes-ui';
-import { useRef } from 'react';
+import { DropdownMenu, Spinner, useToast } from 'erxes-ui';
+import { type ComponentProps, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ProfileAvatar } from './ProfileAvatar';
 
 const ACCEPT = AvatarContentType.options.join(',');
 
@@ -56,15 +57,46 @@ const useAvatarActions = () => {
   return { upload, remove };
 };
 
-/** Uploads or removes the person's profile picture across every linked workspace. */
-export const AvatarUploader = ({ avatarUrl }: { avatarUrl: string | null }) => {
+/** The person's photo as a button, with a camera on its corner; a spinner while it changes. */
+const PhotoButton = ({
+  person: { fullName, email, avatarUrl },
+  busy,
+  ...props
+}: Omit<ComponentProps<'button'>, 'type' | 'className' | 'children'> & {
+  person: PersonalIdentity;
+  busy: boolean;
+}) => {
+  const { t } = useTranslation('personal');
+
+  return (
+    <button
+      {...props}
+      type="button"
+      disabled={busy}
+      aria-label={avatarUrl ? t('changePhoto') : t('uploadPhoto')}
+      className="group/photo relative shrink-0 cursor-pointer rounded-full outline-none focus-visible:shadow-focus disabled:cursor-default"
+    >
+      <ProfileAvatar fullName={fullName} email={email} avatarUrl={avatarUrl} size="xl" />
+      <span
+        aria-hidden
+        className="absolute right-0 bottom-0 flex size-8 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-sm transition-colors group-hover/photo:text-primary-text"
+      >
+        {busy ? <Spinner size="sm" /> : <IconCamera className="size-4" />}
+      </span>
+    </button>
+  );
+};
+
+/** The person's photo, which is also the button that changes it; one they uploaded can go too. */
+export const AvatarUploader = ({ person }: { person: PersonalIdentity }) => {
   const { t } = useTranslation('personal');
   const inputRef = useRef<HTMLInputElement>(null);
   const { upload, remove } = useAvatarActions();
   const busy = upload.isPending || remove.isPending;
+  const choose = () => inputRef.current?.click();
 
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-2">
+    <>
       <input
         ref={inputRef}
         type="file"
@@ -77,29 +109,23 @@ export const AvatarUploader = ({ avatarUrl }: { avatarUrl: string | null }) => {
           if (file) upload.mutate(file);
         }}
       />
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={busy}
-        onClick={() => inputRef.current?.click()}
-      >
-        {upload.isPending ? <Spinner size="sm" /> : <IconCamera />}
-        {avatarUrl ? t('changePhoto') : t('uploadPhoto')}
-      </Button>
-      {avatarUrl && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          tone="muted"
-          disabled={busy}
-          onClick={() => remove.mutate()}
-        >
-          {remove.isPending ? <Spinner size="sm" /> : <IconTrash />}
-          {t('removePhoto')}
-        </Button>
+      {person.avatarUrl ? (
+        <DropdownMenu>
+          <DropdownMenu.Trigger render={<PhotoButton person={person} busy={busy} />} />
+          <DropdownMenu.Content align="start">
+            <DropdownMenu.Item onClick={choose}>
+              <IconCamera />
+              {t('changePhoto')}
+            </DropdownMenu.Item>
+            <DropdownMenu.Item variant="destructive" onClick={() => remove.mutate()}>
+              <IconTrash />
+              {t('removePhoto')}
+            </DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu>
+      ) : (
+        <PhotoButton person={person} busy={busy} onClick={choose} />
       )}
-    </div>
+    </>
   );
 };

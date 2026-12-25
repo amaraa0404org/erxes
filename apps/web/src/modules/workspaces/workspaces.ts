@@ -1,9 +1,10 @@
 import { orgBasePath, orpc, scopeCoreAddress, workspaceOrgId } from '@erxes/core-contract/client';
+import { orgOfPath } from '@erxes/core-contract/workspacePaths';
 import { useQuery } from '@tanstack/react-query';
 import { stored } from 'erxes-ui';
 import { createContext, useContext } from 'react';
 import { z } from 'zod';
-import { ownPage } from '~/lib/nextPage';
+import { nextPage, ownPage } from '~/lib/nextPage';
 import { paths } from '~/lib/paths';
 
 /** The session's organisations: `personal`, `homeOrgId` and `organizations`. */
@@ -38,10 +39,14 @@ export const lastWorkspaceState = stored<string | null>({
 });
 
 /**
- * What a signed-out page sends to name its organisation: its id on a page under `/o/<orgId>/`
- * (sign-in providers, password reset). Elsewhere nothing, and core finds it as before.
+ * What a signed-out page sends to name its organisation (sign-in providers, password reset): the
+ * one whose page, under `/o/<orgId>/`, sent the person to sign in. Else nothing, and core finds it.
  */
-export const pageOrganization = () => (workspaceOrgId ? { organizationId: workspaceOrgId } : {});
+export const pageOrganization = () => {
+  const organizationId = orgOfPath(nextPage() ?? '');
+
+  return organizationId ? { organizationId } : {};
+};
 
 /** The router's base on a page under `/o/<orgId>/`; none on an unscoped page. */
 export const routerBasename = workspaceOrgId ? orgBasePath(workspaceOrgId) : undefined;

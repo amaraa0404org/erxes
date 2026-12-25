@@ -1,6 +1,5 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
-import { IconUserCheck } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, buttonVariants, useConfirm } from 'erxes-ui';
 import { useQueryState } from 'nuqs';
@@ -67,7 +66,7 @@ export const SignInMethodsCard = ({ person }: { person: PersonalIdentity }) => {
   if (!person.methods.length) return null;
 
   return (
-    <ProfileCard icon={IconUserCheck} title={t('methods')}>
+    <ProfileCard title={t('methods')}>
       {problem && (
         <p role="alert" className="pb-2 text-sm text-destructive-text">
           {problem}

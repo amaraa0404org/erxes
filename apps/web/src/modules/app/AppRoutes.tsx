@@ -134,9 +134,6 @@ export const AppRoutes = () => (
     <Route path="connect" element={<ConnectAppPage />} />
     {/* The module's name, so the URL people guess goes there too. */}
     <Route path="onboarding" element={<Navigate to={paths.welcome} replace />} />
-    {/* Pages for someone signed out, opened from a bookmark or a link. */}
-    <Route path={paths.register} element={<Navigate to={paths.home} replace />} />
-    <Route path={paths.forgotPassword} element={<Navigate to={paths.home} replace />} />
     <Route
       element={
         <OnboardingGuard>

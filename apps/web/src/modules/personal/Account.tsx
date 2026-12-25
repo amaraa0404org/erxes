@@ -1,12 +1,12 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
-import { IconLock, IconUserCircle } from '@tabler/icons-react';
-import { Button, Input, Label, Spinner, Textarea, useFormat, useToast } from 'erxes-ui';
-import { useEffect, useId, useState } from 'react';
+import { IconClock, IconUserCircle } from '@tabler/icons-react';
+import { Button, Input, Label, Textarea, useFormat, useToast } from 'erxes-ui';
+import { type ReactNode, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TimeZoneSelect } from '~/components/RegionSelect';
 import { paths } from '~/lib/paths';
 import { inZone } from '~/lib/timeZones';
-import { AccountSnapshot, IdentityHero, WorkspacesSummary } from './AccountSummary';
+import { IdentityHero, WorkspacesSummary } from './AccountSummary';
 import { usePersonalSave } from './personalSave';
 import {
   initialLinkValues,
@@ -14,7 +14,7 @@ import {
   linksPatch,
   ProfileLinksFields,
 } from './ProfileLinksFields';
-import { ProfileCard, ProfileSection } from './ProfileSection';
+import { ProfileRow, ProfileSection } from './ProfileSection';
 
 /** Current time of day in `zone` formatted in the UI's language, or null when unset or invalid. */
 const useLocalClock = (zone: string) => {
@@ -38,16 +38,12 @@ const useLocalClock = (zone: string) => {
   }
 };
 
-/** Dirty status and Reset / Save actions anchored in the identity card footer. */
-const IdentityFooter = ({
-  formId,
-  dirty,
+/** Reset and Save, over the page's foot while something isn't saved. */
+const SaveBar = ({
   canSave,
   pending,
   onReset,
 }: {
-  formId: string;
-  dirty: boolean;
   canSave: boolean;
   pending: boolean;
   onReset: () => void;
@@ -55,120 +51,107 @@ const IdentityFooter = ({
   const { t } = useTranslation('personal');
 
   return (
-    <>
-      <span className="text-xs text-muted-foreground">
-        {dirty ? t('unsavedChanges') : t('allChangesSaved')}
-      </span>
-      <div className="flex items-center gap-2">
-        {dirty && (
-          <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={onReset}>
-            {t('reset')}
-          </Button>
-        )}
-        <Button type="submit" form={formId} disabled={!canSave || pending}>
-          {pending && <Spinner size="sm" />}
+    <div
+      data-save-bar
+      className="sticky bottom-4 z-10 flex animate-in items-center justify-between gap-3 rounded-xl border bg-popover p-2 pl-4 shadow-lg duration-200 fade-in slide-in-from-bottom-4 motion-reduce:animate-none"
+    >
+      <span className="min-w-0 truncate text-sm">{t('unsavedChanges')}</span>
+      <div className="flex shrink-0 items-center gap-2">
+        <Button type="button" variant="ghost" disabled={pending} onClick={onReset}>
+          {t('reset')}
+        </Button>
+        <Button type="submit" disabled={!canSave} pending={pending}>
           {t('save')}
         </Button>
       </div>
-    </>
-  );
-};
-
-/** Read-only account email with a lock cue and explanation of how it is owned. */
-const LockedEmailField = ({ email }: { email: string }) => {
-  const { t } = useTranslation('personal');
-  const id = useId();
-
-  return (
-    <div className="grid gap-1.5">
-      <div className="flex items-center gap-1.5">
-        <Label htmlFor={id}>{t('email')}</Label>
-        <IconLock aria-hidden className="size-3.5 text-muted-foreground" />
-      </div>
-      <Input id={id} type="email" variant="secondary" autoComplete="email" value={email} readOnly />
     </div>
   );
 };
 
-/** Name, time zone, locked email, phone and short bio fields. */
-const CoreIdentityFields = ({
-  email,
-  name,
-  zone,
-  phone,
-  bio,
-  onName,
-  onZone,
-  onPhone,
-  onBio,
+/** A labelled field of the form; `aside` shows beside its label. */
+const Field = ({
+  label,
+  aside,
+  children,
 }: {
-  email: string;
-  name: string;
-  zone: string;
-  phone: string;
-  bio: string;
-  onName: (value: string) => void;
-  onZone: (value: string) => void;
-  onPhone: (value: string) => void;
-  onBio: (value: string) => void;
+  label: string;
+  aside?: ReactNode;
+  children: (id: string) => ReactNode;
 }) => {
-  const { t } = useTranslation('personal');
-  const ids = { name: useId(), zone: useId(), phone: useId(), bio: useId() };
-  const clock = useLocalClock(zone);
+  const id = useId();
 
   return (
-    <>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="grid gap-1.5">
-          <Label htmlFor={ids.name}>{t('name')}</Label>
+    <div className="grid content-start gap-1.5">
+      <div className="flex items-baseline justify-between gap-2">
+        <Label htmlFor={id}>{label}</Label>
+        {aside}
+      </div>
+      {children(id)}
+    </div>
+  );
+};
+
+/** Name, phone, time zone with the time there, and a short bio. */
+const DetailsFields = ({ form }: { form: IdentityFormState }) => {
+  const { t } = useTranslation('personal');
+  const clock = useLocalClock(form.zone);
+
+  return (
+    <div className="grid gap-5 sm:grid-cols-2">
+      <Field label={t('name')}>
+        {(id) => (
           <Input
-            id={ids.name}
+            id={id}
             required
             name="name"
-            value={name}
-            onChange={(event) => onName(event.target.value)}
             autoComplete="name"
+            value={form.name}
+            onChange={(event) => form.setName(event.target.value)}
           />
-        </div>
-        <div className="grid gap-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <Label htmlFor={ids.zone}>{t('timezone')}</Label>
-            {clock && (
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {t('localTime', { time: clock })}
-              </span>
-            )}
-          </div>
-          <TimeZoneSelect id={ids.zone} value={zone} onChange={onZone} />
-        </div>
-      </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <LockedEmailField email={email} />
-        <div className="grid gap-1.5 self-start">
-          <Label htmlFor={ids.phone}>{t('phone')}</Label>
+        )}
+      </Field>
+      <Field label={t('phone')}>
+        {(id) => (
           <Input
-            id={ids.phone}
+            id={id}
             type="tel"
             name="phone"
             autoComplete="tel"
             placeholder={t('phonePlaceholder')}
-            value={phone}
-            onChange={(event) => onPhone(event.target.value)}
+            value={form.phone}
+            onChange={(event) => form.setPhone(event.target.value)}
           />
-        </div>
+        )}
+      </Field>
+      <div className="sm:col-span-2">
+        <Field
+          label={t('timezone')}
+          aside={
+            clock && (
+              <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+                <IconClock aria-hidden className="size-3.5" />
+                {clock}
+              </span>
+            )
+          }
+        >
+          {(id) => <TimeZoneSelect id={id} value={form.zone} onChange={form.setZone} />}
+        </Field>
       </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor={ids.bio}>{t('aboutMe')}</Label>
-        <Textarea
-          id={ids.bio}
-          name="bio"
-          rows={3}
-          placeholder={t('aboutMePlaceholder')}
-          value={bio}
-          onChange={(event) => onBio(event.target.value)}
-        />
+      <div className="sm:col-span-2">
+        <Field label={t('aboutMe')}>
+          {(id) => (
+            <Textarea
+              id={id}
+              name="bio"
+              rows={3}
+              value={form.bio}
+              onChange={(event) => form.setBio(event.target.value)}
+            />
+          )}
+        </Field>
       </div>
-    </>
+    </div>
   );
 };
 
@@ -230,56 +213,44 @@ const useIdentityForm = (person: PersonalIdentity) => {
   };
 };
 
+type IdentityFormState = ReturnType<typeof useIdentityForm>;
+
 /** Controlled form body, keyed by saved values so fresh server data resets it cleanly. */
 const IdentityForm = ({ person }: { person: PersonalIdentity }) => {
   const { t } = useTranslation('personal');
   const { toast } = useToast();
   const save = usePersonalSave();
-  const formId = useId();
   const form = useIdentityForm(person);
 
   return (
-    <ProfileCard
-      title={t('identity')}
-      icon={IconUserCircle}
-      footer={
-        <IdentityFooter
-          formId={formId}
-          dirty={form.dirty}
-          canSave={form.dirty && Boolean(form.trimmedName)}
-          pending={save.isPending}
-          onReset={form.reset}
-        />
-      }
+    <form
+      className="contents"
+      onSubmit={(event) => {
+        event.preventDefault();
+
+        if (!form.trimmedName) return;
+
+        save.mutate(form.payload(), { onSuccess: () => toast({ title: t('saved') }) });
+      }}
     >
-      <form
-        id={formId}
-        className="grid gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-
-          if (!form.trimmedName) return;
-
-          save.mutate(form.payload(), { onSuccess: () => toast({ title: t('saved') }) });
-        }}
-      >
-        <CoreIdentityFields
-          email={person.email}
-          name={form.name}
-          zone={form.zone}
-          phone={form.phone}
-          bio={form.bio}
-          onName={form.setName}
-          onZone={form.setZone}
-          onPhone={form.setPhone}
-          onBio={form.setBio}
-        />
+      <ProfileRow title={t('identity')}>
+        <DetailsFields form={form} />
+      </ProfileRow>
+      <ProfileRow title={t('linksTitle')}>
         <ProfileLinksFields
           values={form.links}
           onChange={(key, value) => form.setLinks((current) => ({ ...current, [key]: value }))}
         />
-      </form>
-    </ProfileCard>
+      </ProfileRow>
+      <WorkspacesSummary person={person} />
+      {form.dirty && (
+        <SaveBar
+          canSave={Boolean(form.trimmedName)}
+          pending={save.isPending}
+          onReset={form.reset}
+        />
+      )}
+    </form>
   );
 };
 
@@ -296,11 +267,13 @@ export const AccountPage = ({ person }: { person: PersonalIdentity }) => {
   ].join('|');
 
   return (
-    <ProfileSection to={paths.personal.root} title={t('profile')} icon={IconUserCircle}>
-      <IdentityHero person={person} />
+    <ProfileSection
+      to={paths.personal.root}
+      title={t('profile')}
+      icon={IconUserCircle}
+      hero={<IdentityHero person={person} />}
+    >
       <IdentityForm key={formKey} person={person} />
-      <WorkspacesSummary person={person} />
-      <AccountSnapshot person={person} />
     </ProfileSection>
   );
 };

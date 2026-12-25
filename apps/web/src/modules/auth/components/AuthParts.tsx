@@ -127,7 +127,7 @@ export const BackToSignIn = () => {
   const { t } = useAuthWords();
 
   return (
-    <Link to={paths.home} className="w-fit text-sm font-medium text-primary-text hover:underline">
+    <Link to={paths.signIn} className="w-fit text-sm font-medium text-primary-text hover:underline">
       {t('back-to-sign-in', 'Back to sign in')}
     </Link>
   );

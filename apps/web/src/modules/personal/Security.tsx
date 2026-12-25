@@ -27,7 +27,6 @@ const SignOutEverywhere = () => {
   return (
     <ProfileCard
       tone="danger"
-      icon={IconLogout}
       title={t('sign-out-everywhere')}
       description={t('sign-out-everywhere-description')}
       actions={

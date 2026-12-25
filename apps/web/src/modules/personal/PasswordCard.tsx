@@ -1,6 +1,5 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
-import { IconKey } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Spinner, useToast } from 'erxes-ui';
 import { type SubmitEvent, useState } from 'react';
@@ -122,7 +121,7 @@ export const PasswordCard = ({ person }: { person: PersonalIdentity }) => {
   };
 
   return (
-    <ProfileCard icon={IconKey} title={hasPassword ? t('changePassword') : t('passwordFirst')}>
+    <ProfileCard title={hasPassword ? t('changePassword') : t('passwordFirst')}>
       <div className="grid grid-cols-1 gap-4">
         {proof && (
           // A new key once saved, so the fields empty.

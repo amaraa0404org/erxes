@@ -126,6 +126,8 @@ export const config = {
     multiOrg: env.CORE_MULTI_ORG ?? false,
     /** Anyone may sign up and create an organisation (multi-organisation servers). */
     registration: env.CORE_ACCOUNT_REGISTRATION ?? false,
+    /** How many workspaces one person may own, unless their account says another number. */
+    workspacesPerPerson: env.CORE_WORKSPACES_PER_PERSON,
     /** The ways to sign in; `extensions/` adds more. */
     signIn: {
       password: env.SIGN_IN_PASSWORD ?? true,

@@ -58,6 +58,6 @@ describe('connecting an app as a person with several workspaces', () => {
     const pat = await t.pat();
 
     expect((await authorize(pat.cookie())).page.pathname).toBe(`/o/${t.ids.acme}/connect`);
-    expect((await authorize('')).page.pathname).toBe('/');
+    expect((await authorize('')).page.pathname).toBe('/sign-in');
   });
 });

@@ -5,11 +5,13 @@ import {
   IconBrandGithub,
   IconBrandInstagram,
   IconBrandX,
+  IconPlus,
   IconWorld,
+  IconX,
   type Icon,
 } from '@tabler/icons-react';
-import { Input, Label } from 'erxes-ui';
-import { useId } from 'react';
+import { Button, InputGroup } from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const LINK_ICONS: Record<UserLinkName, Icon> = {
@@ -56,7 +58,7 @@ export const linksPatch = (current: LinkValues, initial: LinkValues) => {
   return Object.keys(patch).length > 0 ? patch : undefined;
 };
 
-/** Social and website links shared across every workspace profile. */
+/** The links the person has, a field each, and a button for each one they could add. */
 export const ProfileLinksFields = ({
   values,
   onChange,
@@ -65,35 +67,72 @@ export const ProfileLinksFields = ({
   onChange: (name: UserLinkName, value: string) => void;
 }) => {
   const { t } = useTranslation('personal');
-  const baseId = useId();
+  const [added, setAdded] = useState<UserLinkName[]>([]);
+  const shown = USER_LINK_NAMES.filter((name) => values[name] || added.includes(name));
+  const absent = USER_LINK_NAMES.filter((name) => !shown.includes(name));
+
+  const remove = (name: UserLinkName) => {
+    setAdded(added.filter((one) => one !== name));
+    onChange(name, '');
+  };
 
   return (
-    <div className="grid gap-3 border-t border-border/70 pt-4">
-      <div className="space-y-0.5">
-        <h3 className="text-sm font-medium">{t('linksTitle')}</h3>
-      </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {USER_LINK_NAMES.map((name) => {
-          const Icon = LINK_ICONS[name];
-          const id = `${baseId}-${name}`;
+    <div className="grid gap-3">
+      {shown.map((name) => {
+        const Icon = LINK_ICONS[name];
+        const label = t(`link_${name}`);
 
-          return (
-            <div key={name} className="grid gap-1.5">
-              <div className="flex items-center gap-1.5">
-                <Icon aria-hidden className="size-3.5 text-muted-foreground" />
-                <Label htmlFor={id}>{t(`link_${name}`)}</Label>
-              </div>
-              <Input
-                id={id}
-                name={`link-${name}`}
-                value={values[name]}
-                placeholder={LINK_PLACEHOLDERS[name]}
-                onChange={(event) => onChange(name, event.target.value)}
-              />
-            </div>
-          );
-        })}
-      </div>
+        return (
+          <InputGroup key={name}>
+            <InputGroup.Addon>
+              <Icon aria-hidden />
+            </InputGroup.Addon>
+            <InputGroup.Input
+              // Just added: the cursor goes to it.
+              ref={(input: HTMLInputElement | null) => {
+                if (added.at(-1) === name && !values[name]) input?.focus();
+              }}
+              name={`link-${name}`}
+              aria-label={label}
+              value={values[name]}
+              placeholder={LINK_PLACEHOLDERS[name]}
+              onChange={(event) => onChange(name, event.target.value)}
+            />
+            <InputGroup.Addon align="end">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                tone="muted"
+                aria-label={t('removeLink', { name: label })}
+                onClick={() => remove(name)}
+              >
+                <IconX />
+              </Button>
+            </InputGroup.Addon>
+          </InputGroup>
+        );
+      })}
+      {absent.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {absent.map((name) => {
+            const Icon = LINK_ICONS[name];
+
+            return (
+              <Button
+                key={name}
+                type="button"
+                variant="outline"
+                onClick={() => setAdded([...added, name])}
+              >
+                <Icon />
+                {t(`link_${name}`)}
+                <IconPlus className="text-muted-foreground" />
+              </Button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

@@ -8,8 +8,9 @@ import {
   withOrg,
   withSystem,
 } from '@erxes/core-db';
-import { and, asc, eq, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import type { Request } from 'express';
+import { config } from '~/config';
 import { extensions, signInMethod } from '~/extensions/extensions';
 import { memberOf } from '~/http/members';
 import { workspaceUnavailable } from '~/http/requestedOrg';
@@ -27,6 +28,13 @@ const signsIn = and(
   notDeleted,
 );
 
+/** The member a membership stands for, until a reset or the member being disabled ends it. */
+const isTheirMember = and(
+  eq(users.orgId, accountMembers.orgId),
+  eq(users.id, accountMembers.userId),
+  eq(users.sessionVersion, accountMembers.sessionVersion),
+);
+
 /** The person's memberships that hold now, by workspace name; only `orgId`'s when given. */
 export const membershipsOf = (accountId: string, orgId?: string) => {
   const read = (tx: Transaction) =>
@@ -39,20 +47,34 @@ export const membershipsOf = (accountId: string, orgId?: string) => {
         version: users.sessionVersion,
       })
       .from(accountMembers)
-      .innerJoin(
-        users,
-        and(
-          eq(users.orgId, accountMembers.orgId),
-          eq(users.id, accountMembers.userId),
-          eq(users.sessionVersion, accountMembers.sessionVersion),
-        ),
-      )
+      .innerJoin(users, isTheirMember)
       .innerJoin(organizations, eq(organizations.id, users.orgId))
       .innerJoin(roles, and(eq(roles.orgId, users.orgId), eq(roles.key, users.role)))
       .where(and(eq(accountMembers.accountId, accountId), signsIn))
       .orderBy(asc(organizations.name), asc(organizations.id));
 
   return orgId ? withOrg(orgId, read) : withSystem('a person’s workspaces', read);
+};
+
+/** How many workspaces the person owns, of how many they may; ones they were invited to are free. */
+export const ownWorkspaces = async (tx: Transaction, accountId: string) => {
+  const [account] = await tx
+    .select({ limit: accounts.workspaceLimit })
+    .from(accounts)
+    .where(eq(accounts.id, accountId))
+    .limit(1);
+
+  const [owned] = await tx
+    .select({ count: count() })
+    .from(accountMembers)
+    .innerJoin(users, isTheirMember)
+    .innerJoin(organizations, eq(organizations.id, users.orgId))
+    .where(and(eq(accountMembers.accountId, accountId), eq(users.role, 'owner'), signsIn));
+
+  return {
+    ownedWorkspaces: owned?.count ?? 0,
+    workspaceLimit: account?.limit ?? config.auth.workspacesPerPerson,
+  };
 };
 
 /** The sign-in method an extension wants for this workspace, when it isn't the one they used. */

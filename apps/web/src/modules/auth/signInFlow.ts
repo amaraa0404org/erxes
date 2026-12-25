@@ -3,17 +3,14 @@ import { nextPage } from '~/lib/nextPage';
 import { paths } from '~/lib/paths';
 import { routerPathname } from '~/modules/workspaces/workspaces';
 
-/** Pages that are done once somebody is signed in: they go on to the app. */
-const SIGNED_OUT_PAGES = new Set<string>([
-  paths.register,
-  paths.forgotPassword,
-  paths.resetPassword,
-]);
+/** The page to sign in on, on the way to `page`. */
+export const signInAddress = (page: string) =>
+  page === paths.home ? paths.signIn : `${paths.signIn}?next=${encodeURIComponent(page)}`;
 
-/** Where the person was going: `?next=`, or this very page. */
+/** Where the person was going: `?next=`, or the page they sign in on when it isn't sign-in's. */
 const destination = () =>
   nextPage() ??
-  (SIGNED_OUT_PAGES.has(routerPathname())
+  (routerPathname() === paths.signIn
     ? paths.home
     : `${window.location.pathname}${window.location.search}`);
 
@@ -32,12 +29,13 @@ export const methodAddress = (id: string) => `/core/v1/sign-in/${encodeURICompon
 
 /** What signing in still needs from the person. */
 export type SignInStep =
-  | { at: 'start' }
-  /** Type the code emailed to `email`. */
-  | { at: 'code'; email: string }
+  /** How to come in, with the `email` typed before. */
+  | { at: 'start'; email: string }
+  /** Type the code emailed to `email`, and a new password for a forgotten one. */
+  | { at: 'code'; email: string; newPassword: boolean }
+  /** Open the link emailed to `email`, which sets a new password. */
+  | { at: 'link'; email: string }
   | { at: 'second'; challenge: string };
-
-const START: SignInStep = { at: 'start' };
 
 type Answer = { personal: true } | { challenge: string } | { redirect: string };
 
@@ -49,7 +47,7 @@ export const useSignInSteps = () => {
   const [arrived] = useState(arrivedChallenge);
 
   const [step, setStep] = useState<SignInStep>(
-    arrived ? { at: 'second', challenge: arrived } : START,
+    arrived ? { at: 'second', challenge: arrived } : { at: 'start', email: '' },
   );
 
   useEffect(() => {
@@ -65,8 +63,10 @@ export const useSignInSteps = () => {
 
   return {
     step,
-    restart: () => setStep(START),
-    toCode: (email: string) => setStep({ at: 'code', email }),
+    restart: () => setStep({ at: 'start', email: 'email' in step ? step.email : '' }),
+    toCode: (email: string) => setStep({ at: 'code', email, newPassword: false }),
+    toNewPassword: (email: string) => setStep({ at: 'code', email, newPassword: true }),
+    toLink: (email: string) => setStep({ at: 'link', email }),
     follow: (answer: Answer) => {
       if ('challenge' in answer) setStep({ at: 'second', challenge: answer.challenge });
       else if ('redirect' in answer) leaveToSignIn(answer.redirect);

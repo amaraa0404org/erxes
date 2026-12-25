@@ -86,6 +86,7 @@ const Env = z
     CORE_SESSION_HOURS: positive(12),
     CORE_MULTI_ORG: flag,
     CORE_ACCOUNT_REGISTRATION: flag,
+    CORE_WORKSPACES_PER_PERSON: positive(3),
     // Other ways to sign in: Google, any OpenID Connect provider, and code of your own.
     SIGN_IN_PASSWORD: flag,
     GOOGLE_SIGN_IN_CLIENT_ID: text,

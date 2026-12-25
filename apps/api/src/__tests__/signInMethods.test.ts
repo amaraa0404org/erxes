@@ -13,7 +13,7 @@ import { PAT_ACME, PAT_GLOBEX, useWorkspaces } from './workspaces.fixture';
 
 const NARA = { sub: 'google-nara', email: 'nara@example.test', name: 'Nara Bat' };
 
-/** `/?problem=…` and `/#ticket=…`, taken apart. */
+/** `/sign-in?problem=…` and `/sign-in#challenge=…`, taken apart. */
 const pageOf = (location: string) => {
   const url = new URL(location, 'http://erxes.test');
 
@@ -191,7 +191,7 @@ describe('signing in through another service', () => {
     const { path, query } = pageOf(headers.get('location') ?? '');
 
     expect(status).toBe(302);
-    expect(path).toBe('/');
+    expect(path).toBe('/sign-in');
     expect(query).toMatchObject({ next: '/o/abc/contacts' });
     expect(query.problem).toContain("Signing in with Google didn't work");
   });

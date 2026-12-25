@@ -12,11 +12,18 @@ for self-hosters too.
 | New workspaces    | First-run setup makes the only one     | Anyone, with `CORE_ACCOUNT_REGISTRATION=true`                           |
 | Personal data     | On the member                          | On the account: profile, sign-in, personal assistant and integrations   |
 
+A person may own 3 workspaces (`CORE_WORKSPACES_PER_PERSON`); ones they were invited to don't count.
+`core_accounts.workspace_limit` gives one person another number:
+`update core_accounts set workspace_limit = 10 where email = '…'`.
+
 Many workspaces need one `APP_URL` without `{subdomain}`, a kept `CORE_ENCRYPTION_KEY`, and
 `EMAIL_SMTP_URL`, because every account proves its email with a code. The API doesn't start in
 production without them.
 
 ## Signing in
+
+There is one page, `/sign-in`: it signs in, signs up and gets past a forgotten password. A signed-out
+person who opens any other page is sent there, and back to that page after (`?next=`).
 
 1. The person types their email and gets a 6-digit code, new or not. A code lasts 10 minutes and
    allows 5 tries. "Use a password" asks for the password instead.
@@ -35,7 +42,7 @@ Register `<APP_URL>/core/v1/sign-in/google/callback` (or `/oidc/callback`) at th
 `SIGN_IN_PASSWORD=false` turns passwords off. For your own way to sign in, write an
 [extension](extensions.md).
 
-Forgot the password: a code to the same email sets a new one. Changing it needs the current password
+Forgot the password: "Use a password", then "Forgot password?". A code to the same email sets a new one. Changing it needs the current password
 or a code, and signs out the other devices. Two-factor sign-in, its recovery codes and the devices
 signed in, each with a way to sign it out, are in **Profile › Password & security**.
 

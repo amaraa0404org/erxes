@@ -1,6 +1,6 @@
 import type { PersonalIdentity, PersonalSession } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
-import { IconDeviceDesktop, IconDeviceMobile, IconDevices } from '@tabler/icons-react';
+import { IconDeviceDesktop, IconDeviceMobile } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, RelativeDateDisplay, useToast } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -68,7 +68,7 @@ export const SessionsCard = ({ person }: { person: PersonalIdentity }) => {
   const sessions = useQuery(orpc.personal.sessions.queryOptions());
 
   return (
-    <ProfileCard icon={IconDevices} title={t('devices')}>
+    <ProfileCard title={t('devices')}>
       <QueryState query={sessions} className="py-4">
         {(rows) => (
           <ul className="divide-y divide-border/70 border-t border-border/70">

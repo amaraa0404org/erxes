@@ -75,7 +75,7 @@
   "group-account": "Account",
   "group-tools": "Personal AI & tools",
   "group-workspaces": "Workspaces",
-  "identity": "Your identity",
+  "identity": "Details",
   "spacesCount_one": "You belong to {{count}} workspace.",
   "spacesCount_other": "You belong to {{count}} workspaces.",
   "manage": "Manage",
@@ -195,5 +195,9 @@
   "group-server": "Server",
   "onlyYou": "Only you",
   "devices": "Where you are signed in",
-  "thisDevice": "This device"
+  "thisDevice": "This device",
+  "removeLink": "Remove {{name}}",
+  "connectName": "Connect {{name}}",
+  "getKey": "Get a key",
+  "makeDefault": "Make default"
 }

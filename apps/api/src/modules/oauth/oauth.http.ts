@@ -2,7 +2,7 @@ import { organizations, users, withOrg } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
 import express, { type Request, type RequestHandler, type Response, Router } from 'express';
 import { z } from 'zod';
-import { orgBasePath } from '@erxes/core-contract';
+import { orgBasePath, SIGN_IN_PATH } from '@erxes/core-contract';
 import { config } from '~/config';
 import { membersOfSession } from '~/http/auth';
 import { requestedOrg } from '~/http/requestedOrg';
@@ -109,7 +109,7 @@ oauthRouter.get('/authorize', async (req: Request, res: Response) => {
 
   if (!member) {
     // Sign in first, then come back here.
-    return res.redirect(302, `/?next=${encodeURIComponent(req.originalUrl)}`);
+    return res.redirect(302, `${SIGN_IN_PATH}?next=${encodeURIComponent(req.originalUrl)}`);
   }
 
   const known = redirectAllowed(client, redirectUri, member.subdomain);

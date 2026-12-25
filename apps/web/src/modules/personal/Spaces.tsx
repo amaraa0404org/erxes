@@ -1,14 +1,12 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
 import {
-  IconBuilding,
   IconBuildingCommunity,
   IconCreditCard,
   IconDots,
   IconLogout,
-  IconPlus,
   IconSettings,
 } from '@tabler/icons-react';
-import { Badge, Button, buttonVariants, DropdownMenu } from 'erxes-ui';
+import { Button, buttonVariants, cn, DropdownMenu } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { paths } from '~/lib/paths';
 import { AddWorkspace } from '~/modules/workspaces/add/AddWorkspace';
@@ -17,7 +15,7 @@ import { useLeaveWorkspace } from '~/modules/workspaces/useLeaveWorkspace';
 import { WorkspaceBadge } from '~/modules/workspaces/WorkspaceBadge';
 import { openWorkspace, workspaceHref } from '~/modules/workspaces/workspaces';
 import { PlainLink } from './personalLinks';
-import { ProfileCard, ProfileSection } from './ProfileSection';
+import { PROFILE_SURFACE, ProfileSection } from './ProfileSection';
 
 type Membership = PersonalIdentity['organizations'][number];
 
@@ -94,26 +92,20 @@ export const WorkspacesPage = ({ person }: { person: PersonalIdentity }) => {
   return (
     <ProfileSection to={paths.personal.workspaces} title={t('spaces')} icon={IconBuildingCommunity}>
       {organizations.length > 0 && (
-        <ProfileCard
-          title={t('yourWorkspaces')}
-          icon={IconBuilding}
-          badge={<Badge variant="muted">{organizations.length}</Badge>}
-          bodyClassName="p-0"
-        >
-          <ul className="divide-y divide-border/70 border-t border-border/70">
-            {organizations.map((membership) => (
-              <SpaceRow
-                key={membership.orgId}
-                membership={membership}
-                billingEnabled={billingEnabled}
-              />
-            ))}
-          </ul>
-        </ProfileCard>
+        <ul className={cn(PROFILE_SURFACE, 'divide-y divide-border/70')}>
+          {organizations.map((membership) => (
+            <SpaceRow
+              key={membership.orgId}
+              membership={membership}
+              billingEnabled={billingEnabled}
+            />
+          ))}
+        </ul>
       )}
-      <ProfileCard icon={IconPlus} title={t('addSpace')}>
+      <section className="grid gap-3">
+        <h2 className="text-base font-semibold tracking-tight">{t('addSpace')}</h2>
         <AddWorkspace person={person} onOpen={(orgId) => openWorkspace(orgId)} />
-      </ProfileCard>
+      </section>
     </ProfileSection>
   );
 };

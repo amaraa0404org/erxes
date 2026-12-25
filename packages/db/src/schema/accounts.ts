@@ -73,12 +73,15 @@ export const accounts = pgTable(
     /** The personal assistant's model, by AI provider and model id; null for the workspace's. */
     assistantProvider: text(),
     assistantModel: text(),
+    /** How many workspaces they may own; null for the server's `CORE_WORKSPACES_PER_PERSON`. */
+    workspaceLimit: integer(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
     uniqueIndex('core_accounts_email_key').on(table.email),
     check('core_accounts_language_check', inList(table.language, LANGUAGES)),
+    check('core_accounts_workspace_limit_check', sql`${table.workspaceLimit} >= 0`),
     check('core_accounts_timezone_check', sql`char_length(${table.timezone}) <= 64`),
     check(
       'core_accounts_assistant_body_check',

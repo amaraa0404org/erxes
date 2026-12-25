@@ -81,6 +81,37 @@ const press = (name: string) =>
 
 const firstDigit = () => document.querySelector('input[autocomplete="one-time-code"]');
 
+it('sends every signed-out page to the one sign-in page, which also signs up', async () => {
+  window.history.replaceState(null, '', '/settings/profile?tab=photo');
+  await openApp();
+  await vi.waitFor(() => expect(inputOf('email')).not.toBeNull());
+
+  expect(window.location.pathname).toBe('/sign-in');
+  expect(new URLSearchParams(window.location.search).get('next')).toBe(
+    '/settings/profile?tab=photo',
+  );
+  expect(document.querySelector('h1')?.textContent).toBe('Sign in or create an account');
+});
+
+it('gets past a forgotten password on the same page', async () => {
+  window.history.replaceState(null, '', '/sign-in');
+  await openApp();
+  await vi.waitFor(() => expect(inputOf('email')).not.toBeNull());
+  await press('Use a password');
+  await press('Forgot password?');
+  expect(document.body.textContent).toContain('Enter your email');
+
+  await typeEmail('erin@example.test');
+  await press('Forgot password?');
+  await vi.waitFor(() => expect(firstDigit()).not.toBeNull());
+  expect(document.querySelector('h1')?.textContent).toBe('Choose a new password');
+  expect(window.location.pathname).toBe('/sign-in');
+
+  // Back to a typo in the address: it is still there to mend.
+  await press('Change');
+  expect(inputOf('email')?.value).toBe('erin@example.test');
+});
+
 it('keeps a person on the code they are typing when the sign-in is checked again', async () => {
   window.history.replaceState(null, '', '/');
   await openApp();

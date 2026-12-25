@@ -259,7 +259,8 @@
     "join": "Join",
     "decline": "Decline",
     "decline-title": "Decline the invitation to {{name}}?",
-    "decline-help": "An admin there must invite you again if you change your mind."
+    "decline-help": "An admin there must invite you again if you change your mind.",
+    "quota": "{{owned}} of {{limit}}"
   },
   "workspaces": {
     "yours": "Your workspaces",

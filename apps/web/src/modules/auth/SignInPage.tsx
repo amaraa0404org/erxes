@@ -2,8 +2,6 @@ import { useQueryState } from 'nuqs';
 import { Button } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useAuthWords } from '~/modules/auth/useAuthWords';
-import { Link } from 'react-router-dom';
-import { paths } from '~/lib/paths';
 import { AuthHeading, OrDivider } from './components/AuthParts';
 import { AuthenticationLayout } from './components/AuthenticationLayout';
 import { EmailStep } from './EmailStep';
@@ -61,16 +59,17 @@ const EmailWay = ({ setup, steps }: { setup: SetupStatus; steps: SignInSteps }) 
   const { t } = useAuthWords();
   const { signIn, multiOrg } = setup;
   const codeFirst = multiOrg && signIn.emailCode;
+  const typed = steps.step.at === 'start' ? steps.step.email : '';
   const [given, setGiven] = useState<string | null>(null);
 
   if (signIn.password && (given !== null || !codeFirst)) {
-    return <PasswordSignIn steps={steps} signIn={signIn} given={given ?? ''} />;
+    return <PasswordSignIn steps={steps} signIn={signIn} given={given ?? typed} />;
   }
 
   if (!signIn.emailCode) return null;
 
   return (
-    <EmailStep label={t('continue')} onSent={steps.toCode}>
+    <EmailStep label={t('continue')} given={typed} onSent={steps.toCode}>
       {(email) =>
         signIn.password && (
           <Button variant="ghost" size="xl" className="w-full" onClick={() => setGiven(email)}>
@@ -82,7 +81,10 @@ const EmailWay = ({ setup, steps }: { setup: SetupStatus; steps: SignInSteps }) 
   );
 };
 
-/** Signing in: the server's ways in, then the steps they lead to. */
+/**
+ * The one page to come in by: signing in, signing up where anyone may, and a forgotten password.
+ * The server's ways in, then the steps they lead to.
+ */
 export const SignInPage = ({ setup }: { setup: SetupStatus }) => {
   const { t } = useAuthWords();
   const steps = useSignInSteps();
@@ -99,21 +101,13 @@ export const SignInPage = ({ setup }: { setup: SetupStatus }) => {
   return (
     <AuthenticationLayout>
       <LaterSteps steps={steps}>
-        <AuthHeading title={setup.multiOrg ? t('account-title') : t('welcome')} />
+        <AuthHeading title={setup.registration ? t('account-or-new-title') : t('account-title')} />
         <Problem />
         <Ways signIn={setup.signIn} onLogin={setLogin}>
           {(setup.signIn.password || setup.signIn.emailCode) && (
             <EmailWay setup={setup} steps={steps} />
           )}
         </Ways>
-        {setup.registration && (
-          <p className="text-sm text-muted-foreground">
-            {t('no-account')}{' '}
-            <Link to={paths.register} className="font-medium text-primary-text hover:underline">
-              {t('register')}
-            </Link>
-          </p>
-        )}
       </LaterSteps>
     </AuthenticationLayout>
   );

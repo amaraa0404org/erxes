@@ -1,4 +1,4 @@
-import { aiUsage, users } from '@erxes/core-db';
+import { accounts, aiUsage, users } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
@@ -63,6 +63,38 @@ describe('one account in many workspaces', () => {
       fullName: login.fullName,
       organizations: [],
     });
+  });
+
+  it('lets a person own three workspaces, or as many as their account says', async () => {
+    const { api } = t.server.browser();
+
+    await signUp(api, login);
+
+    const limit = { status: 400, code: 'LIMIT_EXCEEDED' };
+    const three = ['One', 'Two', 'Three'];
+
+    for (const name of three) await api.personal.create({ name });
+
+    expect(await api.personal.get({})).toMatchObject({ ownedWorkspaces: 3, workspaceLimit: 3 });
+    await expect(api.personal.create({ name: 'Four' })).rejects.toMatchObject(limit);
+
+    // Joining somebody else's doesn't count.
+    const token = await inviteToAcme(login.email);
+
+    await api.personal.join({ token });
+    expect(await api.personal.get({})).toMatchObject({ ownedWorkspaces: 3 });
+
+    await adminDb()
+      .update(accounts)
+      .set({ workspaceLimit: 4 })
+      .where(eq(accounts.email, login.email));
+
+    // Two at once can't both take the last place.
+    const atOnce = await Promise.allSettled(
+      ['Four', 'Five'].map((name) => api.personal.create({ name })),
+    );
+
+    expect(atOnce.map(({ status }) => status).toSorted()).toEqual(['fulfilled', 'rejected']);
   });
 
   it('invites without a password: people sign in with their own account', async () => {

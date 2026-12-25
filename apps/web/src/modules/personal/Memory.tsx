@@ -93,7 +93,6 @@ const NoteForm = ({ onSaved }: { onSaved: () => void }) => {
 
   return (
     <ProfileCard
-      icon={IconPlus}
       title={t('addNote')}
       footer={
         <>

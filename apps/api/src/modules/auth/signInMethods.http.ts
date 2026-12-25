@@ -1,3 +1,4 @@
+import { SIGN_IN_PATH } from '@erxes/core-contract/workspacePaths';
 import type { RedirectSignIn } from '@erxes/extension';
 import { ORPCError } from '@orpc/server';
 import { type CookieOptions, type Request, type Response, Router } from 'express';
@@ -85,7 +86,7 @@ const pageWith = (page: string, added: Record<string, string>) => {
 
 /** Tokens go after `#`: a fragment stays out of logs and the next page's referrer. */
 const signInPage = (next: string, fragment: Record<string, string>) =>
-  `${next === '/' ? '/' : pageWith('/', { next })}#${new URLSearchParams(fragment).toString()}`;
+  `${pageWith(SIGN_IN_PATH, next === '/' ? {} : { next })}#${new URLSearchParams(fragment).toString()}`;
 
 /** Back where the person started, with why it didn't work. */
 const problemPage = (
@@ -93,7 +94,7 @@ const problemPage = (
   { next, connect }: Pick<Attempt, 'next' | 'connect'>,
   error: unknown,
 ) =>
-  pageWith(connect ? next : pageWith('/', next === '/' ? {} : { next }), {
+  pageWith(connect ? next : pageWith(SIGN_IN_PATH, next === '/' ? {} : { next }), {
     problem: problemOf(error, method.label),
   });
 
@@ -204,7 +205,10 @@ const finish = async (req: Request, res: Response) => {
   res.clearCookie(COOKIE, cookieOptions(req));
 
   if (attempt?.method !== method.id) {
-    return res.redirect(302, pageWith('/', { problem: 'That sign-in took too long. Try again.' }));
+    return res.redirect(
+      302,
+      pageWith(SIGN_IN_PATH, { problem: 'That sign-in took too long. Try again.' }),
+    );
   }
 
   try {

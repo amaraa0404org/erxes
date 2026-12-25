@@ -5,9 +5,10 @@ import { useQueryState } from 'nuqs';
 import { NuqsAdapter } from 'nuqs/adapters/react-router/v7';
 import { type ReactNode, Suspense, useEffect } from 'react';
 import { I18nextProvider } from 'react-i18next';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, useLocation } from 'react-router-dom';
 import { CrashBoundary } from '~/components/CrashBoundary';
 import { orpc, workspaceOrgId, isApiError, messageOf } from '@erxes/core-contract/client';
+import { LANDING } from '~/lib/landing';
 import { paths } from '~/lib/paths';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { nextPageQuery } from '~/lib/nextPage';
@@ -20,6 +21,7 @@ import {
   useSessionQuery,
   useSetupStatus,
 } from '~/modules/auth/session';
+import { signInAddress } from '~/modules/auth/signInFlow';
 import { isAuthorizeRequest } from '~/modules/workspaces/authorizeRequest';
 import { WorkspaceGate } from '~/modules/workspaces/WorkspaceGate';
 import { routerBasename } from '~/modules/workspaces/workspaces';
@@ -60,23 +62,11 @@ const ConnectWorkspacePage = lazyNamed(
 
 const IntroducePage = lazyNamed(() => import('~/modules/auth/IntroducePage'), 'IntroducePage');
 
-const SignUpPage = lazyNamed(() => import('~/modules/auth/SignUpPage'), 'SignUpPage');
-
-const RecoverAccountPage = lazyNamed(
-  () => import('~/modules/auth/RecoverAccountPage'),
-  'RecoverAccountPage',
-);
-
 const ProfilePage = lazyNamed(() => import('~/modules/personal/ProfilePage'), 'ProfilePage');
 const SetupPage = lazyNamed(() => import('~/modules/auth/SetupPage'), 'SetupPage');
 
-const ForgotPasswordPage = lazyNamed(
-  () => import('~/modules/auth/AccountLinkPages'),
-  'ForgotPasswordPage',
-);
-
 const ResetPasswordPage = lazyNamed(
-  () => import('~/modules/auth/AccountLinkPages'),
+  () => import('~/modules/auth/ResetPasswordPage'),
   'ResetPasswordPage',
 );
 
@@ -122,9 +112,17 @@ const FullScreenError = ({ error, onRetry }: { error: Error; onRetry: () => void
   </div>
 );
 
-/** Signed out: create the first organisation on a new installation, else sign in. */
+/** Loads `href` in place of this page, outside the router. */
+const LoadPage = ({ href }: { href: string }) => {
+  useEffect(() => window.location.replace(href), [href]);
+
+  return <FullScreenSpinner />;
+};
+
+/** Signed out: create the first organisation on a new installation, else sign in on its one page. */
 const SignedOut = () => {
   const setup = useSetupStatus(true);
+  const { pathname, search } = useLocation();
 
   if (setup.isPending) return <FullScreenSpinner />;
 
@@ -134,19 +132,23 @@ const SignedOut = () => {
 
   if (setup.data.required) return <SetupPage />;
 
-  const { registration, multiOrg } = setup.data;
+  // Sign-in is outside every organisation: under `/o/<orgId>/` the router doesn't reach it.
+  if (routerBasename)
+    return <LoadPage href={signInAddress(`${routerBasename}${pathname}${search}`)} />;
 
-  return (
-    <Routes>
-      <Route
-        path={paths.forgotPassword}
-        element={multiOrg ? <RecoverAccountPage /> : <ForgotPasswordPage />}
-      />
-      {registration && <Route path={paths.register} element={<SignUpPage setup={setup.data} />} />}
-      <Route path="*" element={<SignInPage setup={setup.data} />} />
-    </Routes>
-  );
+  if (pathname !== paths.signIn)
+    return <Navigate to={signInAddress(`${pathname}${search}`)} replace />;
+
+  return <SignInPage setup={setup.data} />;
 };
+
+/** On sign-in, signed in: on to the page they were going to, which a workspace or core may hold. */
+const GoOn = ({ next }: { next: string }) =>
+  /^\/(?:o|core)\//.test(next) ? (
+    <LoadPage href={next} />
+  ) : (
+    <Navigate to={next} state={LANDING} replace />
+  );
 
 /** A page of the person's own, outside every workspace, once they are signed in. */
 const PersonalScreen = ({ page }: { page: (person: PersonalIdentity) => ReactNode }) => {
@@ -184,16 +186,14 @@ const workspacesPage = (person: PersonalIdentity) =>
     <FirstWorkspacePage person={person} />
   );
 
+/** The pages of a person's own, outside every workspace. */
+const isPersonalPage = (page: string) =>
+  [paths.personal.root, paths.server].some((root) => page === root || page.startsWith(`${root}/`));
+
 const Screen = () => {
   const { pathname } = useLocation();
 
-  if (
-    !workspaceOrgId &&
-    [paths.personal.root, paths.server].some(
-      (root) => pathname === root || pathname.startsWith(`${root}/`),
-    )
-  )
-    return <PersonalScreen page={profilePage} />;
+  if (!workspaceOrgId && isPersonalPage(pathname)) return <PersonalScreen page={profilePage} />;
 
   return <WorkspaceScreen />;
 };
@@ -202,19 +202,6 @@ const Screen = () => {
 const connectPage = (next: string) => (person: PersonalIdentity) => (
   <ConnectWorkspacePage person={person} next={next} />
 );
-
-/** Signed in on the way to "Sign in with erxes": on to the app that asked. */
-const AuthorizeScreen = ({ next }: { next: string }) => {
-  const { pathname } = useLocation();
-  // Core came back to ask which workspace the app gets.
-  const choosing = !workspaceOrgId && pathname === paths.connect;
-
-  useEffect(() => {
-    if (!choosing) window.location.assign(next);
-  }, [choosing, next]);
-
-  return choosing ? <PersonalScreen page={connectPage(next)} /> : <FullScreenSpinner />;
-};
 
 const WorkspaceScreen = () => {
   const { pathname } = useLocation();
@@ -228,14 +215,21 @@ const WorkspaceScreen = () => {
 
   if (session.isPending) return <FullScreenSpinner />;
 
-  if (isApiError(session.error, 'WORKSPACE_UNAVAILABLE'))
+  const inNoWorkspace = isApiError(session.error, 'WORKSPACE_UNAVAILABLE');
+
+  if (pathname === paths.signIn && (session.isSuccess || inNoWorkspace))
+    return <GoOn next={next ?? paths.home} />;
+
+  if (inNoWorkspace)
     return workspaceOrgId ? <WorkspaceUnavailable /> : <PersonalScreen page={workspacesPage} />;
 
   if (session.isError) {
     return <FullScreenError error={session.error} onRetry={() => void session.refetch()} />;
   }
 
-  if (isAuthorizeRequest(next)) return <AuthorizeScreen next={next} />;
+  // An app asks to act as someone in several workspaces: core came back to ask which one it gets.
+  if (!workspaceOrgId && pathname === paths.connect && isAuthorizeRequest(next))
+    return <PersonalScreen page={connectPage(next)} />;
 
   return (
     <SessionProvider session={session.data}>

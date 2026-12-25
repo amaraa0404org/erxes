@@ -4,14 +4,7 @@ import {
   type PersonalIdentity,
 } from '@erxes/core-contract';
 import { AppearanceLanding } from '@erxes/core-contract/authAppearance';
-import {
-  IconBellCog,
-  IconBuilding,
-  IconCompass,
-  IconHistory,
-  IconHome,
-  IconUserCircle,
-} from '@tabler/icons-react';
+import { IconBuilding, IconHistory, IconHome, IconUserCircle } from '@tabler/icons-react';
 import { Select, ToggleGroup } from 'erxes-ui';
 import { type ComponentType, type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -48,7 +41,7 @@ export const StartupCard = ({ editor }: { editor: AppearanceEditor }) => {
   const pickedApp = CORE_APPS.find((app) => app.path === editor.appearance.startPage);
 
   return (
-    <ProfileCard icon={IconCompass} title={t('startupSection')}>
+    <ProfileCard title={t('startupSection')}>
       <div className="divide-y divide-border/70 border-t border-border/70 pt-4">
         <div className="flex flex-col gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between">
           <h3 id={landingHeading} className="min-w-0 flex-1 text-sm font-medium">
@@ -125,7 +118,7 @@ export const NotificationCategoriesCard = ({
   const { t: settingsT } = useTranslation('common', { keyPrefix: 'notifications.settings' });
 
   return (
-    <ProfileCard icon={IconBellCog} title={t('notificationCategories')}>
+    <ProfileCard title={t('notificationCategories')}>
       <div className="divide-y divide-border/70 border-t border-border/70 pt-1">
         {CORE_NOTIFICATION_GROUPS.map((group) => (
           <NotificationDeliveryRow

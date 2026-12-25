@@ -1,12 +1,6 @@
 import type { PersonalActivity } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
-import {
-  IconCircleCheck,
-  IconCircleX,
-  IconHistory,
-  IconShieldLock,
-  IconUserCheck,
-} from '@tabler/icons-react';
+import { IconCircleCheck, IconCircleX, IconShieldLock, IconUserCheck } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { Badge, RelativeDateDisplay } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -89,7 +83,7 @@ export const AccountActivityCard = () => {
   const activity = useQuery(orpc.personal.activity.queryOptions());
 
   return (
-    <ProfileCard icon={IconHistory} title={t('recentActivity')}>
+    <ProfileCard title={t('recentActivity')}>
       <QueryState
         query={activity}
         className="py-4"

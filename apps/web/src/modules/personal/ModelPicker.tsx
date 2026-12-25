@@ -97,22 +97,22 @@ export const ModelPicker = ({
   };
 
   return (
-    <div className="grid gap-1.5">
-      <span id={labelId} className="text-sm font-medium">
+    <>
+      <span id={labelId} className="sr-only">
         {t('model')}
       </span>
       <Popover open={open} onOpenChange={setOpen}>
         <Popover.Trigger
           disabled={save.isPending}
           aria-labelledby={`${labelId} ${valueId}`}
-          render={<Button variant="outline" className="w-full justify-between sm:w-80" />}
+          render={<Button variant="outline" className="w-full justify-between sm:w-56" />}
         >
           <span id={valueId} className="truncate">
             {name}
           </span>
           <IconSelector aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </Popover.Trigger>
-        <Popover.Content variant="flush" align="start" className="w-80">
+        <Popover.Content variant="flush" align="end" className="w-80">
           <ModelList
             models={models}
             current={current}
@@ -122,6 +122,6 @@ export const ModelPicker = ({
           />
         </Popover.Content>
       </Popover>
-    </div>
+    </>
   );
 };

@@ -1,4 +1,5 @@
 import type { ViewRecordType } from '@erxes/core-contract';
+import { SIGN_IN_PATH } from '@erxes/core-contract/workspacePaths';
 import type { ChatAgentRef } from '~/modules/assistant/assistantState';
 
 /*
@@ -13,7 +14,7 @@ const productSettings = '/products/settings';
 
 export const paths = {
   home: '/',
-  register: '/sign-up',
+  signIn: SIGN_IN_PATH,
   personal: {
     root: '/profile',
     notifications: '/profile/notifications',
@@ -28,7 +29,6 @@ export const paths = {
   /** Allowing an app to sign in as the member: core's OAuth sends the browser here. */
   connect: '/connect',
   welcome: '/welcome',
-  forgotPassword: '/forgot-password',
   resetPassword: '/reset-password',
   acceptInvitation: '/accept-invitation',
   confirmReplyTo: '/confirm-reply-to',

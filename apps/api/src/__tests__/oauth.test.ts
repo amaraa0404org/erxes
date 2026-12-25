@@ -127,7 +127,9 @@ describe('Sign in with erxes (OAuth 2.1 / OpenID Connect)', { timeout: 300_000 }
     const anonymous = await authorize({ client_id: 'hr', redirect_uri: REDIRECT }, '');
 
     expect(anonymous.status).toBe(302);
-    expect(anonymous.headers.get('location')).toMatch(/^\/\?next=%2Fcore%2Fv1%2Foauth%2Fauthorize/);
+    expect(anonymous.headers.get('location')).toMatch(
+      /^\/sign-in\?next=%2Fcore%2Fv1%2Foauth%2Fauthorize/,
+    );
 
     // An address the app didn't register is never redirected to.
     const evil = await authorize({

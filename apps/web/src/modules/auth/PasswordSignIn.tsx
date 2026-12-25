@@ -3,14 +3,13 @@ import { useMutation } from '@tanstack/react-query';
 import { Button } from 'erxes-ui';
 import { type SubmitEvent, useState } from 'react';
 import { useAuthWords } from '~/modules/auth/useAuthWords';
-import { Link } from 'react-router-dom';
-import { paths } from '~/lib/paths';
-import { AuthField, AuthForm, ErrorLine, SubmitButton } from './components/AuthParts';
+import { AuthField, AuthForm, ErrorLine, SubmitButton, TextButton } from './components/AuthParts';
 import { useEmailCode } from './EmailStep';
 import { isEmail } from './emailAddress';
 import { type SetupStatus, useSignedIn } from './session';
 import { leaveToSignIn, type SignInSteps } from './signInFlow';
 import { useCompanyOf } from './useCompanyOf';
+import { useForgotPassword } from './useForgotPassword';
 
 /** The code instead of a password, sent to the email already typed. */
 const CodeInstead = ({
@@ -47,10 +46,12 @@ const PasswordField = ({
   value,
   onChange,
   missing,
+  forgot,
 }: {
   value: string;
   onChange: (value: string) => void;
   missing: boolean;
+  forgot: { pending: boolean; start: () => void };
 }) => {
   const { t } = useAuthWords();
 
@@ -63,12 +64,9 @@ const PasswordField = ({
       onChange={onChange}
       error={missing && t('enter-your-password')}
       aside={
-        <Link
-          to={paths.forgotPassword}
-          className="text-xs font-medium text-primary-text hover:underline"
-        >
+        <TextButton disabled={forgot.pending} onClick={forgot.start}>
           {t('forgot-password')}
-        </Link>
+        </TextButton>
       }
     />
   );
@@ -94,8 +92,9 @@ export const PasswordSignIn = ({
   const [email, setEmail] = useState(given);
   const [password, setPassword] = useState('');
   const [subdomain, setSubdomain] = useState('');
-  const [submitted, setSubmitted] = useState<'code' | 'password' | null>(null);
+  const [submitted, setSubmitted] = useState<'email' | 'password' | null>(null);
   const company = useCompanyOf(email, byEmail);
+  const forgot = useForgotPassword(steps, emailCode);
 
   const signIn = useMutation(
     orpc.auth.signIn.mutationOptions({
@@ -138,6 +137,10 @@ export const PasswordSignIn = ({
             value={password}
             onChange={setPassword}
             missing={submitted === 'password' && !password}
+            forgot={{
+              pending: forgot.pending,
+              start: () => (isEmail(email) ? forgot.send(email.trim()) : setSubmitted('email')),
+            }}
           />
         )}
         {needsOrganization && (
@@ -149,13 +152,13 @@ export const PasswordSignIn = ({
             onChange={setSubdomain}
           />
         )}
-        <ErrorLine error={signIn.error} />
+        <ErrorLine error={signIn.error ?? forgot.error} />
         <SubmitButton pending={signIn.isPending} takesFocus={company.redirect !== null}>
           {company.redirect ? t('continue') : t('sign-in')}
         </SubmitButton>
       </AuthForm>
       {emailCode && !company.redirect && (
-        <CodeInstead email={email} steps={steps} onMissing={() => setSubmitted('code')} />
+        <CodeInstead email={email} steps={steps} onMissing={() => setSubmitted('email')} />
       )}
     </div>
   );
