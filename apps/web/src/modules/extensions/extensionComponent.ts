@@ -1,23 +1,16 @@
 import type { ExtensionModule } from '@erxes/core-contract';
 import type { ExtensionProps } from '@erxes/extension';
-import { loadRemote, registerRemotes } from '@module-federation/enhanced/runtime';
+import { loadRemote } from '@module-federation/enhanced/runtime';
 import type { ComponentType } from 'react';
+import { addRemotes } from '~/lib/federation';
 
 type Component = ComponentType<ExtensionProps>;
 
-/** The builds this tab knows, by their name. */
-const registered = new Map<string, string>();
 const loaded = new Map<string, Promise<Component>>();
 
 const load = async ({ manifestUrl, remote, module }: ExtensionModule): Promise<Component> => {
-  if (registered.get(remote) !== manifestUrl) {
-    registerRemotes(
-      // A path on this server is one too: `/core/v1/x/<name>/public/…`.
-      [{ name: remote, entry: new URL(manifestUrl, window.location.origin).href }],
-      { force: registered.has(remote) },
-    );
-    registered.set(remote, manifestUrl);
-  }
+  // A path on this server is one too: `/core/v1/x/<name>/public/…`.
+  addRemotes([{ name: remote, entry: new URL(manifestUrl, window.location.origin).href }]);
 
   const exports = await loadRemote<{ default?: Component }>(
     `${remote}/${module.replace(/^\.\//, '')}`,

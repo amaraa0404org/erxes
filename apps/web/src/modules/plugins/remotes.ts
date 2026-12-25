@@ -1,5 +1,6 @@
-import { loadRemote, registerRemotes } from '@module-federation/enhanced/runtime';
+import { loadRemote } from '@module-federation/enhanced/runtime';
 import type { ComponentType } from 'react';
+import { addRemotes } from '~/lib/federation';
 import { parsePluginConfig } from './pluginConfig';
 import type { LoadedPlugin, LoadedPluginConfig } from './types';
 
@@ -30,8 +31,6 @@ export const parsePluginRemotes = (value = import.meta.env.PUBLIC_PLUGINS ?? '')
       return [{ name: item.slice(0, at), entry: item.slice(at + 1) }];
     });
 
-let registered = false;
-
 const allowed = async (config: LoadedPluginConfig) => {
   if (!config.checkAccess) {
     return true;
@@ -49,17 +48,14 @@ const allowed = async (config: LoadedPluginConfig) => {
 };
 
 /**
- * Loads one plugin's `./config` after registering all `remotes` (once per session); null when it
+ * Loads one plugin's `./config` after adding all `remotes`, which it may load from; null when it
  * is broken or not for this member. Each plugin loads on its own, so a slow one holds up no other.
  */
 export const loadPlugin = async (
   remote: PluginRemote,
   remotes: PluginRemote[],
 ): Promise<LoadedPlugin | null> => {
-  if (!registered) {
-    registerRemotes(remotes.map(({ name, entry }) => ({ name, entry })));
-    registered = true;
-  }
+  addRemotes(remotes);
 
   try {
     const module = await loadRemote<{ CONFIG?: unknown }>(`${remote.name}/config`);
