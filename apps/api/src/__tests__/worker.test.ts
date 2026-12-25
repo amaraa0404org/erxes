@@ -36,6 +36,9 @@ const coreWorker = (modelUrl: string) => {
       CORE_PLUGIN_KEYS: `hr:${HR_SECRET}`,
       ASSISTANT_KIMI_URL: modelUrl,
       LOG_LEVEL: 'silent',
+      // One installation's settings: at many workspaces the assistant is each person's own.
+      CORE_MULTI_ORG: 'false',
+      CORE_ACCOUNT_REGISTRATION: 'false',
     },
   };
 };
@@ -69,7 +72,7 @@ describe('core on Cloudflare Workers', () => {
     const { url } = await harness.listen();
 
     base = url.origin;
-    await harness.getWorker('erxes-core').scheduled({ cron: '*/5 * * * *' });
+    await harness.getWorker('erxes-core').scheduled({ cron: '* * * * *' });
   });
 
   afterAll(async () => {
