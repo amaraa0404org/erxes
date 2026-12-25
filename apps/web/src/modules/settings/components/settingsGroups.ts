@@ -40,7 +40,7 @@ import { usePlan } from '~/modules/plan/usePlan';
 import { useSupportAvailable } from '~/modules/plan/useSupportAvailable';
 import { useBillingEnabled } from '~/modules/extensions/useExtensionSlots';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
-import { useMayOpenIntegrations } from '../integrations/catalog';
+import { useMayOpenIntegrations } from '../integrations/useMayOpenIntegrations';
 
 const PAGES = paths.settings;
 

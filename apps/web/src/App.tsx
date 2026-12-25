@@ -11,7 +11,7 @@ import { orpc, workspaceOrgId, isApiError, messageOf } from '@erxes/core-contrac
 import { LANDING } from '~/lib/landing';
 import { paths } from '~/lib/paths';
 import { lazyNamed } from '~/lib/lazyNamed';
-import { nextPageQuery } from '~/lib/nextPage';
+import { nextPageQuery, signInAddress } from '~/lib/nextPage';
 import { queryClient } from '~/lib/queryClient';
 import { useLastError } from '~/lib/useLastError';
 import { ThemeEffect } from '~/modules/app/ThemeEffect';
@@ -21,7 +21,6 @@ import {
   useSessionQuery,
   useSetupStatus,
 } from '~/modules/auth/session';
-import { signInAddress } from '~/modules/auth/signInFlow';
 import { isAuthorizeRequest } from '~/modules/workspaces/authorizeRequest';
 import { WorkspaceGate } from '~/modules/workspaces/WorkspaceGate';
 import { routerBasename } from '~/modules/workspaces/workspaces';

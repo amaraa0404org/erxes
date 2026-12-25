@@ -3,10 +3,6 @@ import { nextPage } from '~/lib/nextPage';
 import { paths } from '~/lib/paths';
 import { routerPathname } from '~/modules/workspaces/workspaces';
 
-/** The page to sign in on, on the way to `page`. */
-export const signInAddress = (page: string) =>
-  page === paths.home ? paths.signIn : `${paths.signIn}?next=${encodeURIComponent(page)}`;
-
 /** Where the person was going: `?next=`, or the page they sign in on when it isn't sign-in's. */
 const destination = () =>
   nextPage() ??

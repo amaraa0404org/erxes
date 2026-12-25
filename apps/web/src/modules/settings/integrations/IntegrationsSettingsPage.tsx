@@ -17,7 +17,8 @@ import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { BrowseIntegrations, useSections } from './BrowseIntegrations';
-import { CATEGORIES, useMayOpenIntegrations } from './catalog';
+import { CATEGORIES } from './catalog';
+import { useMayOpenIntegrations } from './useMayOpenIntegrations';
 import { ConnectedIntegrations, useConnected } from './ConnectedIntegrations';
 
 const TABS = ['connected', 'browse'] as const;
