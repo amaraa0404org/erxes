@@ -18,7 +18,7 @@ import { callerOfRow, memberRow } from '~/http/members';
 import { visibleChannel } from './channelRows';
 import { answeringAgents } from './settings.service';
 import { askTeamAgent } from '~/modules/assistant/teamAgentTask';
-import { defineJob } from '~/modules/jobs/jobs';
+import { AGENT_JOB, defineJob } from '~/modules/jobs/jobs';
 import { afterSend } from './messageEffects';
 import { insertMessage } from './messageWrites';
 import { CHAT_AGENT_QUEUE } from './names';
@@ -126,11 +126,16 @@ const task = (asked: Asked, lines: string) => {
 
 type Answer = { body: string; artifacts: ChatArtifact[] };
 
-const answerOf = (orgId: string, payload: Payload, asked: Asked, lines: string): Promise<Answer> =>
+const answerOf = (
+  { id, orgId, payload }: { id: string; orgId: string; payload: Payload },
+  asked: Asked,
+  lines: string,
+): Promise<Answer> =>
   askTeamAgent(orgId, payload.askerId, {
     agentId: payload.agentId,
     title: asked.body.slice(0, 80),
     background: true,
+    runKey: id,
     content: task(asked, lines),
     entry: { kind: MEMBER_ENTRY, data: [{ type: 'text', text: asked.body }] },
     check: async (tx) => {
@@ -177,9 +182,8 @@ const postAnswer = async (tx: Db, payload: Payload, answer: Answer) => {
 export const chatAgentJob = defineJob({
   queue: CHAT_AGENT_QUEUE,
   payload: Payload,
-  retry: { attempts: 1 },
-  timeoutSeconds: 600,
-  async handle({ orgId, payload }) {
+  ...AGENT_JOB,
+  async handle({ id, orgId, payload, finish }) {
     const employee = await chatWriter(orgId, payload.agentId);
 
     if (!employee) return;
@@ -195,14 +199,17 @@ export const chatAgentJob = defineJob({
     if (!found) return;
 
     const answer = await typingDuring(orgId, found.asked, payload.agentId, () =>
-      answerOf(orgId, payload, found.asked, found.lines),
+      answerOf({ id, orgId, payload }, found.asked, found.lines),
     );
 
     const current = await chatWriter(orgId, payload.agentId);
 
     if (current)
       await enterScope(current, orgId, () =>
-        withOrg(orgId, (tx) => postAnswer(tx, payload, answer)),
+        withOrg(orgId, async (tx) => {
+          await finish(tx);
+          await postAnswer(tx, payload, answer);
+        }),
       );
   },
   async onDead({ orgId, payload }, _error, tx) {

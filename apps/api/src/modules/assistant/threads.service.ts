@@ -122,8 +122,5 @@ export const updateThread = async (
   return row;
 };
 
-export const removeThread = async (client: Db, id: string) => {
-  await client.delete(assistantThreads).where(eq(assistantThreads.id, id));
-
-  return { ok: true as const };
-};
+export const removeThread = (client: Db, id: string) =>
+  client.delete(assistantThreads).where(eq(assistantThreads.id, id));

@@ -64,11 +64,12 @@ export const assistantRouter = {
   updateThread: scoped.assistant.updateThread.handler(({ input: { id, ...changes } }) =>
     updateThread(db(), id, changes),
   ),
-  stopThread: scoped.assistant.stopThread.handler(({ input }) => stopThread(db(), input.id)),
+  // Stopping and deleting wait for the run to end, which writes on connections of its own.
+  stopThread: unscoped.assistant.stopThread.handler(({ input }) => stopThread(input.id)),
   seenReply: scoped.assistant.seenReply.handler(({ input }) =>
     seenReply(db(), input.id, input.answer),
   ),
-  removeThread: scoped.assistant.removeThread.handler(({ input }) => deleteThread(db(), input.id)),
+  removeThread: unscoped.assistant.removeThread.handler(({ input }) => deleteThread(input.id)),
   reference: scoped.assistant.reference.handler(async ({ input }) => {
     const found = await findReference(db(), input.handle);
 

@@ -1,14 +1,15 @@
 import { type PluginAgentConversation, PluginAgentFailed } from '@erxes/core-contract';
-import { caller, db, type Db, requestOrgId, withOrg } from '@erxes/core-db';
+import { caller, type Db, requestOrgId, withOrg } from '@erxes/core-db';
 import { can } from '~/http/access';
 import { memberOf } from '~/http/members';
 import { fail, notFound } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
-import { scoped, unscoped } from '~/orpc';
+import { unscoped } from '~/orpc';
 import { pluginAgentName } from './agent';
 import { notifyRun } from './agents.service';
 import { askAgent, startRun } from './agentRun';
-import { removeAgent, storageKeyOf } from './host';
+import { removeAgent } from './host';
+import { storageKeyOf } from './openHarness';
 import { agentNamed } from './names';
 import { openThread } from '~/modules/assistant/threads.service';
 import { declaredAgent, pluginAgentScopeKey, pluginInput, threadMember } from './pluginAgentScope';
@@ -133,16 +134,17 @@ export const pluginAgentsRouter = {
 
     return { data: await conversationRuns(scope.orgId, storageKeyOf(agent, scope.key)) };
   }),
-  pluginRestart: scoped.agents.pluginRestart.handler(async ({ input }) => {
-    const { agent, scope } = await conversationOf(db(), input);
+  pluginRestart: unscoped.agents.pluginRestart.handler(async ({ input }) => {
+    const { agent, scope } = await conversationOutside(input);
 
-    await removeAgent(db(), agent, scope);
-    await recordAudit(db(), {
-      action: 'agent.conversation_restarted',
-      targetType: 'agent',
-      targetId: agent.name,
-      targetLabel: scope.key,
-    });
+    await removeAgent(agent, scope, (tx) =>
+      recordAudit(tx, {
+        action: 'agent.conversation_restarted',
+        targetType: 'agent',
+        targetId: agent.name,
+        targetLabel: scope.key,
+      }),
+    );
 
     return { ok: true as const };
   }),

@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
+import { MEMBER_ENTRY } from '~/modules/assistant/names';
+import { askTeamAgent } from '~/modules/assistant/teamAgentTask';
 import { useTestDatabase } from './db';
 import { connectProvider, fakeModel, systemOf, userTextOf } from './fakeModel';
 import { settle } from './settle';
@@ -27,6 +29,16 @@ describe('mentioning an agent in a note', { timeout: 120_000 }, () => {
   });
 
   afterAll(() => model.close());
+
+  const askAgain = () =>
+    askTeamAgent(t.ids.org, t.ids.owner, {
+      agentId: agent.userId,
+      title: 'Again',
+      content: 'How many deals?',
+      entry: { kind: MEMBER_ENTRY, data: [{ type: 'text', text: 'How many deals?' }] },
+      background: true,
+      runKey: 'a-job-that-lost-its-server',
+    });
 
   it('answers with a note under the one that mentioned it, and tells the asker', async () => {
     model.script(() => ({ text: 'Bold has two open deals.' }));
@@ -67,6 +79,18 @@ describe('mentioning an agent in a note', { timeout: 120_000 }, () => {
       body: 'Bold has two open deals.',
       link: `/contacts/customers/${customer.id}`,
     });
+  });
+
+  it('waits for the run it started when it is asked again with the same key', async () => {
+    model.script(() => ({ text: 'Asked once.' }));
+
+    const before = model.chats().length;
+
+    const first = await askAgain();
+    const again = await askAgain();
+
+    expect(again).toMatchObject({ answer: 'Asked once.', threadId: first.threadId });
+    expect(model.chats()).toHaveLength(before + 1);
   });
 
   it('is answered by the agent it mentions, not another one', async () => {

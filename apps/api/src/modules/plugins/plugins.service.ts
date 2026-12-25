@@ -14,7 +14,7 @@ import { textArray } from '@erxes/plugin-sdk/filter';
 import { and, eq, sql } from 'drizzle-orm';
 import { config } from '~/config';
 import { planSource } from '~/extensions/extensions';
-import { PLUGIN_ACCESS_TYP } from '~/http/pluginAuth';
+import { PLUGIN_TOKEN } from '~/http/pluginToken';
 import { fail } from '~/http/errors';
 import { randomToken, safeEqual, sha256 } from '~/lib/crypto';
 import { oneRow } from '~/lib/rows';
@@ -288,8 +288,7 @@ export const issuePluginToken = async (input: {
   const access_token = await signJwt(
     input.org ? { org: input.org, scope } : { scope: 'manifest' },
     {
-      typ: PLUGIN_ACCESS_TYP,
-      audience: 'erxes-core',
+      ...PLUGIN_TOKEN,
       subject: row.name,
       expiresInSeconds: PLUGIN_TOKEN_TTL_SECONDS,
     },

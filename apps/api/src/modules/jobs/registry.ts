@@ -16,7 +16,7 @@ import { resealSchedule } from '~/modules/secrets/vault';
 import { licenseSchedule } from '~/modules/license/activation';
 import { loyaltyDaily } from '~/modules/loyalty/daily';
 import { tierRecheckJob } from '~/modules/loyalty/tiers';
-import { advanceJob, callJob, slowCallJob } from '~/modules/automations/engine';
+import { advanceJob, aiCallJob, callJob, slowCallJob } from '~/modules/automations/engine';
 import { broadcastRepeat } from '~/modules/broadcasts/repeating';
 import { BROADCAST_JOBS } from '~/modules/broadcasts/starting';
 import { fireJob } from '~/modules/automations/triggers';
@@ -44,6 +44,7 @@ export const JOBS = [
   advanceJob,
   callJob,
   slowCallJob,
+  aiCallJob,
   mentionReplyJob,
   replyJob,
   assistantPushJob,

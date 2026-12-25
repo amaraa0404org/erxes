@@ -59,15 +59,32 @@ interface Job<P> {
   lastAttempt: boolean;
 }
 
+interface OpenJob<P> extends Job<P> {
+  /**
+   * Ends the job in `tx`, so what `tx` writes commits once with it. Throws, which rolls `tx` back,
+   * when this attempt timed out and another has the job.
+   */
+  finish: (tx: Transaction) => Promise<void>;
+}
+
 /**
  * `handle` throws to retry. An `atomic` job runs in the organisation's
  * transaction together with its completion: its writes and the job's end
  * commit as one. Any other job runs outside a transaction (HTTP calls), so it
- * must be idempotent: a job runs at least once.
+ * must be idempotent: a job runs at least once. Its last writes are made once with `finish`.
  */
 type Handler<P> =
   | { atomic: true; handle: (job: Job<P>, tx: Transaction) => Promise<void> }
-  | { atomic?: false; handle: (job: Job<P>) => Promise<void> };
+  | { atomic?: false; handle: (job: OpenJob<P>) => Promise<void> };
+
+/**
+ * A job that waits for an AI employee. The run outlives a restart, so a retry joins it (the job's id
+ * is `askTeamAgent`'s `runKey`); the waits outlast the minute a dead server keeps the conversation.
+ */
+export const AGENT_JOB = {
+  retry: { attempts: 4, delay: 30, maxDelay: 120 },
+  timeoutSeconds: 600,
+} as const;
 
 type Definition<P> = Handler<P> & {
   queue: string;
@@ -166,7 +183,7 @@ export const queueOptions = (definition: {
 /** What every job carries; `defineJob` parses the payload with its own schema. */
 export const JobData = z.object({ orgId: z.string(), payload: z.unknown() });
 
-/** Thrown in an atomic job's transaction when its attempt ended meanwhile: rolls its writes back. */
+/** Thrown in a job's last transaction when its attempt ended meanwhile: rolls its writes back. */
 class AttemptEnded extends Error {
   constructor() {
     super('the attempt timed out and the job runs again');
@@ -199,16 +216,19 @@ export const defineJob = <S extends z.ZodType<Record<string, unknown>, Record<st
   const handle = async (raw: RunningJob) => {
     const job = jobOf(raw);
 
+    const finish = async (tx: Transaction) => {
+      const { affected } = await queue().complete(name, raw, null, inTransaction(tx));
+
+      if (!affected) throw new AttemptEnded();
+    };
+
     if (definition.atomic) {
       await withOrg(job.orgId, async (tx) => {
         await definition.handle(job, tx);
-
-        const { affected } = await queue().complete(name, raw, null, inTransaction(tx));
-
-        if (!affected) throw new AttemptEnded();
+        await finish(tx);
       });
     } else {
-      await definition.handle(job);
+      await definition.handle({ ...job, finish });
     }
   };
 

@@ -6,7 +6,7 @@ import { PERMISSION_LACKING } from '@erxes/core-db/enums';
 import { z } from 'zod';
 import { insertNote } from '~/modules/activities/activities.service';
 import { assertTimelineAccess } from '~/modules/activities/timelineAccess';
-import { defineJob } from '~/modules/jobs/jobs';
+import { AGENT_JOB, defineJob } from '~/modules/jobs/jobs';
 import { MEMBER_ENTRY, MENTION_QUEUE } from './names';
 import { askTeamAgent } from './teamAgentTask';
 
@@ -60,11 +60,12 @@ const reply = (tx: Db, orgId: string, note: Asked, askerId: string, answer: Repl
 
 const Denied = z.object({ permission: z.string(), lacking: z.enum(PERMISSION_LACKING) });
 
-const answer = (orgId: string, askerId: string, note: Asked): Promise<Reply> =>
+const answer = (orgId: string, askerId: string, note: Asked, runKey: string): Promise<Reply> =>
   askTeamAgent(orgId, askerId, {
     agentId: note.agentId,
     title: note.body.slice(0, 80),
     background: true,
+    runKey,
     content: task(note),
     entry: { kind: MEMBER_ENTRY, data: [{ type: 'text', text: note.body }] },
     check: (tx) => assertTimelineAccess(tx, note.targetType, note.targetId),
@@ -81,16 +82,18 @@ const answer = (orgId: string, askerId: string, note: Asked): Promise<Reply> =>
 export const mentionReplyJob = defineJob({
   queue: MENTION_QUEUE,
   payload: Payload,
-  retry: { attempts: 1 },
-  timeoutSeconds: 600,
-  async handle({ orgId, payload }) {
+  ...AGENT_JOB,
+  async handle({ id, orgId, payload, finish }) {
     const note = await withOrg(orgId, (tx) => unanswered(tx, payload.noteId, payload.agentId));
 
     if (!note) return;
 
-    const answered = await answer(orgId, payload.askerId, note);
+    const answered = await answer(orgId, payload.askerId, note, id);
 
-    await withOrg(orgId, (tx) => reply(tx, orgId, note, payload.askerId, answered));
+    await withOrg(orgId, async (tx) => {
+      await finish(tx);
+      await reply(tx, orgId, note, payload.askerId, answered);
+    });
   },
   async onDead({ orgId, payload }, _error, tx) {
     const note = await unanswered(tx, payload.noteId, payload.agentId);

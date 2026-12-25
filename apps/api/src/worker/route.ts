@@ -1,6 +1,7 @@
 import { ORG_QUERY } from '@erxes/core-contract/workspacePaths';
 import { decodeJwt } from 'jose';
 import { verifyAccessToken } from '~/http/accessToken';
+import { pluginOrg } from '~/http/pluginToken';
 import { readCookies, SESSION_COOKIE } from '~/http/readCookies';
 import { verifyWorkspacesToken, WORKSPACES_COOKIE } from '~/http/workspacesCookie';
 
@@ -49,10 +50,11 @@ interface Secrets {
 
 /**
  * The core a request goes to: its organisation's for a member's session, so members who work
- * together share one. A person's session goes to the workspace the call names, when it is one of
- * theirs. Only a session core signed names an organisation, so nobody starts cores by making some
- * up. Any other call (sign-in, webhooks, keys, plugins) goes to a public core, always
- * the same one for an organisation or an address. Core itself still checks who is calling.
+ * together share one, and for a plugin's token, so a plugin and a member use one chat in one place.
+ * A person's session goes to the workspace the call names, when it is one of theirs. Only a token
+ * core signed names an organisation, so nobody starts cores by making some up. Any other call
+ * (sign-in, webhooks, keys) goes to a public core, always the same one for an organisation or an
+ * address. Core itself still checks who is calling.
  */
 export const coreFor = async (request: Request, { jwtSecret, signingKey }: Secrets) => {
   const [, bearer] = /^Bearer (.+)$/i.exec(request.headers.get('authorization') ?? '') ?? [];
@@ -61,6 +63,10 @@ export const coreFor = async (request: Request, { jwtSecret, signingKey }: Secre
   const session = token ? await verifyAccessToken(token, jwtSecret) : undefined;
 
   if (session) return coreOfOrg(session.org);
+
+  const plugged = bearer ? await pluginOrg(bearer, signingKey) : undefined;
+
+  if (plugged) return coreOfOrg(plugged);
 
   const mine = bearer ? undefined : cookies[WORKSPACES_COOKIE];
   const person = mine ? await verifyWorkspacesToken(mine, signingKey) : undefined;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
+import { PLUGIN_TOKEN } from '~/http/pluginToken';
 import { WORKSPACES_COOKIE, WORKSPACES_TOKEN } from '~/http/workspacesCookie';
 import { generateKeyPairSync } from '~/lib/crypto';
 import { signJwt } from '~/lib/signing';
@@ -37,6 +38,18 @@ describe('the core a person’s call goes to', () => {
   it('is a public one for a workspace the cookie does not have, or none', async () => {
     expect(await coreOf({ 'x-erxes-org': NOT_OURS })).toMatch(/^public:/);
     expect(await coreOf({})).toMatch(/^public:/);
+  });
+
+  it('is its organisation’s for a plugin’s token, if core signed it', async () => {
+    const token = await signJwt(
+      { org: OURS, scope: '' },
+      { ...PLUGIN_TOKEN, subject: 'hr', expiresInSeconds: 60 },
+    );
+
+    const authorization = `Bearer ${token}`;
+
+    expect(await coreOf({ authorization })).toBe(`org:${OURS}`);
+    expect(await coreOf({ authorization }, '', pem())).toMatch(/^public:/);
   });
 
   it('is a public one for a cookie another key signed', async () => {

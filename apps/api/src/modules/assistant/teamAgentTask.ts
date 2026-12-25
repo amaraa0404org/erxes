@@ -16,9 +16,7 @@ import { madeArtifacts } from './tools/createArtifact';
 const log = logger.child({ component: 'assistant' });
 
 const stopReply = (orgId: string, threadId: string) => {
-  withOrg(orgId, (tx) =>
-    stopAgent(tx, agentNamed(ASSISTANT_AGENT), { orgId, key: threadId }),
-  ).catch((error: unknown) => {
+  stopAgent(agentNamed(ASSISTANT_AGENT), { orgId, key: threadId }).catch((error: unknown) => {
     log.warn({ err: error, threadId }, 'assistant: could not stop an AI employee');
   });
 };
@@ -36,6 +34,8 @@ export const askTeamAgent = async (
     background?: boolean;
     /** The member sends it in a chat the team shares, which counts it as theirs. */
     fromMember?: boolean;
+    /** Names the run: asked again with the same key, it waits for that run instead of a new one. */
+    runKey?: string;
     /** Aborts when whoever waits for the answer is stopped: the reply stops too. */
     signal?: AbortSignal | undefined;
   },
@@ -62,17 +62,20 @@ export const askTeamAgent = async (
     }),
   );
 
-  const threadId = task.threadId ?? newId();
+  const threadId = task.threadId ?? task.runKey ?? newId();
 
   await withOrg(orgId, async (tx) => {
     if (!task.threadId)
-      await tx.insert(assistantThreads).values({
-        id: threadId,
-        userId: memberId,
-        actsAs: task.agentId,
-        title: task.title,
-        background: task.background ?? false,
-      });
+      await tx
+        .insert(assistantThreads)
+        .values({
+          id: threadId,
+          userId: memberId,
+          actsAs: task.agentId,
+          title: task.title,
+          background: task.background ?? false,
+        })
+        .onConflictDoNothing({ target: assistantThreads.id });
 
     if (task.fromMember) await noteMessage(tx, threadId, memberId);
   });
@@ -84,7 +87,12 @@ export const askTeamAgent = async (
   const { reply, run } = await askAgentRun(
     agentNamed(ASSISTANT_AGENT),
     { orgId, key: threadId },
-    { type: 'input', content: task.content, entry: task.entry },
+    {
+      type: 'input',
+      content: task.content,
+      entry: task.entry,
+      ...(task.runKey ? { requestId: task.runKey } : {}),
+    },
     { model: { provider: key.provider, modelId: key.model }, thinkingLevel: 'off' },
   ).finally(() => task.signal?.removeEventListener('abort', stop));
 

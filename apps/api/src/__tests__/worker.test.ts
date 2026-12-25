@@ -1,47 +1,15 @@
 import { once } from 'node:events';
 import { createServer } from 'node:http';
-import { resolve } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
-import { createTestHarness, experimental_readRawConfig } from 'wrangler';
-import { config } from '~/config';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { hashPassword } from '~/lib/crypto';
 import { createOrganization } from '~/modules/organizations/organizations.service';
 import { chat, userMessage } from './assistantChat';
-import { testDatabaseUrl, useTestDatabase } from './db';
-import { connectProvider, fakeModel, inSteps } from './fakeModel';
-import { TEST_RUNTIME_ROLE } from './globalSetup';
+import { useTestDatabase } from './db';
+import { connectProvider, inSteps } from './fakeModel';
 import { openStream } from './liveStream';
 import { HR_SECRET } from './plugin';
-import { clientsOf, type CoreClient, useTwoOrgs } from './support';
-
-const api = resolve(import.meta.dirname, '../..');
-
-const KEY = 'fake-kimi-key-for-tests-0022';
-
-/** The settings core's Worker deploys with, on the test's entry and database. */
-const coreWorker = (modelUrl: string) => {
-  const { vpc_services: _tunnel, ...raw } = experimental_readRawConfig({
-    config: resolve(api, 'wrangler.jsonc'),
-  }).rawConfig;
-
-  return {
-    ...raw,
-    main: resolve(import.meta.dirname, 'worker.entry.ts'),
-    vars: {
-      ...raw.vars,
-      DATA_URL: testDatabaseUrl(),
-      DATA_ROLE: TEST_RUNTIME_ROLE,
-      CORE_JWT_SECRET: config.auth.jwtSecret,
-      CORE_SIGNING_KEY: config.auth.signingKey ?? '',
-      CORE_PLUGIN_KEYS: `hr:${HR_SECRET}`,
-      ASSISTANT_KIMI_URL: modelUrl,
-      LOG_LEVEL: 'silent',
-      // One installation's settings: at many workspaces the assistant is each person's own.
-      CORE_MULTI_ORG: 'false',
-      CORE_ACCOUNT_REGISTRATION: 'false',
-    },
-  };
-};
+import { type CoreClient, useTwoOrgs } from './support';
+import { useWorkers, WORKER_MODEL_KEY } from './workers';
 
 const names = async (as: CoreClient) =>
   (await as.customers.list({})).data.map((customer) => customer.firstName);
@@ -51,34 +19,7 @@ describe('core on Cloudflare Workers', () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
-  const harness = createTestHarness();
-  let base = '';
-  let model: Awaited<ReturnType<typeof fakeModel>>;
-
-  const worker = clientsOf(() => base);
-  const owner = () => worker.client({ user: t.ids.owner, org: t.ids.org });
-  const other = () => worker.client({ user: t.ids.otherOwner, org: t.ids.otherOrg });
-
-  beforeAll(async () => {
-    model = await fakeModel(KEY);
-    await harness.update({
-      root: api,
-      workers: [
-        { config: coreWorker(model.url) },
-        { configPath: resolve(api, 'wrangler.compute.jsonc') },
-      ],
-    });
-
-    const { url } = await harness.listen();
-
-    base = url.origin;
-    await harness.getWorker('erxes-core').scheduled({ cron: '* * * * *' });
-  });
-
-  afterAll(async () => {
-    await harness.close();
-    await model.close();
-  });
+  const { worker, owner, other, model } = useWorkers(t);
 
   const upload = async (as: CoreClient, bytes: Buffer) => {
     const started = await as.files.createUpload({
@@ -214,10 +155,16 @@ describe('core on Cloudflare Workers', () => {
   });
 
   it("answers in the assistant, whose programs run in the compute runner's Worker", async () => {
-    await connectProvider(owner(), KEY);
-    model.script(
+    await connectProvider(owner(), WORKER_MODEL_KEY);
+    model().script(
       inSteps(
-        { tool: 'runCode', input: { code: 'return [1, 2, 3].map((n) => n * 7)' } },
+        {
+          tool: 'runCode',
+          input: {
+            code: `const made = await callApi('customers.create', { firstName: 'Made by a program' });
+return [made.ok, [1, 2, 3].map((n) => n * 7)]`,
+          },
+        },
         {
           text: 'Done.',
         },
@@ -225,16 +172,17 @@ describe('core on Cloudflare Workers', () => {
     );
     await chat(owner(), { model: 'kimi-k3', message: userMessage('Work it out') });
 
-    expect(model.lastToolResult()).toContain('[7,14,21]');
+    expect(model().lastToolResult()).toContain('[true,[7,14,21]]');
+    expect(await names(owner())).toContain('Made by a program');
   });
 
   it.each([
     ['uses up its memory', 'const all = []; for (;;) all.push(new Array(100000).fill(1.5));'],
     ['never ends', 'for (;;) {}'],
   ])('stops a program that %s', async (_what, code) => {
-    model.script(inSteps({ tool: 'runCode', input: { code } }, { text: 'Stopped.' }));
+    model().script(inSteps({ tool: 'runCode', input: { code } }, { text: 'Stopped.' }));
     await chat(owner(), { model: 'kimi-k3', message: userMessage('Go') }, undefined, 30_000);
 
-    expect(model.lastToolResult()).toMatch(/OUT_OF_MEMORY|TIMEOUT/);
+    expect(model().lastToolResult()).toMatch(/OUT_OF_MEMORY|TIMEOUT/);
   });
 });

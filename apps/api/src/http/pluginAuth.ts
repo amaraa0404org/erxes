@@ -1,19 +1,10 @@
 import { type Caller, db, pluginInstallations, plugins, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import type { Request } from 'express';
-import { z } from 'zod';
 import { fail } from '~/http/errors';
 import { verifyJwt } from '~/lib/signing';
 import { requestedScopes } from '~/modules/plugins/requestedScopes';
-
-/** JOSE `typ` of plugin access tokens (`POST /plugins/token`). */
-export const PLUGIN_ACCESS_TYP = 'erxes-plugin-access+jwt';
-
-const PluginClaims = z.object({
-  sub: z.string(),
-  org: z.string().optional(),
-  scope: z.string().optional(),
-});
+import { PLUGIN_TOKEN, PluginClaims } from './pluginToken';
 
 /**
  * Scopes the owner granted after the token was issued that the plugin still asks for. Read
@@ -46,10 +37,7 @@ export const resolvePlugin = async (
   req: Request,
   token: string,
 ): Promise<{ caller: Caller; orgId: string | null }> => {
-  const claims = await verifyJwt(token, PluginClaims, {
-    typ: PLUGIN_ACCESS_TYP,
-    audience: 'erxes-core',
-  }).catch(() => null);
+  const claims = await verifyJwt(token, PluginClaims, PLUGIN_TOKEN).catch(() => null);
 
   if (!claims) throw fail('UNAUTHORIZED', 'Sign in to continue');
 

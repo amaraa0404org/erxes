@@ -9,7 +9,7 @@ import { extensionOf } from '~/extensions/loadExtensions';
 import { setBindings } from '~/lib/platform';
 import { loadSigningKeys } from '~/lib/signing';
 import { logger } from '~/logger';
-import { runsAgents } from '~/modules/agents/host';
+import { agentsWork, closeAgents, runsAgents } from '~/modules/agents/host';
 import { recoverAgents, resumeAgent } from '~/modules/agents/recovery';
 import { discordGateway } from '~/modules/integrations/discordGateway';
 import { JOBS } from '~/modules/jobs/registry';
@@ -134,6 +134,8 @@ export const server = {
   liveHub,
   runJobHere,
   resumeAgent,
+  agentsWork,
+  closeAgents,
 };
 
 export type Server = typeof server;

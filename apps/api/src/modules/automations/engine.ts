@@ -8,8 +8,9 @@ import {
 } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { defineJob } from '~/modules/jobs/jobs';
-import type { AutomationStep } from '@erxes/core-contract';
+import { AGENT_JOB, defineJob } from '~/modules/jobs/jobs';
+import type { AutomationStep, JobRetry } from '@erxes/core-contract';
+import { ORPCError } from '@orpc/server';
 import { coreAction } from './actions/catalog';
 import { type AiStep, aiGoal, askEmployee } from './aiStep';
 import { type CallContext, text } from './actions/context';
@@ -86,20 +87,22 @@ const CallPayload = RunPayload.extend({ cursor: z.array(z.union([z.number(), z.s
  * connection or row lock; then a short transaction records the answer and
  * moves the run on, unless it was cancelled or moved meanwhile. A retry sends
  * the same `Idempotency-Key`, so the remote does the work once. A slow action's call
- * (`slowCallJob`) may take ten minutes and is never retried.
+ * (`slowCallJob`) may take ten minutes and is never retried; an AI employee's (`aiCallJob`) is, as a
+ * retry waits for the run the first try started.
  */
 const callStep = async (job: {
+  id: string;
   orgId: string;
   payload: z.output<typeof CallPayload>;
   attempt: number;
 }) => {
   const startedAt = new Date();
-  const prepared = await withOrg(job.orgId, (tx) => prepareCall(tx, job.orgId, job.payload));
+  const prepared = await withOrg(job.orgId, (tx) => prepareCall(tx, job));
 
   if (!prepared) return;
 
   const answer = await prepared.call().catch((error: unknown) => {
-    const final = finalError(error);
+    const final = prepared.finalError?.(error) ?? finalError(error);
 
     if (!final) throw error;
 
@@ -133,7 +136,7 @@ const callStep = async (job: {
   });
 };
 
-const callJobOn = (queue: string, timeoutSeconds: number, retry: typeof RETRY) =>
+const callJobOn = (queue: string, timeoutSeconds: number, retry: JobRetry) =>
   defineJob({
     queue,
     payload: CallPayload,
@@ -147,12 +150,14 @@ export const callJob = callJobOn('automation.call', 120, RETRY);
 
 export const slowCallJob = callJobOn('automation.call.slow', 600, { ...RETRY, attempts: 1 });
 
-const isSlow = (step: AutomationStep) => {
-  if (step.type === 'ai') return true;
+export const aiCallJob = callJobOn('automation.call.ai', AGENT_JOB.timeoutSeconds, AGENT_JOB.retry);
+
+const callJobFor = (step: AutomationStep) => {
+  if (step.type === 'ai') return aiCallJob;
 
   const action = step.type === 'action' ? coreAction(step.action) : undefined;
 
-  return action !== undefined && 'call' in action && action.slow === true;
+  return action !== undefined && 'call' in action && action.slow === true ? slowCallJob : callJob;
 };
 
 interface PreparedCall {
@@ -160,9 +165,12 @@ interface PreparedCall {
   input: unknown;
   call(): Promise<{ output: unknown; next: Cursor | null }>;
   remember?(tx: Db, output: unknown): Promise<void>;
+  /** The message of an error of this call a retry can't fix, besides `finalError`'s. */
+  finalError?(error: unknown): string | null;
 }
 
 interface CallSetup {
+  jobId: string;
   orgId: string;
   run: RunRow;
   automation: typeof automations.$inferSelect;
@@ -231,7 +239,7 @@ const prepareDecision = async (
 
 const prepareAi = async (
   tx: Db,
-  { orgId, run, automation, steps, context, member }: CallSetup,
+  { jobId, orgId, run, automation, steps, context, member }: CallSetup,
   step: AiStep,
 ): Promise<PreparedCall> => {
   const goal = await aiGoal(tx, step, { context, steps });
@@ -242,10 +250,12 @@ const prepareAi = async (
     input: { agentId: step.agentId, goal },
     call: async () => ({
       output: await enterScope(member, orgId, () =>
-        askEmployee(orgId, workflow, step, goal, context),
+        askEmployee(orgId, workflow, step, goal, context, jobId),
       ),
       next: nextCursor(steps, run.cursor),
     }),
+    // The run's own answer: asking it again gives the same.
+    finalError: (error) => (error instanceof ORPCError ? error.message : null),
   };
 };
 
@@ -265,8 +275,7 @@ const calls = (step: AutomationStep): step is CallStep =>
 /** What a call needs, read in a short transaction; null when the run moved on. */
 const prepareCall = async (
   tx: Db,
-  orgId: string,
-  payload: { runId: string; cursor: Cursor },
+  { id, orgId, payload }: { id: string; orgId: string; payload: z.output<typeof CallPayload> },
 ): Promise<PreparedCall | null> => {
   const run = await lockLiveRun(tx, payload.runId);
 
@@ -280,6 +289,7 @@ const prepareCall = async (
   const step = loaded.step;
 
   const setup: CallSetup = {
+    jobId: id,
     orgId,
     run,
     automation,
@@ -346,7 +356,7 @@ export const advanceJob = defineJob({
 
     if (outcome.kind === 'call') {
       // Keyed by this job: its retries queue one call, a later retry of the run a new one.
-      await (isSlow(step) ? slowCallJob : callJob).enqueue(tx, {
+      await callJobFor(step).enqueue(tx, {
         orgId: run.orgId,
         payload: { runId: run.id, cursor: run.cursor },
         dedupeKey: `call:${job.id}`,
