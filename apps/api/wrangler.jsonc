@@ -32,6 +32,7 @@
   "vars": {
     "APP_URL": "https://erxes.amartuvshin.com",
     "FILES_STORAGE": "cloudflare",
+    "FILES_MAX_TOTAL_MB": "5120",
     "EMAIL_DRIVER": "cloudflare",
     "EMAIL_FROM": "erxes <no-reply@erxes.amartuvshin.com>",
     // Every workspace sends as this address, so one's bounces can't cost the others theirs.

@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vite-plus/test';
+import { config } from '~/config';
 import { useTestDatabase } from './db';
 import { HR_SECRET } from './plugin';
 import { type CoreClient, useTwoOrgs } from './support';
+
+/** Starts the upload of a picture of 600 KB. */
+const start = (as: CoreClient) =>
+  as.files.createUpload({ name: 'photo.png', contentType: 'image/png', size: 600 * 1024 });
 
 /** Two-step uploads, signed links, limits and who may see or delete a file. */
 describe('files', () => {
@@ -186,6 +191,22 @@ describe('files', () => {
     expect((await create('Report.PDF', 'application/pdf')).file.status).toBe('pending');
 
     await t.owner().files.updateSettings({ maxSizeMb: 5, allowedTypes: [] });
+  });
+
+  it("stops uploads when an organisation's files fill its share of the storage", async () => {
+    await start(t.member());
+    config.files.maxTotalMb = 1;
+
+    try {
+      await expect(start(t.member())).rejects.toMatchObject({
+        status: 400,
+        code: 'LIMIT_EXCEEDED',
+      });
+      // Another organisation has its own.
+      expect((await start(t.other())).file.status).toBe('pending');
+    } finally {
+      config.files.maxTotalMb = undefined;
+    }
   });
 
   it('keeps files inside their organisation and lets only the uploader or a manager delete', async () => {

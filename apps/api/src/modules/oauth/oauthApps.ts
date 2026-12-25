@@ -1,5 +1,5 @@
 import { isLoopbackUrl, OAuthRedirectUris } from '@erxes/core-contract';
-import { newId, oauthClients, withSystem } from '@erxes/core-db';
+import { newId, oauthClients, perHost, withSystem } from '@erxes/core-db';
 import { OAUTH_GRANT_TYPES } from '@erxes/core-db/enums';
 import { and, eq, isNull, lt, sql } from 'drizzle-orm';
 import type { Request, Response } from 'express';
@@ -146,21 +146,24 @@ const readMetadata = async (address: string): Promise<AppClient | ClientRefusal>
   return read;
 };
 
-const documents = new Map<string, { until: number; client: Promise<AppClient | ClientRefusal> }>();
+const documents = perHost(
+  () => new Map<string, { until: number; client: Promise<AppClient | ClientRefusal> }>(),
+);
 
 /** The app a metadata document describes, read at most every 5 minutes; a refusal isn't kept. */
 export const metadataClient = (address: string) => {
-  const known = documents.get(address);
+  const kept = documents.get();
+  const known = kept.get(address);
 
   if (known && known.until > Date.now()) return known.client;
 
   const client = readMetadata(address).then((found) => {
-    if ('refused' in found) documents.delete(address);
+    if ('refused' in found) kept.delete(address);
 
     return found;
   });
 
-  documents.set(address, { until: Date.now() + METADATA_FRESH_MS, client });
+  kept.set(address, { until: Date.now() + METADATA_FRESH_MS, client });
 
   return client;
 };

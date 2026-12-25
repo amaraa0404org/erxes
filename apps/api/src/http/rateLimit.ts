@@ -1,9 +1,11 @@
 import { getPool, rateLimits } from '@erxes/core-db';
 import { getTableName } from 'drizzle-orm';
 import type { NextFunction, Request, Response } from 'express';
+import ipaddr from 'ipaddr.js';
 import { RateLimiterPostgres, RateLimiterRes } from 'rate-limiter-flexible';
 import { fail } from '~/http/errors';
 import { sha256 } from '~/lib/crypto';
+import { portalClaimsOfCall } from '~/modules/customerAuth/portalCalls';
 
 /**
  * A fixed-window count per key in `core_rate_limits`, so every replica shares one count. Counts
@@ -45,12 +47,12 @@ export const fixedWindow = (options: { windowSeconds: number; max: number }) => 
 const rateLimit = (options: {
   windowSeconds: number;
   max: number;
-  key: (req: Request) => string | null;
+  key: (req: Request) => string | null | Promise<string | null>;
 }) => {
   const count = fixedWindow(options);
 
   return async (req: Request, res: Response, next: NextFunction) => {
-    const key = options.key(req);
+    const key = await options.key(req);
 
     if (!key) return next();
 
@@ -65,7 +67,42 @@ const rateLimit = (options: {
   };
 };
 
-const ip = (req: Request) => req.ip ?? req.socket.remoteAddress ?? 'unknown';
+/**
+ * Who an address counts as: itself, or its /64 for IPv6, which is the least one connection has (it
+ * could call from a new address each time).
+ */
+const networkOf = (address: string) => {
+  if (!ipaddr.isValid(address)) return address;
+
+  const parsed = ipaddr.process(address);
+
+  return 'parts' in parsed
+    ? `${parsed.parts
+        .slice(0, 4)
+        .map((part) => part.toString(16))
+        .join(':')}::/64`
+    : parsed.toString();
+};
+
+const ip = (req: Request) => networkOf(req.ip ?? req.socket.remoteAddress ?? 'unknown');
+
+/**
+ * A portal's visitor, counted on that portal alone. A browser calls from the visitor's address; a
+ * portal's server (a secret key's token) names it in `X-Visitor-Ip`, or counts as one visitor.
+ */
+const portalVisitor = async (req: Request) => {
+  const claims = await portalClaimsOfCall(req.get('x-portal-token'), req.get('origin')).catch(
+    () => null,
+  );
+
+  if (!claims) return ip(req);
+
+  if (claims.knd === 'publishable') return `${claims.sub}:${ip(req)}`;
+
+  const visitor = req.get('x-visitor-ip')?.trim() ?? '';
+
+  return ipaddr.isValid(visitor) ? `${claims.sub}:${networkOf(visitor)}` : claims.sub;
+};
 
 /** What apps acting as members (MCP clients) may do. */
 const appLimits = () => ({
@@ -80,6 +117,12 @@ const appLimits = () => ({
     windowSeconds: 3600,
     max: 20,
     key: (req) => (req.method === 'POST' ? `oauth-register:${ip(req)}` : null),
+  }),
+  /** Apps trading and renewing OAuth tokens: 600 a minute per address (an AI service has few). */
+  oauth: rateLimit({
+    windowSeconds: 60,
+    max: 600,
+    key: (req) => (req.method === 'POST' ? `oauth:${ip(req)}` : null),
   }),
 });
 
@@ -99,34 +142,55 @@ const signInLimits = () => ({
   }),
 });
 
-/** The app's limits, on the database `configureDb()` set up. */
-export const createRateLimits = () => ({
-  ...signInLimits(),
+/** What a portal's visitors do. */
+const portalLimits = () => ({
   /**
-   * Customer sign-in codes, asked for and typed: 10 a minute per address (the
+   * Customer sign-in codes, asked for and typed: 10 a minute per visitor of a portal (the
    * codes themselves are limited per email and phone in the database).
    */
   customerCode: rateLimit({
     windowSeconds: 60,
     max: 10,
-    key: (req) => (req.method === 'POST' ? `customer-code:${ip(req)}` : null),
+    key: async (req) =>
+      req.method === 'POST' ? `customer-code:${await portalVisitor(req)}` : null,
   }),
   /**
-   * Portal contact form messages: 10 a minute per address (each email address on a portal is
+   * Portal contact form messages: 10 a minute per visitor (each email address on a portal is
    * limited to 5 an hour too, `portalContact`).
    */
   portalContact: rateLimit({
     windowSeconds: 60,
     max: 10,
-    key: (req) => (req.method === 'POST' ? `portal-contact:${ip(req)}` : null),
+    key: async (req) =>
+      req.method === 'POST' ? `portal-contact:${await portalVisitor(req)}` : null,
   }),
+});
+
+/** The app's limits, on the database `configureDb()` set up. */
+export const createRateLimits = () => ({
+  ...signInLimits(),
+  ...portalLimits(),
   ...appLimits(),
-  /** Plugin token requests: 120 a minute per address. */
-  token: rateLimit({
-    windowSeconds: 60,
-    max: 120,
-    key: (req) => (req.method === 'POST' ? `token:${ip(req)}` : null),
-  }),
+  /**
+   * Plugins and portals trading a secret for a token: 120 a minute for each secret from an address,
+   * and 3000 in all (many call from one host's addresses, and one's old secret must not stop the
+   * others). After the JSON parser: the secret is in the body.
+   */
+  token: [
+    rateLimit({
+      windowSeconds: 60,
+      max: 3000,
+      key: (req) => (req.method === 'POST' ? `token:${ip(req)}` : null),
+    }),
+    rateLimit({
+      windowSeconds: 60,
+      max: 120,
+      key: (req) =>
+        req.method === 'POST'
+          ? `token:${ip(req)}:${sha256(JSON.stringify(req.body) ?? '').slice(0, 32)}`
+          : null,
+    }),
+  ],
   /**
    * Calls to plugins' public routes: 600 a minute per address for each plugin and organisation,
    * by the route's decoded names, and 3000 a minute per address in all (a webhook sender calls

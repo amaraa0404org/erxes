@@ -132,6 +132,24 @@ describe('plugin jobs', { timeout: 240_000 }, () => {
     ).rejects.toThrow(/"aud"/);
   });
 
+  it("counts jobs made in the database in their organisation's share of the workers", async () => {
+    await asHr((tx) => enqueueJob(tx, { orgId: t.ids.org, name: 'mail.sync' }));
+    await t.owner().customers.create({ firstName: 'Grouped' });
+
+    const { rows } = await adminDb().execute(sql`
+      select distinct split_part(name, '.', 1) as made, group_id = data->>'orgId' as grouped
+      from core_queue.job where name = 'plugin.job' or (name like 'event.%' and name not like '%.dead')
+      order by made
+    `);
+
+    expect(rows).toEqual([
+      { made: 'event', grouped: true },
+      { made: 'plugin', grouped: true },
+    ]);
+    await settle();
+    api.jobs.length = 0;
+  });
+
   it('refuses a name the manifest does not declare, an organisation without the plugin, and any role but a plugin', async () => {
     expect(await failure(enqueue({ orgId: t.ids.org, name: 'payroll.run' }))).toMatch(
       /hr declares no job "payroll.run"/,

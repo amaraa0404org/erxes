@@ -136,21 +136,26 @@ const callStep = async (job: {
   });
 };
 
-const callJobOn = (queue: string, timeoutSeconds: number, retry: JobRetry) =>
+const callJobOn = (
+  queue: string,
+  options: { timeoutSeconds: number; retry: JobRetry; concurrency?: number },
+) =>
   defineJob({
     queue,
     payload: CallPayload,
-    timeoutSeconds,
-    retry,
+    ...options,
     handle: callStep,
     onDead: (job, error, tx) => failRun(tx, job, error),
   });
 
-export const callJob = callJobOn('automation.call', 120, RETRY);
+export const callJob = callJobOn('automation.call', { timeoutSeconds: 120, retry: RETRY });
 
-export const slowCallJob = callJobOn('automation.call.slow', 600, { ...RETRY, attempts: 1 });
+export const slowCallJob = callJobOn('automation.call.slow', {
+  timeoutSeconds: 600,
+  retry: { ...RETRY, attempts: 1 },
+});
 
-export const aiCallJob = callJobOn('automation.call.ai', AGENT_JOB.timeoutSeconds, AGENT_JOB.retry);
+export const aiCallJob = callJobOn('automation.call.ai', AGENT_JOB);
 
 const callJobFor = (step: AutomationStep) => {
   if (step.type === 'ai') return aiCallJob;

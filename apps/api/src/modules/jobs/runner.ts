@@ -1,5 +1,6 @@
 import { connectionSettings, getPool, perHost, QUEUE_SCHEMA } from '@erxes/core-db';
 import { type JobWithMetadata, PgBoss } from 'pg-boss';
+import { config } from '~/config';
 import { onWorkers } from '~/lib/platform';
 import { logger } from '~/logger';
 import { connection, describeError, JobData, type JobQueue, queue, type RunningJob } from './jobs';
@@ -87,12 +88,31 @@ const runOn = async (
   }
 };
 
+/** Jobs one worker fetches together. It fetches again at once after a full batch, of 2 or more. */
+const BATCH = 2;
+
 /**
- * Starts a worker for every queue: it fetches up to `concurrency` jobs, runs
- * them together (each organisation's through `send`, when given) and settles
- * each on its own. NOTIFY wakes it when a job is added; jobs that come due
- * later (delays, retries) wait for its 5 s poll. `stopWorkers` waits for the
- * jobs in progress.
+ * How a queue is worked. Several workers with small batches, so a slow job holds up one other at
+ * most. Where many organisations share the server, one that queues thousands of jobs leaves workers
+ * for the rest.
+ */
+const workersOf = (concurrency: number) => {
+  if (concurrency < BATCH) return { batchSize: 1, localConcurrency: 1 };
+
+  return config.auth.multiOrg
+    ? {
+        batchSize: BATCH,
+        localConcurrency: concurrency,
+        localGroupConcurrency: Math.ceil(concurrency / 2),
+      }
+    : { batchSize: BATCH, localConcurrency: Math.ceil(concurrency / BATCH) };
+};
+
+/**
+ * Starts the workers of every queue (`workersOf`): each runs what it fetched together (each
+ * organisation's through `send`, when given) and settles each on its own. NOTIFY wakes them when a
+ * job is added; jobs that come due later (delays, retries) wait for their 5 s poll. `stopWorkers`
+ * waits for the jobs in progress.
  */
 export const startWorkers = async (send?: SendJob) => {
   const boss = queue();
@@ -103,7 +123,7 @@ export const startWorkers = async (send?: SendJob) => {
         name,
         {
           includeMetadata: true,
-          batchSize: concurrency,
+          ...workersOf(concurrency),
           perJobResults: true,
           burstWhenBatchFull: true,
           notifyPollingIntervalSeconds: 5,

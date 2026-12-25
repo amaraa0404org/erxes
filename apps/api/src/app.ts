@@ -169,7 +169,6 @@ export const createApp = (log: Logger = logger): Express => {
 
   // Guessing passwords and secrets: limited per address before anything else.
   app.use(SIGN_IN_PATHS, limit.signIn);
-  app.use(TOKEN_PATHS, limit.token);
   app.use(CUSTOMER_CODE_PATHS, limit.customerCode);
   app.use('/core/v1/portal/contact', limit.portalContact);
 
@@ -177,7 +176,7 @@ export const createApp = (log: Logger = logger): Express => {
   app.use('/core/v1', extensionsRouter(limit.pluginPublic));
 
   // erxes support opening a workspace with a link erxes.io signed.
-  app.get('/core/v1/support-login', limit.token, supportLogin);
+  app.get('/core/v1/support-login', limit.signInMethod, supportLogin);
 
   // erxes 3.x file links (`<api>/read-file?key=`), at its path and core's: no sign-in, as in 3.x.
   app.use(['/core/v1', '/gateway'], legacyFilesRouter);
@@ -198,6 +197,7 @@ export const createApp = (log: Logger = logger): Express => {
   app.use('/core/v1', oauthCallbackRouter, githubAppRouter, mcpOAuthRouter);
 
   app.use(express.json({ limit: '1mb' }));
+  app.use(TOKEN_PATHS, limit.token);
 
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok' });
@@ -252,7 +252,7 @@ export const createApp = (log: Logger = logger): Express => {
   app.use('/core/v1/artifacts', limit.publicArtifact, publicArtifactsRouter);
 
   // OAuth 2.1 / OpenID Connect, for plugins' own apps and MCP clients: its own authentication.
-  app.use(oauthRoutes({ register: limit.oauthRegister, token: limit.token }));
+  app.use(oauthRoutes({ register: limit.oauthRegister, token: limit.oauth }));
   // The MCP server: apps and API keys acting as a member, signed in its own way.
   app.use(mcpRoutes({ calls: limit.mcp }));
 

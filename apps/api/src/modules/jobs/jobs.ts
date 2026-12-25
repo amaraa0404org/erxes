@@ -38,9 +38,9 @@ export interface JobQueue {
   name: string;
   options: Omit<Queue, 'name'>;
   /**
-   * Jobs of this queue one process fetches and runs together. A full batch
-   * fetches the next at once; a batch of one waits for the next poll, so a
-   * queue that can back up wants at least 2.
+   * How many jobs of this queue run at once; where many organisations share the server, twice as
+   * many, and one organisation's half that number. A queue of one waits for the next poll after each
+   * job, so a queue that can back up wants at least 2.
    */
   concurrency: number;
   /** A cron schedule (UTC) that adds a job each time it comes due. */
@@ -84,6 +84,8 @@ type Handler<P> =
 export const AGENT_JOB = {
   retry: { attempts: 4, delay: 30, maxDelay: 120 },
   timeoutSeconds: 600,
+  // Each only waits for a model.
+  concurrency: 10,
 } as const;
 
 type Definition<P> = Handler<P> & {
@@ -123,6 +125,8 @@ export const enqueueJobs = async (client: Pick<Db, 'execute'>, inputs: EnqueueIn
           .map((input) => ({
             data: { orgId: input.orgId, payload: input.payload },
             startAfter: input.runAt,
+            // Each organisation has its share of the workers (`startWorkers`).
+            group: { id: input.orgId },
             // Exclusive queues allow one queued or running job per key.
             singletonKey: input.dedupeKey ?? newId(),
           })),
@@ -190,6 +194,28 @@ class AttemptEnded extends Error {
   }
 }
 
+/** Reads a pg-boss job's data, its payload with `payload`. */
+const jobReader =
+  <S extends z.ZodType>(payload: S) =>
+  (raw: RunningJob, retryCount = raw.retryCount): Job<z.output<S>> => {
+    const data = JobData.parse(raw.data);
+
+    return {
+      id: raw.id,
+      orgId: data.orgId,
+      payload: payload.parse(data.payload),
+      attempt: retryCount + 1,
+      lastAttempt: retryCount >= raw.retryLimit,
+    };
+  };
+
+/** Ends a job in `tx`; throws when its attempt ended meanwhile. */
+const completeIn = async (tx: Transaction, name: string, job: RunningJob) => {
+  const { affected } = await queue().complete(name, job, null, inTransaction(tx));
+
+  if (!affected) throw new AttemptEnded();
+};
+
 /**
  * A kind of background work. `payload` parses the job's payload for `handle`
  * and `onDead` (a payload that doesn't parse fails the attempt) and types
@@ -201,26 +227,12 @@ export const defineJob = <S extends z.ZodType<Record<string, unknown>, Record<st
   const { queue: name } = definition;
   const deadName = `${name}.dead`;
 
-  const jobOf = (raw: RunningJob, retryCount = raw.retryCount) => {
-    const data = JobData.parse(raw.data);
-
-    return {
-      id: raw.id,
-      orgId: data.orgId,
-      payload: definition.payload.parse(data.payload),
-      attempt: retryCount + 1,
-      lastAttempt: retryCount >= raw.retryLimit,
-    };
-  };
+  const jobOf = jobReader(definition.payload);
 
   const handle = async (raw: RunningJob) => {
     const job = jobOf(raw);
 
-    const finish = async (tx: Transaction) => {
-      const { affected } = await queue().complete(name, raw, null, inTransaction(tx));
-
-      if (!affected) throw new AttemptEnded();
-    };
+    const finish = (tx: Transaction) => completeIn(tx, name, raw);
 
     if (definition.atomic) {
       await withOrg(job.orgId, async (tx) => {
@@ -271,7 +283,12 @@ export const defineJob = <S extends z.ZodType<Record<string, unknown>, Record<st
     await queue().upsert(
       name,
       { orgId: input.orgId, payload: input.payload },
-      { singletonKey: input.dedupeKey, startAfter: input.runAt, ...inTransaction(client) },
+      {
+        singletonKey: input.dedupeKey,
+        startAfter: input.runAt,
+        group: { id: input.orgId },
+        ...inTransaction(client),
+      },
     );
   };
 

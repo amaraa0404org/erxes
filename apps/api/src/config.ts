@@ -1,4 +1,5 @@
 import { env } from './env';
+import { onWorkers } from './lib/platform';
 import { ERXES_LICENSE_KEYS } from './modules/license/keys';
 
 const isProduction = env.NODE_ENV === 'production';
@@ -281,9 +282,9 @@ export const config = {
     /**
      * Install every plugin in every organisation (new plugins once, new
      * organisations at creation). On for self-hosted and development; off
-     * where a plan decides what each organisation has.
+     * where a plan or each organisation decides what it has.
      */
-    autoInstall: env.PLUGINS_AUTO_INSTALL ?? env.CORE_SETUP !== false,
+    autoInstall: env.PLUGINS_AUTO_INSTALL ?? (env.CORE_SETUP !== false && !env.CORE_MULTI_ORG),
   },
   files: {
     /**
@@ -322,10 +323,17 @@ export const config = {
     },
     /** The deployment's limit; organisations can only lower it. */
     maxSizeMb: env.FILES_MAX_SIZE_MB,
+    /** All of one organisation's files in the server's storage; no limit when absent. */
+    maxTotalMb: env.FILES_MAX_TOTAL_MB,
     /** How long upload and download links work. */
     linkTtlSeconds: env.FILES_LINK_TTL_SECONDS,
     /** Uploads granted but never finished are removed after this long. */
     pendingTtlHours: env.FILES_PENDING_TTL_HOURS,
+  },
+  imports: {
+    // A whole file is read in memory, which on Workers is 128 MB for all a core does.
+    maxRows: onWorkers ? 20_000 : 100_000,
+    maxSizeMb: onWorkers ? 5 : env.FILES_MAX_SIZE_MB,
   },
   retention: {
     /** Audit log entries older than this are deleted. */

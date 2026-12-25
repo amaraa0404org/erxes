@@ -1,14 +1,15 @@
 import type { coreContract, FileSettings } from '@erxes/core-contract';
 import type { InferContractRouterInputs } from '@orpc/contract';
-import { type Db, organizations, type OrganizationSettings } from '@erxes/core-db';
+import { type Db, files, organizations, type OrganizationSettings } from '@erxes/core-db';
 import { EMAIL_IMAGE_TYPES } from '@erxes/core-db/emailEnums';
-import { sql } from 'drizzle-orm';
+import { sql, sum } from 'drizzle-orm';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { unique } from '~/lib/contacts';
 import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { bucketAllowed, bucketRow } from './bucket';
+import type { FileStore } from './storage';
 
 const MB = 1024 * 1024;
 
@@ -111,6 +112,28 @@ export const assertUploadAllowed = (
     throw fail('FILE_TYPE_NOT_ALLOWED', 'This type of file is not allowed', {
       allowedTypes: settings.allowedTypes,
     });
+  }
+};
+
+/**
+ * Throws when the organisation's files, those being uploaded too, would pass its share of the
+ * server's storage. Its own bucket has no limit.
+ */
+export const assertRoomFor = async (client: Db, storage: FileStore, size: number) => {
+  const { maxTotalMb } = config.files;
+
+  if (!maxTotalMb || storage === 'bucket') return;
+
+  const [used] = await client
+    .select({ bytes: sum(files.size).mapWith(Number) })
+    .from(files)
+    .where(sql`${files.storage} is distinct from 'bucket'`);
+
+  if ((used?.bytes ?? 0) + size > maxTotalMb * MB) {
+    throw fail(
+      'LIMIT_EXCEEDED',
+      `This workspace's files can take up to ${maxTotalMb / 1024} GB: delete some first`,
+    );
   }
 };
 

@@ -1,6 +1,7 @@
-import { importRows, imports, withOrg } from '@erxes/core-db';
+import { files, importRows, imports, withOrg } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { config } from '~/config';
 import { inOrder } from '~/lib/sequence';
 import { readFileBytes } from '~/modules/files/files.service';
 import { defineJob } from '~/modules/jobs/jobs';
@@ -47,6 +48,22 @@ const storeSheet = (orgId: string, id: string, sheet: Awaited<ReturnType<typeof 
       .where(eq(imports.id, row.id));
   });
 
+/** Reads the import's file, unless it is larger than this server can hold in memory. */
+const readSheet = async (orgId: string, fileId: string) => {
+  const { maxSizeMb } = config.imports;
+
+  const [file] = await withOrg(orgId, (tx) =>
+    tx.select({ size: files.size }).from(files).where(eq(files.id, fileId)),
+  );
+
+  if (file && file.size > maxSizeMb * 1024 * 1024)
+    throw new ParseError(`Files to import can be up to ${maxSizeMb} MB: split this one`);
+
+  const { row, body } = await readFileBytes(orgId, fileId);
+
+  return parseSheet(body, row.name, row.contentType);
+};
+
 /**
  * Reads the file into rows and suggests the mapping. The file is read from
  * storage between two scopes, so no transaction waits on it.
@@ -63,9 +80,7 @@ export const importParseJob = defineJob({
 
     if (row.status !== 'parsing') return;
 
-    const { row: file, body } = await readFileBytes(orgId, row.fileId);
-
-    const sheet = await parseSheet(body, file.name, file.contentType).catch((error: unknown) => {
+    const sheet = await readSheet(orgId, row.fileId).catch((error: unknown) => {
       if (error instanceof ParseError) return error;
       throw error;
     });
