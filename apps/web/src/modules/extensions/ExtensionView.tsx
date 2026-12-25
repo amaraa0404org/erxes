@@ -38,10 +38,12 @@ export const ExtensionView = ({
   module,
   workspace,
   plugin,
+  store,
 }: {
   module: ExtensionModule;
   workspace: ExtensionProps['workspace'];
   plugin?: string | null;
+  store?: ExtensionProps['store'];
 }) => {
   const { i18n } = useTranslation();
   const queryClient = useQueryClient();
@@ -65,6 +67,7 @@ export const ExtensionView = ({
           workspace={workspace}
           language={i18n.language}
           plugin={plugin}
+          store={store}
           planChanged={planChanged}
         />
       </Suspense>

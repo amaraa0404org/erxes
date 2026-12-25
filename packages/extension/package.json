@@ -11,5 +11,9 @@
   },
   "dependencies": {
     "openid-client": "^6.9.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "react": "19.3.1"
   }
 }

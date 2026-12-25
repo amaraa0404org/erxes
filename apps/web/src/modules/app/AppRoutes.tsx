@@ -58,14 +58,14 @@ const SettingsRoutes = lazyNamed(
 
 const AssistantPage = lazyNamed(() => import('~/modules/assistant/AssistantPage'), 'AssistantPage');
 
-const MarketplacePage = lazyNamed(async () => {
+const PluginStorePage = lazyNamed(async () => {
   const [page] = await Promise.all([
-    import('~/modules/marketplace/MarketplacePage'),
+    import('~/modules/pluginStore/PluginStorePage'),
     i18n.loadNamespaces('marketplace'),
   ]);
 
   return page;
-}, 'MarketplacePage');
+}, 'PluginStorePage');
 
 const HomeShell = lazyNamed(() => import('~/modules/home/HomeShell'), 'HomeShell');
 
@@ -157,7 +157,7 @@ export const AppRoutes = () => (
       <Route path="reports/*" element={<ReportsRoutes />} />
       <Route path="objects/*" element={<ObjectsRoutes />} />
       <Route path="settings/*" element={<SettingsRoutes />} />
-      <Route path="marketplace" element={<MarketplacePage />} />
+      <Route path="marketplace" element={<PluginStorePage />} />
       <Route path="assistant" element={<AssistantPage />} />
       <Route path="notifications" element={<NotificationsPage />} />
       <Route path="notifications/:source" element={<NotificationsPage />} />

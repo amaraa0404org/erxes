@@ -20,7 +20,7 @@ const BUDGET_KB: Record<string, number> = {
   'dataExtensions/records/ObjectsRoutes': 780,
   'home/HomePage': 780,
   'home/HomeShell': 755,
-  'marketplace/MarketplacePage': 755,
+  'pluginStore/PluginStorePage': 755,
   'notifications/NotificationsPage': 760,
   'onboarding/MainOnboardingPage': 770,
   'plugins/PluginPage': 755,

@@ -1,3 +1,5 @@
+import type { Store } from './store';
+
 /** Who opened an extension's page or called its address: a signed-in person, checked by core. */
 export interface Visitor {
   email: string;
@@ -44,9 +46,11 @@ export interface ExtensionWeb {
   manifestUrl: string;
   /** The build's Module Federation name: `billing_ui`. */
   remote: string;
-  /** On the Marketplace, above the plugins: what the workspace has, and what it could. */
+  /** The Marketplace page itself, in place of core's plain list of plugins. It gets `store`. */
+  store?: string;
+  /** Above the plugins of that page: what the workspace has, and what it could. */
   marketplace?: string;
-  /** In a plugin's own sheet on the Marketplace: what it costs, and buying it. */
+  /** In a plugin's own sheet there: what it costs, and buying it. */
   plugin?: string;
   /** Settings › Billing: invoices, payment method, seats. */
   billing?: string;
@@ -64,4 +68,6 @@ export interface ExtensionProps {
   planChanged: () => void;
   /** The plugin whose sheet it is in, on the Marketplace. */
   plugin?: string | null;
+  /** The plugins and what may be done with them, for the page of `web.store`. */
+  store?: Store;
 }

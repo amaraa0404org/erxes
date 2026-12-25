@@ -10,6 +10,8 @@ export * from './plans';
 
 export * from './signIn';
 
+export type * from './store';
+
 export * from './web';
 
 export * from './workspaces';

@@ -1,17 +1,6 @@
 {
   "title": "Marketplace",
-  "intro": "Add what your team works with. Open a plugin to see what it does and what it may do here.",
-  "search": "Search plugins…",
-  "all": "All",
   "installed": "Installed",
-  "needs-approval": "Asks for more access",
-  "read-only": "Read-only",
-  "past-due": "Payment retrying",
-  "version": "Version {{version}}",
-  "made-for": "Made for {{countries}}",
-  "read-only-until": "It left your plan: read-only until {{date}}, then it turns off. Your data stays.",
-  "not-in-plan": "It isn’t in this workspace’s plan.",
-  "ask-owner": "Ask an owner of the workspace to add it.",
   "install": "Install",
   "uninstall": "Uninstall",
   "approve": "Approve access",
@@ -24,7 +13,6 @@
   "access": "Access",
   "new-scope": "(new, needs approval)",
   "empty": "No plugins yet",
-  "no-matches": "No plugins found",
   "scope": {
     "reads": "Read {{permission}} in {{plugin}}: {{reason}}",
     "uses": "Use the workspace’s {{integration}} connections: {{reason}}",
@@ -61,7 +49,5 @@
     "inventories-write": "Set and change product stock",
     "secrets-write": "Keep its passwords and keys in the vault",
     "users-sign_in": "Sign team members in with their account in another system"
-  },
-  "outside-plan": "Not in your plan",
-  "from-price": "From {{price}} a month"
+  }
 }

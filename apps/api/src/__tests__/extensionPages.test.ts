@@ -41,6 +41,7 @@ const desk: Extension = {
   publicFetch: (request) => echo(request),
   web: {
     ...WEB,
+    store: './Store',
     marketplace: './Plans',
     plugin: './PluginPlans',
     billing: './Billing',
@@ -190,6 +191,7 @@ describe('what an extension adds to erxes', { timeout: 120_000 }, () => {
     const pat = await t.pat();
 
     expect(await pat.inOrg(t.ids.acme).extensions.slots({})).toEqual({
+      store: module('./Store'),
       marketplace: [module('./Plans')],
       plugin: [module('./PluginPlans')],
       billing: module('./Billing'),

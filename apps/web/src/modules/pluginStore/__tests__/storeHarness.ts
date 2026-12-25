@@ -2,7 +2,7 @@ import type { Plugin, SubscriptionInfo } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import type { ExtensionProps } from '@erxes/extension';
 import { useQuery } from '@tanstack/react-query';
-import { act, createElement } from 'react';
+import { act, type ComponentType, createElement } from 'react';
 import { expect, vi } from 'vite-plus/test';
 import { mount } from '~/modules/settings/__tests__/settingsHarness';
 
@@ -25,7 +25,6 @@ export const plugin = (
   manifest: { title, version: '1.0.0', description: `${title} for teams`, ...more.manifest },
 });
 
-/** Installed with loyalty:read, and asking for loyalty:write in a newer version. */
 export const SALES = plugin('sales', 'Sales', {
   installation: { ...INSTALLED, grantedScopes: ['loyalty:read'] },
   requestedScopes: ['loyalty:read', 'loyalty:write'],
@@ -33,11 +32,6 @@ export const SALES = plugin('sales', 'Sales', {
 });
 
 export const TASKS = plugin('tasks', 'Tasks');
-
-/** Its one installed copy, all granted. */
-export const DESK = plugin('desk', 'Desk', {
-  installation: { ...INSTALLED, grantedScopes: ['customers:read'] },
-});
 
 const NO_PLANS: SubscriptionInfo = {
   saas: false,
@@ -49,36 +43,18 @@ const NO_PLANS: SubscriptionInfo = {
   checkedAt: null,
 };
 
-export const planned = (plugins: Partial<SubscriptionInfo['plugins'][number]>[]) => ({
-  ...NO_PLANS,
-  saas: true,
-  pluginsManaged: true,
-  plugins: plugins.map((line) => ({
-    code: 'sales',
-    title: 'Sales',
-    tier: null,
-    status: 'active' as const,
-    access: 'full' as const,
-    readOnlyUntil: null,
-    installed: true,
-    ...line,
-  })),
+const module = (name: string) => ({
+  extension: 'shop',
+  manifestUrl: 'https://shop.test/mf-manifest.json',
+  remote: 'shop_ui',
+  module: `./${name}`,
 });
-
-const SHOP = {
-  extension: 'billing',
-  manifestUrl: 'https://billing.test/mf-manifest.json',
-  remote: 'billing_ui',
-  module: './Plans',
-};
 
 const fresh = () => ({
   plugins: [SALES, TASKS] as Plugin[],
   plan: NO_PLANS,
-  /** An extension sells plans here. */
-  sells: false,
-  shop: SHOP,
-  prices: [{ code: 'tasks', amount: 19, currency: 'USD' }],
+  /** An extension draws the page. */
+  draws: false,
   refuses: false,
   manages: true,
   calls: [] as string[],
@@ -88,9 +64,34 @@ export const state = fresh();
 
 export const reset = () => Object.assign(state, fresh());
 
-/** What the extension that sells plugins draws, above them and in the sheet of one. */
-export const Shop = ({ plugin: wanted, workspace }: ExtensionProps) =>
-  createElement('p', null, `Plans of ${workspace?.name}, for ${wanted ?? 'any plugin'}`);
+/** The page an extension draws: what each plugin costs, and a button to install it. */
+const Shop = ({ store }: ExtensionProps) =>
+  createElement(
+    'ul',
+    null,
+    store?.plugins.map(({ name, title, price }) =>
+      createElement(
+        'li',
+        { key: name },
+        `${title} costs ${price?.amount ?? 'nothing'}`,
+        createElement(
+          'button',
+          { type: 'button', onClick: () => store.install(name) },
+          `Get ${title}`,
+        ),
+        store.show('plugin', name),
+      ),
+    ),
+  );
+
+const Offer = ({ plugin: name, workspace }: ExtensionProps) =>
+  createElement('p', null, `Offer of ${name} to ${workspace?.name}`);
+
+/** What the extension's web build exposes. */
+export const BUILD: Record<string, { default: ComponentType<ExtensionProps> }> = {
+  'shop_ui/Store': { default: Shop },
+  'shop_ui/Offer': { default: Offer },
+};
 
 /** What the member may do, which the installed plugins add to. */
 const permissions = () =>
@@ -150,38 +151,36 @@ export const setUp = async () => {
 
     if (pathname === '/core/v1/extensions/slots') {
       return Response.json({
-        marketplace: state.sells ? [state.shop] : [],
-        plugin: state.sells ? [state.shop] : [],
+        store: state.draws ? module('Store') : null,
+        marketplace: [],
+        plugin: state.draws ? [module('Offer')] : [],
         billing: null,
       });
     }
 
-    if (pathname === '/core/v1/extensions/prices') return Response.json({ data: state.prices });
+    if (pathname === '/core/v1/extensions/prices') {
+      return Response.json({ data: [{ code: 'tasks', amount: 19, currency: 'USD' }] });
+    }
 
     return change(pathname) ?? Response.json({ code: 'NOT_FOUND' }, { status: 404 });
   });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  await import('../MarketplacePage');
+  await import('../PluginStorePage');
 };
 
-/** The Marketplace at `query`, once `shown` is on it. */
-export const open = async (query = '', shown = 'Sales') => {
-  const { MarketplacePage } = await import('../MarketplacePage');
+/** The page, once `shown` is on it. */
+export const open = async (shown = 'Sales') => {
+  const { PluginStorePage } = await import('../PluginStorePage');
   const { Toaster } = await import('erxes-ui');
 
-  return mount(`/marketplace${query}`, shown, [
+  return mount('/marketplace', shown, [
     createElement(App, { key: 'app' }),
-    createElement(MarketplacePage, { key: 'page' }),
+    createElement(PluginStorePage, { key: 'page' }),
     createElement(Toaster, { key: 'toasts' }),
   ]);
 };
 
 export const text = () => document.body.textContent;
-
-export const sheet = () => document.querySelector('[role="dialog"]');
-
-export const cards = () =>
-  [...document.querySelectorAll('ul > li > button .truncate')].map((title) => title.textContent);
 
 export const button = (label: string) =>
   [...document.querySelectorAll<HTMLElement>('button, a, [role="tab"]')].findLast(
@@ -196,14 +195,4 @@ export const click = async (label: string) => {
     target?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
     target?.click();
   });
-};
-
-/** Opens a plugin's card. */
-export const openCard = async (title: string) => {
-  await act(async () => {
-    [...document.querySelectorAll<HTMLElement>('ul > li > button')]
-      .find((card) => card.querySelector('.truncate')?.textContent === title)
-      ?.click();
-  });
-  await vi.waitFor(() => expect(sheet()?.textContent).toContain(title));
 };

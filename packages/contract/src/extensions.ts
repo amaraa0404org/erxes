@@ -39,10 +39,11 @@ export const extensionsContract = {
       path: '/extensions/slots',
       summary: 'Get what extensions show',
       description:
-        "What this server's extensions add to the Marketplace and to each plugin's sheet there, and the Billing page when one bills workspaces",
+        "The Marketplace page when an extension draws it, what others add above its plugins and to each plugin's sheet, and the Billing page when one bills workspaces",
     })
     .output(
       z.object({
+        store: ExtensionModule.nullable(),
         marketplace: z.array(ExtensionModule).max(20),
         plugin: z.array(ExtensionModule).max(20),
         billing: ExtensionModule.nullable(),

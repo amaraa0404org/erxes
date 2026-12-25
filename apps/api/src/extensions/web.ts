@@ -14,15 +14,16 @@ const moduleOf = (extension: string, web: ExtensionWeb, module: string): Extensi
 /** An extension bills workspaces: they have a Billing page. */
 export const billingEnabled = () => webs().some(({ web }) => web.billing);
 
-const modulesAt = (slot: 'marketplace' | 'plugin' | 'billing') =>
+const modulesAt = (slot: 'store' | 'marketplace' | 'plugin' | 'billing') =>
   webs().flatMap(({ extension, web }) => {
     const module = web[slot];
 
     return module ? [moduleOf(extension, web, module)] : [];
   });
 
-/** What extensions add to the Marketplace, and the Billing page: the first extension's that has one. */
+/** The Marketplace and Billing pages, each the first extension's that has one, and what others add to the Marketplace. */
 export const extensionSlots = () => ({
+  store: modulesAt('store')[0] ?? null,
   marketplace: modulesAt('marketplace'),
   plugin: modulesAt('plugin'),
   billing: modulesAt('billing')[0] ?? null,

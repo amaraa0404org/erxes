@@ -19,7 +19,7 @@ import { liveHub } from '~/modules/live/hub';
 import { syncPluginSecrets } from '~/modules/plugins/plugins.service';
 import { argon2id } from './argon2';
 import { coreNamed } from './cores';
-import { EXTENSIONS } from './extensions';
+import { EXTENSIONS } from '~/worker/extensions';
 import { followRelay, startRelay } from './liveRelay';
 import { coreOfOrg } from './route';
 import { TunnelSocket } from './tunnelSocket';

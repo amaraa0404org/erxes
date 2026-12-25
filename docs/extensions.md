@@ -4,15 +4,16 @@ An extension is a file beside core. Core loads it at start, so you keep running 
 [plugin](https://github.com/erxes) adds business features to a workspace; an extension changes the
 server for everyone on it.
 
-| It can add                                | With                        |
-| ----------------------------------------- | --------------------------- |
-| A way to sign in                          | `signIn`                    |
-| Rules for who gets an account or gets in  | `accounts`, `workspaces`    |
-| Plans: which plugins each workspace has   | `plans`                     |
-| Prices on the Marketplace, a Billing page | `web.plugin`, `web.billing` |
-| Pages about the whole server              | `web.pages`                 |
-| Its own API and webhooks                  | `fetch`, `publicFetch`      |
-| Work on a schedule                        | `jobs`                      |
+| It can add                               | With                        |
+| ---------------------------------------- | --------------------------- |
+| A way to sign in                         | `signIn`                    |
+| Rules for who gets an account or gets in | `accounts`, `workspaces`    |
+| Plans: which plugins each workspace has  | `plans`                     |
+| The Marketplace page                     | `web.store`                 |
+| Prices on that page, a Billing page      | `web.plugin`, `web.billing` |
+| Pages about the whole server             | `web.pages`                 |
+| Its own API and webhooks                 | `fetch`, `publicFetch`      |
+| Work on a schedule                       | `jobs`                      |
 
 Core has no hosted edition and no setting for one. Whatever only one deployment needs is an
 extension. Google and any OpenID Connect provider need none, only
@@ -112,8 +113,10 @@ web: {
 },
 ```
 
-`marketplace` stands above the plugins, and `plugin` in each plugin's own sheet, where it is given the
-plugin's name. `billing` is Settings › Billing.
+`store` is the Marketplace page. Without one, core lists the plugins with Install and Uninstall. Its
+component gets `store`: the plugins, the plan, the prices, `install` and `uninstall`. It draws what
+other extensions add with `store.show`: `marketplace` above the plugins, and `plugin` in one
+plugin's own sheet, where it is given the plugin's name. `billing` is Settings › Billing.
 
 `pages` are at `/server/<name>/<path>` and in the menu of Profile, so they need `CORE_MULTI_ORG`.
 `visible` only hides the link: check the person again in `fetch`.
@@ -153,7 +156,8 @@ An extension with packages of its own is bundled into one `.js` file first. The 
 when a file is missing or wrong, and says which one. An extension runs inside the API with its
 secrets, so load only code you trust.
 
-On Cloudflare Workers core reads no files. Import each extension in
-`apps/api/src/worker/extensions.ts`, list it there and deploy; `ERXES_EXTENSIONS` does nothing.
+On Cloudflare Workers core reads no files, and `ERXES_EXTENSIONS` does nothing. Export your
+extensions as `EXTENSIONS` from a file like `apps/api/src/worker/extensions.ts`, and deploy with
+`WORKER_EXTENSIONS=/path/to/that/file.ts`.
 
 Try it: open the sign-in page. Your button is there, and `GET /core/v1/setup` lists it under `signIn`.

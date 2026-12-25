@@ -15,7 +15,7 @@
     "db:plugin-role": "tsx --env-file-if-exists=../../.env --env-file-if-exists=../../.env.local scripts/plugin-role.ts",
     "bench:filters": "tsx --env-file-if-exists=../../.env --env-file-if-exists=../../.env.local scripts/bench-filters.ts",
     "openapi": "tsx scripts/openapi.ts",
-    "worker:deploy": "export WRANGLER_BUILD_CONDITIONS=workerd,worker,node WRANGLER_BUILD_PLATFORM=node && wrangler deploy -c wrangler.compute.jsonc && wrangler deploy"
+    "worker:deploy": "export WRANGLER_BUILD_CONDITIONS=workerd,worker,node WRANGLER_BUILD_PLATFORM=node && wrangler deploy -c wrangler.compute.jsonc && wrangler deploy ${WORKER_EXTENSIONS:+--alias \"~/worker/extensions:$WORKER_EXTENSIONS\"}"
   },
   "dependencies": {
     "@a2ui/agent": "0.1.0",
