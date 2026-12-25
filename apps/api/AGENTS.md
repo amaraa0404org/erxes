@@ -6,8 +6,9 @@ A request goes contract procedure → its policy in `ACCESS` (`src/http/policies
 `src/modules/<feature>/<feature>.router.ts` → service → row → the procedure's output schema, which
 picks the fields and turns Dates into ISO strings. Copy `modules/tags` for a new feature.
 `<feature>.http.ts` is only for Express routes the contract can't describe: byte and event streams,
-OAuth's token and revoke endpoints, and callbacks from outside services (payments, SaaS,
-automation webhooks).
+OAuth's token and revoke endpoints, and callbacks from outside services (payments,
+automation webhooks). Code that only one deployment needs is an extension (`src/extensions`,
+`docs/extensions.md`), never a flag in core.
 
 ## Rules
 
@@ -39,6 +40,10 @@ automation webhooks).
   fails the filter. A `withSystem` job that needs one organisation's rows runs that part in
   `withOrg(orgId, ...)`, which narrows the system scope until it returns. Only inserts under
   `withSystem` (setup, plugin installs, audit, jobs, notifications) name `orgId`.
+- A person's own data (`docs/personal-accounts.md`) is read and written inside `withAccount`.
+  Use `personOf(context)` from `src/modules/personal/session.ts` for personal routes.
+  The server resolves the account from the browser's session cookie. Core never reads an account id from input, the selected organisation, an email, a
+  key, an agent or a plugin.
 - A write and its audit entry share that transaction: `audited(run, entry)` in the router, or
   `recordAudit(tx, entry)` in the service. Core events go out in it too, with
   `publishCoreEvents(tx, ...)`. Both record the scope's caller.
@@ -95,6 +100,22 @@ automation webhooks).
   `traced('name', run)` around a job. Thrown 4xx `fail()` errors are answers, logged at info. A new
   secret field name goes in `LOG_REDACT` (`packages/plugin-sdk/src/logger.ts`), which plugins'
   loggers use too.
+
+## On Cloudflare Workers
+
+`src/main.ts` starts core in Node, `src/worker/index.ts` on Workers; both run the same app.
+
+- There, core is Durable Objects (`src/worker/core.ts`): one per organisation, a few for calls
+  without a session (`coreFor`, `src/worker/route.ts`), and `background`, which takes jobs off the
+  queue, runs schedules and hears Postgres's notices, then passes each to its organisation's core.
+- Several can share one process. State a module keeps goes in `perHost` (`@erxes/core-db`), one per
+  core, never in a plain module variable; a constant or a cache of pure results may.
+- What only Workers have (the bucket, the compute runner) comes from `bindings()`
+  (`src/lib/platform.ts`). Code that must differ asks `onWorkers`.
+- Calls to outside servers go through `src/lib/outbound.ts`, which has a transport for each.
+- `worker.test.ts` runs both Workers in Cloudflare's own runtime.
+- Workers' `node:crypto` has no `argon2`, and importing it by name stops the Worker from loading:
+  `src/worker/argon2.ts` stands in.
 
 ## Tests
 

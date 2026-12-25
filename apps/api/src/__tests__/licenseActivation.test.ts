@@ -138,7 +138,7 @@ describe('the erxes license fetched with an activation key (self-hosted)', () =>
 
     await expect(accessNow()).resolves.toBe('full');
     await expect(t.member().license.status({})).resolves.toMatchObject({
-      saas: false,
+      byPlan: false,
       source: 'activation',
       license: { customer: 'Acme LLC', plugins: ['hr'], graceDays: 14 },
       checkError: null,

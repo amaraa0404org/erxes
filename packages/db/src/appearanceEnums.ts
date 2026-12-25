@@ -6,6 +6,9 @@ export const APPEARANCE_LAYOUTS = ['default', 'notch', 'sidebar'] as const;
 /** The frame edge the app tabs sit on: top or left (`start`), bottom or right (`end`). */
 export const APPEARANCE_NAV_POSITIONS = ['start', 'end'] as const;
 
+/** Where a multi-workspace person lands after signing in: the chooser, their last workspace, or Profile. */
+export const APPEARANCE_LANDINGS = ['choose', 'last', 'profile'] as const;
+
 export const CORE_APP_PATHS = [
   'contacts',
   'products',

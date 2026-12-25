@@ -25,8 +25,6 @@ vi.mock('~/modules/auth/session', async () => {
   };
 });
 
-const MANAGE_URL = 'https://erxes.io/organizations/acme/billing';
-
 const ERXES_AI: Integration = {
   key: 'erxes',
   name: 'Erxes AI',
@@ -54,19 +52,31 @@ const KEYED: Integration = {
   status: { state: 'not-set-up', count: null },
 };
 
-/** Core as SaaS (Erxes AI managed) or self-hosted (Erxes AI connected with a key). */
-const serve = (saas: boolean) =>
+const BILLING = {
+  extension: 'billing',
+  manifestUrl: 'https://billing.test/mf-manifest.json',
+  remote: 'billing_ui',
+  module: './Billing',
+};
+
+/** Core holding Erxes AI's key and billing workspaces, or neither. */
+const serve = (managed: boolean) =>
   vi.stubGlobal('fetch', async (request: Request) => {
     const { pathname } = new URL(request.url);
 
     if (pathname === '/core/v1/integrations') {
-      return Response.json({ data: [saas ? ERXES_AI : KEYED] });
+      return Response.json({ data: [managed ? ERXES_AI : KEYED] });
     }
 
     if (pathname === '/core/v1/integrations/connections') return Response.json({ data: [] });
 
-    if (pathname === '/core/v1/plan') {
-      return Response.json({ saas, aiLocked: false, manageUrl: saas ? MANAGE_URL : null });
+    if (pathname === '/core/v1/extensions/slots') {
+      return Response.json({
+        store: null,
+        marketplace: [],
+        plugin: [],
+        billing: managed ? BILLING : null,
+      });
     }
 
     throw new Error('offline');
@@ -82,12 +92,12 @@ beforeEach(resetSettings);
 afterEach(unmount);
 
 describe('Erxes AI’s page in Settings › Integrations', () => {
-  it('on SaaS, says Erxes AI comes with the workspace and links its model and credits, with no key to add', async () => {
+  it('where the server holds its key, says Erxes AI comes with the workspace and links its model and credits, with no key to add', async () => {
     serve(true);
 
     const container = await renderSettings(
       '/settings/integrations/erxes',
-      'Erxes AI comes with your erxes.io workspace',
+      'Erxes AI comes with this workspace',
     );
 
     expect(container.querySelector('h1')?.textContent).toBe('Erxes AI');
@@ -96,7 +106,7 @@ describe('Erxes AI’s page in Settings › Integrations', () => {
       expect(links(container)).toEqual(
         expect.arrayContaining([
           ['Assistant model', '/settings/assistant-model'],
-          ['Billing and credits', MANAGE_URL],
+          ['Billing and credits', '/settings/billing'],
         ]),
       ),
     );
@@ -104,7 +114,7 @@ describe('Erxes AI’s page in Settings › Integrations', () => {
     expect(container.textContent).not.toContain('Nothing connected yet.');
   });
 
-  it('on a self-hosted server, connects Erxes AI with an API key like any AI provider', async () => {
+  it('elsewhere, connects Erxes AI with an API key like any AI provider', async () => {
     serve(false);
 
     const container = await renderSettings(
@@ -114,7 +124,7 @@ describe('Erxes AI’s page in Settings › Integrations', () => {
 
     expect(container.querySelector('h1')?.textContent).toBe('Erxes AI');
     expect(buttons(container)).toContain('Connect');
-    expect(container.textContent).not.toContain('Erxes AI comes with your erxes.io workspace');
+    expect(container.textContent).not.toContain('Erxes AI comes with this workspace');
     expect(container.textContent).not.toContain('Billing and credits');
   });
 });

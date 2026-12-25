@@ -1,4 +1,4 @@
-import { SUPPORT_VISIT_HOURS } from '@erxes/core-contract';
+import { orgBasePath, SUPPORT_VISIT_HOURS } from '@erxes/core-contract';
 import {
   type Db,
   newId,
@@ -49,7 +49,7 @@ type SupportClaims = z.infer<typeof SupportClaims>;
 const verifySupportLink = async (token: string, subdomain: string) => {
   const { payload } = await jwtVerify(
     token,
-    createLocalJWKSet({ keys: [...config.saas.supportKeys] }),
+    createLocalJWKSet({ keys: [...config.erxes.supportKeys] }),
     {
       algorithms: ['ES256'],
       issuer: 'erxes-saas',
@@ -198,16 +198,19 @@ const organizationAt = async (subdomain: string) => {
 const refused = (res: Response, subdomain: string, status: 'off' | 'invalid') =>
   res.redirect(
     302,
-    `${config.saas.platformUrl}/support-access/result?${new URLSearchParams({ subdomain, status }).toString()}`,
+    `${config.erxes.url}/support-access/result?${new URLSearchParams({ subdomain, status }).toString()}`,
   );
 
 /**
- * `GET /core/v1/saas/support-login?token=`: an erxes.io admin's "Open as support". erxes.io
- * signs who they are and why (ES256, one minute, once); core signs them in as their own
- * support member for `SUPPORT_VISIT_HOURS`, unless the owners turned support access off.
+ * `GET /core/v1/support-login?token=`: an erxes.io admin's "Open as support". erxes.io signs who
+ * they are and why (ES256, one minute, once); core signs them in as their own support member for
+ * `SUPPORT_VISIT_HOURS`, unless the owners turned support access off. The workspace is the
+ * address's; where one address serves them all, `workspace` names its subdomain.
  */
 export const supportLogin = async (req: Request, res: Response) => {
-  const subdomain = subdomainFromHost(req.get('x-forwarded-host') ?? req.get('host')) ?? '';
+  const host = req.get('x-forwarded-host') ?? req.get('host');
+  const named = typeof req.query.workspace === 'string' ? req.query.workspace : '';
+  const subdomain = (config.auth.multiOrg ? named : subdomainFromHost(host)) ?? '';
   const token = typeof req.query.token === 'string' ? req.query.token : '';
 
   const staff =
@@ -229,5 +232,5 @@ export const supportLogin = async (req: Request, res: Response) => {
 
   req.log.info({ orgId, staffId: staff.sub }, 'erxes support entered');
   await startSession(req, res, { userId: member.id, orgId, sessionVersion: member.sessionVersion });
-  res.redirect(302, '/');
+  res.redirect(302, config.auth.multiOrg ? orgBasePath(orgId) : '/');
 };

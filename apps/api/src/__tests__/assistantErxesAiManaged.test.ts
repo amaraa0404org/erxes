@@ -20,7 +20,7 @@ const callThen =
   (request) =>
     lastToolResult(request) === null ? { tool, input: {} } : { text: 'Done.' };
 
-describe('Erxes AI in Settings › Integrations on SaaS, where the platform holds its key', () => {
+describe('Erxes AI in Settings › Integrations where the server holds its key', () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
@@ -41,17 +41,24 @@ describe('Erxes AI in Settings › Integrations on SaaS, where the platform hold
     ]);
   });
 
-  it('needs attention while the platform token is missing', async () => {
-    const token = config.saas.platformToken;
+  it('is one of several, with a key to fill in, where the server holds none', async () => {
+    const token = config.erxes.aiToken;
 
-    Object.assign(config.saas, { platformToken: undefined });
+    config.erxes.aiToken = undefined;
 
     try {
-      expect(await aiTiles()).toEqual([
-        expect.objectContaining({ key: 'erxes', status: { state: 'attention', count: null } }),
-      ]);
+      const tiles = await aiTiles();
+
+      expect(tiles.length).toBeGreaterThan(1);
+      expect(tiles).toContainEqual(
+        expect.objectContaining({
+          key: 'erxes',
+          keyed: true,
+          status: { state: 'not-set-up', count: null },
+        }),
+      );
     } finally {
-      Object.assign(config.saas, { platformToken: token });
+      config.erxes.aiToken = token;
     }
   });
 

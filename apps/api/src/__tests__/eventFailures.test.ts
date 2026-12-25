@@ -3,7 +3,7 @@ import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { consumerJob, type EventConsumer } from '~/modules/events/consumers';
 import { pruneEvents } from '~/modules/events/events.service';
-import { addQueues } from '~/modules/jobs/jobs';
+import { addQueues } from '~/modules/jobs/runner';
 import { adminDb, useTestDatabase } from './db';
 import { makeDue, settle } from './settle';
 import { useTwoOrgs } from './support';

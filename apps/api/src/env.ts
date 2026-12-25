@@ -9,9 +9,12 @@ import {
   oauthApps,
   optional,
   overrideUrl,
+  pluginKeys,
   positive,
+  supportJwks,
   text,
 } from './envFields';
+import { onWorkers } from './lib/platform';
 
 /** Settings that may also come from a file named by `<NAME>_FILE` (Docker and Kubernetes secrets). */
 const SECRETS = [
@@ -26,9 +29,9 @@ const SECRETS = [
   'CORE_ENCRYPTION_KEYS_RETIRED',
   'CORE_PLUGIN_KEYS',
   'EMAIL_SMTP_URL',
-  'SAAS_PLATFORM_TOKEN',
-  'SAAS_JWT_TOKEN_SECRET',
-  'SAAS_STRIPE_SECRET_KEY',
+  'GOOGLE_SIGN_IN_CLIENT_SECRET',
+  'OIDC_CLIENT_SECRET',
+  'ASSISTANT_ERXES_TOKEN',
   'S3_ACCESS_KEY_ID',
   'S3_SECRET_ACCESS_KEY',
   'CLOUDFLARE_ACCESS_KEY_ID',
@@ -53,67 +56,11 @@ const readSecret = (name: string) => {
   return file ? readFileSync(file, 'utf8') : process.env[name];
 };
 
-const PLUGIN_NAME = /^[a-z][a-z0-9_]{0,39}$/;
-
-/** A P-256 public key erxes.io signs "Open as support" links with; only the public part is kept. */
-const SupportKey = z.object({
-  kty: z.literal('EC'),
-  crv: z.literal('P-256'),
-  kid: z.string().min(1),
-  x: z.string().min(1),
-  y: z.string().min(1),
-});
-
-const supportJwks = optional(z.string()).transform((value, ctx) => {
-  if (!value) return [];
-
-  try {
-    return z.array(SupportKey).parse(JSON.parse(value));
-  } catch {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'SUPPORT_LOGIN_JWKS is JSON: [{"kty":"EC","crv":"P-256","kid":"…","x":"…","y":"…"}]',
-    });
-
-    return z.NEVER;
-  }
-});
-
-/**
- * Plugin client secrets, `hr:<secret>,ecom:<secret>`, as secret → plugin name.
- * They are registered (hashed) in `core_plugins` at startup; a plugin trades
- * its secret for short-lived tokens (`POST /core/v1/plugins/token`) and never
- * sends it on API calls. `pnpm plugin:secret <name>` rotates one.
- */
-const pluginKeys = optional(z.string()).transform((value, ctx) => {
-  const keys = new Map<string, string>();
-
-  for (const entry of (value ?? '').split(',')) {
-    const separator = entry.indexOf(':');
-    const name = entry.slice(0, separator).trim().toLowerCase();
-    const secret = entry.slice(separator + 1).trim();
-
-    if (separator < 1 || !secret) continue;
-
-    if (!PLUGIN_NAME.test(name) || name === 'core') {
-      ctx.addIssue({ code: 'custom', message: `"${name}" is not a valid plugin name` });
-    } else if (secret.length < 32) {
-      ctx.addIssue({
-        code: 'custom',
-        message: `the key for "${name}" needs 32 characters or more`,
-      });
-    } else {
-      keys.set(secret, name);
-    }
-  }
-
-  return keys;
-});
-
 const Env = z
   .object({
     NODE_ENV: text,
     PORT: positive(3400),
+    CORE_BIND_HOST: text,
 
     LOG_LEVEL: optional(z.enum(LOG_LEVELS)),
     LOG_FORMAT: optional(z.enum(LOG_FORMATS)),
@@ -137,6 +84,20 @@ const Env = z
     CORE_JWT_SECRET: text,
     CORE_ACCESS_TOKEN_TTL_SECONDS: positive(3600),
     CORE_SESSION_HOURS: positive(12),
+    CORE_MULTI_ORG: flag,
+    CORE_ACCOUNT_REGISTRATION: flag,
+    CORE_WORKSPACES_PER_PERSON: positive(3),
+    // Other ways to sign in: Google, any OpenID Connect provider, and code of your own.
+    SIGN_IN_PASSWORD: flag,
+    GOOGLE_SIGN_IN_CLIENT_ID: text,
+    GOOGLE_SIGN_IN_CLIENT_SECRET: text,
+    OIDC_ISSUER: optional(z.url({ protocol: /^https$/, error: 'an https:// address' })),
+    OIDC_CLIENT_ID: text,
+    OIDC_CLIENT_SECRET: text,
+    OIDC_LABEL: text,
+    OIDC_TRUST_EMAIL: flag,
+    OIDC_DOMAINS: list,
+    ERXES_EXTENSIONS: list,
     DEFAULT_SUBDOMAIN: optional(z.string().toLowerCase()),
     FAILED_SIGN_IN_ALERT: positive(10),
     CORE_SIGNING_KEY: text,
@@ -152,6 +113,7 @@ const Env = z
     EMAIL_DRIVER: optional(z.enum(EMAIL_DRIVERS)),
     EMAIL_SMTP_URL: text,
     EMAIL_FROM: text,
+    EMAIL_MANAGED: flag,
     SENDGRID_WEBHOOK_PUBLIC_KEY: text,
     SES_CONFIGURATION_SET: text,
     SES_EVENTS_TOPIC_ARNS: list,
@@ -168,6 +130,7 @@ const Env = z
     ASSISTANT_KIMI_CODE_URL: overrideUrl,
     ASSISTANT_GROK_URL: overrideUrl,
     ASSISTANT_ERXES_URL: overrideUrl,
+    ASSISTANT_ERXES_TOKEN: text,
     ASSISTANT_TYPESAFE_URL: overrideUrl,
     ASSISTANT_CUSTOM_PROVIDERS: customProviders,
     ASSISTANT_FIREBASE_CREDENTIALS: text,
@@ -190,13 +153,8 @@ const Env = z
     META_RELAY_URL: overrideUrl,
     META_RELAY_KEY: optional(z.string().min(16)),
 
-    SAAS: flag,
-    SAAS_PLATFORM_URL: baseUrl('https://erxes.io'),
-    SAAS_PLATFORM_TOKEN: text,
-    SAAS_JWT_TOKEN_SECRET: text,
-    SAAS_GRACE_DAYS: positive(7),
-    SAAS_BILLING_URL: text,
-    SAAS_STRIPE_SECRET_KEY: text,
+    // erxes.io, for its AI, licenses and support.
+    ERXES_URL: baseUrl('https://erxes.io'),
     // erxes.io's public keys for "Open as support" links: a JSON array of P-256 JWKs with `kid`.
     SUPPORT_LOGIN_JWKS: supportJwks,
     // Self-hosted: the erxes license (a JWT) given by hand, or the server's activation key, with
@@ -269,13 +227,49 @@ const Env = z
     }
   })
   .superRefine((env, ctx) => {
-    if (env.SAAS && ((env.SAAS_PLATFORM_TOKEN?.length ?? 0) < 32 || !env.SAAS_STRIPE_SECRET_KEY)) {
+    if (env.CORE_MULTI_ORG && env.APP_URL.includes('{subdomain}')) {
       ctx.addIssue({
         code: 'custom',
-        message: 'SAAS=true needs SAAS_PLATFORM_TOKEN (≥ 32 characters) and SAAS_STRIPE_SECRET_KEY',
+        message:
+          'CORE_MULTI_ORG serves every organisation at one address: set APP_URL to it, without {subdomain}',
       });
     }
 
+    if (env.EMAIL_DRIVER === 'cloudflare' && !onWorkers) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'EMAIL_DRIVER=cloudflare works only where core runs on Cloudflare Workers',
+      });
+    }
+
+    if (
+      env.CORE_MULTI_ORG &&
+      env.NODE_ENV === 'production' &&
+      !env.EMAIL_SMTP_URL &&
+      env.EMAIL_DRIVER !== 'cloudflare'
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        message:
+          'CORE_MULTI_ORG proves each person by a code sent to their email: set EMAIL_SMTP_URL, or EMAIL_DRIVER=cloudflare on Workers',
+      });
+    }
+
+    if (!env.GOOGLE_SIGN_IN_CLIENT_ID !== !env.GOOGLE_SIGN_IN_CLIENT_SECRET) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Set GOOGLE_SIGN_IN_CLIENT_ID and GOOGLE_SIGN_IN_CLIENT_SECRET together',
+      });
+    }
+
+    if (new Set([!env.OIDC_ISSUER, !env.OIDC_CLIENT_ID, !env.OIDC_CLIENT_SECRET]).size > 1) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Set OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET together',
+      });
+    }
+  })
+  .superRefine((env, ctx) => {
     if (!env.META_APP_ID !== !env.META_APP_SECRET) {
       ctx.addIssue({ code: 'custom', message: 'Set META_APP_ID and META_APP_SECRET together' });
     }
@@ -305,6 +299,8 @@ const Env = z
 
     if (
       env.FILES_STORAGE === 'cloudflare' &&
+      // A Worker's bucket is bound to it.
+      !onWorkers &&
       !(
         env.CLOUDFLARE_ACCOUNT_ID &&
         env.CLOUDFLARE_BUCKET_NAME &&

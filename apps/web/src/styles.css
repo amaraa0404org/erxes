@@ -41,25 +41,27 @@
   }
 }
 
-@utility welcome-backdrop {
-  background-color: var(--color-background);
-  background-image:
-    linear-gradient(to top in oklab, var(--color-background) 10%, transparent 46%),
-    radial-gradient(90% 55% at 0% 0% in oklab, oklch(0.38 0.2 268), transparent),
-    radial-gradient(80% 45% at 100% 0% in oklab, oklch(0.76 0.13 250), transparent),
-    radial-gradient(110% 40% at 100% 64% in oklab, oklch(0.82 0.11 305), transparent),
-    radial-gradient(150% 75% at 30% 30% in oklab, oklch(0.52 0.25 273) 30%, transparent);
-  @variant dark {
-    background-image:
-      linear-gradient(to top in oklab, var(--color-background) 10%, transparent 52%),
-      radial-gradient(
-        100% 55% at 0% 0% in oklab,
-        color-mix(in oklab, var(--color-primary) 55%, black),
-        transparent
-      ),
-      radial-gradient(80% 45% at 100% 0% in oklab, oklch(0.3 0.09 262), transparent),
-      radial-gradient(110% 40% at 100% 62% in oklab, oklch(0.3 0.09 305), transparent),
-      radial-gradient(150% 80% at 30% 30% in oklab, oklch(0.22 0.08 277) 35%, transparent);
+/* A row of a list that comes in from below, each after the one before it. */
+@utility arrive {
+  animation: arrive 0.7s ease-out both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+  &:nth-child(2) {
+    animation-delay: 0.25s;
+  }
+  &:nth-child(3) {
+    animation-delay: 0.5s;
+  }
+  &:nth-child(4) {
+    animation-delay: 0.75s;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
   }
 }
 
@@ -505,5 +507,12 @@
 
   to {
     transform: translate3d(14px, 105vh, 0) rotate(320deg);
+  }
+}
+
+/* `data-initials`, drawn: a picture of the name beside it, not text. */
+@utility drawn-initials {
+  &::before {
+    content: attr(data-initials);
   }
 }

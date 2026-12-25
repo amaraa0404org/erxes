@@ -1,4 +1,5 @@
 import { useCan, useSession } from '~/modules/auth/session';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { BUSINESS_KINDS, ROLES } from './setup/basicsChoices';
 import type { PluginCardSlot } from './setup/pluginChoices';
 import type { OnboardingStep } from './state/onboardingState';
@@ -42,6 +43,9 @@ const OWNER_FLOW: OnboardingFlow = {
   },
 };
 
+/** An owner with an account of their own chose their language, name and password with it. */
+const ACCOUNT_OWNER_FLOW: OnboardingFlow = { ...OWNER_FLOW, steps: ['who', 'goal', 'last'] };
+
 const MEMBER_WHO: OnboardingFlow['who'] = {
   title: 'basics-role',
   choices: ROLES,
@@ -73,8 +77,9 @@ const MEMBER_WITHOUT_CHAT_FLOW: OnboardingFlow = {
 
 export const useOnboardingFlow = () => {
   const can = useCan();
+  const hasAccount = useWorkspaces()?.personal ?? false;
 
-  if (useSession().user.role === 'owner') return OWNER_FLOW;
+  if (useSession().user.role === 'owner') return hasAccount ? ACCOUNT_OWNER_FLOW : OWNER_FLOW;
 
   return can('assistant.chat') ? MEMBER_FLOW : MEMBER_WITHOUT_CHAT_FLOW;
 };

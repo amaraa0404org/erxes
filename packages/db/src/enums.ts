@@ -523,7 +523,7 @@ export const TAX_RECEIPT_ISSUERS = ['core', 'own'] as const;
 
 export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 export const LOG_FORMATS = ['json', 'pretty'] as const;
-export const EMAIL_DRIVERS = ['smtp', 'log'] as const;
+export const EMAIL_DRIVERS = ['smtp', 'cloudflare', 'log'] as const;
 
 export * from './automationEnums';
 
@@ -536,6 +536,8 @@ export * from './ebarimtEnums';
 export * from './integrationEnums';
 
 export * from './loyaltyEnums';
+
+export * from './personalEnums';
 
 /**
  * A portal's customer key: `secret` for its server, `publishable` for its web and mobile apps

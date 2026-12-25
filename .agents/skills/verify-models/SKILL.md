@@ -5,9 +5,9 @@ description: Keep the TLA+ model of the file lifecycle in step with the code. Us
 
 One model lives in `verify/tla`:
 
-| Model               | Covers                                                                          | Properties                                                                                               | Real Postgres tests                     |
-| ------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `FileLifecycle.tla` | `files.service.ts`, `storage.ts`, `files.http.ts`, migration `0015_file_states` | `ReadyHasCheckedBytes`, `NoBytesDeletedUnderLiveRecord`, `CompletionOwnsItsRow`, `DownloadsServeChecked` | `concurrency.test.ts`, "file lifecycle" |
+| Model               | Covers                                                                                      | Properties                                                                                               | Real Postgres tests                     |
+| ------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `FileLifecycle.tla` | `files.service.ts`, `{s3,disk,r2}Storage.ts`, `files.http.ts`, migration `0015_file_states` | `ReadyHasCheckedBytes`, `NoBytesDeletedUnderLiveRecord`, `CompletionOwnsItsRow`, `DownloadsServeChecked` | `concurrency.test.ts`, "file lifecycle" |
 
 The job queue has no model: pg-boss claims, times out, retries and fences its jobs
 (`modules/jobs`), and `jobs.test.ts` covers what core adds on top (enqueue in the caller's
@@ -48,7 +48,7 @@ TLC prints the shortest trace in the run's log under `.scratch/tlc/` (CI uploads
 
 ## Bounds and what is left out
 
-- Files: two concurrent completions, three PUTs to one link, both storage drivers. Left out:
+- Files: two concurrent completions, three PUTs to one link, both storage drivers (the bound R2 bucket works as `local`). Left out:
   `storeServerFile`, the size-mismatch branch (both drivers refuse other lengths), audit rows,
   several files, time.
 

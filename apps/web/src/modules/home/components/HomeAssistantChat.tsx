@@ -1,7 +1,7 @@
 import { IconArrowsMaximize, IconPlus } from '@tabler/icons-react';
 import { Button, IconTip, Spinner, storedFamily } from 'erxes-ui';
-import { useAtom } from 'jotai';
-import { Suspense } from 'react';
+import { useAtom, useSetAtom } from 'jotai';
+import { type ReactElement, type ReactNode, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { z } from 'zod';
@@ -10,8 +10,22 @@ import { paths } from '~/lib/paths';
 import { AssistantAvatar } from '~/modules/assistant/AssistantAvatar';
 import { wantComposerFocus } from '~/modules/assistant/assistantState';
 import { useSession } from '~/modules/auth/session';
+import {
+  personalAskState,
+  personalPanelThreadState,
+} from '~/modules/personal/chat/personalChatState';
+import { PersonalPageLink } from '~/modules/personal/personalLinks';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 
 const TileChat = lazyNamed(() => import('~/modules/assistant/TileChat'), 'TileChat');
+
+const PersonalChatLoader = lazyNamed(
+  () =>
+    import('~/modules/personal/chat/PersonalConversation').then(({ PersonalChatLoader: Chat }) => ({
+      PersonalChatLoader: Chat,
+    })),
+  'PersonalChatLoader',
+);
 
 /** The chat Today shows, kept per member so it is still there when they come back. */
 const homeChatState = storedFamily({
@@ -20,16 +34,16 @@ const homeChatState = storedFamily({
   initial: { key: 'first', threadId: null },
 });
 
-/** The member's own assistant on Today: they ask, read and answer without leaving the page. */
-export const HomeAssistantChat = () => {
+const HomeAssistantFrame = ({
+  onNewChat,
+  expand,
+  children,
+}: {
+  onNewChat: () => void;
+  expand: ReactElement;
+  children: ReactNode;
+}) => {
   const { t } = useTranslation('assistant');
-  const { user } = useSession();
-  const [chat, setChat] = useAtom(homeChatState(user.id));
-
-  const newChat = () => {
-    wantComposerFocus('tile');
-    setChat({ key: crypto.randomUUID(), threadId: null });
-  };
 
   return (
     <section
@@ -48,7 +62,7 @@ export const HomeAssistantChat = () => {
               size="icon"
               tone="muted"
               aria-label={t('new-chat', 'New chat')}
-              onClick={newChat}
+              onClick={onNewChat}
             >
               <IconPlus />
             </Button>
@@ -60,9 +74,7 @@ export const HomeAssistantChat = () => {
               tone="muted"
               aria-label={t('expand', 'Open as a page')}
               nativeButton={false}
-              render={
-                <Link to={chat.threadId ? paths.assistantThread(chat.threadId) : paths.assistant} />
-              }
+              render={expand}
             >
               <IconArrowsMaximize />
             </Button>
@@ -77,14 +89,55 @@ export const HomeAssistantChat = () => {
             </div>
           }
         >
-          <TileChat
-            key={chat.key}
-            tab={chat}
-            onThreadId={(threadId) => setChat({ ...chat, threadId })}
-            onNewChat={newChat}
-          />
+          {children}
         </Suspense>
       </div>
     </section>
   );
 };
+
+const PersonalHomeAssistantChat = () => {
+  const [thread, setThread] = useAtom(personalPanelThreadState);
+  const clearAsk = useSetAtom(personalAskState);
+
+  const newChat = () => {
+    clearAsk(null);
+    setThread(null);
+  };
+
+  const expandTo = thread ? paths.personal.assistantThread(thread) : paths.personal.assistant;
+
+  return (
+    <HomeAssistantFrame onNewChat={newChat} expand={<PersonalPageLink to={expandTo} />}>
+      <PersonalChatLoader thread={thread} onThread={setThread} />
+    </HomeAssistantFrame>
+  );
+};
+
+const OrgHomeAssistantChat = () => {
+  const { user } = useSession();
+  const [chat, setChat] = useAtom(homeChatState(user.id));
+
+  const newChat = () => {
+    wantComposerFocus('tile');
+    setChat({ key: crypto.randomUUID(), threadId: null });
+  };
+
+  return (
+    <HomeAssistantFrame
+      onNewChat={newChat}
+      expand={<Link to={chat.threadId ? paths.assistantThread(chat.threadId) : paths.assistant} />}
+    >
+      <TileChat
+        key={chat.key}
+        tab={chat}
+        onThreadId={(threadId) => setChat({ ...chat, threadId })}
+        onNewChat={newChat}
+      />
+    </HomeAssistantFrame>
+  );
+};
+
+/** The member's own assistant on Today: they ask, read and answer without leaving the page. */
+export const HomeAssistantChat = () =>
+  useWorkspaces()?.personal === true ? <PersonalHomeAssistantChat /> : <OrgHomeAssistantChat />;

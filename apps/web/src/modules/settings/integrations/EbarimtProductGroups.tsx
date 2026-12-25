@@ -66,9 +66,7 @@ const GroupFields = ({ draft, onChange }: { draft: Draft; onChange: (draft: Draf
             checked={draft.isActive}
             onCheckedChange={(isActive) => onChange({ ...draft, isActive })}
           />
-          <Label htmlFor={`${id}-active`} variant="plain">
-            {t('active', 'Active')}
-          </Label>
+          <Label htmlFor={`${id}-active`}>{t('active', 'Active')}</Label>
         </span>
       </div>
     </div>
@@ -170,9 +168,7 @@ export const GroupRow = ({ group }: { group: EbarimtProductGroupRow }) => {
             })
           }
         />
-        <Label htmlFor={id} variant="plain">
-          {t('active', 'Active')}
-        </Label>
+        <Label htmlFor={id}>{t('active', 'Active')}</Label>
       </span>
       <GroupDialog
         group={group}

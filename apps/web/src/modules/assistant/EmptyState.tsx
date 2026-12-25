@@ -112,7 +112,7 @@ export const KeyNotice = () => {
             <p>
               {t(
                 'no-provider',
-                'Connect an AI provider in Integrations to start. Everyone in the organization uses it.',
+                'Connect an AI provider in Integrations to start. Everyone in the workspace uses it.',
               )}
             </p>
             <DetourLink

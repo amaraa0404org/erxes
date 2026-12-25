@@ -1,7 +1,7 @@
 import type { AssistantProvider } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { useQuery } from '@tanstack/react-query';
-import { usePlan } from '~/modules/saas/usePlan';
+import { usePlan } from '~/modules/plan/usePlan';
 
 const PROVIDER_LABELS: Partial<Record<AssistantProvider, string>> = {
   openai: 'OpenAI',
@@ -13,10 +13,10 @@ const PROVIDER_LABELS: Partial<Record<AssistantProvider, string>> = {
   erxes: 'Erxes AI',
 };
 
-/** SaaS runs on Erxes AI only, which the platform manages: no own-key AI provider to connect. */
-export const useErxesAiOnly = () => usePlan().data?.saas === true;
+/** Managed AI is Erxes AI only: no own-key AI provider to connect. */
+export const useErxesAiOnly = () => usePlan().data?.aiManaged === true;
 
-/** Erxes AI is offered everywhere; own-key providers only on self-hosted. */
+/** Erxes AI is offered everywhere; own-key providers only where AI is not managed. */
 export const offeredHere = (provider: string, erxesAiOnly: boolean) =>
   !Object.hasOwn(PROVIDER_LABELS, provider) || provider === 'erxes' || !erxesAiOnly;
 
@@ -36,7 +36,7 @@ export const hasAiProvider = (listed: { data: Listed } | undefined) =>
 export const useManagedAi = () => {
   const plan = usePlan().data;
 
-  return plan?.saas === true || plan?.aiLocked === true;
+  return plan?.aiManaged === true || plan?.aiLocked === true;
 };
 
 export const useProviderName = () => {

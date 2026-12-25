@@ -114,6 +114,7 @@ describe('sign-in (/core/v1/auth)', () => {
       frameColor: 'indigo',
       animate: true,
       startPage: null,
+      landing: 'last',
     });
 
     await api.auth.updateAppearance({ layout: 'sidebar', frameColor: 'new-year' });
@@ -130,6 +131,7 @@ describe('sign-in (/core/v1/auth)', () => {
       frameColor: 'new-year',
       animate: false,
       startPage: 'contacts',
+      landing: 'last',
     });
     expect((await (await signedIn()).api.auth.me({})).appearance.layout).toBe('sidebar');
     // Saving one needs a signed-in member.

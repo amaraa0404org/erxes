@@ -158,7 +158,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `<EntityPicker items itemKey renderItem value onValueChange>` The searchable list behind every record picker; build a picker on it.
 - `<FieldTypeIcon field>` A field's icon on pickers and chips: its own, else its type's.
 - `<FullNameField firstName lastName onValueChange scope>` First and last name inputs in a popover, saved when it closes.
-- `<FullNameValue>` The name `FullNameField` is editing, or "Unknown" when it is empty.
+- `<FullNameValue empty>` The name `FullNameField` is editing, or `empty` when it has none.
 - `<IconComponent name>` A Tabler icon by its name, such as one stored on a record.
 - `<IconPicker value onValueChange>` A button that picks a Tabler icon from a searchable list in a popover.
 - `<IconsProvider>` Loads the Tabler icon set in the background for `IconComponent`.
@@ -206,15 +206,15 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `Accordion.{Item, Trigger, Panel}` Stacked sections whose headers fold their content open and shut.
 - `Alert.{Title, Description}` An inline notice: icon, title and text, plain, warning or destructive.
 - `AlertDialog.{Action, Cancel, Content, Description, Footer, …}` A modal that asks the member to confirm or cancel one action.
+- `<Aurora>` The brand's night sky, slow lights behind `children`.
 - `Avatar.{Image, Fallback}` A person's picture, round or square, falling back to their initials.
 - `type AvatarProps` A `span`'s props plus `corners`, `ring` and `size`.
-- `<BackgroundGradientAnimation containerClassName>` Slowly moving colour blobs behind `children`, as a backdrop.
 - `<Badge variant size onClose>` A small tinted label for a status, tag or count; `onClose` adds an x.
 - `type BadgeProps { onClose }` Div props plus `variant`, `size` and `onClose`, which adds a remove x.
 - `badgeVariants` The badge's classes by `variant` and `size`, to style another element.
 - `Breadcrumb.{List, Item, Link, Page, Separator, …}` The trail of links to the current page, on the left of a `PageHeader`.
 - `<Button variant tone size fill selected>` A button in the theme's variants, tones and sizes; native by default.
-- `type ButtonProps` Base UI button props plus the button's variants.
+- `type ButtonProps` Base UI button props, the button's variants, and `pending`.
 - `buttonVariants(props)` Button classes by `variant`, `tone` and `size`, to style a link as one.
 - `<Calendar classNames>` A month grid to pick a day or range, in the UI's language.
 - `type CalendarProps` react-day-picker's `DayPicker` props.
@@ -249,6 +249,9 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `mountedForms()` The `Form`s mounted now, newest first.
 - `<MultipleSelector>` Picks several options from a list, shown as removable badges.
 - `type MultiSelectOption { value, label }` One option of `MultipleSelector`: its value and the label shown.
+- `<OtpInput {...OtpInputProps}>` A one-time code, a box per digit.
+- `<PasswordInput size>` A password with a button that shows it for 10 seconds.
+- `<PasswordStrength password>` Four bars that fill as the password gets harder to guess.
 - `Popover.{Trigger, Content, Close}` A floating box anchored to its trigger, for a picker or a few controls.
 - `RadioGroup.{Item}` A set of radio buttons where one value is picked.
 - `Resizable` Side-by-side panels with handles that drag their sizes.
@@ -257,7 +260,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `Separator.{Inline}` A thin horizontal or vertical line between sections.
 - `Sheet.{Trigger, View, Backdrop, Content, Header, …}` A panel that slides in from a page edge over a dimmed page.
 - `Sidebar.{Content, Footer, Group, GroupAction, GroupContent, …}` A collapsible side navigation with groups, menus and sub-menus.
-- `<Skeleton radius>` A pulsing grey block that holds the place of content while it loads.
+- `<Skeleton radius>` A grey block, crossed by a light, in place of content that loads.
 - `<SkeletonArray count>` `count` skeletons of the same size, for a list's rows while it loads.
 - `<Slider>` A draggable slider for one number or a range.
 - `<Spinner size show area containerClassName>` A spinning loader; `area` pads it to stand in for a section or page.
@@ -333,6 +336,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `displayNum(value, p)` A number with separators and exactly `p` decimals (2 by default).
 - `type DraftExtensionsProps { contentType, defaults, contacts, onSave }` What the host component of a draft's extensions is given.
 - `fixNum(value, p)` A number, or "1,234.5" text, rounded to `p` decimals (4 by default).
+- `forgetWorkspaceStorage(orgId)` Drops what the browser keeps for one organisation.
 - `formatAmount(amount, kind)` An amount to read: 2 decimals, or with `short` "1.2k", "3m", "4b".
 - `formatMoney(amount, currency, language)` An amount as people read it in `language`: 150000 MNT → "MNT 1,500.00".
 - `formatPhoneNumber({ defaultCountry, value })` A phone number formatted as people write it, even half typed.
@@ -354,6 +358,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `RecordCardExtensions` Other plugins' lines on a card of this plugin's record.
 - `RecordExtensions` Other plugins' sections on a record of this plugin's.
 - `type RecordExtensionsProps` What the host component of a record's extensions is given.
+- `scopeCoreAddress(address)` A core address the browser opens itself, for the page's organisation.
 - `setDraftExtensions` Registers how other plugins' draft sections draw.
 - `setRecordCardExtensions` Registers how other plugins' lines on a record's card draw.
 - `setRecordExtensions` Registers how other plugins' record sections draw.
@@ -385,4 +390,5 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `useSortRoleDescription()` What a screen reader calls a sortable item, in the UI's language.
 - `useToast()` `{ toast }` as a hook; calling `toast` directly does the same.
 - `useUpload()` Uploads files to the host's file storage, one request per file.
+- `workspaceBasePath()` The router's base for this page: `/o/<orgId>`, or '' when unscoped.
 - `zoneOffset(zone)` A time zone's offset today, like "UTC+8".

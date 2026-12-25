@@ -1,5 +1,6 @@
 import type {
   APPEARANCE_FRAME_COLORS,
+  APPEARANCE_LANDINGS,
   APPEARANCE_LAYOUTS,
   APPEARANCE_NAV_POSITIONS,
 } from '../appearanceEnums';
@@ -63,6 +64,16 @@ export const roles = pgTable(
     }).onDelete('cascade'),
   ],
 );
+
+/** A person's layout around the app: a member's (`users.appearance`) or an account's. */
+export interface AppearanceChoices {
+  layout?: (typeof APPEARANCE_LAYOUTS)[number];
+  navPosition?: (typeof APPEARANCE_NAV_POSITIONS)[number];
+  frameColor?: (typeof APPEARANCE_FRAME_COLORS)[number];
+  animate?: boolean;
+  startPage?: string | null;
+  landing?: (typeof APPEARANCE_LANDINGS)[number];
+}
 
 /** Team members of an organisation. */
 export const users = pgTable(
@@ -132,16 +143,7 @@ export const users = pgTable(
       .default({})
       .notNull(),
     /** The member's layout around the app, kept on the account so every device shows it. */
-    appearance: jsonb()
-      .$type<{
-        layout?: (typeof APPEARANCE_LAYOUTS)[number];
-        navPosition?: (typeof APPEARANCE_NAV_POSITIONS)[number];
-        frameColor?: (typeof APPEARANCE_FRAME_COLORS)[number];
-        animate?: boolean;
-        startPage?: string | null;
-      }>()
-      .default({})
-      .notNull(),
+    appearance: jsonb().$type<AppearanceChoices>().default({}).notNull(),
     /** Finished the welcome steps (any browser); null shows them at the next sign-in. */
     onboardedAt: timestamp({ withTimezone: true, mode: 'date' }),
     createdAt: timestamp({ withTimezone: true, mode: 'date' }).defaultNow().notNull(),

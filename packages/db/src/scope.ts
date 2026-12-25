@@ -68,6 +68,8 @@ export interface Scope {
   caller: Caller;
   /** The organisation, or null across organisations (system work, a plugin's own token). */
   orgId: string | null;
+  /** The personal account a `withAccount` transaction works for: it sees no organisation's rows. */
+  accountId?: string;
   /** The transaction `db()` returns; null until `withOrg` or `withSystem` opens one. */
   tx: Transaction | null;
 }
@@ -113,7 +115,12 @@ export const runAs = <T>(who: Caller, fn: () => T): T => {
   const current = currentScope();
 
   return scopeStorage.run(
-    { caller: who, orgId: current?.orgId ?? null, tx: current?.tx ?? null },
+    {
+      caller: who,
+      orgId: current?.orgId ?? null,
+      ...(current?.accountId ? { accountId: current.accountId } : {}),
+      tx: current?.tx ?? null,
+    },
     fn,
   );
 };

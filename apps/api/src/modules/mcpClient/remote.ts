@@ -7,7 +7,8 @@ import {
   type Tool,
 } from '@modelcontextprotocol/client';
 import { config } from '~/config';
-import { fetchOutbound, OutboundError } from '~/lib/outbound';
+import { fetchOutbound } from '~/lib/outbound';
+import { OutboundError } from '~/lib/publicAddress';
 import { repeatWhile } from '~/lib/sequence';
 import { z } from 'zod';
 
@@ -66,7 +67,7 @@ const ownHosts = () => {
     exact: [
       base,
       hostOf(config.integrations.oauthCallbackUrl),
-      config.saas.enabled ? hostOf(config.saas.platformUrl) : null,
+      config.erxes.aiToken ? hostOf(config.erxes.url) : null,
     ].filter((host) => host !== null),
     suffix: wildcard ? base : null,
   };

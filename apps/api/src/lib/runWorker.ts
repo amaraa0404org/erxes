@@ -1,26 +1,38 @@
+import { runBound } from '~/compute/bound';
 import { type RemoteEnd, runRemote } from '~/compute/client';
 import { type AnswerOf, runThread, type WorkerJob } from '~/compute/thread';
 import { type WorkerName, WORKERS } from '~/compute/workers';
 import { config } from '~/config';
+import { bindings } from '~/lib/platform';
 import { logger } from '~/logger';
 
 const log = logger.child({ component: 'workers' });
 
+const endOf = <T>(
+  worker: WorkerName,
+  job: WorkerJob,
+  answerOf: AnswerOf<T>,
+): Promise<RemoteEnd<T>> => {
+  const runner = bindings().runner?.();
+
+  if (runner) return runBound(runner, worker, job, answerOf);
+
+  const { url } = config.compute;
+
+  return url ? runRemote(url, worker, job, answerOf) : runThread(WORKERS[worker], job, answerOf);
+};
+
 /**
- * Runs a worker in the compute runner (`COMPUTE_URL`), else in a thread of this process. A runner
- * that can't be reached ends the job `busy`; it never falls back to a thread here, which would
- * put members' programs back beside core's secrets.
+ * Runs a worker in the compute Worker core is bound to, in the compute runner (`COMPUTE_URL`), else
+ * in a thread of this process. A runner that can't be reached ends the job `busy`; it never falls
+ * back to a thread here, which would put members' programs back beside core's secrets.
  */
 export const runWorker = async <T>(
   worker: WorkerName,
   job: WorkerJob,
   answerOf: AnswerOf<T>,
 ): Promise<RemoteEnd<T>> => {
-  const { url } = config.compute;
-
-  const end = url
-    ? await runRemote(url, worker, job, answerOf)
-    : await runThread(WORKERS[worker], job, answerOf);
+  const end = await endOf(worker, job, answerOf);
 
   if (end.ended === 'busy') log.error({ err: end.error, worker }, 'the compute runner took no job');
 

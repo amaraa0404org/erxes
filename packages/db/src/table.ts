@@ -19,6 +19,16 @@ export const orgIdColumn = () =>
     .notNull()
     .default(sql`nullif(current_setting('app.org_id', true), '')`);
 
+/**
+ * The personal account a row belongs to, for tables keyed on a person rather than an
+ * organisation. An insert takes it from the scope (`withAccount` sets `app.account_id`), and the
+ * table's `core_account` policy checks it, as `orgIdColumn` does for organisations.
+ */
+export const accountIdColumn = () =>
+  text()
+    .notNull()
+    .default(sql`nullif(current_setting('app.account_id', true), '')`);
+
 const literal = (value: string | number) =>
   typeof value === 'number' ? String(value) : `'${value.replaceAll("'", "''")}'`;
 

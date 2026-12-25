@@ -27,7 +27,7 @@ const pending = async () => {
  * scheduled.
  */
 export const settle = async (timeoutMs = 60_000) => {
-  const { startWorkers, stopWorkers } = await import('~/modules/jobs/jobs');
+  const { startWorkers, stopWorkers } = await import('~/modules/jobs/runner');
   const deadline = Date.now() + timeoutMs;
 
   await startWorkers();

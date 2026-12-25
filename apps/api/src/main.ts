@@ -3,11 +3,14 @@ import { stopTracing } from '~/instrumentation';
 import { blockedIndexFunctions, closeDb, configureDb, runtimeRole } from '@erxes/core-db';
 import { createApp } from '~/app';
 import { config } from '~/config';
+import { useExtensions } from '~/extensions/extensions';
+import { extensionJobs } from '~/extensions/jobs';
+import { loadExtensions } from '~/extensions/loadExtensions';
 import { migrateAsOwner } from '~/lib/migrateDb';
 import { stopServing } from '~/lib/shutdown';
 import { loadSigningKeys } from '~/lib/signing';
 import { recoverAgents } from '~/modules/agents/recovery';
-import { startJobs } from '~/modules/jobs/jobs';
+import { startJobs } from '~/modules/jobs/runner';
 import { JOBS } from '~/modules/jobs/registry';
 import { fetchLicense } from '~/modules/license/activation';
 import { liveHub } from '~/modules/live/hub';
@@ -19,6 +22,7 @@ const log = logger.child({ component: 'main' });
 
 const start = async () => {
   loadSigningKeys();
+  useExtensions(await loadExtensions(config.extensions));
 
   // Production migrates with its own command and role (`pnpm db:migrate`);
   // development migrates on start for convenience, the same way.
@@ -58,7 +62,7 @@ const start = async () => {
   }
 
   await syncPluginSecrets();
-  await startJobs(JOBS, { work: true });
+  await startJobs([...JOBS, ...extensionJobs()], { work: true });
 
   // A new activation key takes effect now, not at the next daily fetch. It waits on erxes.io, so the
   // API starts without it; a failure keeps the last license and says why in Settings › License.
@@ -66,12 +70,12 @@ const start = async () => {
     log.error({ err: error }, 'could not store the erxes license');
   });
 
-  const server = createApp().listen(config.port, () => {
+  const server = createApp().listen({ port: config.port, host: config.bindHost }, () => {
     log.info({ port: config.port, tracing: Boolean(config.otel.endpoint) }, 'api ready');
   });
 
-  liveHub.start();
-  discordGateway.start();
+  liveHub().start();
+  discordGateway().start();
 
   // createApp registered the agents: what this server ran before a restart goes on now.
   recoverAgents().catch((error: unknown) => {
@@ -85,7 +89,7 @@ const start = async () => {
     log.info({ signal }, 'shutting down');
     stopServing(server)
       .then(() => {
-        discordGateway.stop();
+        discordGateway().stop();
 
         return Promise.all([closeDb(), stopTracing()]);
       })

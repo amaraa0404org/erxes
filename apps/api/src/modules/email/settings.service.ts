@@ -12,7 +12,7 @@ import {
 import { eq, sql } from 'drizzle-orm';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
-import { OutboundError, publicAddressOf } from '~/lib/outbound';
+import { OutboundError, publicAddressOf } from '~/lib/publicAddress';
 import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { saveSecret } from '~/modules/secrets/vault';
@@ -85,14 +85,14 @@ const secretFor = (client: Db, input: EmailSettingsInput, before: EmailSettingsR
 };
 
 /**
- * SaaS sends every organisation's emails through erxes' provider from its
- * address; an organisation's own provider is self-hosted (and white-label) only.
+ * Managed email sends every organisation's emails through the server's provider from its
+ * address; an organisation's own provider works only without it.
  */
 const ownSendingAllowed = () => {
-  if (config.saas.enabled)
+  if (config.email.managed)
     throw fail(
       'NOT_IN_PLAN',
-      'Emails go out from erxes’ address under your organisation’s name; replies go to your Reply-To addresses',
+      'Emails go out from erxes’ address under your workspace’s name; replies go to your Reply-To addresses',
     );
 };
 
@@ -209,7 +209,7 @@ export const sendTest = async (to: string | undefined) => {
     template: 'message',
     data: {
       subject: 'Test email from erxes',
-      body: 'This is a test email. Your organisation’s emails are sent this way.',
+      body: 'This is a test email. Your workspace’s emails are sent this way.',
     },
   });
 

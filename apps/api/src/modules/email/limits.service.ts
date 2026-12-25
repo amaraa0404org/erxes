@@ -113,16 +113,16 @@ export const resumeSending = async (client: Db, reason: string) => {
 
 /**
  * Turns the ramp off or on (audited). Only self-hosted, sending through its
- * own SendGrid or SES: on SaaS it is always on; an SMTP server reports no
+ * own SendGrid or SES: with managed email it is always on; an SMTP server reports no
  * bounces to measure. Off, held emails go out now.
  */
 export const setRamp = async (client: Db, enabled: boolean) => {
-  if (config.saas.enabled)
+  if (config.email.managed)
     throw fail('NOT_IN_PLAN', 'Sending through erxes is always paced by the sending ramp');
 
   if (!(await rampMode(client)).canTurnOff) {
     const message =
-      'Only an organisation sending through its own SendGrid or Amazon SES can turn the ramp off';
+      'Only a workspace sending through its own SendGrid or Amazon SES can turn the ramp off';
 
     throw fail('INVALID_INPUT', message, { issues: [{ path: ['enabled'], message }] });
   }

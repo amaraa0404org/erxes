@@ -2,7 +2,7 @@ import { users } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { config } from '~/config';
-import { SESSION_COOKIE } from '~/http/cookies';
+import { SESSION_COOKIE } from '~/http/readCookies';
 import { closeAgents } from '~/modules/agents/host';
 import { jsonOf } from '~/modules/apiTools/results';
 import { READ_CONTACTS } from './apiKeySupport';

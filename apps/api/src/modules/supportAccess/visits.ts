@@ -11,8 +11,8 @@ import { signOutSupport, visitInProgress } from './onVisit';
 /** The most visits in progress at once that `active` lists (one per erxes.io admin). */
 const ACTIVE_MAX = 50;
 
-/** erxes support can come in: SaaS, with erxes.io's keys. */
-export const supportAvailable = () => config.saas.enabled && config.saas.supportKeys.length > 0;
+/** erxes support can come in: the server has its keys. */
+export const supportAvailable = () => config.erxes.supportKeys.length > 0;
 
 /** Whether erxes support may enter (on unless an owner turned it off). */
 export const supportAccessSettings = async (client: Db) => {

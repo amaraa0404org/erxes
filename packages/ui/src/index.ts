@@ -7,9 +7,9 @@ export { AlertDialog } from './components/alert-dialog';
 
 export { Alert } from './components/alert';
 
-export { Avatar, type AvatarProps } from './components/avatar';
+export { Aurora } from './components/aurora';
 
-export { BackgroundGradientAnimation } from './components/background-gradient-animation';
+export { Avatar, type AvatarProps } from './components/avatar';
 
 export { Badge, type BadgeProps, badgeVariants } from './components/badge';
 
@@ -75,7 +75,9 @@ export { Kbd } from './components/kbd';
 
 export { Label } from './components/label';
 
-export { Calendar, MultipleSelector, Resizable, Slider } from './components/on-demand';
+export { PasswordInput, PasswordStrength } from './components/password-input';
+
+export { Calendar, MultipleSelector, OtpInput, Resizable, Slider } from './components/on-demand';
 
 export { type MultiSelectOption } from './components/multiselect';
 
@@ -162,7 +164,7 @@ export { fixNum } from './lib/numbers';
 
 export { type CurrencyCode, isCurrencyCode } from './constants/currencyCode';
 
-export { stored, storedFamily } from './lib/stored';
+export { forgetWorkspaceStorage, stored, storedFamily } from './lib/stored';
 
 export { oneOf, textOf } from './lib/text';
 
@@ -496,6 +498,8 @@ export {
 } from './utils/plugin-runtime';
 
 export { addPluginStyles } from './utils/plugin-styles';
+
+export { scopeCoreAddress, workspaceBasePath } from './utils/workspace';
 
 export { printElement, printHtml } from './utils/print';
 

@@ -2,7 +2,7 @@ import type { Server } from 'node:http';
 import { startDraining } from '~/lib/lifecycle';
 import { logger } from '~/logger';
 import { closeAgents } from '~/modules/agents/host';
-import { stopJobs } from '~/modules/jobs/jobs';
+import { stopJobs } from '~/modules/jobs/runner';
 import { liveHub } from '~/modules/live/hub';
 
 const REQUESTS_GRACE_MS = 8000;
@@ -32,7 +32,7 @@ const closeServer = (server: Server) =>
  */
 export const stopServing = async (server: Server) => {
   startDraining();
-  liveHub.emit('closing');
+  liveHub().emit('closing');
   await closeServer(server);
-  await Promise.all([stopJobs(), closeAgents(), liveHub.stop()]);
+  await Promise.all([stopJobs(), closeAgents(), liveHub().stop()]);
 };

@@ -190,7 +190,7 @@ const ensureRoom = async (tx: Db, ownerId: string | null) => {
       'LIMIT_EXCEEDED',
       ownerId
         ? `You can hold ${max} personal connectors; remove one first`
-        : `The organisation can hold ${max} connectors; remove one first`,
+        : `The workspace can hold ${max} connectors; remove one first`,
     );
   }
 };

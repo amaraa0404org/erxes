@@ -2,9 +2,10 @@ import React from 'react';
 import { Tabs as TabsPrimitive } from '@base-ui/react/tabs';
 import { useRender } from '@base-ui/react/use-render';
 import { cva, type VariantProps } from 'class-variance-authority';
+import { focusOutline } from 'erxes-ui/lib/surfaces';
 import { cn } from 'erxes-ui/lib/utils';
 
-const tabsListVariants = cva('h-auto text-accent-foreground', {
+const tabsListVariants = cva('relative h-auto text-accent-foreground', {
   variants: {
     variant: {
       underline: 'gap-2 rounded-none border-b border-border bg-transparent px-0 py-1',
@@ -19,23 +20,42 @@ const tabsListVariants = cva('h-auto text-accent-foreground', {
   },
 });
 
-const tabsTriggerVariants = cva(
-  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-sm px-3 py-1.5 font-medium ring-offset-background transition-all motion-reduce:transition-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4',
+/** What marks the open tab, sliding from the last one: a line under it, or its raised ground. */
+const tabsIndicatorVariants = cva(
+  'pointer-events-none absolute left-0 w-(--active-tab-width) translate-x-(--active-tab-left) transition-all duration-200 ease-out-quint motion-reduce:transition-none',
   {
     variants: {
       variant: {
-        underline:
-          'relative after:absolute after:inset-x-0 after:bottom-0 after:-mb-1 after:h-0.5 hover:bg-accent data-active:bg-transparent data-active:shadow-none data-active:after:bg-primary data-active:hover:bg-accent data-active:text-primary-text',
+        underline: 'bottom-0 h-0.5 rounded-full bg-primary',
         segment:
-          'gap-2 rounded-md text-muted-foreground hover:bg-accent data-active:bg-background data-active:text-foreground data-active:shadow-sm data-active:hover:bg-background',
-        flush:
-          'relative rounded-none after:absolute after:inset-x-0 after:bottom-0 after:-mb-px after:h-0.5 hover:bg-accent data-active:bg-transparent data-active:shadow-none data-active:after:bg-primary data-active:hover:bg-accent data-active:text-primary-text',
+          'top-0 h-(--active-tab-height) translate-y-(--active-tab-top) rounded-md bg-background shadow-xs dark:bg-border',
+        flush: '-bottom-px h-0.5 rounded-full bg-primary',
+        // Its triggers fill in place.
+        vertical: 'hidden',
+      },
+    },
+    defaultVariants: { variant: 'underline' },
+  },
+);
+
+const tabsTriggerVariants = cva(
+  [
+    'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 font-medium transition-colors motion-reduce:transition-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4',
+    focusOutline,
+  ],
+  {
+    variants: {
+      variant: {
+        underline: 'hover:bg-accent data-active:text-primary-text',
+        segment:
+          'relative z-10 gap-2 text-muted-foreground hover:text-foreground data-active:text-foreground',
+        flush: 'rounded-none hover:bg-accent data-active:text-primary-text',
         vertical:
           'h-9 justify-start gap-2.5 rounded-md px-2.5 hover:bg-accent data-active:bg-primary/10 data-active:text-primary-text data-active:hover:bg-primary/10',
         // An underline tab that holds its own close button (3.x's voucher journals): compact,
         // capitalised, bold while open. It renders as a `div` (`render={<div />}`) around the button.
         closable:
-          'relative h-8 gap-2 py-1 pr-1 capitalize after:absolute after:inset-x-0 after:bottom-0 after:-mb-1 after:h-0.5 hover:bg-accent data-active:bg-transparent data-active:font-bold data-active:shadow-none data-active:after:bg-primary data-active:hover:bg-accent data-active:text-primary-text',
+          'h-8 gap-2 py-1 pr-1 capitalize hover:bg-accent data-active:font-bold data-active:text-primary-text',
       },
       size: {
         default: 'text-sm',
@@ -140,6 +160,7 @@ const TabsList = ({
   className,
   variant,
   activateOnFocus = true,
+  children,
   ...props
 }: TabsPrimitive.List.Props & VariantProps<typeof tabsListVariants>) => (
   <TabsVariantContext value={variant ?? 'underline'}>
@@ -147,7 +168,10 @@ const TabsList = ({
       activateOnFocus={activateOnFocus}
       className={cn(tabsListVariants({ variant }), className)}
       {...props}
-    />
+    >
+      {children}
+      <TabsPrimitive.Indicator className={tabsIndicatorVariants({ variant })} />
+    </TabsPrimitive.List>
   </TabsVariantContext>
 );
 

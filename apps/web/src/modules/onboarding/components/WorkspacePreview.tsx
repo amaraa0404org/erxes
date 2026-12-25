@@ -7,6 +7,7 @@ import { initials, UserAvatar } from '~/components/UserAvatar';
 import { AssistantAvatar } from '~/modules/assistant/AssistantAvatar';
 import { useCan, useSession } from '~/modules/auth/session';
 import { appOfPath, useNavApps } from '~/modules/navigation/apps';
+import { WorkspaceBadge } from '~/modules/workspaces/WorkspaceBadge';
 import { ONBOARDING_NS } from '../i18n';
 import { startingName } from '../profile';
 import { described } from '../setup/basicsChoices';
@@ -71,9 +72,7 @@ const TopBar = ({ name }: { name: string }) => {
   return (
     <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3.5 py-2.5">
       <span className="flex min-w-0 items-center gap-2">
-        <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-foreground">
-          {firstInitial(organization.name)}
-        </span>
+        <WorkspaceBadge name={organization.name} />
         <span className="truncate text-xs font-semibold text-foreground">{organization.name}</span>
       </span>
       <span className="inline-flex max-w-36 min-w-0 items-center gap-1.5 rounded-full bg-muted/80 py-0.5 pr-2.5 pl-1">

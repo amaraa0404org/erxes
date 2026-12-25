@@ -2,6 +2,7 @@ import { Combobox } from '@base-ui/react/combobox';
 import { IconX } from '@tabler/icons-react';
 import { type RefObject, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { popupMotion } from 'erxes-ui/lib/surfaces';
 import { cn } from 'erxes-ui/lib/utils';
 import { useFieldControl } from './field-control';
 
@@ -122,7 +123,12 @@ const SelectorPopup = ({
       collisionPadding={0}
       className="isolate z-50"
     >
-      <Combobox.Popup className="w-(--anchor-width) overflow-hidden rounded-lg border bg-background shadow-lg shadow-black/5 outline-hidden data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95">
+      <Combobox.Popup
+        className={cn(
+          'w-(--anchor-width) overflow-hidden rounded-lg bg-background shadow-lg outline-hidden',
+          popupMotion,
+        )}
+      >
         {emptyIndicator && (
           <Combobox.Empty className="px-2 py-4 text-center text-sm empty:hidden">
             {emptyIndicator}

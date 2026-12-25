@@ -1,7 +1,7 @@
 import { type PluginAgentConversation, PluginAgentFailed } from '@erxes/core-contract';
 import { caller, db, type Db, requestOrgId, withOrg } from '@erxes/core-db';
 import { can } from '~/http/access';
-import { memberOf } from '~/http/auth';
+import { memberOf } from '~/http/members';
 import { fail, notFound } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { scoped, unscoped } from '~/orpc';

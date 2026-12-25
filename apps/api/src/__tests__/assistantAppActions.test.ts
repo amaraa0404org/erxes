@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { config } from '~/config';
-import { SESSION_COOKIE } from '~/http/cookies';
+import { SESSION_COOKIE } from '~/http/readCookies';
 import { chat, resultsOf, userMessage } from './assistantChat';
 import { askThroughAutomation } from './automationAsk';
 import { useTestDatabase } from './db';

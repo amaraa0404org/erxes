@@ -1,8 +1,8 @@
 import { parse } from 'csv-parse/sync';
 import { stringify } from 'csv-stringify/sync';
 import { OfficeParser } from 'officeparser';
-import { parentPort, workerData } from 'node:worker_threads';
 import { z } from 'zod';
+import { serveThread, type WorkerProgram } from '../../compute/port.ts';
 import { defuse } from '../../lib/csv.ts';
 import {
   type DocumentAnswer,
@@ -129,4 +129,8 @@ const answerOf = async (job: DocumentJob): Promise<DocumentAnswer> => {
   }
 };
 
-void answerOf(DocumentJob.parse(workerData)).then((answer) => parentPort?.postMessage(answer, []));
+/** Makes or reads a spreadsheet, CSV or Word file. */
+export const program: WorkerProgram = async (port) =>
+  port.send(await answerOf(DocumentJob.parse(port.data)));
+
+serveThread(program);

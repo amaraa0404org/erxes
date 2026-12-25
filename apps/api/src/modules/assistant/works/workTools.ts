@@ -5,7 +5,7 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { agentTool } from '~/modules/agents/tool';
 import type { Denial } from '~/modules/apiTools/calls';
-import { permissionCatalog } from '~/modules/roles/roles.service';
+import { knownActions } from '~/modules/roles/roles.service';
 import { announce } from './works.service';
 
 const Steps = z.object({
@@ -85,7 +85,7 @@ export const workTools = (orgId: string, workId: string, turn: Turn) => [
     terminate: true,
     execute: async (question) =>
       withOrg(orgId, async (tx) => {
-        const known = (await permissionCatalog(tx)).map((entry) => entry.action);
+        const known = await knownActions(tx);
 
         if (question.permission && !known.includes(question.permission))
           throw new Error(

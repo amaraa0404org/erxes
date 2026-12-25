@@ -6,16 +6,30 @@ import { Input } from './input';
 import { Textarea } from './textarea';
 import { cn } from 'erxes-ui/lib/utils';
 
-const InputGroupRoot = ({ className, ...props }: React.ComponentProps<'div'>) => (
-  <div
-    className={cn(
-      'group/input-group relative flex h-7 w-full min-w-0 items-center rounded-sm bg-background shadow-xs transition has-[>textarea]:h-auto has-[>:is(input,textarea):focus-visible]:shadow-focus has-[>:is(input,textarea):disabled]:opacity-50',
-      // The addon takes the field's padding on its side.
-      'has-[>[data-align=start]]:[&>:is(input,textarea)]:pl-1.5 has-[>[data-align=end]]:[&>:is(input,textarea)]:pr-1.5',
-      className,
-    )}
-    {...props}
-  />
+const groupVariants = cva(
+  [
+    'group/input-group relative flex w-full min-w-0 items-center bg-background shadow-xs transition duration-150 ease-out-quad has-[>textarea]:h-auto has-[>:is(input,textarea):focus-visible]:shadow-focus has-[>:is(input,textarea):disabled]:opacity-50 has-[>[aria-invalid=true]]:shadow-destructive has-[>[aria-invalid=true]:focus-visible]:shadow-focus-destructive',
+    // The addon takes the field's padding on its side.
+    'has-[>[data-align=start]]:[&>:is(input,textarea)]:pl-1.5 has-[>[data-align=end]]:[&>:is(input,textarea)]:pr-1.5',
+  ],
+  {
+    variants: {
+      size: {
+        default: 'h-7 rounded-md',
+        /** `Input`'s `xl`, which the field inside takes too. */
+        xl: 'h-11 rounded-lg',
+      },
+    },
+    defaultVariants: { size: 'default' },
+  },
+);
+
+const InputGroupRoot = ({
+  className,
+  size,
+  ...props
+}: React.ComponentProps<'div'> & VariantProps<typeof groupVariants>) => (
+  <div className={cn(groupVariants({ size }), className)} {...props} />
 );
 
 const addonVariants = cva(
@@ -47,7 +61,7 @@ const InputGroupAddon = ({
 const InputGroupInput = ({ className, ...props }: React.ComponentProps<typeof Input>) => (
   <Input
     className={cn(
-      'h-full min-w-0 flex-1 rounded-none bg-transparent shadow-none focus-visible:shadow-none',
+      'h-full min-w-0 flex-1 rounded-none bg-transparent shadow-none focus-visible:shadow-none aria-invalid:shadow-none aria-invalid:focus-visible:shadow-none',
       className,
     )}
     {...props}

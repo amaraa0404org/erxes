@@ -4,6 +4,7 @@ import { Menu as MenuPrimitive } from '@base-ui/react/menu';
 import { IconCheck } from '@tabler/icons-react';
 import { cva, type VariantProps } from 'class-variance-authority';
 
+import { popupMotion } from '../lib/surfaces';
 import { cn } from '../lib/utils';
 
 /** Arrow keys stop at the first and last item, as they did under Radix. */
@@ -14,9 +15,6 @@ const DropdownMenuRoot = ({ loopFocus = false, ...props }: MenuPrimitive.Root.Pr
 const DropdownMenuSub = ({ loopFocus = false, ...props }: MenuPrimitive.SubmenuRoot.Props) => (
   <MenuPrimitive.SubmenuRoot loopFocus={loopFocus} {...props} />
 );
-
-export const popupAnimation =
-  'data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2';
 
 export type MenuPopupProps = MenuPrimitive.Popup.Props &
   Pick<MenuPrimitive.Positioner.Props, 'side' | 'sideOffset' | 'align' | 'alignOffset'>;
@@ -68,8 +66,8 @@ const DropdownMenuSubContent = ({
     side={side}
     align={align}
     className={cn(
-      'min-w-32 overflow-hidden rounded-md text-sm bg-background p-1 shadow-lg outline-hidden',
-      popupAnimation,
+      'min-w-32 overflow-hidden rounded-lg text-sm bg-background p-1 shadow-lg outline-hidden',
+      popupMotion,
       className,
     )}
     {...props}
@@ -89,7 +87,7 @@ const DropdownMenuContent = ({
     align={align}
     className={cn(
       'min-w-75 overflow-hidden rounded-lg bg-background p-1 text-sm shadow-lg outline-hidden',
-      popupAnimation,
+      popupMotion,
       className,
     )}
     {...props}

@@ -146,7 +146,7 @@ export const ConnectorRow = ({ server, onEdit }: { server: McpServer; onEdit: ()
               <span className="truncate font-medium">{server.name}</span>
               <Badge variant="muted" size="sm">
                 {server.scope === 'org'
-                  ? t('scope-org', 'Organization')
+                  ? t('scope-org', 'Workspace')
                   : t('scope-personal', 'Personal')}
               </Badge>
             </span>

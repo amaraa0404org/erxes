@@ -31,11 +31,14 @@ import { automationHooksRouter } from '~/modules/automations/hooks.http';
 import { appHooksRouter } from '~/modules/integrations/appHooks.http';
 import { oauthCallbackRouter } from '~/modules/integrations/oauth.http';
 import { mcpOAuthRouter } from '~/modules/mcpClient/oauth.http';
+import { personalAvatarRouter } from '~/modules/personal/avatar.http';
+import { signInMethodsRouter } from '~/modules/auth/signInMethods.http';
 import { githubAppRouter } from '~/modules/integrations/githubApp.http';
 import { pluginPublicRouter } from '~/modules/plugins/pluginPublic.http';
 import { coreApi, openApiDocument } from '~/rpc';
-import { saasLogin, saasRouter } from '~/modules/saas/saas.http';
-import { standingGuard } from '~/modules/saas/saas.service';
+import { extensionsRouter } from '~/extensions/extensions.http';
+import { standingGuard } from '~/modules/plans/plans.service';
+import { supportLogin } from '~/modules/supportAccess/supportLogin';
 import { legacyFilesRouter } from './modules/files/legacyFiles.http';
 
 const REQUEST_ID = /^[\w.:-]{8,100}$/;
@@ -129,6 +132,23 @@ const registerAgents = () => {
   registerPluginAgents(pluginAgent);
 };
 
+const SIGN_IN_PATHS = [
+  '/core/v1/personal/start',
+  '/core/v1/personal/verify',
+  '/core/v1/personal/introduce',
+  '/core/v1/personal/2fa',
+  '/core/v1/personal/claim',
+  '/core/v1/personal/unlock',
+  '/core/v1/personal/password',
+  '/core/v1/personal/workspace',
+  '/core/v1/auth/sign-in',
+  '/core/v1/auth/sign-in/2fa',
+  '/core/v1/setup',
+  '/core/v1/auth/password-reset',
+  '/core/v1/auth/invitation',
+  '/core/v1/email/reply-tos/confirm',
+];
+
 export const createApp = (log: Logger = logger): Express => {
   const app = express();
   const limit = createRateLimits();
@@ -148,25 +168,16 @@ export const createApp = (log: Logger = logger): Express => {
   app.use(['/core/v1/portal', '/core/v1/portal-auth'], customerCors);
 
   // Guessing passwords and secrets: limited per address before anything else.
-  app.use(
-    [
-      '/core/v1/auth/sign-in',
-      '/core/v1/auth/sign-in/2fa',
-      '/core/v1/setup',
-      '/core/v1/auth/password-reset',
-      '/core/v1/auth/invitation',
-      '/core/v1/email/reply-tos/confirm',
-    ],
-    limit.signIn,
-  );
+  app.use(SIGN_IN_PATHS, limit.signIn);
   app.use(TOKEN_PATHS, limit.token);
   app.use(CUSTOMER_CODE_PATHS, limit.customerCode);
   app.use('/core/v1/portal/contact', limit.portalContact);
 
-  // The SaaS control plane's own door: signed over the raw body, so before JSON parsing and member authentication.
-  // erxes.io's door and sign-in hand-off (its own token; also at the path old erxes used).
-  app.use('/core/v1/saas', limit.token, saasRouter);
-  app.get('/gateway/pl\\:core/core-login', limit.token, saasLogin);
+  // The server's own extensions: their calls keep their raw bodies, and they sign people in themselves.
+  app.use('/core/v1', extensionsRouter(limit.pluginPublic));
+
+  // erxes support opening a workspace with a link erxes.io signed.
+  app.get('/core/v1/support-login', limit.token, supportLogin);
 
   // erxes 3.x file links (`<api>/read-file?key=`), at its path and core's: no sign-in, as in 3.x.
   app.use(['/core/v1', '/gateway'], legacyFilesRouter);
@@ -180,6 +191,9 @@ export const createApp = (log: Logger = logger): Express => {
   app.use('/core/v1', automationHooksRouter(limit.automationHooks));
 
   app.use('/core/v1', appHooksRouter(limit.appHooks));
+
+  // Signing in with Google, or another method, on its own page and back.
+  app.use('/core/v1/sign-in', limit.signInMethod, signInMethodsRouter);
 
   app.use('/core/v1', oauthCallbackRouter, githubAppRouter, mcpOAuthRouter);
 
@@ -230,6 +244,9 @@ export const createApp = (log: Logger = logger): Express => {
 
   // Pictures in emails: files uploaded as public, which mail clients fetch with no sign-in.
   app.use('/core/v1', publicFilesRouter);
+
+  // Personal profile photos: authenticated via session cookie, authorized for self or shared workspace teammates.
+  app.use('/core/v1', personalAvatarRouter);
 
   // Reports members published: static pages anyone with the link opens.
   app.use('/core/v1/artifacts', limit.publicArtifact, publicArtifactsRouter);

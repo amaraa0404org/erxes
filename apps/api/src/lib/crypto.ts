@@ -1,6 +1,5 @@
 import { compare as compareBcrypt } from 'bcryptjs';
-import {
-  argon2,
+import crypto, {
   createCipheriv,
   createDecipheriv,
   createHmac,
@@ -9,6 +8,7 @@ import {
   scrypt,
   type ScryptOptions,
 } from 'node:crypto';
+import { type Argon2Cost, bindings } from './platform';
 import { hmacSha256, safeEqual, sha256 } from '@erxes/plugin-sdk/integrations';
 
 /**
@@ -73,8 +73,6 @@ export const newSigningSecret = () => `whsec_${randomToken(24)}`;
 
 // ─── Passwords ──────────────────────────────────────────────────────────────
 
-type Argon2Cost = { memory: number; passes: number; parallelism: number };
-
 // OWASP's argon2id settings: 19 MiB, 2 passes, 1 lane, a 16-byte salt and a 32-byte tag.
 const ARGON2: Argon2Cost = { memory: 19456, passes: 2, parallelism: 1 };
 const SALT_LENGTH = 16;
@@ -87,7 +85,16 @@ const PHC = /^\$argon2id\$v=19\$m=(\d+),t=(\d+),p=(\d+)\$([A-Za-z0-9+/]+)\$([A-Z
 
 const argon2id = (password: string, nonce: Buffer, cost: Argon2Cost, tagLength: number) =>
   new Promise<Buffer>((resolve, reject) => {
-    argon2('argon2id', { message: password, nonce, tagLength, ...cost }, (error, key) =>
+    const own = bindings().argon2id;
+
+    if (own) {
+      resolve(Buffer.from(own(password, nonce, cost, tagLength)));
+
+      return;
+    }
+
+    // By name it wouldn't load on Workers, which don't export it.
+    crypto.argon2('argon2id', { message: password, nonce, tagLength, ...cost }, (error, key) =>
       error ? reject(error) : resolve(key),
     );
   });

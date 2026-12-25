@@ -1,7 +1,7 @@
 import type { OpenAPI } from '@orpc/openapi';
 import type { RequestHandler } from 'express';
 import { coreOpenApi, dropUnreferenced } from '~/rpc';
-import { SESSION_COOKIE } from './cookies';
+import { SESSION_COOKIE } from './readCookies';
 import { ACCESS } from './policies';
 import type { Policy } from './policyRules';
 
@@ -24,6 +24,8 @@ const METHODS = ['get', 'put', 'post', 'delete', 'patch'] as const;
 /** Whose reference lists a procedure; `plugins.token` is a plugin's own sign-in. */
 const audienceOf = (procedure: string, policy: Policy): ApiAudience | undefined => {
   if ('customer' in policy) return 'portal';
+
+  if ('personal' in policy) return undefined;
 
   if ('public' in policy) {
     if (takesPortalToken(procedure) || procedure.startsWith('portalAuth.')) {

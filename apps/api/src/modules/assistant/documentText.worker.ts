@@ -5,8 +5,8 @@ import {
   type OfficeParserConfig,
   OfficeWarningType,
 } from 'officeparser';
-import { parentPort, workerData } from 'node:worker_threads';
 import { z } from 'zod';
+import { serveThread, type WorkerProgram } from '../../compute/port.ts';
 
 const DocumentJob = z.object({
   bytes: z.instanceof(Uint8Array),
@@ -165,6 +165,8 @@ const parseDocument = async ({ bytes, format, maxChars }: DocumentJob): Promise<
   }
 };
 
-void parseDocument(DocumentJob.parse(workerData)).then((result) =>
-  parentPort?.postMessage(result, []),
-);
+/** Reads a document's text. */
+export const program: WorkerProgram = async (port) =>
+  port.send(await parseDocument(DocumentJob.parse(port.data)));
+
+serveThread(program);

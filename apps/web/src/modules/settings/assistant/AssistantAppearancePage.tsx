@@ -42,7 +42,7 @@ const AppearanceEditor = ({ saved }: { saved: AssistantAppearance }) => {
   );
 };
 
-const EditorSkeleton = () => (
+export const EditorSkeleton = () => (
   <>
     <Skeleton className="h-52 w-full" />
     <Skeleton className="h-16 w-full" />
@@ -74,7 +74,7 @@ export const AssistantAppearancePage = () => {
         </PageHeader.Start>
       </PageHeader>
       <ScrollArea className="flex-1">
-        <div className="mx-auto flex max-w-2xl flex-col gap-6 p-6">
+        <div className="mx-auto flex max-w-4xl flex-col gap-6 p-6">
           <QueryState query={appearance}>
             {(saved) => (
               <Suspense fallback={<EditorSkeleton />}>

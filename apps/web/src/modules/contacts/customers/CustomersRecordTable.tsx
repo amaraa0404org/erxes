@@ -5,6 +5,8 @@ import { CustomersCommandBar } from './CustomersCommandBar';
 import { useCustomersColumns } from './customersColumns';
 import { useCustomers } from './useCustomers';
 
+import { NoContacts } from '../components/NoContacts';
+
 export const CustomersRecordTable = ({ state }: { state: CustomerState }) => {
   const cursor = useCustomers(state);
 
@@ -15,6 +17,7 @@ export const CustomersRecordTable = ({ state }: { state: CustomerState }) => {
       stickyColumns={stickyWithStage(['more', 'checkbox', 'avatar', 'name'], state === 'lead')}
       tableId={state === 'lead' ? 'leads_record_table' : 'customers_record_table'}
       recordType={state}
+      empty={<NoContacts kind={state === 'lead' ? 'lead' : 'customer'} />}
     >
       <CustomersCommandBar rows={cursor.list} />
     </CursorRecordTable>

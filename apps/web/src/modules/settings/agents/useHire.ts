@@ -1,3 +1,4 @@
+import type { AssistantAppearance } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from 'erxes-ui';
@@ -5,11 +6,12 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { avatarOf } from '~/modules/assistant/AgentBloub';
-import type { TeamStarter } from './teamStarters';
 
-export type Job = Pick<TeamStarter, 'name' | 'look' | 'instructions'>;
+/** What it does until someone writes it a job in its settings: what the team asks. */
+const ANY_JOB = 'Help the team with the work they give you.';
 
-export const useHire = (role: string) => {
+/** Makes an AI employee of the team and opens its page. */
+export const useHire = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -31,10 +33,18 @@ export const useHire = (role: string) => {
     }),
   );
 
-  const hire = ({ name, look, instructions }: Job) => {
+  const hire = ({
+    name,
+    look,
+    role,
+  }: {
+    name: string;
+    look: AssistantAppearance;
+    role: string;
+  }) => {
     create.mutate({
       name,
-      instructions,
+      instructions: ANY_JOB,
       ...avatarOf(look),
       provider: null,
       model: null,
@@ -47,5 +57,5 @@ export const useHire = (role: string) => {
     });
   };
 
-  return { hire, pending: create.isPending };
+  return { hire, pending: create.isPending || create.isSuccess };
 };

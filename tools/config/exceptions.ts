@@ -76,6 +76,7 @@ export const exceptions = [
       '**/{tsdown,playwright}.config.ts',
       'apps/web/rsbuild.config.ts',
       'apps/web/worker/index.ts',
+      'apps/api/src/{worker/index,compute/worker,__tests__/worker.entry}.ts',
       'packages/db/drizzle.config.ts',
       'tools/lint/core.ts',
       'packages/lint/src/{shadcn,*/index}.ts',

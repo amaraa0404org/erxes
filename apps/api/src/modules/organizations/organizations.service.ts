@@ -39,7 +39,7 @@ export const getOrganization = async (client: Db) => {
 };
 
 interface NewOrganization extends Region {
-  /** Given by the SaaS control plane; new otherwise. */
+  /** Given when it is made for an id that exists elsewhere; new otherwise. */
   id?: string;
   subdomain: string;
   name: string;

@@ -1,6 +1,6 @@
 import type { PluginManifest } from '@erxes/core-contract';
 import { activities, events } from '@erxes/core-db';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import type { z } from 'zod';
 import { adminDb, useTestDatabase } from './db';
@@ -204,5 +204,34 @@ describe('Data Extensions fields a plugin declares', { timeout: 300_000 }, () =>
 
     await owner.plugins.install({ name: 'hr' });
     expect(await keys()).toEqual(['total_spent', 'last_order_at', 'tier']);
+  });
+
+  it('installs over a column no field has any more, leaving its values', async () => {
+    const orgId = t.ids.org;
+    const table = sql.raw(`"data_${orgId}"."ext_core_customer"`);
+
+    await adminDb().execute(sql`alter table ${table} add column visits text default 'old'`);
+    await register({
+      ...SALES,
+      fields: [
+        ...(SALES.fields ?? []),
+        { code: 'visits', contentType: 'customer', label: 'Visits', type: 'number' },
+      ],
+    });
+
+    const bold = await t.owner().customers.create({ firstName: 'Bold' });
+
+    await t.hr().dataValues.setPluginValues({
+      contentType: 'customer',
+      values: [{ recordId: bold.id, code: 'visits', value: 3 }],
+    });
+
+    expect((await t.owner().customers.get({ id: bold.id })).values.visits).toBe(3);
+
+    const kept = await adminDb().execute(
+      sql`select visits, visits_2 from ${table} where record_id = ${bold.id}`,
+    );
+
+    expect(kept.rows).toEqual([{ visits: 'old', visits_2: '3' }]);
   });
 });

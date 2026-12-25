@@ -99,7 +99,7 @@ interface SectionProps {
 
 /**
  * What it goes out through (a Mail service connection, or Organization email), who it comes
- * from (the label after the organisation's name on SaaS), the address when Organization email's
+ * from (the label after the organisation's name when managed), the address when Organization email's
  * provider verified domains to pick from, and where replies go.
  */
 const SenderFields = ({ draft, onChange }: Omit<SectionProps, 'channel'>) => {

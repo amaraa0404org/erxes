@@ -2,6 +2,8 @@ export * from './client';
 
 export * from './enums';
 
+export * from './host';
+
 export * from './integrationEnums';
 
 export * from './ids';
@@ -52,6 +54,18 @@ export {
   chatMessages,
   chatReactions,
   suppressions,
+  accountEvents,
+  accountCodes,
+  accountIdentities,
+  accountMembers,
+  accounts,
+  accountSessions,
+  accountTwoFactors,
+  accountVerifications,
+  PASSWORD_IDENTITY,
+  personalConnections,
+  personalThreads,
+  personalNotes,
   auditCheckpoints,
   authTokens,
   auditLogs,
@@ -91,6 +105,7 @@ export {
   integrationSubscriptions,
   paymentInvoices,
   entitlements,
+  extensionValues,
   favorites,
   views,
   imports,
@@ -149,6 +164,7 @@ export {
 
 export type {
   ActorType,
+  AppearanceChoices,
   BroadcastChannel,
   BroadcastRecipientStatus,
   BroadcastStatus,

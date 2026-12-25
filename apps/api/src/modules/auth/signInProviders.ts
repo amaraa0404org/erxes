@@ -8,8 +8,8 @@ import { signJwt } from '~/lib/signing';
 import { logger } from '~/logger';
 import { licenseAccess, stricter } from '~/modules/license/license';
 import { installedWhere } from '~/modules/plugins/pluginDelivery';
-import { accessOf } from '~/modules/saas/access';
-import { entitlementsOf } from '~/modules/saas/entitlements';
+import { accessOf } from '~/modules/plans/access';
+import { entitlementsOf } from '~/modules/plans/entitlements';
 
 const log = logger.child({ component: 'sign-in providers' });
 

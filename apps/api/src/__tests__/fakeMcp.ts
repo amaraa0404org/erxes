@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { z } from 'zod';
-import { SESSION_COOKIE } from '~/http/cookies';
+import { SESSION_COOKIE } from '~/http/readCookies';
 import { sha256 } from '~/lib/crypto';
 import type { CoreClient } from './support';
 

@@ -144,7 +144,7 @@ export const AgentOff = ({ agent }: { agent: ChatAgent }) => {
     >
       {canManage && (
         <Link
-          to={paths.settings.plugins}
+          to={paths.marketplace.root}
           className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'shrink-0')}
         >
           {t('agent.plugins', 'Plugins')}

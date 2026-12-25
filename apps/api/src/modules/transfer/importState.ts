@@ -1,7 +1,7 @@
 import { type Db, type ImportCounts, importRows, imports } from '@erxes/core-db';
 import { TRANSFER_RECORD_TYPES } from '@erxes/core-db/enums';
 import { eq, getTableColumns, inArray, sql } from 'drizzle-orm';
-import { memberOf } from '~/http/auth';
+import { memberOf } from '~/http/members';
 import { notFound } from '~/http/errors';
 import { isCoreType } from './pluginTransfer';
 

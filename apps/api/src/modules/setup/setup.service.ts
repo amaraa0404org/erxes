@@ -2,10 +2,10 @@ import { recordAudit } from '~/modules/audit/audit.service';
 import { type Db, organizations, runAs, withOrg, withSystem } from '@erxes/core-db';
 import { sql } from 'drizzle-orm';
 import { config } from '~/config';
-import { memberOf } from '~/http/auth';
+import { memberOf } from '~/http/members';
 import { fail } from '~/http/errors';
 import { hashPassword } from '~/lib/crypto';
-import { subdomainFromHost } from '~/modules/auth/auth.service';
+import { subdomainServed } from '~/modules/auth/auth.service';
 import { insertOrganization } from '~/modules/organizations/organizations.service';
 
 const hasOrganization = async (client: Db) => {
@@ -30,8 +30,8 @@ export const setupRequired = async (client: Db) =>
 /**
  * First run: creates the organisation and its owner. Only while the database
  * has no organisation; a lock makes two simultaneous requests safe. With no
- * subdomain given, it is the one sign-in reads from the address setup ran at
- * (`office.example.com` → `office`), else one made from the name.
+ * subdomain given, it is the one sign-in looks for at this address
+ * (`office.example.com` → `office`, or DEFAULT_SUBDOMAIN), else one made from the name.
  */
 export const runSetup = async (
   input: {
@@ -47,7 +47,7 @@ export const runSetup = async (
   host?: string,
 ) => {
   if (!config.setup.enabled) {
-    throw fail('SETUP_DISABLED', 'Organisations are created by the erxes SaaS service here');
+    throw fail('SETUP_DISABLED', 'Workspaces are not created from this page on this server');
   }
 
   const passwordHash = await hashPassword(input.password);
@@ -63,7 +63,7 @@ export const runSetup = async (
     const created = await insertOrganization(tx, {
       name: input.organizationName,
       subdomain:
-        input.subdomain || subdomainFromHost(host) || subdomainFromName(input.organizationName),
+        subdomainServed(input.subdomain, host) || subdomainFromName(input.organizationName),
       country: input.country,
       currency: input.currency,
       owner: {

@@ -15,7 +15,7 @@ export const AssistantAlerts = () => {
   const navigate = useNavigate();
   const { settings, update, error, refetch } = useNotificationSettings();
   const enable = t('enable-alerts', 'Turn on browser notifications');
-  const { permission, setBrowser } = useBrowserPermission(update, enable);
+  const { permission, setBrowser } = useBrowserPermission(update.mutate, enable);
 
   if (!desktopSupported() || (settings?.browser && permission === 'granted')) return null;
 

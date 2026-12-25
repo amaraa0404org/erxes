@@ -20,6 +20,7 @@ const DEFAULTS: Appearance = {
   frameColor: 'indigo',
   animate: true,
   startPage: null,
+  landing: 'choose',
 };
 
 /** The account on the server, and the requests waiting for the test to answer them. */

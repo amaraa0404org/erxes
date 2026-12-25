@@ -78,7 +78,7 @@ erxes 3.x was one large system with every product built in. erxes 4.0 splits it 
 
 - **A thin core** that holds only what every business shares.
 - **Independent plugins**, each in its own repository with its own releases, installed into any
-  organisation from Settings › Plugins, the way Atlassian or Shopify apps are.
+  organisation from the Marketplace, the way Atlassian or Shopify apps are.
 
 An organisation runs only the products it needs, all sharing one team and customer directory.
 Anyone can build and sell a plugin without forking erxes.
@@ -170,7 +170,7 @@ pnpm dev                             # API http://localhost:3400, UI http://loca
 On a new database the UI opens "Initial Configuration Steps": create the organisation and its
 owner, and you are signed in. Or from the command line:
 `pnpm bootstrap --subdomain acme --name "Acme" --email owner@acme.mn --password '<password>'`.
-Set `CORE_SETUP=false` where organisations come from the erxes SaaS service.
+Set `CORE_SETUP=false` where an extension creates the organisations (`docs/extensions.md`).
 
 ## Technology stack
 
@@ -206,7 +206,7 @@ remote that erxes web loads. The first question is a new plugin or a migration o
 plugin; a migration writes `MIGRATION.md` with one checklist per module.
 
 A plugin registers with core using `pnpm plugin:secret <name>` and sends its manifest (UI, API
-address, scopes, permissions, events). Owners install it in Settings › Plugins and grant its
+address, scopes, permissions, events). Owners install it in the Marketplace and grant its
 scopes. The generated repo's `AGENTS.md` says how to run and change it.
 
 ## 📚 Documentation

@@ -20,8 +20,8 @@ test('an owner invites a member', async ({ page }) => {
   const row = page.getByRole('row', { name: new RegExp(email) });
 
   await expect(row).toBeVisible();
-  await expect(row.getByText('Not verified')).toBeVisible();
+  await expect(row.getByText('Invited')).toBeVisible();
   await page.reload();
-  await expect(row.getByText('Not verified')).toBeVisible();
+  await expect(row.getByText('Invited')).toBeVisible();
   await expectAccessible(page);
 });

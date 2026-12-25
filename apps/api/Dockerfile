@@ -9,7 +9,7 @@ RUN npm install -g pnpm@11.5.2
 # The root `prepare` script installs git hooks; the image has no git and never commits.
 ENV VP_GIT_HOOKS=0
 WORKDIR /repo
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY .pnpmfile.mjs pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 # pnpm applies these to dependencies on install (patchedDependencies).
 COPY patches patches
 # Every workspace manifest, so the frozen lockfile matches.
@@ -18,6 +18,7 @@ COPY apps/web/package.json apps/web/
 COPY packages/assistant-catalog/package.json packages/assistant-catalog/
 COPY packages/contract/package.json packages/contract/
 COPY packages/db/package.json packages/db/
+COPY packages/extension/package.json packages/extension/
 COPY packages/integrations/package.json packages/integrations/
 COPY packages/lint/package.json packages/lint/
 COPY packages/plugin-sdk/package.json packages/plugin-sdk/
@@ -27,6 +28,7 @@ COPY tsconfig.base.json ./
 COPY packages/assistant-catalog packages/assistant-catalog
 COPY packages/contract packages/contract
 COPY packages/db packages/db
+COPY packages/extension packages/extension
 COPY packages/integrations packages/integrations
 COPY packages/plugin-sdk packages/plugin-sdk
 COPY apps/api apps/api

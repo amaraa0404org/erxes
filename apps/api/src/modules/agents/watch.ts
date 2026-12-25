@@ -64,7 +64,7 @@ const followHere = (harness: Harness, conversationId: ConversationId, signal: Ab
     const end = () => stop();
 
     signal.addEventListener('abort', end, { once: true });
-    liveHub.on('closing', end);
+    liveHub().on('closing', end);
     void watch.closed.finally(end);
     watch.start(async (call) => {
       if (call.kind === 'value') await push({ ops: call.ops });
@@ -74,7 +74,7 @@ const followHere = (harness: Harness, conversationId: ConversationId, signal: Ab
     if (signal.aborted || isDraining()) end();
 
     await stop;
-    liveHub.off('closing', end);
+    liveHub().off('closing', end);
     await watch.stop();
   });
 

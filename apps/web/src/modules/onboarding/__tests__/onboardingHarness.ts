@@ -80,7 +80,7 @@ export const state = fresh();
 export const AI = { provider: 'erxes', label: 'Erxes AI' };
 
 const GETS: Record<string, (query: URLSearchParams) => unknown> = {
-  '/core/v1/plan': () => ({ saas: state.saas }),
+  '/core/v1/plan': () => ({ saas: state.saas, aiManaged: state.saas }),
   '/core/v1/plugins': () => pluginAnswers(),
   '/core/v1/auth/me': () => ({
     user: { id: 'u1', email: 'owner@acme.test', role: 'owner', onboardedAt: state.onboardedAt },
@@ -99,6 +99,11 @@ const GETS: Record<string, (query: URLSearchParams) => unknown> = {
     })),
   }),
   '/core/v1/assistant/appearance': () => ({ body: 'circle', color: 'ink', expression: 'neutral' }),
+  '/core/v1/personal/me': () => ({
+    assistantBody: 'circle',
+    assistantColor: 'ink',
+    assistantExpression: 'neutral',
+  }),
   '/core/v1/notifications/settings': () => notificationSettings(),
 };
 
@@ -346,7 +351,8 @@ export const setUp = async () => {
   vi.stubGlobal('fetch', handleFetch);
   await i18nReady;
   await i18n.changeLanguage('en');
-  await loadAssistant();
+  // Loaded up front, so a test that expects no card isn't answered by one still loading.
+  await Promise.all([loadAssistant(), import('../components/ConnectAiCard')]);
 };
 
 export const reset = () => {

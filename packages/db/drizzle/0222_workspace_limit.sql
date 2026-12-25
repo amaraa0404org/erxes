@@ -1,0 +1,2 @@
+ALTER TABLE "core_accounts" ADD COLUMN "workspace_limit" integer;--> statement-breakpoint
+ALTER TABLE "core_accounts" ADD CONSTRAINT "core_accounts_workspace_limit_check" CHECK ("core_accounts"."workspace_limit" >= 0);

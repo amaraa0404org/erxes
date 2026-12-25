@@ -1,0 +1,55 @@
+/** The part of Cloudflare's runtime core's Workers use, in the types Node's own go with. */
+
+declare module 'cloudflare:workers' {
+  import type { CoreEnv } from '~/worker/bindings';
+
+  interface DurableObjectState {
+    readonly id: { readonly name?: string };
+    readonly storage: {
+      setAlarm: (time: number) => Promise<void>;
+      /** Waits until everything written is stored. */
+      sync: () => Promise<void>;
+    };
+    /** Ends the object, and what it still runs. */
+    abort: (reason?: string) => void;
+  }
+
+  export class DurableObject {
+    constructor(ctx: DurableObjectState, env: unknown);
+    fetch(request: Request): Promise<Response>;
+    protected readonly ctx: DurableObjectState;
+  }
+
+  /** The Worker's bindings, as wrangler.jsonc names them. */
+  export const env: CoreEnv;
+}
+
+declare module 'cloudflare:sockets' {
+  import type { TunnelConnection } from '~/worker/bindings';
+
+  export const connect: (address: string) => TunnelConnection;
+}
+
+declare module 'cloudflare:email' {
+  /** A finished message for one address. */
+  export class EmailMessage {
+    constructor(from: string, to: string, raw: string);
+    readonly from: string;
+    readonly to: string;
+  }
+}
+
+declare module 'cloudflare:node' {
+  /** Hands a request to the `node:http` server listening on `port` in this Worker. */
+  export const handleAsNodeRequest: (port: number, request: Request) => Promise<Response>;
+}
+
+/** Tells R2 how long the stream it gets is; fails when the stream isn't. */
+declare class FixedLengthStream extends TransformStream<unknown, Uint8Array> {
+  constructor(length: number);
+}
+
+declare module '*.wasm' {
+  const compiled: WebAssembly.Module;
+  export default compiled;
+}

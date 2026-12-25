@@ -38,7 +38,7 @@ export const httpOf = ({ req, res }: CoreContext) => {
 export const unscoped = implement(coreContract)
   .$context<CoreContext>()
   .use(async ({ context, path, next }) => {
-    await enforceAccess(path.join('.'));
+    await enforceAccess(path.join('.'), Boolean(context.req?.personal));
 
     try {
       return await next({ context: { log: getLogger(context) ?? context.req?.log ?? logger } });

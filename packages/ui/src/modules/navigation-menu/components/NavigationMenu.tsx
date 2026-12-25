@@ -24,6 +24,7 @@ export const NavigationMenuLinkItem = ({
   icon?: React.ElementType;
   /** The address, from the app's paths. */
   to: string;
+  /** Overrides the address: false for a page under `to` that has its own link. */
   isActive?: boolean;
   label?: React.ReactNode;
   action?: React.ReactNode;
@@ -32,7 +33,7 @@ export const NavigationMenuLinkItem = ({
   const { pathname } = useLocation();
   const base = to.replace(/\/$/, '');
   const onPath = pathname === (base || '/') || pathname.startsWith(`${base}/`);
-  const isActive = isActiveProp === true || onPath;
+  const isActive = isActiveProp ?? onPath;
   const controls = useNavigationMenuItemControls();
   const order = controls?.getOrder(to);
 

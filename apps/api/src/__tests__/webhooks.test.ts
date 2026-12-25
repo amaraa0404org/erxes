@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { config } from '~/config';
 import { hmacSha256 } from '~/lib/crypto';
-import { isPrivateAddress } from '~/lib/outbound';
+import { isPrivateAddress } from '~/lib/publicAddress';
 import { useTestDatabase } from './db';
 import { makeDue, settle } from './settle';
 import { useTwoOrgs } from './support';

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, createElement } from 'react';
+import { createElement } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { button, EMPLOYEE, fill, press } from './employee';
@@ -74,17 +74,20 @@ const open = async () => {
   );
 };
 
-/** The button of the job the member writes: the ready roles name theirs after the role. */
-const hireOwn = () =>
-  [...document.querySelectorAll('button')].find(
-    (each) => each.textContent === 'Hire' && !each.hasAttribute('aria-label'),
+/** The labels of the face's chosen shape, color and expression. */
+const chosen = () =>
+  [...document.querySelectorAll('[aria-pressed="true"]')].map((each) =>
+    each.getAttribute('aria-label'),
   );
 
 describe('hiring an AI employee', () => {
-  it('hires a ready role with its own name and face, and opens its profile', async () => {
+  it('hires who the member named, with the face they made, and opens its page', async () => {
     const page = await open();
 
-    await press('Hire Sales assistant');
+    expect(button('Hire')?.disabled).toBe(true);
+    await fill(page.querySelector('input'), 'Oyu');
+    await press('Violet');
+    await press('Hire Oyu');
     await vi.waitFor(() => expect(page.textContent).toBe('Its profile'));
 
     expect(window.location.pathname).toBe(`/ai-team/${EMPLOYEE.id}`);
@@ -92,36 +95,23 @@ describe('hiring an AI employee', () => {
     expect(hired).toEqual([
       expect.objectContaining({
         role: 'member',
-        name: 'Sales assistant',
-        avatarBody: 'capsule',
-        avatarColor: 'amber',
-        avatarExpression: 'excited',
+        name: 'Oyu',
+        avatarBody: 'squircle',
+        avatarColor: 'violet',
+        avatarExpression: 'happy',
         inTeam: true,
       }),
     ]);
   });
 
-  it('names a job the member writes as they type, and hires it with the face they pick', async () => {
-    const page = await open();
+  it('shuffles the face into another one', async () => {
+    await open();
 
-    expect(hireOwn()?.disabled).toBe(true);
-    await fill(page.querySelector('textarea'), 'Check unpaid invoices every morning');
-    expect(page.textContent).toContain('Unpaid invoice checker');
+    const before = chosen();
 
-    await press('Change its look');
-    await vi.waitFor(() => expect(button('Violet')).toBeDefined());
-    await press('Violet');
-    await act(async () => hireOwn()?.click());
-    await vi.waitFor(() => expect(page.textContent).toContain('Its profile'));
+    await press('Shuffle');
 
-    expect(hired[0]).not.toHaveProperty('access');
-    expect(hired).toEqual([
-      expect.objectContaining({
-        role: 'member',
-        name: 'Unpaid invoice checker',
-        instructions: 'Check unpaid invoices every morning',
-        avatarColor: 'violet',
-      }),
-    ]);
+    expect(chosen()).toHaveLength(3);
+    expect(chosen().filter((label) => before.includes(label))).toEqual([]);
   });
 });

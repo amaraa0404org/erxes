@@ -26,7 +26,7 @@ const withConnection = (
       connection: {
         type: 'string',
         enum: choices.map((choice) => choice.value),
-        description: `The ${name} connection: ${choices.map((choice) => `${choice.value} (${choice.label})`).join(', ')}. Leave it out for your own, else the organisation's.`,
+        description: `The ${name} connection: ${choices.map((choice) => `${choice.value} (${choice.label})`).join(', ')}. Omit it to use the default available connection.`,
       },
     },
   };

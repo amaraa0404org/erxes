@@ -10,6 +10,7 @@ const PROVIDERS: Record<EmailSender['provider'], string> = {
   smtp: 'SMTP',
   sendgrid: 'SendGrid',
   ses: 'Amazon SES',
+  cloudflare: 'Cloudflare',
   log: 'log',
 };
 
@@ -47,7 +48,7 @@ export const EmailAlert = ({
         <p>{description}</p>
         {settingsLink && (
           <DetourLink className="font-medium underline" to={paths.settings.email}>
-            {t('link', 'Settings › Organization email')}
+            {t('link', 'Settings › Workspace email')}
           </DetourLink>
         )}
       </div>
@@ -68,7 +69,7 @@ export const EmailSetupBanner = ({ settingsLink = true }: { settingsLink?: boole
   return (
     <EmailAlert
       settingsLink={settingsLink}
-      title={t('title', 'Organization email isn’t set up')}
+      title={t('title', 'Workspace email isn’t set up')}
       description={t(
         'description',
         'Emails would only be written to the server’s log, so broadcasts, tests and automation emails are not sent. Set up a provider, or set EMAIL_SMTP_URL on the server.',

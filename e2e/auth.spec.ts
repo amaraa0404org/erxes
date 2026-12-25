@@ -26,8 +26,8 @@ test('a member signs in and signs out', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: /^Good / })).toBeVisible();
   await expectAccessible(page);
 
-  await page.getByRole('button', { name: 'Profile' }).click();
-  await page.getByRole('menuitem', { name: 'Logout' }).click();
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
 
   // The server ended the session: a reload stays signed out.

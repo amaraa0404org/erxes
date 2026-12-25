@@ -7,6 +7,7 @@ import { appOf, HOOK_CHANNEL } from './apps';
 import { connectionsWithSecret } from './connections';
 import type { KeyedIntegration } from './define';
 import { freshKeys } from './oauth';
+import { ensureNotPersonal, organizationOnly } from './scopes';
 
 export type Subscription = typeof integrationSubscriptions.$inferSelect;
 
@@ -26,14 +27,15 @@ export const subscriptionState = async (tx: Db, id: string) => {
   return { subscription, app, secret: await readSecret(tx, subscription.secretId) };
 };
 
+/** The connection is on and its events may start the organisation's automations. */
 export const connectionOn = async (tx: Db, connectionId: string) => {
   const [connection] = await tx
-    .select({ status: integrationConnections.status })
+    .select({ status: integrationConnections.status, ownerId: integrationConnections.ownerId })
     .from(integrationConnections)
     .where(eq(integrationConnections.id, connectionId))
     .limit(1);
 
-  return connection?.status === 'active';
+  return connection?.status === 'active' && (!organizationOnly() || connection.ownerId === null);
 };
 
 export const connectionKeys = async (
@@ -44,6 +46,8 @@ export const connectionKeys = async (
   const [row] = await connectionsWithSecret(tx, eq(integrationConnections.id, connectionId)).limit(
     1,
   );
+
+  if (!row) await ensureNotPersonal(tx, connectionId);
 
   if (row?.key !== integration.key)
     throw fail('INVALID_STEP_INPUT', `Pick a ${integration.name} connection`);

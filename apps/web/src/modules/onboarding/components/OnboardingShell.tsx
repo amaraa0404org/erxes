@@ -7,7 +7,7 @@ import { useOnboardingFlow } from '../flow';
 import { ONBOARDING_NS } from '../i18n';
 import type { OnboardingStep } from '../state/onboardingState';
 import type { useFinishOnboarding } from '../useFinishOnboarding';
-import { SplitFrame } from './SplitFrame';
+import { SplitFrame } from '~/components/SplitFrame';
 import { WorkspacePreview } from './WorkspacePreview';
 
 type Finish = ReturnType<typeof useFinishOnboarding>;

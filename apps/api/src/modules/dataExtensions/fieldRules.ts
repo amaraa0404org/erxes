@@ -5,12 +5,13 @@ import {
   type DataFieldOption,
   type DataFieldSettings,
   dataFields,
+  requestOrgId,
 } from '@erxes/core-db';
 import { count, eq, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { listRecordTypes } from '~/modules/recordTypes/recordTypes.service';
-import { isComputed, pluginOf } from './columns';
-import { customKeyOf, FIELDS_MAX, activeObject } from './definitions';
+import { isComputed, pluginOf, schemaOf } from './columns';
+import { customKeyOf, FIELDS_MAX, activeObject, tableOf } from './definitions';
 import { UNIQUE_TYPES } from './unique';
 
 /** What a field's definition must hold before it is saved. */
@@ -187,13 +188,26 @@ export const nextPosition = async (client: Db, recordType: string) => {
   return row?.next ?? 0;
 };
 
-/** The columns a record type's fields have, archived ones too. */
-export const takenColumns = async (client: Db, recordType: string) =>
-  new Set(
-    (
-      await client
-        .select({ column: dataFields.column })
-        .from(dataFields)
-        .where(eq(dataFields.recordType, recordType))
-    ).flatMap((row) => (row.column ? [row.column] : [])),
-  );
+/**
+ * The columns a record type can't give a new field: its fields' (archived ones too), and any
+ * other its table has. A column can outlive its field, and its values stay as they are.
+ */
+export const takenColumns = async (client: Db, recordType: string) => {
+  const fields = await client
+    .select({ column: dataFields.column })
+    .from(dataFields)
+    .where(eq(dataFields.recordType, recordType));
+
+  const table = await tableOf(client, recordType);
+
+  const kept = table
+    ? await client.execute<{ name: string }>(
+        sql`select attname as name from pg_attribute where attrelid = ${`"${schemaOf(requestOrgId())}"."${table}"`}::regclass and attnum > 0 and not attisdropped`,
+      )
+    : { rows: [] };
+
+  return new Set([
+    ...fields.flatMap((row) => (row.column ? [row.column] : [])),
+    ...kept.rows.map((row) => row.name),
+  ]);
+};

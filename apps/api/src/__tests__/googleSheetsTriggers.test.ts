@@ -1,7 +1,7 @@
 import { integrationSubscriptions } from '@erxes/core-db';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
-import { SESSION_COOKIE } from '~/http/cookies';
+import { SESSION_COOKIE } from '~/http/readCookies';
 import { pollSchedule } from '~/modules/integrations/polls';
 import { useAutomations } from './automations.fixture';
 import { adminDb, useTestDatabase } from './db';

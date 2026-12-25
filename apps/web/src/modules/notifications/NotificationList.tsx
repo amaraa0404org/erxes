@@ -1,11 +1,12 @@
-import type { Notification } from '@erxes/core-contract';
 import { IconBell } from '@tabler/icons-react';
-import { memberQueries, messageOf } from '@erxes/core-contract/client';
-import { Empty, Spinner, formatter, useLoadOnScroll, useMembersById } from 'erxes-ui';
+import { memberQueries, memberQueriesOf, messageOf } from '@erxes/core-contract/client';
+import { Empty, formatter, type Member, Spinner, useLoadOnScroll, useMembersById } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useActorLabel } from '~/modules/activity/useActorLabel';
+import type { WorkspaceTarget } from '~/modules/workspaces/crossWorkspace';
 import { NotificationItem } from './NotificationItem';
 import type { Inbox } from './useNotifications';
+import type { ListedNotification } from './workspaceNotifications';
 
 const dayLabel = (iso: string, t: (key: string, fallback: string) => string, language: string) => {
   const date = new Date(iso);
@@ -25,8 +26,8 @@ const dayLabel = (iso: string, t: (key: string, fallback: string) => string, lan
 };
 
 /** Consecutive notifications of one day, under that day's label. */
-const groupByDay = (notifications: Notification[], label: (iso: string) => string) => {
-  const groups: { day: string; items: Notification[] }[] = [];
+const groupByDay = (notifications: ListedNotification[], label: (iso: string) => string) => {
+  const groups: { day: string; items: ListedNotification[] }[] = [];
 
   for (const notification of notifications) {
     const day = label(notification.createdAt);
@@ -59,8 +60,41 @@ const NotificationsEmpty = ({ unreadOnly }: { unreadOnly: boolean }) => {
   );
 };
 
+interface ItemProps {
+  notification: ListedNotification;
+  inbox?: Inbox;
+  onOpen?: () => void;
+  compact?: boolean;
+}
+
+/** A notification with its sender, named from `members`. */
+const SentItem = ({ members, ...props }: ItemProps & { members: Map<string, Member> }) => {
+  const actorLabel = useActorLabel();
+  const { actorType, actorId } = props.notification;
+
+  return (
+    <NotificationItem
+      {...props}
+      sender={actorLabel(actorType, actorId, members)}
+      senderAvatar={actorType === 'user' && actorId ? members.get(actorId)?.avatarUrl : undefined}
+    />
+  );
+};
+
+/** Another organisation's notification: its sender is a member there, looked up there. */
+const ElsewhereItem = ({ workspace, ...props }: ItemProps & { workspace: WorkspaceTarget }) => {
+  const { actorType, actorId } = props.notification;
+
+  const members = useMembersById(
+    [actorType === 'user' ? actorId : null],
+    memberQueriesOf(workspace.api),
+  );
+
+  return <SentItem {...props} members={members} />;
+};
+
 interface NotificationListProps {
-  notifications: Notification[];
+  notifications: ListedNotification[];
   loading: boolean;
   error: Error | null;
   hasMore: boolean;
@@ -72,7 +106,12 @@ interface NotificationListProps {
   compact?: boolean;
 }
 
-/** Notifications grouped by day, with their senders and inboxes; the next 20 load as you scroll. */
+/**
+ * Notifications grouped by day, with their senders, inboxes and (from several organisations)
+ * organisations; the next 20 load as you scroll.
+ */
+const isHere = ({ workspace }: ListedNotification) => !workspace || workspace.current;
+
 export const NotificationList = ({
   notifications,
   loading,
@@ -86,10 +125,9 @@ export const NotificationList = ({
   compact,
 }: NotificationListProps) => {
   const { t, i18n } = useTranslation('common', { keyPrefix: 'notifications' });
-  const actorLabel = useActorLabel();
 
   const members = useMembersById(
-    notifications.map((item) => (item.actorType === 'user' ? item.actorId : null)),
+    notifications.map((item) => (item.actorType === 'user' && isHere(item) ? item.actorId : null)),
     memberQueries,
   );
 
@@ -123,21 +161,22 @@ export const NotificationList = ({
             </h3>
           )}
           <ul className="flex flex-col gap-0.5">
-            {group.items.map((notification) => (
-              <NotificationItem
-                key={notification.id}
-                notification={notification}
-                sender={actorLabel(notification.actorType, notification.actorId, members)}
-                senderAvatar={
-                  notification.actorType === 'user' && notification.actorId
-                    ? members.get(notification.actorId)?.avatarUrl
-                    : undefined
-                }
-                inbox={inboxBySource.get(notification.source)}
-                onOpen={onOpen}
-                compact={compact}
-              />
-            ))}
+            {group.items.map((notification) => {
+              const props = {
+                notification,
+                inbox: inboxBySource.get(notification.source),
+                onOpen,
+                compact,
+              };
+
+              const key = `${notification.workspace?.orgId ?? ''}:${notification.id}`;
+
+              return notification.workspace && !notification.workspace.current ? (
+                <ElsewhereItem key={key} {...props} workspace={notification.workspace} />
+              ) : (
+                <SentItem key={key} {...props} members={members} />
+              );
+            })}
           </ul>
         </section>
       ))}

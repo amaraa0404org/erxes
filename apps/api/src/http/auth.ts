@@ -1,17 +1,8 @@
-import {
-  type Caller,
-  db,
-  type Db,
-  enterScope,
-  pluginInstallations,
-  plugins,
-  withOrg,
-} from '@erxes/core-db';
-import { eq } from 'drizzle-orm';
+import { type Caller, type Db, enterScope, withOrg } from '@erxes/core-db';
 import type { NextFunction, Request, Response } from 'express';
 import { decodeProtectedHeader } from 'jose';
 import { z } from 'zod';
-import { readCookies, SESSION_COOKIE } from '~/http/cookies';
+import { readCookies, SESSION_COOKIE } from '~/http/readCookies';
 import { publicPaths, recordKeyDenial } from '~/http/access';
 import { fail } from '~/http/errors';
 import type { KeyDecision } from '@erxes/core-contract';
@@ -20,12 +11,16 @@ import { verifyJwt } from '~/lib/signing';
 import { apiKeyOfToken, isApiKey, markKeyUsed, orgAppOf } from '~/modules/apiKeys/apiKeys.service';
 import { keyCaller } from '~/modules/apiKeys/keyCaller';
 import { resolveMemberChat } from '~/http/memberChat';
-import { callerOfRow, memberRow } from '~/http/members';
+import { PLUGIN_ACCESS_TYP, resolvePlugin } from '~/http/pluginAuth';
+import { memberOf } from '~/http/members';
 import { MEMBER_CHAT_TYP } from '~/modules/plugins/memberChat';
-import { requestedScopes } from '~/modules/plugins/requestedScopes';
 import { livePortal } from '~/modules/customerAuth/customerPortals';
 import { portalClaimsOfCall } from '~/modules/customerAuth/portalCalls';
 import { customerOfToken } from '~/modules/customerAuth/customerSessions';
+import { config } from '~/config';
+import { personAtWork, personOfCookie } from '~/http/accountSession';
+import { requestedOrg, workspaceUnavailable } from '~/http/requestedOrg';
+import { accessible, enterWorkspace } from '~/modules/personal/membership';
 
 declare global {
   namespace Express {
@@ -46,9 +41,6 @@ const unauthorized = () => fail('UNAUTHORIZED', 'Sign in to continue');
 /** Paths under /core/v1 that work without being signed in (public in the access map). */
 const PUBLIC_PATHS = new Set([...publicPaths(), '/openapi.json', '/.well-known/jwks.json']);
 
-/** JOSE `typ` of plugin access tokens (`POST /plugins/token`). */
-export const PLUGIN_ACCESS_TYP = 'erxes-plugin-access+jwt';
-
 export const ORG_APP_ACCESS_TYP = 'erxes-app-access+jwt';
 
 /** Plugin and app tokens are ES256 JWTs with their own `typ`; member tokens are not. */
@@ -60,6 +52,9 @@ const typOf = (token: string) => {
     return undefined;
   }
 };
+
+/** Calls that set the session cookie, or change what it signs in: only from erxes' own pages. */
+const SIGNS_IN = /^\/(personal\/|auth\/sign-in|x\/)/;
 
 /** Signed file links: the link itself is the permission. */
 const isSignedFilePath = (path: string) => path.startsWith('/files/signed/');
@@ -82,24 +77,6 @@ const isCrossSiteWrite = (req: Request) => {
   const origin = req.headers.origin;
 
   return Boolean(origin) && origin !== `${req.protocol}://${req.get('host')}`;
-};
-
-/**
- * The member a token names, if still active at the token's session version,
- * with their role's permissions. Role and status are read on every request,
- * so a disabled member or a role change applies at once. erxes support counts
- * only while their visit lasts: its end cuts off every session, key and app.
- */
-export const memberOf = async (orgId: string, userId: string, sessionVersion?: number) => {
-  const user = await memberRow(orgId, userId);
-
-  // Disabled, kept on the team without sign-in, erxes support after the visit, or the session
-  // predates a password change, reset or sign-out everywhere.
-  if (user?.status !== 'active' || !user.canSignIn) return null;
-
-  if (sessionVersion !== undefined && user.sessionVersion !== sessionVersion) return null;
-
-  return callerOfRow(user);
 };
 
 interface Resolved {
@@ -228,7 +205,25 @@ const resolveOrgApp = async (req: Request, token: string): Promise<Resolved> => 
   return { caller: who, orgId: claims.org };
 };
 
-const resolveMember = async (req: Request, res: Response, bearer: string): Promise<Resolved> => {
+/** The person whose account this browser is signed in to; their cookie is renewed with use. */
+const signedInPerson = async (req: Request, res: Response) => {
+  const person = await personAtWork(req, res);
+
+  if (!person) throw unauthorized();
+
+  req.personal = person;
+  req.sessionId = person.sessionId;
+  req.sessionEndsAt = person.endsAt;
+
+  return person;
+};
+
+const resolveMember = async (
+  req: Request,
+  res: Response,
+  bearer: string,
+  target: string | undefined,
+): Promise<Resolved> => {
   const cookie = bearer ? '' : (readCookies(req.headers.cookie)[SESSION_COOKIE] ?? '');
   const token = bearer || cookie;
 
@@ -239,6 +234,13 @@ const resolveMember = async (req: Request, res: Response, bearer: string): Promi
   }
 
   const claims = await accessClaimsOf(token);
+
+  if (!claims && cookie) {
+    const person = await signedInPerson(req, res);
+
+    return enterWorkspace(req, person, target);
+  }
+
   const member = claims && (await memberOf(claims.org, claims.sub, claims.sv));
 
   if (!claims || !member) throw unauthorized();
@@ -246,97 +248,12 @@ const resolveMember = async (req: Request, res: Response, bearer: string): Promi
   if (cookie) await renewSession(req, res, claims);
 
   req.sessionEndsAt = new Date((cookie ? signInEndsAt(claims) : claims.exp) * 1000);
+
   req.sessionVersion = claims.sv;
   req.sessionId = claims.sid;
   req.log.setBindings({ orgId: claims.org, actorId: member.userId });
 
   return { caller: member, orgId: claims.org };
-};
-
-const PluginClaims = z.object({
-  sub: z.string(),
-  org: z.string().optional(),
-  scope: z.string().optional(),
-});
-
-/**
- * Scopes the owner granted after the token was issued that the plugin still asks for. Read
- * only when the installation grants more than the token carries, so most requests skip it.
- */
-const grantedSince = async (plugin: string, granted: string[], carried: Set<string>) => {
-  const newer = granted.filter((scope) => !carried.has(scope));
-
-  if (newer.length === 0) return [];
-
-  const [row] = await db()
-    .select({ manifest: plugins.manifest })
-    .from(plugins)
-    .where(eq(plugins.name, plugin))
-    .limit(1);
-
-  const requested = new Set(row ? requestedScopes(row) : []);
-
-  return newer.filter((scope) => requested.has(scope));
-};
-
-/**
- * A plugin token (`POST /plugins/token`), checked on every request against
- * the registry and the organisation's installation: disabling a plugin or
- * uninstalling it cuts it off at once, and a scope the owner approved after
- * the token was issued works at once. A token without an organisation is the
- * plugin's own (its manifest only).
- */
-const resolvePlugin = async (req: Request, token: string): Promise<Resolved> => {
-  const claims = await verifyJwt(token, PluginClaims, {
-    typ: PLUGIN_ACCESS_TYP,
-    audience: AUDIENCE,
-  }).catch(() => null);
-
-  if (!claims) throw unauthorized();
-
-  const [plugin] = await db()
-    .select({ status: plugins.status })
-    .from(plugins)
-    .where(eq(plugins.name, claims.sub))
-    .limit(1);
-
-  if (plugin?.status !== 'active') throw unauthorized();
-
-  const { org } = claims;
-
-  if (!org) {
-    req.log.setBindings({ actorId: claims.sub });
-
-    return { caller: { type: 'plugin', plugin: claims.sub, scopes: [] }, orgId: null };
-  }
-
-  const [installation] = await withOrg(org, (tx) =>
-    tx
-      .select({
-        status: pluginInstallations.status,
-        grantedScopes: pluginInstallations.grantedScopes,
-      })
-      .from(pluginInstallations)
-      .where(eq(pluginInstallations.plugin, claims.sub))
-      .limit(1),
-  );
-
-  if (installation?.status !== 'active') throw unauthorized();
-
-  const granted = new Set(installation.grantedScopes);
-  const carried = (claims.scope ?? '').split(' ').filter((scope) => granted.has(scope));
-  const since = await grantedSince(claims.sub, installation.grantedScopes, new Set(carried));
-
-  req.log.setBindings({ orgId: org, actorId: claims.sub });
-
-  return {
-    caller: {
-      type: 'plugin',
-      plugin: claims.sub,
-      scopes: [...carried, ...since],
-    },
-    orgId: org,
-  };
 };
 
 const bearerOf = (req: Request) => {
@@ -351,12 +268,36 @@ const bearerOf = (req: Request) => {
  * in scope (`caller()`, `scopedOrgId()` from `@erxes/core-db`).
  */
 export const authenticate = async (req: Request, res: Response, next: NextFunction) => {
+  if (SIGNS_IN.test(req.path) && isCrossSiteWrite(req)) {
+    throw fail('CROSS_SITE', 'Cross-site request blocked');
+  }
+
+  if (req.path.startsWith('/personal/')) {
+    if (!config.auth.multiOrg) throw fail('NOT_ENABLED', 'Personal accounts are disabled');
+
+    if (PUBLIC_PATHS.has(req.path)) return next();
+
+    if (req.headers.authorization) throw unauthorized();
+
+    await signedInPerson(req, res);
+
+    return next();
+  }
+
   if (PUBLIC_PATHS.has(req.path) || isSignedFilePath(req.path)) {
     return next();
   }
 
   const bearer = bearerOf(req);
   const typ = bearer ? typOf(bearer) : undefined;
+  const target = requestedOrg(req);
+
+  // An extension's page about the whole server: the person, in no workspace.
+  if (config.auth.multiOrg && req.path.startsWith('/x/') && !bearer && !target) {
+    await signedInPerson(req, res);
+
+    return next();
+  }
 
   // Nobody else's token works on the customer's own routes.
   const resolved = /^\/portal\/me(\/|$)/.test(req.path)
@@ -369,7 +310,19 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
           ? await resolveOrgApp(req, bearer)
           : bearer && isApiKey(bearer)
             ? await resolveApiKey(req, bearer)
-            : await resolveMember(req, res, bearer);
+            : await resolveMember(req, res, bearer, target);
+
+  // The person's account holds their password and second factor, not their member here.
+  if (
+    req.personal &&
+    (req.path === '/auth/password' ||
+      req.path === '/auth/sign-out-everywhere' ||
+      req.path.startsWith('/auth/2fa/'))
+  )
+    throw fail('NOT_ALLOWED', 'Manage account security in Profile');
+
+  // Every caller acts in the organisation the request names, or the request fails.
+  if (target && resolved.orgId !== target) throw workspaceUnavailable();
 
   enterScope(resolved.caller, resolved.orgId, next);
 };
@@ -404,17 +357,12 @@ export const mcpCallerOf = async (
   return { caller: { ...member, via: 'mcp' }, orgId: claims.org };
 };
 
-/** Only sign-out also accepts a member bearer. OAuth and live streams require the cookie. */
-export const sessionClaims = async (
-  req: Request,
-  options?: { signOut: true },
-): Promise<{ userId: string; orgId: string; sessionVersion: number; sessionId: string } | null> => {
+/** The member token a browser holds; `bearer` also takes one sent as a bearer. */
+export const sessionClaims = async (req: Request, options?: { bearer: true }) => {
   const token =
-    readCookies(req.headers.cookie)[SESSION_COOKIE] || (options?.signOut && bearerOf(req));
+    readCookies(req.headers.cookie)[SESSION_COOKIE] || (options?.bearer && bearerOf(req));
 
-  if (!token) return null;
-
-  const claims = await accessClaimsOf(token);
+  const claims = token ? await accessClaimsOf(token) : null;
 
   return (
     claims && {
@@ -424,4 +372,22 @@ export const sessionClaims = async (
       sessionId: claims.sid,
     }
   );
+};
+
+/**
+ * The members this browser's session acts as, outside the API (a service's redirect back, an
+ * app's sign-in): the person's in every workspace they can open, or the one member session's.
+ */
+export const membersOfSession = async (req: Request) => {
+  const person = await personOfCookie(req);
+
+  if (person) {
+    const rows = await accessible(person);
+
+    return rows.map(({ orgId, userId, version }) => ({ orgId, userId, sessionVersion: version }));
+  }
+
+  const claims = await sessionClaims(req);
+
+  return claims ? [claims] : [];
 };

@@ -132,6 +132,34 @@ describe('LiveClient (one stream per browser)', () => {
     follower.stop();
   });
 
+  it('keeps a stream per organisation, so tabs in two organisations never share signals', async () => {
+    const northwind = new LiveClient('org-a');
+    const tuul = new LiveClient('org-b');
+    const seenByTuul: LiveMessage[] = [];
+
+    northwind.start();
+    tuul.start();
+    tuul.subscribe((message) => seenByTuul.push(message));
+    await tick();
+
+    const urls = FakeEventSource.open().map((source) => source.url);
+
+    expect(urls.toSorted()).toEqual([
+      '/core/v1/stream?erxesOrg=org-a',
+      '/core/v1/stream?erxesOrg=org-b',
+    ]);
+
+    const northwindStream = FakeEventSource.open().find((source) => source.url.endsWith('org-a'));
+
+    northwindStream?.emit('changed', { topics: ['timeline:customer:c1'] });
+    await tick();
+
+    expect(seenByTuul).toEqual([]);
+
+    northwind.stop();
+    tuul.stop();
+  });
+
   it('hands the stream to another tab when the leader closes', async () => {
     const first = new LiveClient();
     const second = new LiveClient();

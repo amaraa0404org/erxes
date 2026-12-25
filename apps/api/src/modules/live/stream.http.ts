@@ -1,11 +1,14 @@
 import type { StreamChanged, StreamTopic, StreamTyping } from '@erxes/core-contract';
 import type { LIVE_MODES } from '@erxes/core-db/enums';
-import { caller, requestOrgId, users, withOrg } from '@erxes/core-db';
+import { caller, perHost, requestOrgId, users, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { Router, type Request } from 'express';
 import { config } from '~/config';
+import { sessionLives } from '~/http/accountSession';
 import { sessionClaims } from '~/http/auth';
 import { fail } from '~/http/errors';
+import { onWorkers } from '~/lib/platform';
+import { membershipsOf } from '~/modules/personal/membership';
 import { type LiveSignal, liveHub } from './hub';
 
 const HEARTBEAT_MS = 25_000;
@@ -17,7 +20,7 @@ const FLUSH_MS = 200;
 /** More distinct topics than this in one flush: tell the browser to refetch everything. */
 const MAX_TOPICS_PER_FLUSH = 100;
 
-const openStreams = new Map<string, number>();
+const streams = perHost(() => new Map<string, number>());
 
 /** The data of one stream message (`{}` for `resync`). */
 type StreamData =
@@ -94,7 +97,14 @@ const signalBatcher = (actor: Listener, send: Send) => {
  * now and core checks that one.
  */
 const endReason = async (req: Request, actor: Listener) => {
-  if (!req.headers.authorization && !(await sessionClaims(req))) return 'reconnect';
+  if (req.personal) {
+    // Renewed by the person's other requests, so there is no cookie to come back with.
+    if (!(await sessionLives(req.personal))) return 'session-ended';
+
+    const [membership] = await membershipsOf(req.personal.accountId, actor.orgId);
+
+    if (membership?.userId !== actor.userId) return 'session-ended';
+  } else if (!req.headers.authorization && !(await sessionClaims(req))) return 'reconnect';
 
   const [user] = await withOrg(actor.orgId, (tx) =>
     tx
@@ -133,14 +143,16 @@ export const streamRouter = Router();
 streamRouter.get('/stream', (req, res) => {
   const actor = listenerOf();
   const key = `${actor.orgId}:${actor.userId}`;
+  const openStreams = streams.get();
   const open = openStreams.get(key) ?? 0;
 
   if (open >= config.live.maxStreamsPerUser)
     throw fail('TOO_MANY_STREAMS', 'Too many open streams');
 
   openStreams.set(key, open + 1);
-  req.socket.setTimeout(0);
-  req.socket.setNoDelay(true);
+
+  // A Worker has no socket to set these on, and needs neither.
+  if (!onWorkers) req.socket.setTimeout(0).setNoDelay(true);
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
     'Cache-Control': 'no-cache, no-transform',
@@ -158,15 +170,15 @@ streamRouter.get('/stream', (req, res) => {
 
   // Reconnect after 3 s if the stream drops.
   res.write('retry: 3000\n\n');
-  send('hello', { mode: liveHub.connected ? 'live' : 'polling' });
+  send('hello', { mode: liveHub().connected ? 'live' : 'polling' });
 
   // The server is shutting down: end the stream; the browser reconnects (to another server).
   const onClosing = () => res.end();
 
-  liveHub.on('closing', onClosing);
-  liveHub.on('signal', batcher.onSignal);
-  liveHub.on('state', onState);
-  liveHub.on('resync', onResync);
+  liveHub().on('closing', onClosing);
+  liveHub().on('signal', batcher.onSignal);
+  liveHub().on('state', onState);
+  liveHub().on('resync', onResync);
 
   // Comments keep proxies and load balancers from closing an idle stream.
   const heartbeat = setInterval(() => res.write(': ping\n\n'), HEARTBEAT_MS);
@@ -182,14 +194,14 @@ streamRouter.get('/stream', (req, res) => {
     );
   }, REVALIDATE_MS);
 
-  req.on('close', () => {
+  res.on('close', () => {
     clearInterval(heartbeat);
     clearInterval(revalidate);
     batcher.stop();
-    liveHub.off('closing', onClosing);
-    liveHub.off('signal', batcher.onSignal);
-    liveHub.off('state', onState);
-    liveHub.off('resync', onResync);
+    liveHub().off('closing', onClosing);
+    liveHub().off('signal', batcher.onSignal);
+    liveHub().off('state', onState);
+    liveHub().off('resync', onResync);
 
     const left = (openStreams.get(key) ?? 1) - 1;
 

@@ -10,10 +10,10 @@ export const startLive = async () => {
 
   if (url.port === '6543') url.port = '5432';
 
-  liveHub.start(url.toString());
+  liveHub().start({ url: url.toString() });
   await vi.waitFor(
     () => {
-      if (!liveHub.connected) throw new Error('the live hub has not connected');
+      if (!liveHub().connected) throw new Error('the live hub has not connected');
     },
     { timeout: 10_000, interval: 100 },
   );
@@ -25,6 +25,13 @@ const topicsOf = (message: EventSourceMessage) => Changed.parse(JSON.parse(messa
 
 export const heard = (events: EventSourceMessage[]) =>
   events.filter((message) => message.event === 'changed').flatMap(topicsOf);
+
+/** Two minutes on the clock, and the stream's once-a-minute check runs. */
+export const aMinuteLater = () => {
+  vi.setSystemTime(Date.now() + 2 * 60_000);
+
+  return vi.advanceTimersByTimeAsync(60_000);
+};
 
 export const of = (events: EventSourceMessage[], type: string) =>
   events.filter((message) => message.event === type);

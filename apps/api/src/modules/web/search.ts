@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { load } from 'cheerio';
 import { config } from '~/config';
-import { OutboundError } from '~/lib/outbound';
+import { OutboundError } from '~/lib/publicAddress';
 import { BROWSER, getPage } from './getPage';
 
 interface SearchResult {

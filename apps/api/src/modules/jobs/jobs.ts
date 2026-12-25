@@ -1,19 +1,9 @@
 import type { JobRetry } from '@erxes/core-contract';
-import {
-  connectionSettings,
-  type Db,
-  newId,
-  QUEUE_SCHEMA,
-  type Transaction,
-  withOrg,
-} from '@erxes/core-db';
+import { type Db, newId, perHost, type Transaction, withOrg } from '@erxes/core-db';
 import { sql } from 'drizzle-orm';
-import { fromDrizzle, PgBoss, type JobWithMetadata, type Queue } from 'pg-boss';
+import { fromDrizzle, type JobWithMetadata, type PgBoss, type Queue } from 'pg-boss';
 import { z } from 'zod';
-import { inOrder } from '~/lib/sequence';
-import { logger, traced } from '~/logger';
-
-const log = logger.child({ component: 'jobs' });
+import { traced } from '~/logger';
 
 /**
  * Background work runs on pg-boss (schema `core_queue`, installed by
@@ -23,12 +13,15 @@ const log = logger.child({ component: 'jobs' });
  * in `withOrg(orgId, ...)`. Jobs are added in the caller's transaction, so a
  * rollback drops them.
  */
-let instance: PgBoss | null = null;
+/** The connection to it, which `startJobs` or `joinJobs` (`./runner.ts`) makes. */
+export const connection = perHost((): PgBoss | null => null);
 
 export const queue = () => {
-  if (!instance) throw new Error('startJobs() must run before jobs are queued');
+  const boss = connection.get();
 
-  return instance;
+  if (!boss) throw new Error('startJobs() must run before jobs are queued');
+
+  return boss;
 };
 
 /** pg-boss's statements on the caller's transaction (enqueue, settle, retry in one commit). */
@@ -36,6 +29,9 @@ export const inTransaction = (client: Pick<Db, 'execute'>) => ({ db: fromDrizzle
 
 /** 30 s, 1 min, 2 min … up to 6 hours: about four hours over 8 attempts. */
 const DEFAULT_RETRY: JobRetry = { attempts: 8, delay: 30, maxDelay: 6 * 3600 };
+
+/** A job as it runs: pg-boss's, without the signal, which can't go to another server. */
+export type RunningJob = Omit<JobWithMetadata<unknown>, 'signal'>;
 
 /** A queue and what works it: what `startJobs` creates, schedules and runs. */
 export interface JobQueue {
@@ -50,7 +46,7 @@ export interface JobQueue {
   /** A cron schedule (UTC) that adds a job each time it comes due. */
   cron?: string;
   /** Throws to fail the attempt. */
-  run: (job: JobWithMetadata<unknown>) => Promise<void>;
+  run: (job: RunningJob) => Promise<void>;
 }
 
 interface Job<P> {
@@ -168,7 +164,7 @@ export const queueOptions = (definition: {
 };
 
 /** What every job carries; `defineJob` parses the payload with its own schema. */
-const Data = z.object({ orgId: z.string(), payload: z.unknown() });
+export const JobData = z.object({ orgId: z.string(), payload: z.unknown() });
 
 /** Thrown in an atomic job's transaction when its attempt ended meanwhile: rolls its writes back. */
 class AttemptEnded extends Error {
@@ -188,8 +184,8 @@ export const defineJob = <S extends z.ZodType<Record<string, unknown>, Record<st
   const { queue: name } = definition;
   const deadName = `${name}.dead`;
 
-  const jobOf = (raw: JobWithMetadata<unknown>, retryCount = raw.retryCount) => {
-    const data = Data.parse(raw.data);
+  const jobOf = (raw: RunningJob, retryCount = raw.retryCount) => {
+    const data = JobData.parse(raw.data);
 
     return {
       id: raw.id,
@@ -200,7 +196,7 @@ export const defineJob = <S extends z.ZodType<Record<string, unknown>, Record<st
     };
   };
 
-  const handle = async (raw: JobWithMetadata<unknown>) => {
+  const handle = async (raw: RunningJob) => {
     const job = jobOf(raw);
 
     if (definition.atomic) {
@@ -225,7 +221,7 @@ export const defineJob = <S extends z.ZodType<Record<string, unknown>, Record<st
             name: deadName,
             options: queueOptions({ retry: { attempts: 3, delay: 30, maxDelay: 300 } }),
             concurrency: 1,
-            run: (raw: JobWithMetadata<unknown>) =>
+            run: (raw: RunningJob) =>
               traced(`job ${deadName}`, async () => {
                 const job = jobOf(raw, raw.sourceRetryCount ?? raw.retryLimit);
 
@@ -238,7 +234,7 @@ export const defineJob = <S extends z.ZodType<Record<string, unknown>, Record<st
       name,
       options: { ...queueOptions(definition), ...(onDead ? { deadLetter: deadName } : {}) },
       concurrency: definition.concurrency ?? 2,
-      run: (raw: JobWithMetadata<unknown>) => traced(`job ${name}`, () => handle(raw)),
+      run: (raw: RunningJob) => traced(`job ${name}`, () => handle(raw)),
     },
   ];
 
@@ -303,116 +299,3 @@ export const defineSchedule = (definition: {
     } satisfies JobQueue,
   ],
 });
-
-const registered = new Map<string, JobQueue>();
-
-/** Creates the queues (or brings their settings up to date) and their schedules. */
-export const addQueues = async (list: JobQueue[], { schedule }: { schedule: boolean }) => {
-  const boss = queue();
-
-  // In order: a dead letter queue comes before the queue that names it.
-  await inOrder(list, async ({ name, options }) => {
-    await boss.createQueue(name, options);
-
-    // createQueue leaves an existing queue alone; its policy never changes.
-    const { policy: _policy, ...settings } = options;
-
-    await boss.updateQueue(name, settings);
-  });
-
-  for (const item of list) registered.set(item.name, item);
-
-  if (schedule)
-    await Promise.all(
-      list.flatMap(({ name, cron }) =>
-        cron ? [boss.schedule(name, cron, null, { tz: 'UTC' })] : [],
-      ),
-    );
-};
-
-/** Runs one job: its outcome for pg-boss, the error stored as its output (the failures list shows it). */
-const settle = async (name: string, run: JobQueue['run'], job: JobWithMetadata<unknown>) => {
-  try {
-    await run(job);
-
-    return { id: job.id, status: 'completed' as const };
-  } catch (error) {
-    const facts = { queue: name, job: job.id, attempt: job.retryCount + 1, err: error };
-
-    if (job.retryCount >= job.retryLimit) log.error(facts, 'job gave up');
-    else log.warn(facts, 'job failed; retrying');
-
-    return { id: job.id, status: 'failed' as const, output: { message: describeError(error) } };
-  }
-};
-
-/**
- * Starts a worker for every queue: it fetches up to `concurrency` jobs, runs
- * them together and settles each on its own. NOTIFY wakes it when a job is
- * added; jobs that come due later (delays, retries) wait for its 5 s poll.
- * `stopWorkers` waits for the jobs in progress.
- */
-export const startWorkers = async () => {
-  const boss = queue();
-
-  await Promise.all(
-    [...registered.values()].map(({ name, concurrency, run }) =>
-      boss.work(
-        name,
-        {
-          includeMetadata: true,
-          batchSize: concurrency,
-          perJobResults: true,
-          burstWhenBatchFull: true,
-          notifyPollingIntervalSeconds: 5,
-        },
-        (jobs) => Promise.all(jobs.map((job) => settle(name, run, job))),
-      ),
-    ),
-  );
-};
-
-export const stopWorkers = () =>
-  Promise.all([...registered.keys()].map((name) => queue().offWork(name, { wait: true })));
-
-/**
- * Connects to the queue and creates every queue. `work` also runs them and
- * their schedules (the API server); without it, only enqueueing works
- * (scripts, tests until they settle).
- */
-export const startJobs = async (list: JobQueue[], { work }: { work: boolean }) => {
-  const next = new PgBoss({
-    ...connectionSettings(),
-    application_name: 'erxes-core-jobs',
-    max: work ? 5 : 2,
-    schema: QUEUE_SCHEMA,
-    // `pnpm db:migrate` (runMigrations) installs and upgrades the schema as the owner.
-    migrate: false,
-    supervise: work,
-    schedule: work,
-    // Wakes workers when a job is added (tests start theirs later, in settle()).
-    useListenNotify: true,
-    // These create tables or rebuild indexes, which the runtime role may not.
-    persistQueueStats: false,
-    reindex: false,
-  });
-
-  next.on('error', (error) => log.error({ err: error }, 'job queue error'));
-  next.on('warning', (warning) => log.warn({ warning }, 'job queue warning'));
-
-  await next.start();
-  instance = next;
-  await addQueues(list, { schedule: work });
-
-  if (work) await startWorkers();
-};
-
-/**
- * Stops the workers after the jobs in progress (up to 30 s), then disconnects.
- * The queue stays reachable until then: those jobs still complete and enqueue.
- */
-export const stopJobs = async () => {
-  await instance?.stop({ graceful: true, timeout: 30_000 });
-  instance = null;
-  registered.clear();
-};

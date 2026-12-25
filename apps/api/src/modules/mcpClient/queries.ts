@@ -1,7 +1,7 @@
 import { type Db, type McpOAuthMeta, mcpServers } from '@erxes/core-db';
 import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
-import { OutboundError } from '~/lib/outbound';
+import { OutboundError } from '~/lib/publicAddress';
 import { editableSql, ensureEditable, listedServers } from './access';
 import type { Loaded } from './connection';
 import { readSealed } from './credentials';

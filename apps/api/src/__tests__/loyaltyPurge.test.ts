@@ -1,8 +1,8 @@
 import { loyaltyBalances, loyaltyEntries, loyaltyPrograms } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
+import { allWorkspaces } from '~/modules/organizations/workspaces.service';
 import { adminDb, useTestDatabase } from './db';
-import { useSaas } from './saasSupport';
 import { settle } from './settle';
 import { useTwoOrgs } from './support';
 
@@ -27,7 +27,6 @@ describe('deleting a workspace with loyalty points', { timeout: 300_000 }, () =>
   useTestDatabase();
 
   const t = useTwoOrgs();
-  const saas = useSaas(t);
 
   it('deletes its programmes, entries and balances, and leaves the other workspace’s', async () => {
     const club = await t.owner().loyaltyPrograms.create({
@@ -66,12 +65,8 @@ describe('deleting a workspace with loyalty points', { timeout: 300_000 }, () =>
 
     expect(await rowsOf(t.ids.org)).toEqual({ programs: 1, entries: 6, balances: 1 });
 
-    saas.enable();
     // Removed at once, not kept 30 days, so the purge runs now.
-    expect(await saas.fromErxesIo('DELETE', `/organizations/${t.ids.org}?now=true`)).toMatchObject({
-      status: 202,
-      body: { organizationStatus: 'deleting' },
-    });
+    await allWorkspaces.remove(t.ids.org, { now: true });
     await settle();
 
     expect(await rowsOf(t.ids.org)).toEqual({ programs: 0, entries: 0, balances: 0 });

@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "erxes-compute",
+  "main": "src/compute/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // No address and no binding: core is bound to it, and it to nothing.
+  "workers_dev": false,
+  "minify": true,
+  "define": { "process.env.NODE_ENV": "\"production\"" },
+  "durable_objects": { "bindings": [{ "name": "RUNNER", "class_name": "Runner" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Runner"] }],
+  "observability": { "enabled": true },
+}

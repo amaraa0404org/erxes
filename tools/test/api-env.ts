@@ -29,6 +29,9 @@ export const apiTestEnv = {
   }),
   GITHUB_APP_CLIENT_ID: 'Iv1.test',
   GITHUB_APP_CLIENT_SECRET: 'test-github-app-secret',
+  // How `worker:deploy` builds core's Worker: its packages' builds for Workers, else Node's.
+  WRANGLER_BUILD_CONDITIONS: 'workerd,worker,node',
+  WRANGLER_BUILD_PLATFORM: 'node',
   // logging.test.ts logs to its own destination.
   LOG_LEVEL: 'silent',
 };

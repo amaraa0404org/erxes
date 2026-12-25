@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { OutboundError } from '~/lib/outbound';
+import { OutboundError } from '~/lib/publicAddress';
 import { agentTool } from '~/modules/agents/tool';
 import { DocumentTextError } from '~/modules/assistant/documentText';
 import { refusal } from '~/modules/apiTools/results';

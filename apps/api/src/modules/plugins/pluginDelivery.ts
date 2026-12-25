@@ -1,5 +1,5 @@
 import { type Db, pluginInstallations, plugins } from '@erxes/core-db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { sha256 } from '~/lib/crypto';
 import { postOutbound } from '~/lib/outbound';
 import { signJwt } from '~/lib/signing';
@@ -12,10 +12,23 @@ export const installedWhere = (plugin?: string) =>
     eq(plugins.status, 'active'),
   );
 
+type Manifest = NonNullable<typeof plugins.$inferSelect.manifest>;
+
+/**
+ * Some of a plugin's manifest. Whole ones carry translations and event schemas, up to 100 KB each:
+ * too much to read for every event and job.
+ */
+export const manifestParts = <Part extends keyof Manifest>(...parts: Part[]) =>
+  sql<Pick<Manifest, Part> | null>`(select jsonb_object_agg(part.key, part.value)
+    from jsonb_each(${plugins.manifest}) as part where ${inArray(sql`part.key`, parts)})`;
+
 /** The plugin's installation in the scope's organisation, when both are active. */
 export const activeInstallation = async (tx: Db, plugin: string) => {
   const [row] = await tx
-    .select({ scopes: pluginInstallations.grantedScopes, manifest: plugins.manifest })
+    .select({
+      scopes: pluginInstallations.grantedScopes,
+      manifest: manifestParts('api', 'agents', 'jobs', 'permissions', 'publicPaths'),
+    })
     .from(pluginInstallations)
     .innerJoin(plugins, eq(plugins.name, pluginInstallations.plugin))
     .where(installedWhere(plugin))

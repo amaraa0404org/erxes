@@ -21,7 +21,7 @@ const HOLDER_PAGES: Record<VaultHolding['holder'], string> = {
   webhook: paths.settings.webhooks,
   'audit-stream': paths.settings.auditLog,
   'two-step': paths.settings.teamMembers,
-  plugin: paths.settings.plugins,
+  plugin: paths.marketplace.root,
 };
 
 const ROW =
@@ -85,7 +85,7 @@ const Holdings = () => {
   const holdings = useQuery(orpc.secrets.holdings.queryOptions());
 
   const labels: Record<VaultHolding['holder'], string> = {
-    email: t('holder.email', 'Organization email password'),
+    email: t('holder.email', 'Workspace email password'),
     'file-bucket': t('holder.file-bucket', 'File storage key'),
     webhook: t('holder.webhook', 'Webhook signing keys'),
     'audit-stream': t('holder.audit-stream', 'Audit log stream keys'),
@@ -161,10 +161,7 @@ export const ConnectedIntegrations = ({
               ))}
             </ConnectionList>
           ) : (
-            <NoMatches
-              title={t('no-match', 'No integrations match')}
-              description={t('try-another-word', 'Try another word.')}
-            />
+            <NoMatches title={t('no-match', 'No integrations match')} />
           )
         }
       </QueryState>

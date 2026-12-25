@@ -1,6 +1,6 @@
 import { oauthCodes, oauthRefreshTokens, runAs, users, withOrg, withSystem } from '@erxes/core-db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import { memberOf } from '~/http/auth';
+import { memberOf } from '~/http/members';
 import { sha256 } from '~/lib/crypto';
 import { logger } from '~/logger';
 import { recordAudit } from '~/modules/audit/audit.service';

@@ -38,8 +38,6 @@ const RECORD_OPEN_MODES = ['panel', 'page'] as const;
 
 export const RecordOpenMode = z.enum(RECORD_OPEN_MODES);
 
-export type TRecordOpenMode = z.infer<typeof RecordOpenMode>;
-
 // The member's choice, kept across reloads like the theme.
 export const recordOpenModeState = stored({
   key: 'erxes:side-panel:open-mode',

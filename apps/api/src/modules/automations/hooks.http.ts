@@ -148,16 +148,16 @@ const wake = async (hook: Hook, stop: AbortSignal, ms: number) => {
   const onResync = () => woken.abort();
   const until = AbortSignal.any([stop, woken.signal, AbortSignal.timeout(ms)]);
 
-  liveHub.on('signal', onSignal);
-  liveHub.on('resync', onResync);
+  liveHub().on('signal', onSignal);
+  liveHub().on('resync', onResync);
 
   await new Promise<void>((resolve) => {
     if (until.aborted) resolve();
     else until.addEventListener('abort', () => resolve(), { once: true });
   });
 
-  liveHub.off('signal', onSignal);
-  liveHub.off('resync', onResync);
+  liveHub().off('signal', onSignal);
+  liveHub().off('resync', onResync);
 };
 
 const awaitReply = async (hook: Hook, runId: string, replies: string[], stop: AbortSignal) => {
@@ -169,7 +169,7 @@ const awaitReply = async (hook: Hook, runId: string, replies: string[], stop: Ab
 
     if (isSettled(progress) || stop.aborted || left <= 0) return false;
 
-    await wake(hook, stop, Math.min(left, liveHub.connected ? 5000 : 1000));
+    await wake(hook, stop, Math.min(left, liveHub().connected ? 5000 : 1000));
     progress = await progressOf(hook, runId, replies);
 
     return true;
@@ -198,11 +198,11 @@ const answerWhenReplied = async (
   const onClosing = () => stop.abort(CLOSING);
 
   res.once('close', onClose);
-  liveHub.once('closing', onClosing);
+  liveHub().once('closing', onClosing);
 
   const progress = await awaitReply(hook, runId, started.replies, stop.signal).finally(() => {
     res.off('close', onClose);
-    liveHub.off('closing', onClosing);
+    liveHub().off('closing', onClosing);
   });
 
   if (stop.signal.reason === LEFT) {

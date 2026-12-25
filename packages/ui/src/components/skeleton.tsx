@@ -2,7 +2,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../lib/utils';
 
 /** The corners follow what the skeleton stands in for. */
-const skeletonVariants = cva('animate-pulse bg-accent', {
+const skeletonVariants = cva('shimmer', {
   variants: {
     radius: {
       default: 'rounded-md',
@@ -21,13 +21,15 @@ const skeletonVariants = cva('animate-pulse bg-accent', {
   },
 });
 
-/** A pulsing grey block that holds the place of content while it loads. */
+/** A grey block, crossed by a light, in place of content that loads. */
 export const Skeleton = ({
   className,
   radius,
   ...props
 }: React.HTMLAttributes<HTMLDivElement> & VariantProps<typeof skeletonVariants>) => {
-  return <div className={cn(skeletonVariants({ radius }), className)} {...props} />;
+  return (
+    <div data-slot="skeleton" className={cn(skeletonVariants({ radius }), className)} {...props} />
+  );
 };
 
 /** `count` skeletons of the same size, for a list's rows while it loads. */

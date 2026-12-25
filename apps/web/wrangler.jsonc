@@ -4,7 +4,10 @@
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "dist", "binding": "ASSETS" },
-  // Core's API through the tunnel: `wrangler vpc service create` prints the id (deploy/README.md).
-  "vpc_services": [{ "binding": "CORE", "service_id": "01a2a767-728c-7b02-a4c0-0799803ed202" }],
+  // Core's Worker (apps/api/wrangler.jsonc). It has no address of its own.
+  "services": [{ "binding": "CORE", "service": "erxes-core" }],
+  // The only address: core reads the organisation from its first part.
+  "routes": [{ "pattern": "erxes.amartuvshin.com", "custom_domain": true }],
+  "workers_dev": false,
   "observability": { "enabled": true },
 }

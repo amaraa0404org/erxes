@@ -32,6 +32,50 @@ const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 
 const SESSION = 'erxes_session=';
 
+/** The typed clients of the core at `base`, wherever it runs. */
+export const clientsOf = (base: () => string) => {
+  const client = (caller?: TestCaller): CoreClient =>
+    createORPCClient(
+      new OpenAPILink(coreContract, {
+        url: () => `${base()}${CORE_API_PREFIX}`,
+        // A 4xx the procedure doesn't declare reaches clients untyped: fail the test.
+        interceptors: [
+          onError((error) => {
+            if (error instanceof ORPCError && error.status < 500 && !error.defined)
+              throw new Error(`${error.code} (${error.status}) is not in the procedure's errors`, {
+                cause: error,
+              });
+          }),
+        ],
+        headers: async () => {
+          if (caller === undefined) return {};
+
+          if (typeof caller === 'string') return bearer(caller);
+
+          if (typeof caller === 'function') return bearer(await caller());
+
+          if ('user' in caller) return bearer(await currentToken(caller.user, caller.org));
+
+          return bearer(await pluginToken(caller.plugin, caller.org));
+        },
+      }),
+    );
+
+  /** A plugin token for `org` (or the manifest-only one); throws the token endpoint's error. */
+  const pluginToken = async (secret = HR_SECRET, org?: string) => {
+    const token = await client().plugins.token({
+      grant_type: 'client_credentials',
+      client_id: 'hr',
+      client_secret: secret,
+      org,
+    });
+
+    return token.access_token;
+  };
+
+  return { url: (path: string) => `${base()}${path}`, headers: bearer, client, pluginToken };
+};
+
 /**
  * Serves the app on a free port for this test file. `client(caller)` is the
  * typed contract client plugins and the UI use: a call returns the output or
@@ -72,78 +116,44 @@ export const useTestServer = (log?: Logger) => {
       }),
   );
 
-  const client = (caller?: TestCaller): CoreClient =>
-    createORPCClient(
-      new OpenAPILink(coreContract, {
-        url: () => `${base}${CORE_API_PREFIX}`,
-        // A 4xx the procedure doesn't declare reaches clients untyped: fail the test.
-        interceptors: [
-          onError((error) => {
-            if (error instanceof ORPCError && error.status < 500 && !error.defined)
-              throw new Error(`${error.code} (${error.status}) is not in the procedure's errors`, {
-                cause: error,
-              });
-          }),
-        ],
-        headers: async () => {
-          if (caller === undefined) return {};
-
-          if (typeof caller === 'string') return bearer(caller);
-
-          if (typeof caller === 'function') return bearer(await caller());
-
-          if ('user' in caller) return bearer(await currentToken(caller.user, caller.org));
-
-          return bearer(await pluginToken(caller.plugin, caller.org));
-        },
-      }),
-    );
-
-  /** A plugin token for `org` (or the manifest-only one); throws the token endpoint's error. */
-  const pluginToken = async (secret = HR_SECRET, org?: string) => {
-    const token = await client().plugins.token({
-      grant_type: 'client_credentials',
-      client_id: 'hr',
-      client_secret: secret,
-      org,
-    });
-
-    return token.access_token;
-  };
+  const clients = clientsOf(() => base);
 
   /**
    * The UI's view of core: a client that keeps the session cookie core sets
    * and sends it back, from core's own origin, the way a browser does.
    * `cookie()` is that cookie (`erxes_session=…`), or '' before a sign-in.
-   * `browser(cookie)` starts from a cookie another browser had.
+   * `browser(cookie)` starts from a cookie another browser had. `inOrg(orgId)` is a tab of the
+   * same browser that works in a linked organisation (`X-Erxes-Org`).
    */
   const browser = (initial = '') => {
     let cookie = initial;
 
-    const api: CoreClient = createORPCClient(
-      new OpenAPILink(coreContract, {
-        url: () => `${base}${CORE_API_PREFIX}`,
-        headers: () => ({ origin: base, ...(cookie ? { cookie } : {}) }),
-        fetch: async (request, init) => {
-          const response = await fetch(request, init);
-          const session = response.headers.getSetCookie().find((set) => set.startsWith(SESSION));
+    const tab = (org?: string): CoreClient =>
+      createORPCClient(
+        new OpenAPILink(coreContract, {
+          url: () => `${base}${CORE_API_PREFIX}`,
+          headers: () => ({
+            origin: base,
+            ...(cookie ? { cookie } : {}),
+            ...(org ? { 'x-erxes-org': org } : {}),
+          }),
+          fetch: async (request, init) => {
+            const response = await fetch(request, init);
+            const session = response.headers.getSetCookie().find((set) => set.startsWith(SESSION));
 
-          if (session !== undefined) cookie = session.split(';')[0] ?? '';
+            if (session !== undefined) cookie = session.split(';')[0] ?? '';
 
-          return response;
-        },
-      }),
-    );
+            return response;
+          },
+        }),
+      );
 
-    return { api, cookie: () => cookie };
+    return { api: tab(), inOrg: tab, cookie: () => cookie };
   };
 
   return {
-    url: (path: string) => `${base}${path}`,
-    headers: bearer,
-    client,
+    ...clients,
     browser,
-    pluginToken,
   };
 };
 

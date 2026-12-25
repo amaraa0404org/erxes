@@ -37,7 +37,7 @@ describe('plugins in core’s settings', () => {
     const container = await renderSettings();
 
     const group = [...container.querySelectorAll('[data-sidebar="group"]')].find((element) =>
-      element.textContent?.startsWith('Plugin settings'),
+      element.textContent?.startsWith('PluginsPms'),
     );
 
     expect(group && links(group)).toEqual([

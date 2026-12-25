@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
+import { popupMotion } from '../lib/surfaces';
 import { cn } from '../lib/utils';
 import { Button, buttonVariants } from './button';
 import { IconX } from '@tabler/icons-react';
@@ -38,7 +39,7 @@ const Root = ({
           <PopoverPrimitive.Popup
             initialFocus={!disableAutoFocus}
             aria-label={t('selection-actions', 'Actions for the selected records')}
-            className="max-w-(--available-width) data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2"
+            className={cn('max-w-(--available-width)', popupMotion)}
           >
             {children}
           </PopoverPrimitive.Popup>

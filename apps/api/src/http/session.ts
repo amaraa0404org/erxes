@@ -1,10 +1,11 @@
 import type { Request, Response } from 'express';
-import { jwtVerify, SignJWT } from 'jose';
-import { z } from 'zod';
+import { SignJWT } from 'jose';
 import { newId } from '@erxes/core-db';
 import { sha256 } from '~/lib/crypto';
 import { config } from '~/config';
-import { SESSION_COOKIE, sessionCookieOptions } from '~/http/cookies';
+import { type AccessClaims, AUDIENCE, verifyAccessToken } from '~/http/accessToken';
+import { sessionCookieOptions } from '~/http/cookies';
+import { SESSION_COOKIE } from '~/http/readCookies';
 
 /**
  * Member sign-in: an HS256 token in an HttpOnly cookie. It lasts
@@ -13,32 +14,16 @@ import { SESSION_COOKIE, sessionCookieOptions } from '~/http/cookies';
  * Core reads the member's status and session version on every request, so
  * renewing never outlives a sign-out, a password change or a disabled member.
  */
-const AUDIENCE = 'erxes-core';
 
 /** A cookie older than this is renewed on the next request: one Set-Cookie per quarter hour. */
-const RENEW_AFTER_SECONDS = 15 * 60;
+export const RENEW_AFTER_SECONDS = 15 * 60;
 
 /** However active the member is, they sign in again 30 days after they last did. */
-const MAX_SESSION_SECONDS = 30 * 24 * 60 * 60;
+export const MAX_SESSION_SECONDS = 30 * 24 * 60 * 60;
 
 const accessSecret = () => new TextEncoder().encode(config.auth.jwtSecret);
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
-
-const AccessClaims = z.object({
-  typ: z.literal('core_access'),
-  sub: z.string().min(1),
-  org: z.string().min(1),
-  /** The member's session version when it was issued (see `users.sessionVersion`). */
-  sv: z.number(),
-  sid: z.string().optional(),
-  iat: z.number(),
-  exp: z.number(),
-  /** When the member signed in; tokens from before renewal existed have only `iat`. */
-  auth_time: z.number().optional(),
-});
-
-export type AccessClaims = z.infer<typeof AccessClaims>;
 
 interface SignOptions {
   ttlSeconds?: number;
@@ -71,12 +56,7 @@ export const signAccessToken = (userId: string, orgId: string, options: SignOpti
 
 /** The claims of a valid member token; null for an expired, forged or foreign one. */
 export const accessClaimsOf = async (token: string) => {
-  const verified = await jwtVerify(token, accessSecret(), {
-    algorithms: ['HS256'],
-    audience: AUDIENCE,
-  }).catch(() => null);
-
-  const claims = AccessClaims.safeParse(verified?.payload).data;
+  const claims = await verifyAccessToken(token, config.auth.jwtSecret);
 
   // Continue an existing cookie under the same identifier through every renewal.
   return claims ? { ...claims, sid: claims.sid ?? sha256(token) } : null;

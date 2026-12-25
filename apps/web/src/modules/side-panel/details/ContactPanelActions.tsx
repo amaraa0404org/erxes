@@ -12,6 +12,7 @@ import {
   getContactListPath,
 } from '~/modules/contacts/utils/contactDetailPath';
 import { useLeadsT } from '~/modules/leads/i18n';
+import { routerPathname } from '~/modules/workspaces/workspaces';
 import { getSidePanelRecordPath } from '../sidePanelPaths';
 import { useSidePanel } from '../useSidePanel';
 
@@ -83,7 +84,8 @@ const useDeleteContact = (contentType: ContactType, contentId: string) => {
   const onDeleted = () => {
     dismissPath(getSidePanelRecordPath({ contentType, contentId }));
 
-    const { pathname, search } = window.location;
+    const pathname = routerPathname();
+    const { search } = window.location;
 
     if (pathname === getContactDetailPath(contentType, contentId, pathname)) {
       void navigate({ pathname: getContactListPath(contentType, pathname), search });
@@ -122,7 +124,8 @@ const useShowKept = (contentType: ContactType, contentId: string) => {
   return (keptId: string) => {
     if (keptId === contentId) return;
 
-    const { pathname, search } = window.location;
+    const pathname = routerPathname();
+    const { search } = window.location;
 
     if (pathname === getContactDetailPath(contentType, contentId, pathname)) {
       void navigate(

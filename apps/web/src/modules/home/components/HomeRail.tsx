@@ -9,9 +9,11 @@ import { AssistantAvatar } from '~/modules/assistant/AssistantAvatar';
 import { useCan } from '~/modules/auth/session';
 import { useNavApps } from '~/modules/navigation/apps';
 import { useAppTabs } from '~/modules/navigation/useAppTabs';
-import { useMayOpenIntegrations } from '~/modules/settings/integrations/catalog';
+import { useMayOpenIntegrations } from '~/modules/settings/integrations/useMayOpenIntegrations';
 import { useCurrentWorks } from '~/modules/assistant/works/useGivenWorks';
+import { PersonalPageLink } from '~/modules/personal/personalLinks';
 import { useAgents } from '~/modules/settings/agents/useTeamAgent';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { HOME_NS } from '../i18n';
 import { needsMember } from '../needsMember';
 import { useEmployees, useStateCaption } from '../useEmployees';
@@ -32,7 +34,9 @@ const Person = ({ name, caption, tone }: { name: string; caption: string; tone?:
 const Personal = () => {
   const { t } = useTranslation(HOME_NS);
   const { pathname } = useLocation();
-  const chats = useCan()('assistant.chat');
+  const personal = useWorkspaces()?.personal === true;
+  const canChat = useCan()('assistant.chat');
+  const chats = personal || canChat;
   const works = useCurrentWorks().data ?? [];
   const waiting = works.filter(needsMember).length;
 
@@ -53,8 +57,10 @@ const Personal = () => {
           {chats && (
             <Sidebar.MenuItem>
               <Sidebar.MenuButton
-                isActive={pathname === paths.assistant}
-                render={<Link to={paths.assistant} />}
+                isActive={!personal && pathname === paths.assistant}
+                render={
+                  <PersonalPageLink to={personal ? paths.personal.assistant : paths.assistant} />
+                }
               >
                 {/* In a span: the row sizes a bare icon down to its own 16px. The margin gives
                     the 20px face an icon's width, so the names line up. */}
@@ -63,7 +69,7 @@ const Personal = () => {
                 </span>
                 <span>{t('rail.assistant')}</span>
               </Sidebar.MenuButton>
-              <WorkingSubagents actsAs={null} />
+              {!personal && <WorkingSubagents actsAs={null} />}
             </Sidebar.MenuItem>
           )}
         </Sidebar.Menu>

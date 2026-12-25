@@ -27,8 +27,8 @@ export const Field = ({
   weight?: number;
   children: React.ReactNode;
 }) => {
-  const plain = useInAsk();
-  const question = useUiHost().stage !== null && !plain;
+  const asking = useInAsk();
+  const question = useUiHost().stage !== null && !asking;
 
   return (
     <div
@@ -36,7 +36,7 @@ export const Field = ({
       className={cn('flex min-w-0 flex-col gap-1.5', question && 'gap-5', weighted(weight))}
     >
       {label && (
-        <Label htmlFor={htmlFor} variant={question ? 'question' : plain ? 'plain' : 'default'}>
+        <Label htmlFor={htmlFor} variant={question ? 'question' : 'default'}>
           {label}
         </Label>
       )}

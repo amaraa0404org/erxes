@@ -2,14 +2,19 @@ import {
   lazy,
   Suspense,
   use,
+  useEffect,
+  useRef,
   type ComponentProps,
   type ComponentType,
   type LazyExoticComponent,
+  type RefObject,
 } from 'react';
 import type { IMaskInput } from 'react-imask';
+import { findFirstField } from 'erxes-ui/hooks/use-focus-first-field';
 import { cn } from 'erxes-ui/lib/utils';
 import type * as CalendarModule from './calendar';
 import type { CalendarProps } from './calendar';
+import type { OtpInputProps } from './otp-input';
 import type * as ResizableModule from './resizable';
 import type * as SliderModule from './slider';
 import type { SliderProps } from './slider';
@@ -17,7 +22,7 @@ import type { SliderProps } from './slider';
 // erxes-ui is one shared chunk that every route loads. Components here are fetched the first
 // time one renders, because the library behind each serves only that component: Base UI's
 // Combobox (37 kB minified) for the multi-select, its Slider (17 kB) for the slider,
-// react-resizable-panels for Resizable, imask for masked inputs, and react-day-picker (21 kB
+// react-resizable-panels for Resizable, its OTP field (8 kB gzipped) for the code boxes, imask for masked inputs, and react-day-picker (21 kB
 // gzipped) for the calendar.
 
 /**
@@ -79,6 +84,55 @@ export const MultipleSelector = (props: ComponentProps<typeof Selector>) => (
     <Selector {...props} />
   </Suspense>
 );
+
+const OtpBoxes = lazy(async () => ({ default: (await import('./otp-input')).OtpInput }));
+
+/** The boxes, which take the cursor over from the field that `held` it while they loaded. */
+const LoadedOtpInput = ({ held, ...props }: OtpInputProps & { held: RefObject<boolean> }) => {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (held.current) findFirstField(ref.current)?.focus({ preventScroll: true });
+  }, [held]);
+
+  return (
+    <div ref={ref} className="contents">
+      <OtpBoxes {...props} />
+    </div>
+  );
+};
+
+/**
+ * A one-time code, a box per digit. Paste, a phone's autofill and the arrow keys work across the
+ * boxes; `onValueComplete` gets the code as its last digit lands. Until its code loads, a
+ * read-only field of the same size holds the cursor for the first box.
+ */
+export const OtpInput = (props: OtpInputProps) => {
+  const held = useRef(false);
+
+  return (
+    <Suspense
+      fallback={
+        <input
+          readOnly
+          aria-label={props.label}
+          onFocus={() => {
+            held.current = true;
+          }}
+          onBlur={() => {
+            held.current = false;
+          }}
+          className={cn(
+            'h-13 w-full rounded-lg bg-background shadow-xs outline-hidden',
+            props.className,
+          )}
+        />
+      }
+    >
+      <LoadedOtpInput {...props} held={held} />
+    </Suspense>
+  );
+};
 
 let calendarModule: Promise<typeof CalendarModule> | undefined;
 

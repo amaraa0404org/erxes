@@ -1,219 +1,114 @@
-import { paths } from '~/lib/paths';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { IconEye, IconEyeOff } from '@tabler/icons-react';
-import { useMutation } from '@tanstack/react-query';
-import { Button, Form, Input, InputGroup, Spinner } from 'erxes-ui';
-import { useEffect, useState } from 'react';
-import { type ControllerRenderProps, useForm, useFormContext } from 'react-hook-form';
-import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
-import { z } from 'zod';
-import { isApiError, messageOf, orpc } from '@erxes/core-contract/client';
-import { useSignedIn } from '~/modules/auth/session';
-import { AuthForm, AuthShell } from './components/AuthParts';
-import { type Provider, ProviderButtons, ProviderSignInForm } from './ProviderSignIn';
-import { TwoFactorStep } from './TwoFactorStep';
+import { useQueryState } from 'nuqs';
+import { Button } from 'erxes-ui';
+import { type ReactNode, useState } from 'react';
+import { useAuthWords } from '~/modules/auth/useAuthWords';
+import { AuthHeading, OrDivider } from './components/AuthParts';
+import { AuthenticationLayout } from './components/AuthenticationLayout';
+import { EmailStep } from './EmailStep';
+import { type LoginMethod, LoginMethodForm, MethodButtons } from './MethodButtons';
+import { PasswordSignIn } from './PasswordSignIn';
+import { type SetupStatus, useSignInProviders } from './session';
+import { type SignInSteps, useSignInSteps } from './signInFlow';
+import { LaterSteps } from './SignInSteps';
 
-const PASSWORD_REVEAL_MS = 10_000;
+/** Why another service's sign-in didn't work, as it sent the person back here. */
+const Problem = () => {
+  const [problem] = useQueryState('problem');
 
-const schema = z.object({
-  email: z.string().trim().check(z.email('Enter your email')),
-  password: z.string().min(1, 'Enter your password'),
-  subdomain: z.string().trim().optional(),
-});
+  return problem ? (
+    <p
+      role="alert"
+      className="rounded-lg border border-destructive/25 bg-destructive/5 p-3 text-sm text-destructive-text"
+    >
+      {problem}
+    </p>
+  ) : null;
+};
 
-type Values = z.infer<typeof schema>;
+/** Google and the like over the email form, or either alone when the server has just one. */
+const Ways = ({
+  signIn,
+  onLogin,
+  children,
+}: {
+  signIn: SetupStatus['signIn'];
+  onLogin: (method: LoginMethod) => void;
+  children: ReactNode;
+}) => {
+  const providers = useSignInProviders();
+  const others = signIn.methods.length + (providers.data?.providers.length ?? 0) > 0;
+
+  return (
+    <div className="grid gap-5">
+      {others && (
+        <div className="grid gap-2.5">
+          <MethodButtons methods={signIn.methods} onLogin={onLogin} />
+        </div>
+      )}
+      {others && children && <OrDivider />}
+      {children}
+    </div>
+  );
+};
 
 /**
- * The password with a reveal button; a revealed password hides itself again after 10 s.
- * Form.Control's id and aria props go to the input, so its label names it.
+ * The email form this server takes. A person types their email and gets a code; a password is one
+ * press away. Where only members sign in, it is the email and the password at once.
  */
-const PasswordInput = ({
-  ref,
-  field,
-  ...controlProps
-}: { field: ControllerRenderProps<Values, 'password'> } & React.RefAttributes<HTMLDivElement> &
-  Pick<
-    React.InputHTMLAttributes<HTMLInputElement>,
-    'id' | 'aria-describedby' | 'aria-invalid'
-  >) => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
-  const [shown, setShown] = useState(false);
+const EmailWay = ({ setup, steps }: { setup: SetupStatus; steps: SignInSteps }) => {
+  const { t } = useAuthWords();
+  const { signIn, multiOrg } = setup;
+  const codeFirst = multiOrg && signIn.emailCode;
+  const typed = steps.step.at === 'start' ? steps.step.email : '';
+  const [given, setGiven] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!shown) return undefined;
+  if (signIn.password && (given !== null || !codeFirst)) {
+    return <PasswordSignIn steps={steps} signIn={signIn} given={given ?? typed} />;
+  }
 
-    const timer = setTimeout(() => setShown(false), PASSWORD_REVEAL_MS);
-
-    return () => clearTimeout(timer);
-  }, [shown]);
+  if (!signIn.emailCode) return null;
 
   return (
-    <InputGroup ref={ref}>
-      <InputGroup.Input
-        {...controlProps}
-        {...field}
-        type={shown ? 'text' : 'password'}
-        autoComplete="current-password"
-        placeholder={t('enter-your-password')}
-      />
-      <InputGroup.Addon align="end">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          tone="muted"
-          onClick={() => setShown((value) => !value)}
-          aria-label={shown ? t('hide-password') : t('show-password')}
-          className="size-6"
-        >
-          {shown ? <IconEyeOff size={15} stroke={1.75} /> : <IconEye size={15} stroke={1.75} />}
-        </Button>
-      </InputGroup.Addon>
-    </InputGroup>
+    <EmailStep label={t('continue')} given={typed} onSent={steps.toCode}>
+      {(email) =>
+        signIn.password && (
+          <Button variant="ghost" size="xl" className="w-full" onClick={() => setGiven(email)}>
+            {t('use-password', 'Use a password')}
+          </Button>
+        )
+      }
+    </EmailStep>
   );
 };
 
-const SignInTextField = ({
-  name,
-  label,
-  type,
-  autoComplete,
-  placeholder,
-}: {
-  name: 'email' | 'subdomain';
-  label: string;
-  type?: 'email';
-  autoComplete: string;
-  placeholder: string;
-}) => {
-  const { control } = useFormContext<Values>();
+/**
+ * The one page to come in by: signing in, signing up where anyone may, and a forgotten password.
+ * The server's ways in, then the steps they lead to.
+ */
+export const SignInPage = ({ setup }: { setup: SetupStatus }) => {
+  const { t } = useAuthWords();
+  const steps = useSignInSteps();
+  const [login, setLogin] = useState<LoginMethod | null>(null);
 
-  return (
-    <Form.Field
-      control={control}
-      name={name}
-      render={({ field }) => (
-        <Form.Item>
-          <Form.Label variant="plain">{label}</Form.Label>
-          <Form.Control>
-            <Input {...field} type={type} autoComplete={autoComplete} placeholder={placeholder} />
-          </Form.Control>
-          <Form.Message />
-        </Form.Item>
-      )}
-    />
-  );
-};
-
-/** Email and password; asks for the organisation when the email belongs to several. */
-const SignInForm = ({ onChallenge }: { onChallenge: (challenge: string) => void }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
-  const signedIn = useSignedIn();
-  const [needsOrganization, setNeedsOrganization] = useState(false);
-
-  const form = useForm<Values>({
-    resolver: zodResolver(schema),
-    defaultValues: { email: '', password: '', subdomain: '' },
-  });
-
-  const signIn = useMutation(
-    orpc.auth.signIn.mutationOptions({
-      onSuccess: (result) =>
-        'challenge' in result ? onChallenge(result.challenge) : signedIn(result),
-      onError: (error) => {
-        if (isApiError(error, 'ORGANIZATION_REQUIRED')) setNeedsOrganization(true);
-      },
-    }),
-  );
-
-  const onSubmit = form.handleSubmit((values) =>
-    signIn.mutate({ ...values, subdomain: values.subdomain || undefined }),
-  );
-
-  return (
-    <Form {...form}>
-      <AuthForm onSubmit={(event) => void onSubmit(event)} className="mx-auto grid w-full gap-6">
-        <SignInTextField
-          name="email"
-          label={t('email')}
-          type="email"
-          autoComplete="username"
-          placeholder={t('enter-your-email')}
-        />
-        <Form.Field
-          control={form.control}
-          name="password"
-          render={({ field }) => (
-            <Form.Item>
-              <Form.Label variant="plain">{t('password')}</Form.Label>
-              <Form.Control>
-                <PasswordInput field={field} />
-              </Form.Control>
-              <Form.Message />
-            </Form.Item>
-          )}
-        />
-        {needsOrganization && (
-          <SignInTextField
-            name="subdomain"
-            label={t('organization-address', 'Organization address')}
-            autoComplete="organization"
-            placeholder="acme"
-          />
-        )}
-        {signIn.isError && (
-          <p role="alert" className="text-center text-sm text-destructive-text">
-            {messageOf(signIn.error)}
-          </p>
-        )}
-        <Button type="submit" className="h-8" disabled={signIn.isPending}>
-          {signIn.isPending && <Spinner size="sm" />}
-          {t('sign-in')}
-        </Button>
-        <Link
-          to={paths.forgotPassword}
-          className="text-center text-sm text-muted-foreground hover:underline"
-        >
-          {t('forgot-password', 'Forgot your password?')}
-        </Link>
-      </AuthForm>
-    </Form>
-  );
-};
-
-/** The step the member is on: email and password (or a sign-in provider's form), then two-step sign-in's code. */
-const SignInSteps = () => {
-  const [challenge, setChallenge] = useState<string | null>(null);
-  const [provider, setProvider] = useState<Provider | null>(null);
-
-  if (challenge) return <TwoFactorStep challenge={challenge} onBack={() => setChallenge(null)} />;
-
-  if (provider) {
+  if (login && steps.step.at === 'start') {
     return (
-      <ProviderSignInForm
-        provider={provider}
-        onBack={() => setProvider(null)}
-        onChallenge={setChallenge}
-      />
+      <AuthenticationLayout>
+        <LoginMethodForm method={login} steps={steps} onBack={() => setLogin(null)} />
+      </AuthenticationLayout>
     );
   }
 
   return (
-    <>
-      <SignInForm onChallenge={setChallenge} />
-      <ProviderButtons onPick={setProvider} />
-    </>
-  );
-};
-
-/** Sign-in beside the banner. */
-export const SignInPage = () => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
-
-  return (
-    <AuthShell title={t('welcome')} subtitle={t('sign-in-to-continue')}>
-      <SignInSteps />
-    </AuthShell>
+    <AuthenticationLayout>
+      <LaterSteps steps={steps}>
+        <AuthHeading title={setup.registration ? t('account-or-new-title') : t('account-title')} />
+        <Problem />
+        <Ways signIn={setup.signIn} onLogin={setLogin}>
+          {(setup.signIn.password || setup.signIn.emailCode) && (
+            <EmailWay setup={setup} steps={steps} />
+          )}
+        </Ways>
+      </LaterSteps>
+    </AuthenticationLayout>
   );
 };

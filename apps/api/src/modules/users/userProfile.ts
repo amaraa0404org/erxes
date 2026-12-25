@@ -44,7 +44,10 @@ const nameChanges = (input: UserFields, current?: NameParts): UserSet => {
 };
 
 /** Links merged into the current ones; an empty value removes a link. */
-const linkChanges = (links: NonNullable<UserFields['links']>, current: UserRow['links'] = {}) => {
+export const linkChanges = (
+  links: NonNullable<UserFields['links']>,
+  current: UserRow['links'] = {},
+) => {
   const next: Record<string, string> = { ...current };
 
   for (const [name, value] of Object.entries(links)) {

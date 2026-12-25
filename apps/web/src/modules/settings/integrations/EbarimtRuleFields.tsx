@@ -211,9 +211,7 @@ const ConfigFields = ({
               checked={draft.settingsIds.includes(config.id)}
               onCheckedChange={(on) => toggle(config.id, on)}
             />
-            <Label htmlFor={`${id}-${config.id}`} variant="plain">
-              {config.name}
-            </Label>
+            <Label htmlFor={`${id}-${config.id}`}>{config.name}</Label>
           </span>
         ))}
       </div>

@@ -66,6 +66,16 @@ export const withRowLimits = <T>(rows: RowLimits, fn: (tx: Transaction) => Promi
 /** The caller a new transaction keeps: the request's, or core's own outside a request. */
 const callerFor = (reason: string) => currentScope()?.caller ?? system(reason);
 
+/** A personal account's transaction never widens to an organisation or to system work. */
+const outOfAccount = (asked: string, accountId: string) =>
+  new Error(`${asked} asked for inside the scope of account ${accountId}`);
+
+/** Starts the transaction's work for one personal account: no organisation, no JIT (`enterOrg`). */
+const enterAccount = (tx: Transaction, accountId: string) =>
+  tx.execute(
+    sql`select set_config('app.account_id', ${accountId}, true), set_config('app.org_id', '', true), set_config('jit', 'off', true)`,
+  );
+
 /**
  * Tenant isolation. Every core table with `org_id` has row level security
  * (forced, so the table owner obeys it too): a row is visible and writable
@@ -91,6 +101,8 @@ export const withOrg = async <T>(
   fn: (tx: Transaction) => Promise<T>,
 ): Promise<T> => {
   const current = openScope();
+
+  if (current?.accountId) throw outOfAccount(`organisation ${orgId}`, current.accountId);
 
   if (current?.orgId === orgId) return fn(current.tx);
 
@@ -133,6 +145,8 @@ export const withSystem = async <T>(
 ): Promise<T> => {
   const current = openScope();
 
+  if (current?.accountId) throw outOfAccount(`system scope (${reason})`, current.accountId);
+
   if (current) {
     if (current.orgId !== null) {
       throw new Error(`system scope (${reason}) asked for inside the scope of ${current.orgId}`);
@@ -148,6 +162,55 @@ export const withSystem = async <T>(
     await tx.execute(sql`set local role erxes_core_system`);
 
     return scopeStorage.run({ caller: who, tx, orgId: null }, () => fn(tx));
+  });
+};
+
+/**
+ * Personal isolation. Tables keyed on a person (`core_accounts` and those with
+ * `accountIdColumn()`) have the forced `core_account` policy: a row is visible
+ * and writable only when the transaction works for that account
+ * (`app.account_id`). `withAccount(accountId, fn)` runs `fn` so: it sees no
+ * organisation's rows, and `withOrg` or `withSystem` inside it throws. Inside a
+ * `withSystem` scope it narrows, as `withOrg` does, so the code that proved
+ * whose account it is and the work on it share one transaction.
+ *
+ * The id must come from the resolver that proved it (the API's
+ * `withMyAccount`), never from input.
+ */
+export const withAccount = async <T>(
+  accountId: string,
+  fn: (tx: Transaction) => Promise<T>,
+): Promise<T> => {
+  const current = openScope();
+
+  if (current?.accountId === accountId) return fn(current.tx);
+
+  if (current?.accountId) throw outOfAccount(`account ${accountId}`, current.accountId);
+
+  if (current?.orgId) {
+    throw new Error(`account ${accountId} asked for inside the scope of ${current.orgId}`);
+  }
+
+  if (current) {
+    return current.tx.transaction(async (sp) => {
+      await sp.execute(sql`reset role`);
+      await enterAccount(sp, accountId);
+
+      const result = await scopeStorage.run({ ...current, tx: sp, accountId }, () => fn(sp));
+
+      await sp.execute(sql`select set_config('app.account_id', '', true)`);
+      await sp.execute(sql`set local role erxes_core_system`);
+
+      return result;
+    });
+  }
+
+  const who = callerFor('background');
+
+  return rootDb().transaction(async (tx) => {
+    await enterAccount(tx, accountId);
+
+    return scopeStorage.run({ caller: who, tx, orgId: null, accountId }, () => fn(tx));
   });
 };
 

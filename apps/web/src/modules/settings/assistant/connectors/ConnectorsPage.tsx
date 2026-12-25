@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { useCan } from '~/modules/auth/session';
 import { ConnectorRow } from './ConnectorRow';
 import { AddConnectorSheet, EditConnectorSheet } from './ConnectorSheet';
@@ -22,6 +23,7 @@ import { useConnectors } from './useConnectors';
 
 const NoConnectors = ({ onAdd }: { onAdd: () => void }) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
+  const current = useWorkspaces()?.current;
 
   return (
     <Empty>
@@ -31,7 +33,13 @@ const NoConnectors = ({ onAdd }: { onAdd: () => void }) => {
         </Empty.Media>
         <Empty.Title>{t('empty', 'No connectors yet')}</Empty.Title>
         <Empty.Description>
-          {t('empty-description', 'Give the assistant tools from any MCP server.')}
+          {current
+            ? t(
+                'empty-description-org',
+                'Give the AI employees of {{name}} tools from any MCP server. Your own connectors are on Profile.',
+                { name: current.name },
+              )
+            : t('empty-description', 'Give the assistant tools from any MCP server.')}
         </Empty.Description>
       </Empty.Header>
       <Empty.Content>
@@ -89,7 +97,10 @@ export const ConnectorsPage = () => {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<McpServer | null>(null);
 
-  if (!can('assistant.chat')) return <Navigate to={paths.settings.root} replace />;
+  const orgOnly = useWorkspaces()?.personal;
+
+  if (!can('assistant.chat') || (orgOnly && !can('assistant.manage')))
+    return <Navigate to={paths.settings.root} replace />;
 
   return (
     <PageContainer>
@@ -113,7 +124,7 @@ export const ConnectorsPage = () => {
         </PageHeader.End>
       </PageHeader>
       <ScrollArea className="flex-1">
-        <div className="mx-auto flex max-w-3xl flex-col gap-3 p-6">
+        <div className="mx-auto flex max-w-4xl flex-col gap-3 p-6">
           <QueryState
             query={connectors}
             isEmpty={({ data }) => !data.length}

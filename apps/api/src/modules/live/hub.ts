@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { StreamTopic } from '@erxes/core-contract';
-import { sslOptions } from '@erxes/core-db';
+import type { Duplex } from 'node:stream';
+import { perHost, sslOptions } from '@erxes/core-db';
 import { Client } from 'pg';
 import { z } from 'zod';
 import { config } from '~/config';
@@ -47,10 +48,18 @@ const parseSignal = (payload: string) => {
   }
 };
 
+/** Where to LISTEN, and the socket to reach it through (`DbOptions.stream`). */
+interface ListenOptions {
+  url?: string;
+  stream?: () => Duplex;
+}
+
 /**
  * One LISTEN connection per API server, shared by every open stream:
  * `signal` for each committed change, `state` when the connection is up or lost, `resync` after a
- * reconnect (notifications sent meanwhile were missed, so clients refetch).
+ * reconnect (notifications sent meanwhile were missed, so clients refetch). On Workers only one
+ * core listens; the others get the same from it through `receive`, `setConnected` and `missed`
+ * (`src/worker/liveRelay.ts`).
  */
 class LiveHub extends EventEmitter {
   connected = false;
@@ -58,7 +67,7 @@ class LiveHub extends EventEmitter {
   private stopped = false;
   private attempt = 0;
 
-  start(url: string | undefined = config.live.listenUrl) {
+  start({ url = config.live.listenUrl, stream }: ListenOptions = {}) {
     if (!url) {
       log.info('live updates: off (no listen connection; browsers poll)');
 
@@ -66,28 +75,39 @@ class LiveHub extends EventEmitter {
     }
 
     this.stopped = false;
-    void this.connect(url);
+    void this.connect({ url, stream });
   }
 
-  private async connect(url: string) {
+  /** Takes one notification's payload. */
+  receive(payload: string) {
+    const signal = parseSignal(payload);
+
+    if (signal) this.emit('signal', signal, payload);
+    else log.warn({ payload }, 'live updates: unreadable signal');
+  }
+
+  /** Notifications may have been missed: every client refetches. */
+  missed() {
+    this.emit('resync');
+  }
+
+  private async connect(listen: ListenOptions) {
+    const { url, stream } = listen;
+
     const client = new Client({
       connectionString: url,
       ssl: sslOptions(config.data),
+      ...(stream ? { stream } : {}),
       application_name: 'erxes-core-live',
       keepAlive: true,
     });
 
-    client.on('notification', (message) => {
-      const signal = parseSignal(message.payload ?? '');
-
-      if (signal) this.emit('signal', signal);
-      else log.warn({ payload: message.payload }, 'live updates: unreadable signal');
-    });
+    client.on('notification', (message) => this.receive(message.payload ?? ''));
     client.on('error', (error) => {
       log.error({ err: error }, 'live updates: listen connection error');
     });
     client.on('end', () => {
-      if (this.client === client) this.lost(url);
+      if (this.client === client) this.lost(listen);
     });
 
     try {
@@ -101,15 +121,15 @@ class LiveHub extends EventEmitter {
       this.setConnected(true);
       log.info('live updates: listening');
 
-      if (reconnected) this.emit('resync');
+      if (reconnected) this.missed();
     } catch (error) {
       log.error({ err: error }, 'live updates: could not listen');
       await client.end().catch(() => undefined);
-      this.lost(url);
+      this.lost(listen);
     }
   }
 
-  private lost(url: string) {
+  private lost(listen: ListenOptions) {
     this.client = null;
     this.setConnected(false);
 
@@ -119,10 +139,10 @@ class LiveHub extends EventEmitter {
     const delay = Math.min(30_000, 1000 * 2 ** this.attempt) * (0.75 + Math.random() / 2);
 
     this.attempt += 1;
-    setTimeout(() => void this.connect(url), delay).unref();
+    setTimeout(() => void this.connect(listen), delay).unref();
   }
 
-  private setConnected(connected: boolean) {
+  setConnected(connected: boolean) {
     if (this.connected !== connected) {
       this.connected = connected;
       this.emit('state', connected);
@@ -140,6 +160,7 @@ class LiveHub extends EventEmitter {
   }
 }
 
-export const liveHub = new LiveHub();
+const hub = perHost(() => new LiveHub().setMaxListeners(0));
 
-liveHub.setMaxListeners(0);
+/** This server's hub. */
+export const liveHub = () => hub.get();

@@ -6,7 +6,7 @@ import {
   ROOT_CONVERSATION_ID,
 } from '@earendil-works/pi-durable';
 import { eq, sql } from 'drizzle-orm';
-import { type Db, schema } from '@erxes/core-db';
+import { type Db, perHost, schema } from '@erxes/core-db';
 import { config } from '~/config';
 import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
@@ -31,7 +31,15 @@ interface Running {
   shouldReopen?: () => Promise<boolean>;
 }
 
-const running = new Map<string, Promise<Running>>();
+/** What this server runs, by storage key. It follows stops and changes other servers announce. */
+const running = perHost(() => {
+  followSignals();
+
+  return new Map<string, Promise<Running>>();
+});
+
+/** Whether a conversation is open on this server. */
+export const runsAgents = () => running.get().size > 0;
 
 export const storageKeyOf = (agent: Agent, key: string) => `${agent.name}:${key}`;
 
@@ -104,7 +112,7 @@ const closeHarness = (storageKey: string, harness: Harness) =>
 
 const close = (storageKey: string, entry: Running) => {
   if (!entry.closing) {
-    running.delete(storageKey);
+    running.get().delete(storageKey);
     clearTimeout(entry.idle);
     entry.closing = closeHarness(storageKey, entry.harness);
   }
@@ -156,15 +164,15 @@ const start = (agent: Agent, scope: AgentScope, storageKey: string) => {
       entry.closing ??= Promise.resolve();
       clearTimeout(entry.idle);
 
-      if (running.get(storageKey) === started) running.delete(storageKey);
+      if (running.get().get(storageKey) === started) running.get().delete(storageKey);
     });
 
     return entry;
   });
 
-  running.set(storageKey, started);
+  running.get().set(storageKey, started);
   started.catch(() => {
-    if (running.get(storageKey) === started) running.delete(storageKey);
+    if (running.get().get(storageKey) === started) running.get().delete(storageKey);
   });
 
   return started;
@@ -174,7 +182,7 @@ const inUse = (storageKey: string, entry: Running) =>
   entry.holds > 0 || Boolean(wakeOf(storageKey, entry)?.active);
 
 const current = async (agent: Agent, scope: AgentScope, storageKey: string): Promise<Running> => {
-  const entry = await (running.get(storageKey) ?? start(agent, scope, storageKey));
+  const entry = await (running.get().get(storageKey) ?? start(agent, scope, storageKey));
 
   if (entry.closing) {
     await entry.closing;
@@ -243,7 +251,11 @@ const acquire = async (agent: Agent, scope: AgentScope, kind: 'holds' | 'watcher
 
 export const holdHere = async (agent: Agent, scope: AgentScope) => {
   const storageKey = storageKeyOf(agent, scope.key);
-  const entry = await running.get(storageKey)?.catch(() => null);
+
+  const entry = await running
+    .get()
+    .get(storageKey)
+    ?.catch(() => null);
 
   return entry && !entry.closing ? hold(storageKey, entry, 'holds') : null;
 };
@@ -274,7 +286,7 @@ export const withHarness = async <T>(
 };
 
 const stopHere = async (storageKey: string) => {
-  const started = running.get(storageKey);
+  const started = running.get().get(storageKey);
 
   if (!started) return;
 
@@ -291,7 +303,7 @@ const stopHere = async (storageKey: string) => {
 export const stopAgent = async (client: Db, agent: Agent, scope: AgentScope) => {
   const storageKey = storageKeyOf(agent, scope.key);
 
-  if (running.has(storageKey)) {
+  if (running.get().has(storageKey)) {
     await stopHere(storageKey);
 
     return;
@@ -304,7 +316,7 @@ export const stopAgent = async (client: Db, agent: Agent, scope: AgentScope) => 
 
 const evictHere = (prefixes: readonly string[]) =>
   Promise.all(
-    [...running.entries()]
+    [...running.get().entries()]
       .filter(([storageKey]) => prefixes.some((prefix) => storageKey.startsWith(prefix)))
       .map(async ([storageKey, started]) => {
         const entry = await started.catch(() => null);
@@ -338,21 +350,23 @@ export const evictConversations = async (client: Db, orgId: string, prefixes: st
   });
 };
 
-liveHub.on('resync', () => void evictLogged(['']));
+const followSignals = () => {
+  liveHub().on('resync', () => void evictLogged(['']));
 
-liveHub.on('signal', (signal: LiveSignal) => {
-  if (signal.k === 'agent-evict') {
-    void evictLogged(signal.s);
+  liveHub().on('signal', (signal: LiveSignal) => {
+    if (signal.k === 'agent-evict') {
+      void evictLogged(signal.s);
 
-    return;
-  }
+      return;
+    }
 
-  if (signal.k !== 'agent-stop') return;
+    if (signal.k !== 'agent-stop') return;
 
-  stopHere(signal.s).catch((error: unknown) => {
-    log.warn({ err: error, storageKey: signal.s }, 'agents: could not stop a conversation');
+    stopHere(signal.s).catch((error: unknown) => {
+      log.warn({ err: error, storageKey: signal.s }, 'agents: could not stop a conversation');
+    });
   });
-});
+};
 
 const STORAGE_TABLES = [
   schema.agentDurableMetadata,
@@ -371,7 +385,11 @@ const STORAGE_TABLES = [
  */
 export const removeAgent = async (client: Db, agent: Agent, scope: AgentScope) => {
   const storageKey = storageKeyOf(agent, scope.key);
-  const entry = await running.get(storageKey)?.catch(() => null);
+
+  const entry = await running
+    .get()
+    .get(storageKey)
+    ?.catch(() => null);
 
   if (entry) await close(storageKey, entry);
 
@@ -385,7 +403,7 @@ export const removeAgent = async (client: Db, agent: Agent, scope: AgentScope) =
 /** Closes every conversation this server runs, at shutdown; their tasks resume elsewhere. */
 export const closeAgents = () =>
   Promise.all(
-    [...running.entries()].map(async ([storageKey, started]) =>
+    [...running.get().entries()].map(async ([storageKey, started]) =>
       close(storageKey, await started).catch(() => undefined),
     ),
   );

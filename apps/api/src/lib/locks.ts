@@ -33,10 +33,12 @@ export const lockRows = async (
 /**
  * Serialises changes to who runs an organisation (roles, disabling): two
  * owners demoting each other at once can't leave it without an owner. Locks
- * the scope's organisation (`withOrg`).
+ * the scope's organisation (`withOrg`). Rows that point at it can still be written: an audit
+ * entry holds the audit chain while Postgres checks its organisation, which would deadlock with
+ * a change that holds the organisation and waits for the chain.
  */
 export const lockOrganization = (client: Db) =>
-  client.execute(sql`select 1 from core_organizations for update`);
+  client.execute(sql`select 1 from core_organizations for no key update`);
 
 /**
  * Transaction-scoped locks on any keys (released at commit or rollback), in

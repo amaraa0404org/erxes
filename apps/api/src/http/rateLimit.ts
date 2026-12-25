@@ -10,13 +10,12 @@ import { sha256 } from '~/lib/crypto';
  * one for `key` and resolves to null, or to the seconds until the window ends when `max` is used up.
  */
 export const fixedWindow = (options: { windowSeconds: number; max: number }) => {
-  const pool = getPool();
-
   const limiter = new RateLimiterPostgres({
     // The limiter names its statements; a transaction pooler (Supabase 6543)
     // can't keep named statements, so they go to the pool unnamed.
     storeClient: {
-      query: (query: { text: string; values?: unknown[] }) => pool.query(query.text, query.values),
+      query: (query: { text: string; values?: unknown[] }) =>
+        getPool().query(query.text, query.values),
     },
     storeType: 'pool',
     tableName: getTableName(rateLimits),
@@ -84,14 +83,25 @@ const appLimits = () => ({
   }),
 });
 
-/** The app's limits, on the database `configureDb()` set up. */
-export const createRateLimits = () => ({
+/** What people do to sign in. */
+const signInLimits = () => ({
   /** Sign-in and first-run setup: 20 a minute per address. */
   signIn: rateLimit({
     windowSeconds: 60,
     max: 20,
     key: (req) => (req.method === 'POST' ? `auth:${ip(req)}` : null),
   }),
+  /** Sign-in through another service, both ways: 60 a minute per address. */
+  signInMethod: rateLimit({
+    windowSeconds: 60,
+    max: 60,
+    key: (req) => `sign-in-method:${ip(req)}`,
+  }),
+});
+
+/** The app's limits, on the database `configureDb()` set up. */
+export const createRateLimits = () => ({
+  ...signInLimits(),
   /**
    * Customer sign-in codes, asked for and typed: 10 a minute per address (the
    * codes themselves are limited per email and phone in the database).

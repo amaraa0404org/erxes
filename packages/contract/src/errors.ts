@@ -32,6 +32,9 @@ export const ERRORS = {
   SCOPE_REQUIRED: { status: 403 },
   SERVICE_TOKEN_REQUIRED: { status: 403 },
   CROSS_SITE: { status: 403 },
+  // X-Erxes-Org (or `erxesOrg`) names an organisation this session isn't linked to, or the link
+  // or the member there was revoked (CORE_MULTI_ORG).
+  WORKSPACE_UNAVAILABLE: { status: 403 },
   // Signed in with an API key where only a signed-in session will do (managing API keys).
   SESSION_REQUIRED: { status: 403 },
   // A signed address (file links, payment callbacks) that is forged or expired.
@@ -39,9 +42,11 @@ export const ERRORS = {
   OWNER_ONLY: { status: 403 },
   OWN_ROLE: { status: 403 },
   OWN_ACCOUNT: { status: 403 },
-  ORGANIZATION_DISABLED: { status: 403, data: z.object({ manageUrl: z.string().nullable() }) },
-  NOT_IN_PLAN: { status: 402, data: z.object({ manageUrl: z.string().nullable() }).optional() },
+  ORGANIZATION_DISABLED: { status: 403 },
+  NOT_IN_PLAN: { status: 402 },
   READ_ONLY: { status: 402 },
+  // The workspace's Erxes AI has no credits left; `buyUrl` is where to buy more.
+  OUT_OF_AI_CREDITS: { status: 402, data: z.object({ buyUrl: z.string().nullable() }) },
   TOO_MANY_REQUESTS: { status: 429 },
   // Open `/core/v1/stream` connections past the member's limit.
   TOO_MANY_STREAMS: { status: 429 },
@@ -252,13 +257,11 @@ export const ERRORS = {
   // A config's purchases and sales are read only once its eBarimt user is linked at ITC.
   EBARIMT_ITC_NOT_LINKED: { status: 409 },
 
-  // erxes.io: workspaces and sign-in links (saas.http.ts).
-  OWNER_REQUIRED: { status: 400 },
+  // Every workspace on the server, as an extension manages them (`workspaces.service.ts`).
   /** The workspace was deleted: restore it before changing it. */
   WORKSPACE_DELETED: { status: 409 },
   /** Its purge has started (or is due): it can no longer be restored. */
   RESTORE_TOO_LATE: { status: 409 },
-  TOKEN_USED: { status: 400 },
   NOT_A_MEMBER: { status: 403 },
 
   // Plugins, organisations, roles.
@@ -341,6 +344,7 @@ const {
   NOT_IN_PLAN,
   READ_ONLY,
   TOO_MANY_REQUESTS,
+  WORKSPACE_UNAVAILABLE,
   INVALID_INPUT,
   NOT_FOUND,
   TAKEN,
@@ -364,6 +368,7 @@ export const COMMON_ERRORS = {
   NOT_IN_PLAN,
   READ_ONLY,
   TOO_MANY_REQUESTS,
+  WORKSPACE_UNAVAILABLE,
   INVALID_INPUT,
   NOT_FOUND,
   TAKEN,

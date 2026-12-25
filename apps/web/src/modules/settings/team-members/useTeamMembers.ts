@@ -166,17 +166,6 @@ export const useResendInvitations = () =>
     },
   });
 
-/** Invites every row in one request, all or none. */
-export const useTeamMembersInvite = () => {
-  const client = useQueryClient();
-
-  return useMutation(
-    orpc.users.inviteMany.mutationOptions({
-      onSuccess: () => client.invalidateQueries({ queryKey: orpc.users.key() }),
-    }),
-  );
-};
-
 /** Adds someone to the team who doesn't sign in. */
 export const useTeamMemberAdd = () => {
   const client = useQueryClient();

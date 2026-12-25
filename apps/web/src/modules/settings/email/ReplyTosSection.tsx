@@ -84,8 +84,8 @@ const ReplyToRow = ({
 
 /**
  * The addresses broadcasts, automations and plugins may ask replies to go to.
- * `byLink` (SaaS): another address is confirmed by a link sent to it, so no
- * organisation sends with someone else's inbox as its Reply-To. Self-hosted
+ * `byLink` (managed email): another address is confirmed by a link sent to it, so no
+ * organisation sends with someone else's inbox as its Reply-To. Otherwise
  * an address is ready as it is added.
  */
 export const ReplyTosSection = ({ byLink }: { byLink: boolean }) => {

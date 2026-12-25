@@ -4,22 +4,41 @@ import { paths } from '~/lib/paths';
 import { i18n } from '~/i18n';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { NotFoundPage } from '~/modules/app/NotFoundPage';
-import { usePlan } from '~/modules/saas/usePlan';
 import { RecordPage } from '~/modules/side-panel/RecordPage';
-import { AppearanceSettingsPage } from './appearance/AppearanceSettingsPage';
 import { AuditLogPage } from './audit-log/AuditLogPage';
 import { EventDeliveryPage } from './event-delivery/EventDeliveryPage';
 import { FileUploadSettingsPage } from './file-upload/FileUploadSettingsPage';
 import { GeneralSettingsPage } from './general/GeneralSettingsPage';
-import { PluginsSettingsPage } from './plugins/PluginsSettingsPage';
 import { WebhooksSettingsPage } from './webhooks/WebhooksSettingsPage';
 import { LicensePage } from './license/LicensePage';
-import { PlanPage } from './plan/PlanPage';
 import { RecycleBinPage } from './recycle-bin/RecycleBinPage';
-import { ProfileSettingsPage } from './profile/ProfileSettingsPage';
-import { SecuritySettingsPage } from './profile/SecuritySettingsPage';
 import { SettingsLayout } from './SettingsLayout';
-import { TeamMemberSettingsRoutes } from './team-members/TeamMemberSettingsRoutes';
+
+// Personal settings move to Profile in multi-workspace mode. Load legacy screens only on demand.
+const AppearanceSettingsPage = lazyNamed(
+  () => import('./appearance/AppearanceSettingsPage'),
+  'AppearanceSettingsPage',
+);
+
+const NotificationSettingsPage = lazyNamed(
+  () => import('./notifications/NotificationSettingsPage'),
+  'NotificationSettingsPage',
+);
+
+const ProfileSettingsPage = lazyNamed(
+  () => import('./profile/ProfileSettingsPage'),
+  'ProfileSettingsPage',
+);
+
+const SecuritySettingsPage = lazyNamed(
+  () => import('./profile/SecuritySettingsPage'),
+  'SecuritySettingsPage',
+);
+
+const TeamMemberSettingsRoutes = lazyNamed(
+  () => import('./team-members/TeamMemberSettingsRoutes'),
+  'TeamMemberSettingsRoutes',
+);
 
 const RolesSettingsPage = lazyNamed(() => import('./roles/RolesSettingsPage'), 'RolesSettingsPage');
 
@@ -77,7 +96,9 @@ const ApiReferencePage = lazyNamed(
 );
 
 const ApiKeysPage = lazyNamed(() => import('./developer/ApiKeysPage'), 'ApiKeysPage');
+
 const McpPage = lazyNamed(() => import('./developer/McpPage'), 'McpPage');
+
 const KeyEditorPage = lazyNamed(() => import('./developer/keys/KeyEditorPage'), 'KeyEditorPage');
 
 const PaymentsSettingsPage = lazyNamed(
@@ -107,10 +128,8 @@ const LoyaltyProgramPage = lazyNamed(
   'ProgramPage',
 );
 
-const NotificationSettingsPage = lazyNamed(
-  () => import('./notifications/NotificationSettingsPage'),
-  'NotificationSettingsPage',
-);
+// An extension's build loads with the page, the first time it opens.
+const BillingPage = lazyNamed(() => import('./billing/BillingPage'), 'BillingPage');
 
 const EmailSettingsPage = lazyNamed(() => import('./email/EmailSettingsPage'), 'EmailSettingsPage');
 
@@ -129,15 +148,6 @@ const IntegrationPage = lazyNamed(
   'IntegrationPage',
 );
 
-/** Settings › Plugins, unless the deployment installs and approves plugins itself. */
-const PluginsRoute = () => {
-  const plan = usePlan().data;
-
-  if (plan?.pluginsManaged) return <Navigate to={paths.settings.general} replace />;
-
-  return <PluginsSettingsPage />;
-};
-
 /** Everything under `/settings/*` (mount as `<Route path="settings/*" element={<SettingsRoutes />} />`). */
 export const SettingsRoutes = () => (
   <Routes>
@@ -153,7 +163,7 @@ export const SettingsRoutes = () => (
       <Route path="mcp" element={<McpPage />} />
       <Route path="api-keys/new" element={<KeyEditorPage />} />
       <Route path="api-keys/:id" element={<KeyEditorPage />} />
-      <Route path="plugins" element={<PluginsRoute />} />
+
       <Route path="roles" element={<RolesSettingsPage />} />
       <Route path="structure" element={<StructurePage />} />
       <Route path="exchange-rates" element={<ExchangeRatesPage />} />
@@ -173,7 +183,8 @@ export const SettingsRoutes = () => (
         element={<RecordPage contentType={CONNECTION_CONTENT_TYPE} />}
       />
       <Route path="recycle-bin" element={<RecycleBinPage />} />
-      <Route path="plan" element={<PlanPage />} />
+
+      <Route path="billing" element={<BillingPage />} />
       <Route path="license" element={<LicensePage />} />
       <Route path="support-access" element={<SupportAccessPage />} />
       <Route path="notifications" element={<NotificationSettingsPage />} />

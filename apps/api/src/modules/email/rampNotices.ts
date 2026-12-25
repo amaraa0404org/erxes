@@ -81,7 +81,7 @@ const noticeLimitReached = async (client: Db, limit: number) => {
   await noticeAdmins(client, {
     kind: 'core.email.limit_reached',
     title: 'Today’s email limit is reached',
-    body: `The organisation sent its ${limit} emails for today. The rest wait and go out from 00:00 (${timezone}); sign-in and account emails still go out.`,
+    body: `The workspace sent its ${limit} emails for today. The rest wait and go out from 00:00 (${timezone}); sign-in and account emails still go out.`,
     data: { limit, timezone },
   });
 };
@@ -106,7 +106,7 @@ export const noticeResumed = (client: Db, reason: string) =>
  * sees it; saving a key, or removing the settings, clears the claim.
  */
 export const noticeMissingEventsKey = async (client: Db) => {
-  if (config.saas.enabled) return;
+  if (config.email.managed) return;
 
   const [own] = await client.select().from(emailSettings).limit(1);
 

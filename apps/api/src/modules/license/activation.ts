@@ -2,6 +2,7 @@ import { organizations, plugins, serverLicense, users, withOrg, withSystem } fro
 import { count, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { config } from '~/config';
+import { planSource } from '~/extensions/extensions';
 import { postOutbound } from '~/lib/outbound';
 import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
@@ -71,7 +72,7 @@ const askIssuer = async (key: string) => {
 export const fetchLicense = async (now = new Date()) => {
   const key = config.license.activationKey;
 
-  if (!key || config.saas.enabled) return;
+  if (!key || planSource()) return;
 
   let license: string | null | undefined;
   let checkError: string | null = null;

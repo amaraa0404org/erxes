@@ -6,6 +6,7 @@ import { useAtom, useSetAtom } from 'jotai';
 import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { lazyNamed } from '~/lib/lazyNamed';
+import { FLOATING_PANEL_CLASS } from '~/modules/assistant/panelFrame';
 import { RecordSidePanel } from '~/modules/side-panel/RecordSidePanel';
 import { HeaderAction } from './ChannelHeader';
 import { ChannelView } from './ChannelView';
@@ -190,11 +191,7 @@ export const ChatDock = ({ open }: { open: boolean }) => {
       label={t('chat', 'Chat')}
       hidden={!open}
       // Full screen, the panel covers the window, top bar too, until it's turned back.
-      className={
-        fullscreen
-          ? 'z-50'
-          : 'absolute top-12 right-2 bottom-2 z-30 rounded-xl border shadow-xl max-md:fixed max-md:inset-0 max-md:z-50 max-md:w-full max-md:rounded-none max-md:border-0'
-      }
+      className={fullscreen ? 'z-50' : FLOATING_PANEL_CLASS}
       width={width}
       maxWidth={CHAT_WIDTH.max}
       onWidthChange={setWidth}

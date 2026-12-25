@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
-import { SESSION_COOKIE } from '~/http/cookies';
+import { SESSION_COOKIE } from '~/http/readCookies';
 import { useTestDatabase } from './db';
 import { fakeGateway, urlOf } from './fakeGateway';
 import { useTwoOrgs } from './support';

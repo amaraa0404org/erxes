@@ -2,7 +2,7 @@ import type { LicenseStatus } from '@erxes/core-contract';
 import { db, pluginInstallations, plugins, requestOrgId, withOrg } from '@erxes/core-db';
 import type { z } from 'zod';
 import { and, eq, sql } from 'drizzle-orm';
-import { config } from '~/config';
+import { planSource } from '~/extensions/extensions';
 import { fetchLicense } from './activation';
 import { currentLicense, GRACE_DAYS, licenseAccess, licenseSource, storedLicense } from './license';
 
@@ -32,9 +32,9 @@ const licensedPlugins = async () => {
 
 /** Self-hosted: the server's erxes license, where it comes from, and what it lets plugins do. */
 export const licenseStatus = async (): Promise<z.input<typeof LicenseStatus>> => {
-  if (config.saas.enabled) {
+  if (planSource()) {
     return {
-      saas: true,
+      byPlan: true,
       source: null,
       license: null,
       checkedAt: null,
@@ -52,7 +52,7 @@ export const licenseStatus = async (): Promise<z.input<typeof LicenseStatus>> =>
   ]);
 
   return {
-    saas: false,
+    byPlan: false,
     source,
     license: license && {
       customer: license.customer,

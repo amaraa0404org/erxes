@@ -1,5 +1,6 @@
 import * as contract from '@erxes/core-contract';
 import { coreContract, CORE_API_PREFIX } from '@erxes/core-contract';
+import { perHost } from '@erxes/core-db';
 import { type OpenAPI, OpenAPIGenerator } from '@orpc/openapi';
 import { CONTEXT_LOGGER_SYMBOL, LoggingHandlerPlugin } from '@orpc/experimental-pino';
 import { OpenAPIHandler } from '@orpc/openapi/node';
@@ -152,10 +153,10 @@ export const generateOpenApi = async () => {
   return doc;
 };
 
-let spec: ReturnType<typeof generateOpenApi> | undefined;
+const spec = perHost(generateOpenApi);
 
-/** The whole API's document, generated once per process. */
-export const coreOpenApi = () => (spec ??= generateOpenApi());
+/** The whole API's document, generated once per server. */
+export const coreOpenApi = spec.get;
 
 /** The OpenAPI document for plugins and tools (`GET /core/v1/openapi.json`). */
 export const openApiDocument: RequestHandler = async (_req, res) => {

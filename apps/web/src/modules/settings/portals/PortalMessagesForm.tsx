@@ -174,7 +174,7 @@ const Sender = ({
         title={t('mail-connection', 'Send through')}
         description={t(
           'mail-connection-description',
-          'Its code and notification emails go out through this Mail service connection, from its address. While it is off: Organization email.',
+          'Its code and notification emails go out through this Mail service connection, from its address. While it is off: Workspace email.',
         )}
       >
         <MailConnectionSelect
@@ -189,7 +189,7 @@ const Sender = ({
           title={t('from-email', 'From address')}
           description={t(
             'from-email-description',
-            'Its code and notification emails come from this address, on a domain your email provider verified. Empty: the organization’s own address.',
+            'Its code and notification emails come from this address, on a domain your email provider verified. Empty: the workspace’s own address.',
           )}
         >
           <FromAddressPicker id={fromId} from={from} disabled={disabled} />

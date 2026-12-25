@@ -7,8 +7,8 @@ import {
   type QuickJSHandle,
   type QuickJSRuntime,
 } from 'quickjs-emscripten-core';
-import { parentPort, workerData } from 'node:worker_threads';
 import { z } from 'zod';
+import { type Port, serveThread, type WorkerProgram } from '../../compute/port.ts';
 import type { FromProgram } from './codeMode';
 
 const ProgramJob = z.object({
@@ -39,8 +39,6 @@ globalThis.console = { log: (...items) => { if (__logs.length < 20) __logs.push(
 
 const wrap = (code: string) =>
   `(async () => {\n${code}\n})().then((value) => JSON.stringify({ value: value === undefined ? null : value, logs: __logs }))`;
-
-const send = (message: FromProgram) => parentPort?.postMessage(message, []);
 
 const messageOf = (vm: QuickJSContext, error: QuickJSHandle) => {
   if (vm.typeof(error) !== 'object') return vm.getString(error);
@@ -92,20 +90,24 @@ const outputOf = (json: string, outputChars: number): FromProgram => {
   };
 };
 
-const calls = { made: 0, pending: new Map<number, QuickJSDeferredPromise>() };
+/** The calls to its hosts the program waits for, by id. */
+interface Calls {
+  made: number;
+  pending: Map<number, QuickJSDeferredPromise>;
+}
 
-const exposeHost = (vm: QuickJSContext, name: string) => {
+const exposeHost = (vm: QuickJSContext, name: string, calls: Calls, port: Port) => {
   const fn = vm.newFunction(`__host_${name}`, (...handles) => {
     const deferred = vm.newPromise();
 
     calls.made += 1;
     calls.pending.set(calls.made, deferred);
-    send({
+    port.send({
       type: 'call',
       id: calls.made,
       name,
       args: handles.map((handle) => vm.getString(handle)),
-    });
+    } satisfies FromProgram);
 
     return deferred.handle;
   });
@@ -114,7 +116,7 @@ const exposeHost = (vm: QuickJSContext, name: string) => {
   fn.dispose();
 };
 
-const deliver = (runtime: QuickJSRuntime, vm: QuickJSContext, message: unknown) => {
+const deliver = (runtime: QuickJSRuntime, vm: QuickJSContext, calls: Calls, message: unknown) => {
   const { id, answer } = HostAnswer.parse(message);
   const deferred = calls.pending.get(id);
 
@@ -161,33 +163,20 @@ const sandboxMemory = (memoryBytes: number) => {
   return { memory, isFull };
 };
 
-const run = async (job: ProgramJob): Promise<FromProgram> => {
-  const { memory, isFull } = sandboxMemory(job.memoryBytes);
-  const sandbox = newVariant(variant, { wasmMemory: memory });
-  const runtime = (await newQuickJSWASMModuleFromVariant(sandbox)).newRuntime();
-
-  runtime.setMemoryLimit(job.memoryBytes);
-  runtime.setMaxStackSize(job.stackBytes);
-
-  const vm = runtime.newContext();
-
-  parentPort?.on('message', (message: unknown) => deliver(runtime, vm, message));
-
-  for (const name of job.hosts) exposeHost(vm, name);
-
-  vm.unwrapResult(vm.evalCode(`${PRELUDE}\n${job.prelude}`, 'prelude.js')).dispose();
-
-  const started = vm.evalCode(wrap(job.code), 'program.js');
-
-  if (started.error) return failureOf(vm, started.error, isFull());
-
-  const resolved = vm.resolvePromise(started.value);
+/** Waits for the program's promise and reads what it gave. */
+const settled = async (
+  runtime: QuickJSRuntime,
+  vm: QuickJSContext,
+  promise: QuickJSHandle,
+  { isFull, outputChars }: { isFull: () => boolean; outputChars: number },
+): Promise<FromProgram> => {
+  const resolved = vm.resolvePromise(promise);
 
   runtime.executePendingJobs();
 
   const outcome = await resolved;
 
-  started.value.dispose();
+  promise.dispose();
 
   if (outcome.error) return failureOf(vm, outcome.error, isFull());
 
@@ -195,7 +184,77 @@ const run = async (job: ProgramJob): Promise<FromProgram> => {
 
   outcome.value.dispose();
 
-  return outputOf(json, job.outputChars);
+  return outputOf(json, outputChars);
 };
 
-void run(ProgramJob.parse(workerData)).then(send);
+/**
+ * How often QuickJS may ask whether to go on: about 7 s of an empty loop. Core ends a program that
+ * runs too long, but in a Worker that waits until the program pauses, and no clock moves
+ * meanwhile. This ends most endless loops; Cloudflare's CPU limit ends the rest.
+ */
+const MAX_POLLS = 200_000;
+
+const RAN_TOO_LONG: FromProgram = {
+  type: 'done',
+  result: { ok: false, code: 'TIMEOUT', message: 'The program ran too long' },
+};
+
+/** Ends a program that polls too often; what it was doing never settles, so `overrun` answers. */
+const limitPolls = (runtime: QuickJSRuntime) =>
+  new Promise<FromProgram>((resolve) => {
+    let polls = 0;
+
+    runtime.setInterruptHandler(() => {
+      polls += 1;
+
+      if (polls <= MAX_POLLS) return false;
+
+      resolve(RAN_TOO_LONG);
+
+      return true;
+    });
+  });
+
+const run = async (
+  job: ProgramJob,
+  port: Port,
+  wasmModule?: WebAssembly.Module,
+): Promise<FromProgram> => {
+  const { memory, isFull } = sandboxMemory(job.memoryBytes);
+  const sandbox = newVariant(variant, { wasmMemory: memory, wasmModule });
+  const runtime = (await newQuickJSWASMModuleFromVariant(sandbox)).newRuntime();
+
+  runtime.setMemoryLimit(job.memoryBytes);
+  runtime.setMaxStackSize(job.stackBytes);
+
+  const vm = runtime.newContext();
+
+  // In a thread, core can end the program at any time.
+  const overrun = wasmModule ? limitPolls(runtime) : null;
+  const calls: Calls = { made: 0, pending: new Map() };
+
+  port.onReply((message) => deliver(runtime, vm, calls, message));
+
+  for (const name of job.hosts) exposeHost(vm, name, calls, port);
+
+  vm.unwrapResult(vm.evalCode(`${PRELUDE}\n${job.prelude}`, 'prelude.js')).dispose();
+
+  const started = vm.evalCode(wrap(job.code), 'program.js');
+
+  if (started.error) return failureOf(vm, started.error, isFull());
+
+  const result = settled(runtime, vm, started.value, { isFull, outputChars: job.outputChars });
+
+  return overrun ? Promise.race([overrun, result]) : result;
+};
+
+/**
+ * Runs a member's program in its sandbox. Node reads QuickJS's code from its file; a Worker may
+ * compile none, and passes it compiled.
+ */
+export const sandboxed =
+  (wasmModule?: WebAssembly.Module): WorkerProgram =>
+  async (port) =>
+    port.send(await run(ProgramJob.parse(port.data), port, wasmModule));
+
+serveThread(sandboxed());

@@ -18,7 +18,7 @@ const InfoCardRoot = ({
   return (
     <div className={cn('flex flex-col bg-foreground/5 rounded-xl p-1 pt-0', className)}>
       <div className="flex items-center justify-between h-7 pl-2 pr-1 shrink-0">
-        <h3 className="font-medium text-xs font-mono uppercase">{title}</h3>
+        <h3 className="font-medium text-xs">{title}</h3>
         {!!description && (
           <Tooltip.Provider>
             <Tooltip>

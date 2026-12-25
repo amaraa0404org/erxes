@@ -1,14 +1,14 @@
-import { currencyOfCountry, NewPassword } from '@erxes/core-contract';
+import { NewPassword } from '@erxes/core-contract';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Form, Input, Spinner } from 'erxes-ui';
-import { useForm, useFormContext } from 'react-hook-form';
-import { useTranslation } from 'react-i18next';
+import { Form, Input } from 'erxes-ui';
+import { useForm } from 'react-hook-form';
+import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { z } from 'zod';
-import { CountrySelect, CurrencySelect } from '~/components/RegionSelect';
+import { RegionFields } from '~/components/RegionFields';
 import { isApiError, messageOf, orpc } from '@erxes/core-contract/client';
 import { useSignedIn } from '~/modules/auth/session';
-import { AuthForm, AuthShell } from './components/AuthParts';
+import { AuthForm, AuthShell, SubmitButton } from './components/AuthParts';
 
 type Translate = (key: string, defaultValue: string) => string;
 
@@ -18,7 +18,7 @@ const setupSchema = (t: Translate) =>
       organizationName: z
         .string()
         .trim()
-        .min(1, t('organization-required', 'Enter the organization name'))
+        .min(1, t('organization-required', 'Enter the workspace name'))
         .max(100),
       country: z.string(),
       currency: z.string(),
@@ -62,9 +62,7 @@ const Field = ({
     name={name}
     render={({ field, fieldState }) => (
       <Form.Item>
-        <Form.Label variant="plain" required={required}>
-          {label}
-        </Form.Label>
+        <Form.Label required={required}>{label}</Form.Label>
         <Form.Control>
           <Input {...field} type={type} autoComplete={autoComplete} />
         </Form.Control>
@@ -75,50 +73,9 @@ const Field = ({
   />
 );
 
-/** Where the organisation works; choosing a country also picks its currency, still editable. */
-const RegionFields = () => {
-  const { t } = useTranslation('common', { keyPrefix: 'region' });
-  const { control, setValue } = useFormContext<Values>();
-
-  return (
-    <div className="grid grid-cols-2 gap-3">
-      <Form.Field
-        control={control}
-        name="country"
-        render={({ field }) => (
-          <Form.Item>
-            <Form.Label variant="plain">{t('country', 'Country')}</Form.Label>
-            <Form.Control>
-              <CountrySelect
-                value={field.value}
-                onChange={(country) => {
-                  field.onChange(country);
-                  setValue('currency', currencyOfCountry(country) ?? '');
-                }}
-              />
-            </Form.Control>
-          </Form.Item>
-        )}
-      />
-      <Form.Field
-        control={control}
-        name="currency"
-        render={({ field }) => (
-          <Form.Item>
-            <Form.Label variant="plain">{t('currency', 'Currency')}</Form.Label>
-            <Form.Control>
-              <CurrencySelect value={field.value} onChange={field.onChange} />
-            </Form.Control>
-          </Form.Item>
-        )}
-      />
-    </div>
-  );
-};
-
 /** The owner's name, email and password. */
 const OwnerFields = () => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth.setup' });
+  const { t } = useAuthWords('setup');
 
   return (
     <>
@@ -162,7 +119,7 @@ const useSetup = () => {
   return useMutation(
     orpc.auth.setup.mutationOptions({
       onSuccess: (session) => {
-        client.setQueryData(orpc.auth.setupStatus.queryKey(), { required: false });
+        void client.invalidateQueries({ queryKey: orpc.auth.setupStatus.key() });
         signedIn(session);
       },
       onError: (error) => {
@@ -180,7 +137,7 @@ const useSetup = () => {
  * organisation yet, so the first visitor creates it and becomes its owner.
  */
 export const SetupPage = () => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth.setup' });
+  const { t } = useAuthWords('setup');
   const setup = useSetup();
 
   const form = useForm<Values>({
@@ -208,29 +165,23 @@ export const SetupPage = () => {
   );
 
   return (
-    <AuthShell
-      title={t('title', 'Set up erxes')}
-      subtitle={t('subtitle', 'Create your organization and its owner account to get started.')}
-    >
+    <AuthShell title={t('title', 'Set up erxes')}>
       <Form {...form}>
-        <AuthForm onSubmit={(event) => void onSubmit(event)} className="mx-auto grid w-full gap-5">
+        <AuthForm onSubmit={(event) => void onSubmit(event)} className="grid gap-5">
           <Field
             name="organizationName"
-            label={t('organization', 'Organization name')}
+            label={t('organization', 'Workspace name')}
             autoComplete="organization"
             required
           />
           <RegionFields />
           <OwnerFields />
           {setup.isError && (
-            <p role="alert" className="text-center text-sm text-destructive-text">
+            <p role="alert" className="text-sm text-destructive-text">
               {messageOf(setup.error)}
             </p>
           )}
-          <Button type="submit" className="h-8" disabled={setup.isPending}>
-            {setup.isPending && <Spinner size="sm" />}
-            {t('submit', 'Create organization')}
-          </Button>
+          <SubmitButton pending={setup.isPending}>{t('submit', 'Create workspace')}</SubmitButton>
         </AuthForm>
       </Form>
     </AuthShell>

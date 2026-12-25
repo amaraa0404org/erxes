@@ -18,7 +18,9 @@ const CompanyCreateButton = ({ state = 'customer' }: { state?: 'lead' | 'custome
   return (
     <Button onClick={create}>
       <IconPlus />
-      {state === 'lead' ? 'Add company lead' : t('company.add._', 'Add company')}
+      {state === 'lead'
+        ? t('company.add.lead', 'Add company lead')
+        : t('company.add._', 'Add company')}
       <Kbd>C</Kbd>
     </Button>
   );

@@ -1,6 +1,6 @@
 import { agents, type Caller, type Db, roles, users, withOrg } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
-import { memberOf } from '~/http/auth';
+import { memberOf } from '~/http/members';
 import { actingFor } from '~/modules/apiKeys/actingFor';
 
 type Member = Extract<Caller, { type: 'user' }>;

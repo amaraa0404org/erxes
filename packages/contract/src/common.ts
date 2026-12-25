@@ -196,8 +196,8 @@ export const PhoneNumber = z
   .regex(/^\+?[0-9 ()-]+$/, 'digits, spaces, brackets, dashes and a leading +');
 
 /**
- * A picture's address: a full `http(s)` URL, or a file in core's file service
- * (`/core/v1/files/<id>/download`, as uploads return).
+ * A picture's address: a full `http(s)` URL, a file in core's file service
+ * (`/core/v1/files/<id>/download`), or a personal avatar (`/core/v1/avatars/<id>`).
  */
 export const ImageAddress = z
   .string()
@@ -205,7 +205,9 @@ export const ImageAddress = z
   .max(1000)
   .refine(
     (value) =>
-      /^https?:\/\/\S+$/.test(value) || /^\/core\/v1\/files\/[A-Za-z0-9]+\/download$/.test(value),
+      /^https?:\/\/\S+$/.test(value) ||
+      /^\/core\/v1\/files\/[A-Za-z0-9]+\/download$/.test(value) ||
+      /^\/core\/v1\/avatars\/[A-Za-z0-9]+(?:\?v=[A-Za-z0-9]+)?$/.test(value),
     'a URL or an uploaded file',
   );
 

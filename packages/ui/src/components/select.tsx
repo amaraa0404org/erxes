@@ -1,6 +1,7 @@
 import React, { createContext, use, useCallback, useLayoutEffect, useState } from 'react';
 import { Select as SelectPrimitive } from '@base-ui/react/select';
 import { cva, type VariantProps } from 'class-variance-authority';
+import { popupMotion } from 'erxes-ui/lib/surfaces';
 import { cn } from 'erxes-ui/lib/utils';
 import { useCellLabel } from 'erxes-ui/modules/record-table/components/RecordTableCell';
 import { IconCheck, IconChevronDown, IconChevronUp } from '@tabler/icons-react';
@@ -58,7 +59,7 @@ const SelectGroup = (props: SelectPrimitive.Group.Props) =>
   use(CollectingContext) ? props.children : <SelectPrimitive.Group {...props} />;
 
 const selectTriggerVariants = cva(
-  'flex h-7 w-full items-center font-medium justify-between whitespace-nowrap rounded bg-transparent px-3 py-1 transition text-sm shadow-xs data-placeholder:text-accent-foreground focus:outline-hidden focus:shadow-focus aria-invalid:shadow-destructive aria-invalid:focus:shadow-focus-destructive data-disabled:cursor-not-allowed data-disabled:opacity-50 [&>span]:line-clamp-1 gap-2 [&>svg]:shrink-0 [&>svg:not([class*=size-])]:size-4',
+  'flex h-7 w-full items-center font-medium justify-between whitespace-nowrap rounded-md bg-transparent px-3 py-1 transition duration-150 ease-out-quad text-sm shadow-xs hover:bg-accent/60 data-placeholder:text-accent-foreground outline-hidden focus-visible:shadow-focus data-popup-open:shadow-focus aria-invalid:shadow-destructive aria-invalid:focus-visible:shadow-focus-destructive data-disabled:cursor-not-allowed data-disabled:opacity-50 [&>span]:line-clamp-1 gap-2 [&>svg]:shrink-0 [&>svg:not([class*=size-])]:size-4',
   {
     variants: {
       variant: {
@@ -120,7 +121,8 @@ const SelectContent = ({
       >
         <SelectPrimitive.Popup
           className={cn(
-            'relative max-h-popup min-w-32 overflow-hidden flex flex-col rounded-md bg-background shadow-lg data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
+            'relative max-h-popup min-w-32 overflow-hidden flex flex-col rounded-lg bg-background shadow-lg',
+            popupMotion,
             'data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1',
             className,
           )}

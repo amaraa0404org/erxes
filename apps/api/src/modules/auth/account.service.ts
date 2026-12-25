@@ -20,7 +20,7 @@ export const asMember = (user: { id: string; role: string }): Caller => ({
 
 /**
  * A member changes their own password, proving they know the current one.
- * One who has none yet (a SaaS owner, signed in from erxes.io) sets their
+ * One who has none yet (they came in another way: a code, Google) sets their
  * first one: being signed in is enough, there is no password to prove.
  * (Managers set others' passwords with `users.setPassword`.)
  */

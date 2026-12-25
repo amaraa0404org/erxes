@@ -4,6 +4,7 @@ import { useRender } from '@base-ui/react/use-render';
 import { cva, type VariantProps } from 'class-variance-authority';
 import type React from 'react';
 import { createContext, use, useRef, useState } from 'react';
+import { popupMotion } from 'erxes-ui/lib/surfaces';
 import { cn, mergeRefs } from 'erxes-ui/lib/utils';
 import { FieldControlContext } from './field-control';
 
@@ -171,7 +172,7 @@ const PopoverTrigger = ({ ref, ...props }: PopoverTriggerProps) => {
 };
 
 const popoverContentVariants = cva(
-  'w-72 rounded-md bg-background text-sm shadow-lg outline-hidden data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0',
+  'w-72 rounded-lg bg-background text-sm shadow-lg outline-hidden',
   {
     variants: {
       variant: {
@@ -237,8 +238,7 @@ const PopoverContent = ({
             initialFocus={initialFocus ?? focusCommand}
             className={cn(
               popoverContentVariants({ variant }),
-              !disableTransition &&
-                'data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
+              !disableTransition && popupMotion,
               className,
             )}
             {...props}

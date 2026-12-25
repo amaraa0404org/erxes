@@ -61,7 +61,7 @@ const render = async (node: ReactNode) => {
   await act(async () => {
     root?.render(createElement(QueryClientProvider, { client }, node));
   });
-  await vi.waitFor(() => expect(container.querySelector('.animate-pulse')).toBeNull());
+  await vi.waitFor(() => expect(container.querySelector('[data-slot=skeleton]')).toBeNull());
 
   return container;
 };

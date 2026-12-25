@@ -63,7 +63,7 @@ export const KindSection = ({ draft, onChange, app }: DraftProps & { app?: boole
             title={app ? t('management-app', 'Management') : t('management', 'Management key')}
             text={
               setupAllowed
-                ? t('management-text', 'Sets up the organization. Never sees customers.')
+                ? t('management-text', 'Sets up the workspace. Never sees customers.')
                 : t('management-owner', 'Only an owner or admin can make one.')
             }
           />

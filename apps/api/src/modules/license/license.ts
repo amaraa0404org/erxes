@@ -1,6 +1,7 @@
 import type { PluginAccess } from '@erxes/core-contract';
 import {
   openScope,
+  perHost,
   PLUGIN_ACCESS,
   serverLicense,
   type StoredPluginManifest,
@@ -10,6 +11,7 @@ import {
 import { createLocalJWKSet, jwtVerify } from 'jose';
 import { z } from 'zod';
 import { config } from '~/config';
+import { planSource } from '~/extensions/extensions';
 import { logger } from '~/logger';
 
 const log = logger.child({ component: 'license' });
@@ -79,7 +81,7 @@ export const licenseSource = () => {
 
 type StoredLicense = typeof serverLicense.$inferSelect;
 
-let stored: { at: number; row: Promise<StoredLicense | null> } | null = null;
+const stored = perHost((): { at: number; row: Promise<StoredLicense | null> } | null => null);
 
 const readStored = async (tx: Transaction) =>
   (await tx.select().from(serverLicense).limit(1))[0] ?? null;
@@ -89,27 +91,27 @@ const readStored = async (tx: Transaction) =>
  * The row is the deployment's, not an organisation's, so a request reads it in its own scope.
  */
 export const storedLicense = () => {
-  if (!stored || Date.now() - stored.at > STORED_TTL_MS) {
-    const scope = openScope();
-    const row = scope ? readStored(scope.tx) : withSystem('erxes license', readStored);
+  const kept = stored.get();
 
-    // A failed read is read again on the next call, not remembered for a minute.
-    row.catch(() => {
-      stored = null;
-    });
-    stored = { at: Date.now(), row };
-  }
+  if (kept && Date.now() - kept.at <= STORED_TTL_MS) return kept.row;
 
-  return stored.row;
+  const scope = openScope();
+  const row = scope ? readStored(scope.tx) : withSystem('erxes license', readStored);
+
+  stored.set({ at: Date.now(), row });
+  // A failed read is read again on the next call, not remembered for a minute.
+  row.catch(stored.clear);
+
+  return row;
 };
 
 /** Forgets the license this process read, after a new one is stored. */
-export const forgetStoredLicense = () => {
-  stored = null;
-};
+export const forgetStoredLicense = stored.clear;
 
 /** The verified license for the token and keys in force; verified once per pair. */
-let verified: { token: string; keys: unknown; license: Promise<License | null> } | null = null;
+const verified = perHost(
+  (): { token: string; keys: unknown; license: Promise<License | null> } | null => null,
+);
 
 /** The server's erxes license, or null without a valid one. */
 export const currentLicense = async () => {
@@ -120,11 +122,11 @@ export const currentLicense = async () => {
 
   const { keys } = config.license;
 
-  if (verified?.token !== token || verified.keys !== keys) {
-    verified = { token, keys, license: verifyLicense(token) };
-  }
+  const known = verified.get();
 
-  return verified.license;
+  if (known?.token === token && known.keys === keys) return known.license;
+
+  return verified.set({ token, keys, license: verifyLicense(token) }).license;
 };
 
 /**
@@ -137,7 +139,7 @@ export const licenseAccess = async (
   manifest: Pick<StoredPluginManifest, 'requiresLicense'> | null | undefined,
   now = new Date(),
 ): Promise<PluginAccess> => {
-  if (config.saas.enabled || !manifest?.requiresLicense) return 'full';
+  if (planSource() || !manifest?.requiresLicense) return 'full';
 
   const license = await currentLicense();
 

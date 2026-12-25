@@ -2,7 +2,7 @@ import { orpc } from '@erxes/core-contract/client';
 import { useMutation } from '@tanstack/react-query';
 import { Button, Spinner } from 'erxes-ui';
 import { parseAsString, useQueryState } from 'nuqs';
-import { useTranslation } from 'react-i18next';
+import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { AuthShell, BackToSignIn, ErrorLine } from './components/AuthParts';
 
 /**
@@ -10,7 +10,7 @@ import { AuthShell, BackToSignIn, ErrorLine } from './components/AuthParts';
  * opening: mail scanners open links, and must not confirm for the owner.
  */
 export const ConfirmReplyToPage = () => {
-  const { t } = useTranslation('common', { keyPrefix: 'auth' });
+  const { t } = useAuthWords();
   const [token] = useQueryState('token', parseAsString.withDefault(''));
   const confirm = useMutation(orpc.emails.confirmReplyTo.mutationOptions());
 
@@ -36,7 +36,7 @@ export const ConfirmReplyToPage = () => {
       title={t('reply-to-title', 'Confirm this address')}
       subtitle={t(
         'reply-to-subtitle',
-        'An organization on erxes asked for replies to its emails to come to this address.',
+        'A workspace on erxes asked for replies to its emails to come to this address.',
       )}
     >
       <ErrorLine error={confirm.error} />

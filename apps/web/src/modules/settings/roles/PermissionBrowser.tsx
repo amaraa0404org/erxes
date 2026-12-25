@@ -185,10 +185,7 @@ export const PermissionBrowser = ({
       </div>
       <div className="divide-y rounded-b-lg border-x border-b">
         {shown.length === 0 ? (
-          <NoMatches
-            title={t('no-match', 'No permissions match')}
-            description={t('no-match-description', 'Try another word or show all.')}
-          />
+          <NoMatches title={t('no-match', 'No permissions match')} />
         ) : (
           shown.map((section) => (
             <SectionCard

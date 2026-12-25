@@ -68,6 +68,7 @@ export const config = {
   assistantFirebaseCredentials: env.ASSISTANT_FIREBASE_CREDENTIALS,
   isProduction,
   port: env.PORT,
+  bindHost: env.CORE_BIND_HOST,
   log: {
     level: env.LOG_LEVEL ?? 'info',
     /** Readable lines (pino-pretty, a development dependency) instead of JSON lines. */
@@ -104,10 +105,12 @@ export const config = {
     /** Open streams a member may have at once (browsers share one across tabs). */
     maxStreamsPerUser: env.LIVE_MAX_STREAMS_PER_USER,
   },
+  /** JavaScript files that add to this server without a fork (`docs/extensions.md`). */
+  extensions: env.ERXES_EXTENSIONS,
   setup: {
     /**
      * First-run setup (create the first organisation and owner from the UI)
-     * while the database has none. Off where the SaaS side creates organisations.
+     * while the database has none. Off where organisations are made another way.
      */
     enabled: env.CORE_SETUP ?? true,
   },
@@ -116,6 +119,37 @@ export const config = {
     accessTokenTtlSeconds: env.CORE_ACCESS_TOKEN_TTL_SECONDS,
     /** Browser session (HttpOnly cookie) length. */
     sessionHours: env.CORE_SESSION_HOURS,
+    /**
+     * One address serves many organisations: people sign in to their own account and work in
+     * every one they are a member of (`X-Erxes-Org`). Off: members sign in to one organisation.
+     */
+    multiOrg: env.CORE_MULTI_ORG ?? false,
+    /** Anyone may sign up and create an organisation (multi-organisation servers). */
+    registration: env.CORE_ACCOUNT_REGISTRATION ?? false,
+    /** How many workspaces one person may own, unless their account says another number. */
+    workspacesPerPerson: env.CORE_WORKSPACES_PER_PERSON,
+    /** The ways to sign in; `extensions/` adds more. */
+    signIn: {
+      password: env.SIGN_IN_PASSWORD ?? true,
+      google:
+        env.GOOGLE_SIGN_IN_CLIENT_ID && env.GOOGLE_SIGN_IN_CLIENT_SECRET
+          ? {
+              clientId: env.GOOGLE_SIGN_IN_CLIENT_ID,
+              clientSecret: env.GOOGLE_SIGN_IN_CLIENT_SECRET,
+            }
+          : null,
+      oidc:
+        env.OIDC_ISSUER && env.OIDC_CLIENT_ID && env.OIDC_CLIENT_SECRET
+          ? {
+              issuer: env.OIDC_ISSUER,
+              clientId: env.OIDC_CLIENT_ID,
+              clientSecret: env.OIDC_CLIENT_SECRET,
+              label: env.OIDC_LABEL ?? 'single sign-on',
+              trustEmail: env.OIDC_TRUST_EMAIL ?? false,
+              domains: env.OIDC_DOMAINS,
+            }
+          : null,
+    },
     /**
      * Organisation used for sign-in when neither the address nor the request
      * names one (self-hosted single organisation, local development).
@@ -145,13 +179,19 @@ export const config = {
   },
   email: {
     /**
-     * `smtp` (EMAIL_SMTP_URL) or `log` (development: written to the log, not
-     * sent). In production the log delivers nothing: what members send is refused.
+     * `smtp` (EMAIL_SMTP_URL), `cloudflare` (a Worker's own sending) or `log` (development:
+     * written to the log, not sent). In production the log delivers nothing: what members send
+     * is refused.
      */
     driver: env.EMAIL_DRIVER ?? (env.EMAIL_SMTP_URL ? 'smtp' : 'log'),
     /** `smtps://user:pass@smtp.example.com:465` (SES, Mailgun, Postmark, …). */
     smtpUrl: env.EMAIL_SMTP_URL,
     from: env.EMAIL_FROM ?? 'erxes <no-reply@erxes.io>',
+    /**
+     * Every organisation sends through this server's provider, under its name, from addresses it
+     * proved, with a ramp that protects the shared reputation. Off: each may set up its own.
+     */
+    managed: env.EMAIL_MANAGED ?? false,
     /**
      * Sign-in, invitation and password reset emails an organisation may send
      * an hour to addresses no delivery proved yet, while its sending ramp is on.
@@ -195,30 +235,16 @@ export const config = {
         ? { url: env.META_RELAY_URL, key: env.META_RELAY_KEY }
         : null,
   },
-  /**
-   * SaaS (erxes.io): core reads each organisation's plugins, tiers and
-   * bundles from its Stripe customer and enforces them. Off: self-hosted,
-   * every plugin at its top tier, nothing to check.
-   */
-  saas: {
-    enabled: env.SAAS ?? false,
-    /** erxes.io, where a refused sign-in link goes back to. */
-    platformUrl: env.SAAS_PLATFORM_URL,
-    /** erxes.io → core's /saas/* (PLATFORM_API_TOKEN there). */
-    platformToken: env.SAAS_PLATFORM_TOKEN,
-    /** Reads erxes.io's Stripe account: customers, subscriptions, products. */
-    stripe: { key: env.SAAS_STRIPE_SECRET_KEY, url: 'https://api.stripe.com/v1' },
-    /** erxes.io's sign-in hand-off key (its SAAS_JWT_TOKEN_SECRET, HS256). */
-    handoffSecret: env.SAAS_JWT_TOKEN_SECRET,
-    /** Days a plugin that left the plan stays read-only before it is turned off. */
-    graceDays: env.SAAS_GRACE_DAYS,
-    /** erxes.io's public keys for "Open as support" links (ES256, by `kid`); none: nobody enters. */
+  /** erxes.io, whose services this server may use: its AI, licenses and support. */
+  erxes: {
+    url: env.ERXES_URL,
+    /** Erxes AI for every organisation on the server's own account; unset: each connects its own. */
+    aiToken: env.ASSISTANT_ERXES_TOKEN,
+    /** The keys that sign "Open as support" links (ES256, by `kid`); none: nobody enters. */
     supportKeys: env.SUPPORT_LOGIN_JWKS,
-    /** Where owners manage the subscription; `{subdomain}` is replaced. */
-    billingUrl: env.SAAS_BILLING_URL ?? 'https://erxes.io/organizations',
   },
   /**
-   * Self-hosted: the erxes license (`ERXES_LICENSE`, a JWT erxes signs) and erxes' public keys
+   * The erxes license (`ERXES_LICENSE`, a JWT erxes signs) and erxes' public keys
    * that verify it, built into core (`ERXES_LICENSE_KEYS`). A plugin whose manifest says
    * `requiresLicense` runs only where the license names it; every other plugin runs regardless.
    * With `activationKey` instead, core fetches the license from erxes.io (`issuer`) every day.
@@ -227,7 +253,7 @@ export const config = {
     token: env.ERXES_LICENSE,
     keys: ERXES_LICENSE_KEYS,
     activationKey: env.ERXES_ACTIVATION_KEY,
-    issuer: env.SAAS_PLATFORM_URL,
+    issuer: env.ERXES_URL,
   },
   /** The build this is, as a self-hosted server reports it to erxes.io. */
   version: env.VERSION ?? 'dev',
@@ -255,7 +281,7 @@ export const config = {
     /**
      * Install every plugin in every organisation (new plugins once, new
      * organisations at creation). On for self-hosted and development; off
-     * where the SaaS side decides what each organisation has.
+     * where a plan decides what each organisation has.
      */
     autoInstall: env.PLUGINS_AUTO_INSTALL ?? env.CORE_SETUP !== false,
   },

@@ -1,9 +1,6 @@
 import { messageOf } from '@erxes/core-contract/client';
 import { useToast } from 'erxes-ui';
 import { atom, useAtomValue, useSetAtom } from 'jotai';
-import type { useNotificationSettings } from './useNotifications';
-
-type SettingsUpdate = ReturnType<typeof useNotificationSettings>['update'];
 
 export const desktopSupported = () => typeof window !== 'undefined' && 'Notification' in window;
 
@@ -42,7 +39,10 @@ export const useNotificationPermission = () => {
  * The browser channel's permission, and turning the channel on or off. Turning it on asks the
  * browser first (each browser asks once, and only from a click) and saves it once allowed.
  */
-export const useBrowserPermission = (update: SettingsUpdate, failureTitle: string) => {
+export const useBrowserPermission = (
+  save: (change: { browser: boolean }) => void,
+  failureTitle: string,
+) => {
   const { toast } = useToast();
   const permission = useNotificationPermission();
   const setAnswer = useSetAtom(answerState);
@@ -53,7 +53,7 @@ export const useBrowserPermission = (update: SettingsUpdate, failureTitle: strin
 
       setAnswer(answer);
 
-      if (answer === 'granted') update.mutate({ browser: true });
+      if (answer === 'granted') save({ browser: true });
     } catch (failure) {
       toast({ variant: 'destructive', title: failureTitle, description: messageOf(failure) });
     }
@@ -61,7 +61,7 @@ export const useBrowserPermission = (update: SettingsUpdate, failureTitle: strin
 
   const setBrowser = (on: boolean) => {
     if (!on || !desktopSupported() || permission === 'granted') {
-      update.mutate({ browser: on });
+      save({ browser: on });
 
       return;
     }

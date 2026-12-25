@@ -5,7 +5,7 @@ import {
   type PermissionSet,
 } from '@erxes/core-contract';
 import { type Db, db, newId, pluginInstallations, plugins, roles, users } from '@erxes/core-db';
-import { and, eq, getTableColumns, ne, notInArray, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, inArray, ne, notInArray, sql } from 'drizzle-orm';
 import { wholeList } from '~/lib/keyset';
 import { can } from '~/http/access';
 import { fail } from '~/http/errors';
@@ -80,18 +80,36 @@ const selectRoles = (client: Db) =>
 const roleWithMembers = async (client: Db, key: string) =>
   oneRow(await selectRoles(client).where(eq(roles.key, key)).limit(1));
 
-/** The manifests of the plugins this organisation has on. */
-const installedManifests = (client: Db) =>
-  client
-    .select({ name: plugins.name, manifest: plugins.manifest })
-    .from(plugins)
-    .innerJoin(pluginInstallations, eq(pluginInstallations.plugin, plugins.name))
-    .where(and(eq(pluginInstallations.status, 'active'), eq(plugins.status, 'active')));
+type Manifest = NonNullable<typeof plugins.$inferSelect.manifest>;
+
+/**
+ * The plugins this organisation has on. Read only the parts of their manifests you need: with many
+ * plugins they are a megabyte, and every session asks for its permissions.
+ */
+const installed = (client: Db) =>
+  and(
+    eq(plugins.status, 'active'),
+    inArray(
+      plugins.name,
+      client
+        .select({ name: pluginInstallations.plugin })
+        .from(pluginInstallations)
+        .where(eq(pluginInstallations.status, 'active')),
+    ),
+  );
 
 /** The installed plugins' ready-made bundles of their permissions. */
 export const permissionSets = async (client: Db): Promise<PermissionSet[]> =>
-  (await installedManifests(client)).flatMap((plugin) =>
-    (plugin.manifest?.permissionSets ?? []).map((set) => ({
+  (
+    await client
+      .select({
+        name: plugins.name,
+        sets: sql<Manifest['permissionSets'] | null>`${plugins.manifest} -> 'permissionSets'`,
+      })
+      .from(plugins)
+      .where(installed(client))
+  ).flatMap((plugin) =>
+    (plugin.sets ?? []).map((set) => ({
       source: plugin.name,
       key: set.key,
       label: set.label,
@@ -102,7 +120,14 @@ export const permissionSets = async (client: Db): Promise<PermissionSet[]> =>
 
 /** Every action a role can hold: core's, and the installed plugins' (from their manifests). */
 export const permissionCatalog = async (client: Db): Promise<PermissionInfo[]> => {
-  const installed = await installedManifests(client);
+  const rows = await client
+    .select({
+      name: plugins.name,
+      title: sql<string | null>`${plugins.manifest} ->> 'title'`,
+      permissions: sql<Manifest['permissions'] | null>`${plugins.manifest} -> 'permissions'`,
+    })
+    .from(plugins)
+    .where(installed(client));
 
   return [
     ...CORE_PERMISSIONS.map((permission) => ({
@@ -113,10 +138,10 @@ export const permissionCatalog = async (client: Db): Promise<PermissionInfo[]> =
       source: 'core',
       ownerOnly: 'ownerOnly' in permission && permission.ownerOnly,
     })),
-    ...installed.flatMap((plugin) =>
-      (plugin.manifest?.permissions ?? []).map((permission) => ({
+    ...rows.flatMap((plugin) =>
+      (plugin.permissions ?? []).map((permission) => ({
         action: permission.action,
-        group: permission.group ?? plugin.manifest?.title ?? plugin.name,
+        group: permission.group ?? plugin.title ?? plugin.name,
         label: permission.label,
         description: permission.description ?? null,
         source: plugin.name,
@@ -126,14 +151,26 @@ export const permissionCatalog = async (client: Db): Promise<PermissionInfo[]> =
   ];
 };
 
-/** What the member may do, spelled out (owners and `*`: every known action they may hold). */
-export const effectivePermissions = async (client: Db, member: Parameters<typeof can>[0]) => {
-  const catalog = await permissionCatalog(client);
+/** The catalog's actions alone. */
+export const knownActions = async (client: Db) => {
+  const rows = await client
+    .select({
+      actions: sql<
+        string[] | null
+      >`jsonb_path_query_array(${plugins.manifest}, '$.permissions[*].action')`,
+    })
+    .from(plugins)
+    .where(installed(client));
 
-  return catalog
-    .filter((permission) => can(member, permission.action))
-    .map((permission) => permission.action);
+  return [
+    ...CORE_PERMISSIONS.map(({ action }): string => action),
+    ...rows.flatMap(({ actions }) => actions ?? []),
+  ];
 };
+
+/** What the member may do, spelled out (owners and `*`: every known action they may hold). */
+export const effectivePermissions = async (client: Db, member: Parameters<typeof can>[0]) =>
+  (await knownActions(client)).filter((action) => can(member, action));
 
 export const listRoles = async (client: Db) => ({
   data: await wholeList((limit) =>
@@ -153,7 +190,7 @@ const OWNER_ONLY = new Set(OWNER_ONLY_PERMISSIONS);
  * — so nobody hands out more than they have — all within the editor's own.
  */
 const checkPermissions = async (client: Db, permissions: string[]) => {
-  const known = new Set((await permissionCatalog(client)).map((permission) => permission.action));
+  const known = new Set(await knownActions(client));
 
   const unknown = permissions.filter((action) => action !== '*' && !known.has(action));
 

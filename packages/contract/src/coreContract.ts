@@ -61,7 +61,8 @@ import { portalAuthContract } from './portalKeys';
 import { portalContactContract } from './portalContact';
 import { customerAccountImportRoutes } from './customerAccountImports';
 import { customerAccountsContract, portalsContract } from './portals';
-import { saasContract } from './saas';
+import { saasContract } from './plans';
+import { extensionsContract } from './extensions';
 import { supportAccessContract } from './supportAccess';
 import { viewsContract } from './views';
 import { transferContract } from './transfer';
@@ -69,6 +70,8 @@ import { leadsContract } from './leads';
 import { licenseContract } from './license';
 import { loyaltyContract } from './loyalty';
 import { loyaltyProgramsContract } from './loyaltyPrograms';
+import { workspacesContract } from './workspaces';
+import { personalContract } from './personal';
 
 /** The whole core API's type, each module by name, so its declaration stays small. */
 export type CoreContract = {
@@ -104,6 +107,7 @@ export type CoreContract = {
   emailTemplates: typeof emailTemplatesContract;
   sms: typeof smsContract;
   events: typeof eventsContract;
+  extensions: typeof extensionsContract;
   exchangeRates: typeof exchangeRatesContract;
   files: typeof filesContract;
   leads: typeof leadsContract;
@@ -139,6 +143,8 @@ export type CoreContract = {
   users: typeof usersContract;
   views: typeof viewsContract;
   webhooks: typeof webhooksContract;
+  workspaces: typeof workspacesContract;
+  personal: typeof personalContract;
   portals: typeof portalsContract;
   portalAuth: typeof portalAuthContract;
   portalContact: typeof portalContactContract;
@@ -179,6 +185,7 @@ export const coreContract: CoreContract = {
   emailTemplates: emailTemplatesContract,
   sms: smsContract,
   events: eventsContract,
+  extensions: extensionsContract,
   exchangeRates: exchangeRatesContract,
   files: filesContract,
   leads: leadsContract,
@@ -214,6 +221,8 @@ export const coreContract: CoreContract = {
   users: usersContract,
   views: viewsContract,
   webhooks: webhooksContract,
+  workspaces: workspacesContract,
+  personal: personalContract,
   portals: portalsContract,
   portalAuth: portalAuthContract,
   portalContact: portalContactContract,

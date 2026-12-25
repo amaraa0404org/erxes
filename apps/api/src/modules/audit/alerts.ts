@@ -14,7 +14,7 @@ import { config } from '~/config';
 import { oneRow } from '~/lib/rows';
 import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
-import { appLink, sendEmail } from '~/modules/email/email';
+import { appPageLink, sendEmail } from '~/modules/email/email';
 import { notify } from '~/modules/notifications/notifications.service';
 import { describeDevice, type AuditInput, OWNER_RULES } from './alertRules';
 
@@ -56,7 +56,7 @@ const emailAlert = async (client: Db, input: AlertInput, recipients: string[]) =
     .from(users)
     .where(and(inArray(users.id, recipients), eq(users.status, 'active')));
 
-  const link = await appLink(client, input.link);
+  const link = await appPageLink(client, input.link);
 
   await sendEmail(
     client,

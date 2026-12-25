@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { fail } from '~/http/errors';
-import { OutboundError, requestOutbound } from '~/lib/outbound';
+import { requestOutbound } from '~/lib/outbound';
+import { OutboundError } from '~/lib/publicAddress';
 
 // The tax office's eBarimt API for a company's own data (ITC's developer portal, "Цахим
 // төлбөрийн баримт API холболт"): sign in at its Keycloak realm as the company's eBarimt user,

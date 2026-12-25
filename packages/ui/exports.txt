@@ -109,8 +109,8 @@ value AlertDialog
 value AppBreadcrumb
 value AppLayout
 value AppLayoutFooterLink
+value Aurora
 value Avatar
-value BackgroundGradientAnimation
 value Badge
 value Board
 value BotBadge
@@ -191,6 +191,7 @@ value MultipleSelector
 value NavigationMenuGroup
 value NavigationMenuLinkItem
 value NumberField
+value OtpInput
 value PageContainer
 value PageHeader
 value PageSubHeader
@@ -203,6 +204,8 @@ value PanelFormLayout
 value PanelFormRow
 value PanelLabel
 value PanelSection
+value PasswordInput
+value PasswordStrength
 value PhoneDisplay
 value PhoneField
 value PhoneInput
@@ -275,6 +278,7 @@ value customerTitle
 value displayNum
 value editorText
 value fixNum
+value forgetWorkspaceStorage
 value formatAmount
 value formatMoney
 value formatPhoneNumber
@@ -301,6 +305,7 @@ value printElement
 value printHtml
 value productTitle
 value readImage
+value scopeCoreAddress
 value setConnectionPicker
 value setDraftExtensions
 value setFileStorage
@@ -358,4 +363,5 @@ value useTagOptions
 value useToast
 value useUnits
 value useUpload
+value workspaceBasePath
 value zoneOffset

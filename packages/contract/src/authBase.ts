@@ -1,5 +1,15 @@
 import { oc } from '@orpc/contract';
+import { z } from 'zod';
 import { COMMON_ERRORS, ERRORS } from './errors';
+
+/** Names the organisation where the address doesn't. */
+export const Subdomain = z.string().trim().max(63).optional();
+
+/**
+ * Names the organisation by its id, which never changes (CORE_MULTI_ORG, where one address serves
+ * every organisation). 409 NOT_ENABLED without it.
+ */
+export const OrganizationId = z.string().trim().min(1).max(64).optional();
 
 const {
   ALREADY_ENABLED,

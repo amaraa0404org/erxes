@@ -1,3 +1,4 @@
+import type { AssistantAppearance } from '@erxes/core-contract';
 import { IconChevronRight, IconPlus } from '@tabler/icons-react';
 import { Button, buttonVariants, cn, Empty } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -5,7 +6,6 @@ import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { AgentBloub } from '~/modules/assistant/AgentBloub';
 import { useCan } from '~/modules/auth/session';
-import { TEAM_STARTERS } from '~/modules/settings/agents/teamStarters';
 import { HOME_NS } from '../i18n';
 import { type Employee, useEmployees, useStateCaption } from '../useEmployees';
 import {
@@ -46,6 +46,12 @@ const Roster = ({ employees }: { employees: Employee[] }) => {
   );
 };
 
+const FACES: AssistantAppearance[] = [
+  { body: 'squircle', color: 'blue', expression: 'attentive' },
+  { body: 'capsule', color: 'amber', expression: 'excited' },
+  { body: 'pebble', color: 'teal', expression: 'happy' },
+];
+
 /** No AI employee yet: three who could be, and the way to hire one. */
 const Invite = ({ manages }: { manages: boolean }) => {
   const { t } = useTranslation(HOME_NS);
@@ -55,8 +61,8 @@ const Invite = ({ manages }: { manages: boolean }) => {
       <Empty.Header>
         <Empty.Media>
           <div aria-hidden className="flex gap-3">
-            {TEAM_STARTERS.slice(0, 3).map((starter) => (
-              <AgentBloub key={starter.id} appearance={starter.look} size="lg" />
+            {FACES.map((look) => (
+              <AgentBloub key={look.body} appearance={look} size="lg" />
             ))}
           </div>
         </Empty.Media>

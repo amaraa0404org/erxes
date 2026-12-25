@@ -250,7 +250,7 @@ export const McpPage = () => {
         </PageHeader.Start>
       </PageHeader>
       <ScrollArea className="flex-1">
-        <div className="mx-auto flex max-w-2xl flex-col gap-4 p-6">
+        <div className="mx-auto flex max-w-4xl flex-col gap-4 p-6">
           <ClientTiles client={client} onChange={(next) => void setClient(next)} />
           <section className="flex flex-col gap-5 rounded-lg border bg-background p-5">
             <ModeSwitch mode={mode} keys={keys} onChange={(next) => void setMode(next)} />

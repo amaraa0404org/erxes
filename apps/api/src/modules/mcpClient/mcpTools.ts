@@ -1,6 +1,6 @@
 import { type Db, mcpServers, withOrg } from '@erxes/core-db';
 import { asc } from 'drizzle-orm';
-import { OutboundError } from '~/lib/outbound';
+import { OutboundError } from '~/lib/publicAddress';
 import type { ApiProcedure } from '~/modules/apiTools/catalog';
 import { answered, refusal } from '~/modules/apiTools/results';
 import { reachableServers } from './access';
