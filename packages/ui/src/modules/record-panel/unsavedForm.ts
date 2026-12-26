@@ -1,6 +1,4 @@
 import { createContext, useContext, useEffect, useEffectEvent, useRef } from 'react';
-import { useTranslation } from 'react-i18next';
-import { useConfirm } from '../../hooks/use-confirm';
 
 /** Adds a check to the panel's: whether a form in it holds something not saved. Returns its removal. */
 type AddUnsavedForm = (isUnsaved: () => boolean) => () => void;
@@ -17,23 +15,6 @@ export const useUnsavedForm = (isUnsaved: () => boolean) => {
   const check = useEffectEvent(isUnsaved);
 
   useEffect(() => add?.(() => check()), [add]);
-};
-
-/** Asks before what was typed in the panel is dropped, then goes on. */
-export const useDiscardConfirm = () => {
-  const { t } = useTranslation('common', { keyPrefix: 'form' });
-  const { confirm } = useConfirm();
-
-  return (then: () => void) =>
-    void confirm({
-      message: t('discard-title', 'Discard this draft?'),
-      options: {
-        description: t('discard-description', 'What you typed here is not saved.'),
-        okLabel: t('discard', 'Discard'),
-        cancelLabel: t('keep-editing', 'Keep editing'),
-        variants: { ok: 'destructive' },
-      },
-    }).then(then);
 };
 
 /** The field an event is about: an input, or the editor around the caret. */
@@ -54,46 +35,83 @@ const contentOf = (field: HTMLElement) => {
     : field.textContent;
 };
 
+/** What an input nobody was in before its first event held: what a click just turned over. */
+const contentBefore = (field: HTMLElement) => {
+  if (!(field instanceof HTMLInputElement)) return '';
+
+  if (field.type === 'checkbox') return String(!field.checked);
+
+  return field.type === 'radio' ? String(field.defaultChecked) : '';
+};
+
 /**
- * What was typed in the form under `bodyRef`, whatever its controls: `differs()` while a field
- * holds something else than before the member came to it, and `forget()` once they let it go.
+ * What was typed in the form under `bodyRef`, whatever its controls: `differs()` while a field a
+ * member typed in holds something else than before. What the form fills in by itself is not typed.
+ * What a Save sends is no longer unsaved from when it starts (`saving`), and what is typed
+ * meanwhile is. `forget()` once the member lets it go.
  */
-export const useTyped = (bodyRef: React.RefObject<HTMLElement | null>) => {
-  const before = useRef(new Map<HTMLElement, string>());
+export const useTyped = (bodyRef: React.RefObject<HTMLElement | null>, saving: boolean) => {
+  const seen = useRef(new Map<HTMLElement, { before: string; typed: boolean }>());
 
   useEffect(() => {
     const body = bodyRef.current;
-    const fields = before.current;
+    const fields = seen.current;
 
+    // Again at each event until something is typed: the form may fill the field in after it got
+    // the focus, and a price shows without its format while it has it.
     const remember = (event: Event) => {
       const field = fieldOf(event);
 
-      if (field && !fields.has(field)) fields.set(field, contentOf(field));
+      if (field && !fields.get(field)?.typed) {
+        fields.set(field, { before: contentOf(field), typed: false });
+      }
     };
 
-    // A field filled without either event before it, as by a password manager, was empty.
     const onInput = (event: Event) => {
       const field = fieldOf(event);
 
-      if (field && !fields.has(field)) fields.set(field, '');
+      if (field) {
+        const before = fields.get(field)?.before ?? contentBefore(field);
+
+        fields.set(field, { before, typed: true });
+      }
+    };
+
+    // Typed and taken back is not typed, and it may get its format back now.
+    const onLeave = (event: Event) => {
+      const field = fieldOf(event);
+
+      if (field && fields.get(field)?.before === contentOf(field)) fields.delete(field);
     };
 
     body?.addEventListener('focusin', remember);
     body?.addEventListener('beforeinput', remember);
     body?.addEventListener('input', onInput);
+    body?.addEventListener('focusout', onLeave);
 
     return () => {
       body?.removeEventListener('focusin', remember);
       body?.removeEventListener('beforeinput', remember);
       body?.removeEventListener('input', onInput);
+      body?.removeEventListener('focusout', onLeave);
     };
   }, [bodyRef]);
 
+  useEffect(() => {
+    if (!saving) return;
+
+    const fields = seen.current;
+
+    for (const field of fields.keys()) {
+      fields.set(field, { before: contentOf(field), typed: false });
+    }
+  }, [saving]);
+
   return {
     differs: () =>
-      [...before.current].some(
-        ([field, content]) => field.isConnected && contentOf(field) !== content,
+      [...seen.current].some(
+        ([field, { before, typed }]) => typed && field.isConnected && contentOf(field) !== before,
       ),
-    forget: () => before.current.clear(),
+    forget: () => seen.current.clear(),
   };
 };

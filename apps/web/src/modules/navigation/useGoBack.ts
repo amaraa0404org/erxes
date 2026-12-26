@@ -1,10 +1,10 @@
+import { useLeaveConfirm } from 'erxes-ui';
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { NavigationType, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { losesChanges } from '~/lib/useLeaveWarning';
 import { linkHref, useWorkspaces } from '~/modules/workspaces/workspaces';
 import { goToPage, pageBefore, useAddressBefore } from './pageHistory';
-import { useLeaveConfirm } from './useLeaveConfirm';
 
 /** The page a level up; `loads` when it is outside this router, such as a workspace's from Profile. */
 export interface Above {

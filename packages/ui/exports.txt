@@ -348,7 +348,6 @@ value useBoardScroll
 value useConfirm
 value useContactOptions
 value useCurrentRecord
-value useDiscardConfirm
 value useDraftExtensions
 value useFieldControl
 value useFilterContext
@@ -356,6 +355,7 @@ value useFocusFirstField
 value useFormat
 value useHostSession
 value useItemKeys
+value useLeaveConfirm
 value useListDisplay
 value useListFilterParams
 value useListViews

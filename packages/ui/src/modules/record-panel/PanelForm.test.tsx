@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, useState } from 'react';
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { createRoot } from 'react-dom/client';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vite-plus/test';
 import { Combobox } from '../../components/combobox';
 import { Input } from '../../components/input';
 import { Popover } from '../../components/popover';
@@ -206,7 +207,12 @@ const type = (input: HTMLInputElement | null, value: string) =>
     input?.dispatchEvent(new InputEvent('input', { bubbles: true }));
   });
 
-const asking = (saving = false) => (
+const onCancel = vi.fn<() => void>();
+
+afterEach(() => onCancel.mockClear());
+
+/** An edit form, as it stays open after its Save. */
+const asking = ({ saving, kept }: { saving?: boolean; kept?: boolean } = {}) => (
   <UnsavedFormContext
     value={(isUnsaved) => {
       held.isUnsaved = isUnsaved;
@@ -214,11 +220,38 @@ const asking = (saving = false) => (
       return () => undefined;
     }}
   >
-    <PanelFormLayout onCancel={() => undefined} saving={saving}>
+    <PanelFormLayout onCancel={onCancel} saving={saving} kept={kept}>
       <Input defaultValue="Bat" />
     </PanelFormLayout>
   </UnsavedFormContext>
 );
+
+/** Draws `asking` in one root, so its form stays while `saving` changes. */
+const staying = () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  document.body.append(container);
+  onTestFinished(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  const show = (props?: Parameters<typeof asking>[0]) => act(() => root.render(asking(props)));
+
+  show();
+
+  return { show, input: container.querySelector('input') };
+};
+
+const escape = (input: HTMLInputElement | null) =>
+  act(() => {
+    input?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
+    );
+  });
+
+const question = () => document.querySelector('[role="alertdialog"]');
 
 describe('PanelFormLayout', () => {
   it('puts the cursor in the first field it can type into', () => {
@@ -252,10 +285,67 @@ describe('PanelFormLayout', () => {
       expect(held.isUnsaved()).toBe(false);
     });
 
-    it('holds nothing while Save is sending it, or once Cancel let it go', () => {
-      type(render(asking(true)).querySelector('input'), 'Bold');
-      expect(held.isUnsaved()).toBe(false);
+    it('holds nothing a Save sent, and again what is typed after it', () => {
+      const { show, input } = staying();
 
+      type(input, 'Bold');
+      expect(held.isUnsaved()).toBe(true);
+      show({ saving: true });
+      expect(held.isUnsaved()).toBe(false);
+      show();
+      expect(held.isUnsaved()).toBe(false);
+      type(input, 'Bold-Erdene');
+      expect(held.isUnsaved()).toBe(true);
+    });
+
+    it('holds what is typed while Save is sending the rest', () => {
+      const { show, input } = staying();
+
+      type(input, 'Bold');
+      show({ saving: true });
+      type(input, 'Bold-Erdene');
+      show();
+      expect(held.isUnsaved()).toBe(true);
+    });
+
+    it('holds nothing the form filled in by itself, also in the field with the focus', () => {
+      const { input } = staying();
+
+      act(() => input?.focus());
+
+      if (input) input.value = 'From the server';
+
+      expect(held.isUnsaved()).toBe(false);
+      type(input, 'From the server, longer');
+      expect(held.isUnsaved()).toBe(true);
+      type(input, 'From the server');
+      expect(held.isUnsaved()).toBe(false);
+    });
+
+    it('holds nothing when a price taken back gets its format again', () => {
+      const { input } = staying();
+
+      type(input, '1500');
+      type(input, 'Bat');
+      act(() => input?.blur());
+
+      if (input) input.value = 'Bat ₮';
+
+      expect(held.isUnsaved()).toBe(false);
+    });
+
+    it('asks nothing of its own while the form keeps a draft', () => {
+      const { show, input } = staying();
+
+      show({ kept: true });
+      type(input, 'Bold');
+      expect(held.isUnsaved()).toBe(false);
+      escape(input);
+      expect(question()).toBeNull();
+      expect(onCancel).toHaveBeenCalledOnce();
+    });
+
+    it('holds nothing once Cancel let it go', () => {
       const container = render(asking());
 
       type(container.querySelector('input'), 'Bold');

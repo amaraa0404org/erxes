@@ -6,10 +6,11 @@ import { Button } from '../../components/button';
 import { FieldControlContext } from '../../components/field-control';
 import { Spinner } from '../../components/spinner';
 import { useFocusFirstField } from '../../hooks/use-focus-first-field';
+import { useLeaveConfirm } from '../../hooks/use-leave-confirm';
 import { isOverlayShown } from '../../hooks/use-page-hotkey';
 import { RecordTableInlineCell } from '../record-table/components/RecordTableCellInline';
 import { PanelLabel } from './PanelLabel';
-import { useDiscardConfirm, useTyped, useUnsavedForm } from './unsavedForm';
+import { useTyped, useUnsavedForm } from './unsavedForm';
 
 /**
  * One field of a form in the side panel, laid out like `PanelField`.
@@ -111,30 +112,25 @@ export const PanelFormRow = ({
 const useLeavingForm = (
   bodyRef: React.RefObject<HTMLDivElement | null>,
   onCancel: () => void,
-  saving = false,
+  { saving = false, kept = false }: { saving?: boolean; kept?: boolean },
 ) => {
-  const discard = useDiscardConfirm();
-  const typed = useTyped(bodyRef);
+  const confirmLeave = useLeaveConfirm();
+  const typed = useTyped(bodyRef, saving);
+  const unsaved = () => !kept && typed.differs();
 
-  // What Save is sending is not lost.
-  useUnsavedForm(() => !saving && typed.differs());
+  useUnsavedForm(unsaved);
 
   const cancel = () => {
     typed.forget();
     onCancel();
   };
 
-  const rootRef = useHotkeys<HTMLDivElement>(
-    'esc',
-    () => (typed.differs() ? discard(cancel) : cancel()),
-    {
-      enableOnFormTags: true,
-      enableOnContentEditable: true,
-      preventDefault: true,
-      ignoreEventWhen: (event) =>
-        saving || event.defaultPrevented || isOverlayShown(bodyRef.current),
-    },
-  );
+  const rootRef = useHotkeys<HTMLDivElement>('esc', () => confirmLeave(unsaved(), cancel), {
+    enableOnFormTags: true,
+    enableOnContentEditable: true,
+    preventDefault: true,
+    ignoreEventWhen: (event) => saving || event.defaultPrevented || isOverlayShown(bodyRef.current),
+  });
 
   return { rootRef, cancel };
 };
@@ -143,22 +139,25 @@ const useLeavingForm = (
  * A new record's form in the side panel: its rows, then Cancel and Save.
  * Nothing is saved until Save. The first field takes focus when it opens; Enter in a field
  * saves, and Escape cancels. Escape, closing the panel and opening another record ask first while
- * a field holds something typed.
+ * a field holds something typed and not saved.
  */
 export const PanelFormLayout = ({
   children,
   onCancel,
   saving,
   saveLabel,
+  kept,
 }: {
   children: React.ReactNode;
   onCancel: () => void;
   saving?: boolean;
   saveLabel?: string;
+  /** What is typed is a draft that comes back when the form opens again: leaving asks nothing. */
+  kept?: boolean;
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'side-panel' });
   const bodyRef = useRef<HTMLDivElement>(null);
-  const { rootRef, cancel } = useLeavingForm(bodyRef, onCancel, saving);
+  const { rootRef, cancel } = useLeavingForm(bodyRef, onCancel, { saving, kept });
 
   useFocusFirstField(bodyRef);
 

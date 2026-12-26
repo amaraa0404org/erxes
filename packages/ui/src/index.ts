@@ -136,6 +136,8 @@ export { Upload } from './components/upload';
 
 export { useConfirm } from './hooks/use-confirm';
 
+export { useLeaveConfirm } from './hooks/use-leave-confirm';
+
 export { useItemKeys } from './hooks/use-item-keys';
 
 export { type NextPage, useLoadOnScroll } from './hooks/use-load-on-scroll';
@@ -398,11 +400,7 @@ export { PanelSection } from './modules/record-panel/PanelSection';
 
 export { PanelExpansionContext, usePanelExpanded } from './modules/record-panel/panelExpansion';
 
-export {
-  UnsavedFormContext,
-  useDiscardConfirm,
-  useUnsavedForm,
-} from './modules/record-panel/unsavedForm';
+export { UnsavedFormContext, useUnsavedForm } from './modules/record-panel/unsavedForm';
 
 export {
   CONNECTION_CONTENT_TYPE,

@@ -105,7 +105,7 @@ describe('the side panel, with a new customer half typed', () => {
     await answer('Keep editing');
     expect(firstName()?.value).toBe('Bat');
     await act(async () => panel().close());
-    await answer('Discard');
+    await answer('Leave');
     expect(panel().open).toBe(false);
     expect(losesChanges()).toBe(false);
   });
@@ -114,7 +114,7 @@ describe('the side panel, with a new customer half typed', () => {
     await type('Bat');
     await act(async () => panel().openRecord(another));
     expect(firstName()?.value).toBe('Bat');
-    await answer('Discard');
+    await answer('Leave');
     expect(panel().record).toEqual(another);
   });
 

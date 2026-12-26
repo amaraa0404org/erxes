@@ -1,4 +1,4 @@
-import { useDiscardConfirm } from 'erxes-ui';
+import { useLeaveConfirm } from 'erxes-ui';
 
 /** Where a form is when its record is on a page of its own instead of in the panel. */
 export const RECORD_PAGE = 'page';
@@ -25,21 +25,15 @@ export const forgetUnsaved = (paths: (string | null)[]) => {
 
 /** `ask(paths, go)`: goes at once, or once the member agrees while a record at `paths` holds something not saved. */
 export const useAskBeforeDrop = () => {
-  const discard = useDiscardConfirm();
+  const confirmLeave = useLeaveConfirm();
 
   return (paths: (string | null)[], go: () => void) => {
     const drops = [...forms.values()].some(
       ({ path, isUnsaved }) => paths.includes(path) && isUnsaved(),
     );
 
-    if (!drops) {
-      go();
-
-      return;
-    }
-
-    discard(() => {
-      forgetUnsaved(paths);
+    confirmLeave(drops, () => {
+      if (drops) forgetUnsaved(paths);
       go();
     });
   };

@@ -2,7 +2,7 @@ import type { VaultConnection } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { IconTrash } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, Spinner, useConfirm, useToast } from 'erxes-ui';
+import { Button, Spinner, useConfirm, useToast, useUnsavedForm } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Integration } from '../integrations/catalog';
@@ -107,6 +107,12 @@ export const ConnectionEdit = ({
   const keys = changedKeys(kept, typed);
   const ready = named && settingsFilled(integration, values);
   const target = { key: integration.key, id: connection.id };
+  // The connection itself has the saved name once the list is read again.
+  const savedName = update.isSuccess ? update.variables.name : connection.name;
+
+  useUnsavedForm(
+    () => !update.isPending && (name.trim() !== savedName || Object.keys(keys).length > 0),
+  );
 
   return (
     <form
