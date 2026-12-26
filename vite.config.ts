@@ -9,6 +9,7 @@ import { exceptions } from './tools/config/exceptions';
 import { restrictedOverrides, restrictedRules } from './tools/config/restricted';
 import { coreRules } from './tools/config/core-rules';
 import { apiTestEnv } from './tools/test/api-env';
+import { compiled } from './tools/test/compiled';
 import { noSkips } from './tools/test/no-skips';
 import { patient } from './tools/test/patience';
 
@@ -132,6 +133,7 @@ export default defineConfig({
       {
         root: 'packages/ui',
         resolve: { tsconfigPaths: true },
+        plugins: [compiled()],
         test: {
           ...patient,
           name: 'ui',
