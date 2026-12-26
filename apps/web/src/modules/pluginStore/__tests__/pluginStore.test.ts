@@ -84,6 +84,22 @@ describe('the plugins of a server', { timeout: 20_000 }, () => {
     expect(state.calls).toEqual(['install sales']);
   });
 
+  it('shows one that is stopped where it is installed, to remove and nothing else', async () => {
+    state.plugins = [
+      plugin('visits', 'Visits', {
+        publisher: 'dev',
+        installation: SALES.installation,
+        stopped: true,
+      }),
+    ];
+    await open('Visits');
+
+    expect(text()).toContain('Stopped');
+    expect(button('Uninstall')).toBeDefined();
+    expect(button('Install')).toBeUndefined();
+    expect(button('Approve access')).toBeUndefined();
+  });
+
   it('uninstalls only after a confirmation', async () => {
     state.plugins = [SALES];
     await open();

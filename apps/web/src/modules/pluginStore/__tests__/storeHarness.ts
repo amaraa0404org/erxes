@@ -21,6 +21,7 @@ export const plugin = (
   publisher: null,
   requestedScopes: ['customers:read'],
   needsApproval: false,
+  stopped: false,
   installation: null,
   ...more,
   manifest: { title, version: '1.0.0', description: `${title} for teams`, ...more.manifest },

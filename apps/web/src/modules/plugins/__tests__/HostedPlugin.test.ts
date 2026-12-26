@@ -23,6 +23,7 @@ const plugin = (
   publisher: 'dev',
   requestedScopes: [],
   needsApproval: false,
+  stopped: false,
   installation: {
     status: 'active',
     statusReason: null,
@@ -113,6 +114,10 @@ describe('a plugin whose screens run in a closed frame', () => {
         frame: FRAME,
       },
     ]);
+  });
+
+  it('keeps its place while it is stopped: its own frame says so', () => {
+    expect(hostedPlugin(plugin({ stopped: true }))).toHaveLength(1);
   });
 
   it('is no app where it isn’t installed, has no screens or is the server’s own', () => {

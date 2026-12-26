@@ -148,8 +148,15 @@ describe('who a plugin an extension keeps is for, and what it may do', () => {
     await expect(acme.plugins.session({ name: 'visits' })).rejects.toMatchObject({
       code: 'NOT_INSTALLED',
     });
+    // It keeps its place, asks for nothing, and may go.
+    expect(await listed(acme)).toMatchObject({
+      stopped: true,
+      needsApproval: false,
+      installation: { status: 'active' },
+    });
 
     await put(accountId);
+    expect(await listed(acme)).toMatchObject({ stopped: false });
     await expect(plugin.customers.list({ limit: 1 })).resolves.toBeDefined();
 
     expect(await kept.installedIn(KEEPER, 'visits')).toEqual([t.ids.acme]);
@@ -172,5 +179,24 @@ describe('who a plugin an extension keeps is for, and what it may do', () => {
     // Listed again, it waits to be installed again.
     await put(accountId);
     expect(await listed(acme)).toMatchObject({ installation: { status: 'disabled' } });
+  });
+
+  it('while it is off is offered to nobody new, and can be uninstalled', async () => {
+    const { acme, accountId } = await developer();
+
+    await put(accountId, { disabled: true });
+    expect(await listed(acme)).toBeUndefined();
+    await expect(install(acme)).rejects.toMatchObject(notFound);
+
+    await put(accountId);
+    await install(acme);
+    await put(accountId, { disabled: true });
+    await expect(install(acme)).rejects.toMatchObject(notFound);
+
+    await expect(acme.plugins.uninstall({ name: 'visits' })).resolves.toMatchObject({
+      stopped: false,
+      installation: { status: 'disabled' },
+    });
+    expect(await listed(acme)).toBeUndefined();
   });
 });

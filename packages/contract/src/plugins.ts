@@ -278,6 +278,8 @@ export const Plugin = createSelectSchema(plugins, {
     requestedScopes: z.array(z.string()),
     /** Installed, and asks for scopes the owner hasn't granted yet (a newer version). */
     needsApproval: z.boolean(),
+    /** Installed, and off everywhere: the extension that keeps it stopped it. Its place stays. */
+    stopped: z.boolean(),
   });
 
 export type Plugin = z.infer<typeof Plugin>;

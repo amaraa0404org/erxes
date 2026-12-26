@@ -14,7 +14,7 @@ export interface ManagedPlugin {
   /** Checked like any manifest, and refused when it has more than such a plugin may. */
   manifest: unknown;
   audience: PluginReader[];
-  /** Off everywhere, still installed. */
+  /** Off everywhere, still installed: it keeps its place, and its frame says that it is stopped. */
   disabled: boolean;
 }
 
