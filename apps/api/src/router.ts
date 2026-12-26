@@ -48,6 +48,7 @@ import { pluginsRouter } from '~/modules/plugins/plugins.router';
 import { organizationsRouter } from '~/modules/organizations/organizations.router';
 import { saasRouter } from '~/modules/plans/plans.router';
 import { extensionsRouter } from '~/extensions/slots.router';
+import { startRouter } from '~/modules/start/start.router';
 import { peopleRouter } from '~/modules/people/people.router';
 import { usersRouter } from '~/modules/users/users.router';
 import { transferRouter } from '~/modules/transfer/transfer.router';
@@ -126,6 +127,7 @@ export const coreRouter = unscoped.router({
   organizations: organizationsRouter,
   saas: saasRouter,
   extensions: extensionsRouter,
+  start: startRouter,
   users: usersRouter,
   people: peopleRouter,
   transfer: transferRouter,

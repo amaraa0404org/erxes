@@ -68,6 +68,7 @@ describe('who gets into a workspace', { timeout: 120_000 }, () => {
 
     return {
       me: await answer(globex.auth.me({})),
+      start: await answer(globex.start.page({})),
       read: await answer(globex.tags.list({ type: 'customer' })),
       write: await answer(globex.tags.create({ type: 'customer', name: newId() })),
       list: (await pat.api.workspaces.list({})).organizations.map((row) => row.name),
@@ -77,6 +78,7 @@ describe('who gets into a workspace', { timeout: 120_000 }, () => {
 
   const onlyAcme = () => ({
     me: REFUSED.code,
+    start: REFUSED.code,
     read: REFUSED.code,
     write: REFUSED.code,
     list: ['Acme'],
@@ -86,6 +88,7 @@ describe('who gets into a workspace', { timeout: 120_000 }, () => {
   it('is let in where they are a member, as that member', async () => {
     expect(await places()).toEqual({
       me: 'in',
+      start: 'in',
       read: 'in',
       write: 'in',
       list: ['Acme', 'Globex'],
