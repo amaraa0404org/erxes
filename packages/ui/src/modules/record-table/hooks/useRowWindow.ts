@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 /** Rows rendered past each edge of the visible area when a new slice renders. */
 const OVERSCAN = 40;
@@ -11,10 +11,10 @@ const OVERSCAN = 40;
  */
 const MARGIN = 20;
 
-/** Rows rendered before the first measure: about one screen. */
-const FIRST_RENDER = OVERSCAN;
-
 const ROW_HEIGHT = 33;
+
+/** Rows rendered before the first measure: one screen and its margin, so the measure adds none. */
+const firstRender = () => Math.ceil(window.innerHeight / ROW_HEIGHT) + MARGIN;
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
@@ -55,7 +55,8 @@ export const useRowWindow = ({
   count: number;
   listStart: HTMLElement | null;
 }) => {
-  const rangeRef = useRef({ start: 0, end: FIRST_RENDER });
+  const [opening] = useState(() => ({ start: 0, end: firstRender() }));
+  const rangeRef = useRef(opening);
   // Measured once `listStart` mounts, when the gap rows already give the list its full height.
   const scroller = useMemo(() => listStart && scrollParentOf(listStart), [listStart]);
 

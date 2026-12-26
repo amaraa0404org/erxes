@@ -1,5 +1,6 @@
 import type { PluginOutline } from '@erxes/core-contract';
 import type { Page } from '@playwright/test';
+import { pretendAnswer } from './pretendAnswer';
 
 interface InstalledPlugin {
   config: { name: string; path: string; onboarding?: unknown };
@@ -43,9 +44,7 @@ const remoteEntry = ({ config, icon }: InstalledPlugin) => `
 `;
 
 export const showInstalled = async (page: Page, plugins: InstalledPlugin[]) => {
-  await page.route('**/core/v1/plugins', (route) =>
-    route.fulfill({ json: { data: plugins.map(registered) } }),
-  );
+  await pretendAnswer(page, 'plugins', () => ({ data: plugins.map(registered) }));
 
   for (const plugin of plugins) {
     await page.route(`https://plugins.e2e.test/${plugin.config.name}_ui.js`, (route) =>

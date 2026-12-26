@@ -1,6 +1,7 @@
 import type { PersonalInbox, PersonalNotification } from '@erxes/core-contract';
 import type { Page } from '@playwright/test';
 import { expect, expectAccessible, test } from './fixtures';
+import { pretendAnswer } from './pretendAnswer';
 
 const notification = (
   orgId: string,
@@ -82,9 +83,11 @@ const asPersonOfTwo = async (page: Page, home: string) => {
     signIn: null,
   }));
 
-  await page.route('**/core/v1/workspaces', (route) =>
-    route.fulfill({ json: { personal: true, homeOrgId: home, organizations } }),
-  );
+  await pretendAnswer(page, 'workspaces', () => ({
+    personal: true,
+    homeOrgId: home,
+    organizations,
+  }));
   await page.route('**/core/v1/personal/inbox*', (route) => route.fulfill({ json: inbox }));
 
   return `/o/${home}`;

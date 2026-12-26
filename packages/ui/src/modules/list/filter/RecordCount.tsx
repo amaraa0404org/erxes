@@ -14,16 +14,19 @@ export const RecordCount = ({ totalCount, totalCapped }: Total) => {
   const { t } = useTranslation('views');
   const fmt = useFormat();
 
-  if (isUndefinedOrNull(totalCount)) return <Skeleton className="hidden h-3.5 w-14 md:block" />;
-
+  // One element for both: the bar is animated, and would fade a replaced one out beside the count.
   return (
-    <span className="hidden shrink-0 whitespace-nowrap px-1 text-xs tabular-nums text-muted-foreground md:inline">
-      {t('count', {
-        count: totalCapped ? 2 : totalCount,
-        formatted: fmt.count(totalCount, totalCapped),
-        defaultValue_one: '{{formatted}} record',
-        defaultValue_other: '{{formatted}} records',
-      })}
-    </span>
+    <div className="hidden shrink-0 whitespace-nowrap px-1 text-xs tabular-nums text-muted-foreground md:block">
+      {isUndefinedOrNull(totalCount) ? (
+        <Skeleton className="h-3.5 w-14" />
+      ) : (
+        t('count', {
+          count: totalCapped ? 2 : totalCount,
+          formatted: fmt.count(totalCount, totalCapped),
+          defaultValue_one: '{{formatted}} record',
+          defaultValue_other: '{{formatted}} records',
+        })
+      )}
+    </div>
   );
 };
