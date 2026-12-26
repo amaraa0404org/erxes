@@ -3,16 +3,17 @@ import { skipToken, useQuery } from '@tanstack/react-query';
 import {
   Breadcrumb,
   buttonVariants,
+  lazyNamed,
+  LoadingBoundary,
   Spinner,
   type TPanelRecordType,
   type TRecordSlotProps,
   type TRecordTab,
   usePanelExpanded,
 } from 'erxes-ui';
-import { type ComponentType, type ElementType, type ReactNode, Suspense } from 'react';
+import { type ComponentType, type ElementType, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { SharedTimeline } from '~/modules/activity/SharedTimeline';
 import { useDataValuesTab } from '~/modules/dataExtensions/values/useDataValuesTab';
 import { ContactDetailScroll } from '~/modules/side-panel/details/ContactDetailFields';
@@ -46,9 +47,9 @@ const Slot = ({
   record: TRecordSlotProps;
 }) => (
   <PluginBoundary name={plugin} compact resetKey={record.contentId}>
-    <Suspense fallback={<Spinner size="sm" />}>
+    <LoadingBoundary fallback={<Spinner size="sm" />}>
       <Component contentType={record.contentType} contentId={record.contentId} />
-    </Suspense>
+    </LoadingBoundary>
   </PluginBoundary>
 );
 
@@ -102,9 +103,9 @@ const useRecordTabs = (
         <ContactDetailScroll fill>
           {type.activity && (
             <div className="px-4">
-              <Suspense fallback={null}>
+              <LoadingBoundary fallback={null}>
                 <AgentWork type={type.activity} id={record.contentId} />
-              </Suspense>
+              </LoadingBoundary>
             </div>
           )}
           <Slot plugin={plugin} component={type.Detail} record={record} />
@@ -284,13 +285,13 @@ export const PluginRecordNew = ({ contentType }: { contentType: string }) => {
 
   return (
     <PluginBoundary name={entry.plugin} resetKey={contentType}>
-      <Suspense fallback={<Spinner area="lg" />}>
+      <LoadingBoundary fallback={<Spinner area="lg" />}>
         <New
           defaults={defaults}
           onCreated={onCreated}
           onCancel={() => (canGoBack ? back() : close())}
         />
-      </Suspense>
+      </LoadingBoundary>
     </PluginBoundary>
   );
 };

@@ -1,8 +1,7 @@
-import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
 import { useQuery } from '@tanstack/react-query';
 import { orpc, workspaceOrgId } from '@erxes/core-contract/client';
-import { Spinner } from 'erxes-ui';
+import { lazyNamed, Spinner } from 'erxes-ui';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { type ReactNode, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';

@@ -1,8 +1,7 @@
 import { IconBuilding, IconChevronDown } from '@tabler/icons-react';
-import { cn, DropdownMenu, Spinner } from 'erxes-ui';
-import { type ReactNode, Suspense, useState } from 'react';
+import { cn, DropdownMenu, lazyNamed, LoadingBoundary, Spinner } from 'erxes-ui';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { useCoreTabSide, useCoreTabVertical } from '~/modules/navigation/coreTabSide';
 import { BarButton } from '~/modules/navigation/CoreTabControls';
 import { CoreTabTooltip } from '~/modules/navigation/CoreTabTooltip';
@@ -107,18 +106,18 @@ export const BarMenu = ({
           sideOffset={8}
           className="max-h-(--available-height) w-64 min-w-64! overflow-y-auto"
         >
-          <Suspense fallback={<Spinner size="sm" className="mx-auto my-6" />}>
+          <LoadingBoundary fallback={<Spinner size="sm" className="mx-auto my-6" />}>
             {open && workspaces?.personal && (
               <WorkspaceSelector state={workspaces} unread={byOrg} onAdd={() => setAdding(true)} />
             )}
             {workspaces?.personal && children && <DropdownMenu.Separator />}
             {open && children}
-          </Suspense>
+          </LoadingBoundary>
         </DropdownMenu.Content>
       </DropdownMenu>
-      <Suspense fallback={null}>
+      <LoadingBoundary fallback={null}>
         {adding && <AddWorkspaceDialog open onOpenChange={setAdding} />}
-      </Suspense>
+      </LoadingBoundary>
     </>
   );
 };

@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { lazyNamed } from '~/lib/lazyNamed';
+import { lazyNamed } from 'erxes-ui';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
 import { BroadcastsListPage } from './BroadcastsListPage';

@@ -1,8 +1,7 @@
-import { type ComponentProps, lazy, Suspense } from 'react';
+import { type ComponentProps } from 'react';
+import { lazyNamed, LoadingBoundary } from 'erxes-ui/utils/lazy-named';
 
-const Editor = lazy(async () => ({
-  default: (await import('./ConditionsEditor')).ConditionsEditor,
-}));
+const Editor = lazyNamed(() => import('./ConditionsEditor'), 'ConditionsEditor');
 
 /**
  * Edits a condition group of rules, for automations and advanced filters.
@@ -10,7 +9,7 @@ const Editor = lazy(async () => ({
  * and only automations and a list's advanced filter edit conditions.
  */
 export const ConditionsEditor = (props: ComponentProps<typeof Editor>) => (
-  <Suspense>
+  <LoadingBoundary>
     <Editor {...props} />
-  </Suspense>
+  </LoadingBoundary>
 );

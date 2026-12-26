@@ -1,8 +1,7 @@
-import { Spinner } from 'erxes-ui';
+import { lazyNamed, LoadingBoundary, Spinner } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
-import { Suspense, useState } from 'react';
+import { useState } from 'react';
 import { CrashBoundary } from '~/components/CrashBoundary';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { useCan } from '~/modules/auth/session';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { assistantOpenState, assistantTuckedState } from './assistantState';
@@ -43,7 +42,7 @@ export const AssistantHost = () => {
   return (
     <CrashBoundary scope="page">
       {actions}
-      <Suspense
+      <LoadingBoundary
         fallback={
           open && (
             <div className={FLOATING_PANEL_LOADING_CLASS}>
@@ -53,7 +52,7 @@ export const AssistantHost = () => {
         }
       >
         {personal ? <PersonalAssistantPanel open={open} /> : <AssistantPanel open={open} />}
-      </Suspense>
+      </LoadingBoundary>
     </CrashBoundary>
   );
 };

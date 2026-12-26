@@ -1,5 +1,5 @@
-import { Spinner } from 'erxes-ui';
-import { type ReactNode, Suspense } from 'react';
+import { LoadingBoundary, Spinner } from 'erxes-ui';
+import { type ReactNode } from 'react';
 import { useQueryState } from 'nuqs';
 import { Navigate, useLocation, useParams } from 'react-router-dom';
 import { PageSpinner } from '~/components/PageSpinner';
@@ -88,9 +88,9 @@ const KeyedPage = ({ slug }: { slug: string | undefined }) => {
         value,
         label,
         content: (
-          <Suspense fallback={<Spinner />}>
+          <LoadingBoundary fallback={<Spinner />}>
             <Content />
-          </Suspense>
+          </LoadingBoundary>
         ),
       }))}
     />

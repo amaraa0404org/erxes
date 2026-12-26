@@ -1,10 +1,9 @@
 import { IconBuildingStore, IconLayoutGrid } from '@tabler/icons-react';
-import { Button, buttonVariants, cn, Popover } from 'erxes-ui';
+import { Button, buttonVariants, cn, lazyNamed, LoadingBoundary, Popover } from 'erxes-ui';
 import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
-import { Suspense, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { lazyNamed } from '~/lib/lazyNamed';
 import type { NavApp } from './apps';
 import { useCoreTabSide, useCoreTabVertical } from './coreTabSide';
 import { LauncherButton } from './CoreTabControls';
@@ -106,9 +105,9 @@ export const CoreTabAppSwitcher = ({
         </Popover.Trigger>
       </CoreTabTooltip>
       <Popover.Content align="start" side={side} sideOffset={8} variant="compact" className="w-84">
-        <Suspense fallback={null}>
+        <LoadingBoundary fallback={null}>
           <FavoritesList onOpen={() => setOpen(false)} />
-        </Suspense>
+        </LoadingBoundary>
         <AppGroup
           label={t('plugins', 'Plugins')}
           apps={apps.filter((app) => app.kind === 'plugin')}

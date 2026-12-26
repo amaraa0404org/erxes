@@ -1,10 +1,16 @@
 import type { AgentFile } from '@erxes/core-contract';
 import { IconDownload } from '@tabler/icons-react';
-import { buttonVariants, ScrollArea, Spinner, ToggleGroup } from 'erxes-ui';
-import { Suspense, useState } from 'react';
+import {
+  buttonVariants,
+  lazyNamed,
+  LoadingBoundary,
+  ScrollArea,
+  Spinner,
+  ToggleGroup,
+} from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { fileDownloadUrl } from '~/lib/files';
 import { sizeLabel } from '../attachments';
 import { CopyButton } from '../CopyButton';
@@ -145,9 +151,9 @@ const Body = ({ file }: { file: AgentFile }) => {
 export const FilePreview = ({ file, onDeleted }: PreviewProps) => (
   <section aria-label={file.path} className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
     {previewKindOf(file) === 'report' ? (
-      <Suspense fallback={<Spinner className="mx-auto my-8" />}>
+      <LoadingBoundary fallback={<Spinner className="mx-auto my-8" />}>
         <ReportFile file={file} onDeleted={onDeleted} />
-      </Suspense>
+      </LoadingBoundary>
     ) : (
       <>
         <FileHeader file={file} onDeleted={onDeleted} />

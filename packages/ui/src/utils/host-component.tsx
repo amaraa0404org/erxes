@@ -1,4 +1,5 @@
-import { type ComponentType, type ReactNode, Suspense, useSyncExternalStore } from 'react';
+import { type ComponentType, type ReactNode, useSyncExternalStore } from 'react';
+import { LoadingBoundary } from 'erxes-ui/utils/lazy-named';
 
 /**
  * A component the host app (web) provides at startup and plugin UIs render: core's timeline,
@@ -29,9 +30,9 @@ export const hostComponent = <P extends object>(fallback: ReactNode = null) => {
 
     // The host may load it on first use; the rest of the page doesn't wait for it.
     return (
-      <Suspense fallback={fallback}>
+      <LoadingBoundary fallback={fallback}>
         <Component {...props} />
-      </Suspense>
+      </LoadingBoundary>
     );
   };
 

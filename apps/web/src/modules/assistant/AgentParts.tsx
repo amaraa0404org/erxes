@@ -5,8 +5,8 @@ import {
   IconPlugConnectedX,
   IconRobot,
 } from '@tabler/icons-react';
-import { Badge, Button, buttonVariants, cn } from 'erxes-ui';
-import { Suspense } from 'react';
+import { Badge, Button, buttonVariants, cn, LoadingBoundary } from 'erxes-ui';
+
 import { ErrorBoundary } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -61,9 +61,9 @@ const AgentCard = ({ agent, threadId }: { agent: ChatAgent; threadId: string | n
 
   return (
     <ErrorBoundary fallback={null} resetKeys={[agent.instance, threadId]}>
-      <Suspense fallback={null}>
+      <LoadingBoundary fallback={null}>
         <Card agentKey={agent.agentKey} instance={agent.instance} threadId={threadId} />
-      </Suspense>
+      </LoadingBoundary>
     </ErrorBoundary>
   );
 };

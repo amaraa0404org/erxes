@@ -1,4 +1,4 @@
-import { lazyNamed } from '~/lib/lazyNamed';
+import { lazyNamed } from 'erxes-ui';
 import { useWorkspaceTargets } from '~/modules/workspaces/useWorkspaceTargets';
 import { SearchDialog } from './SearchDialog';
 import type { SearchBodyProps } from './SearchResults';

@@ -1,11 +1,10 @@
 import type { ChatChannel } from '@erxes/core-contract';
 import { messageOf } from '@erxes/core-contract/client';
 import { IconMessages, IconPencilPlus, IconSearch, IconX } from '@tabler/icons-react';
-import { Button, cn, Command, Empty, Spinner } from 'erxes-ui';
+import { Button, cn, Command, Empty, lazyNamed, LoadingBoundary, Spinner } from 'erxes-ui';
 import { useAtom, useSetAtom } from 'jotai';
-import { Suspense, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { FLOATING_PANEL_CLASS } from '~/modules/assistant/panelFrame';
 import { RecordSidePanel } from '~/modules/side-panel/RecordSidePanel';
 import { HeaderAction } from './ChannelHeader';
@@ -219,7 +218,7 @@ export const ChatDock = ({ open }: { open: boolean }) => {
         )}
       </div>
       {/* Each dialog's code loads the first time it opens. */}
-      <Suspense fallback={null}>
+      <LoadingBoundary fallback={null}>
         {dialog === 'channel' && <CreateChannelDialog open onOpenChange={show('channel')} />}
         {dialog === 'message' && <NewMessageDialog open onOpenChange={show('message')} />}
         {dialog === 'browse' && (
@@ -229,7 +228,7 @@ export const ChatDock = ({ open }: { open: boolean }) => {
             onCreate={() => setDialog('channel')}
           />
         )}
-      </Suspense>
+      </LoadingBoundary>
       <JumpTo
         open={dialog === 'jump'}
         onOpenChange={show('jump')}

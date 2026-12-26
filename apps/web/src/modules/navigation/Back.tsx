@@ -1,6 +1,5 @@
-import { BackButton } from 'erxes-ui';
-import { type ComponentProps, Suspense } from 'react';
-import { lazyNamed } from '~/lib/lazyNamed';
+import { BackButton, lazyNamed, LoadingBoundary } from 'erxes-ui';
+import { type ComponentProps } from 'react';
 import { useCoreTabSide } from './coreTabSide';
 
 // What it takes to know the way back loads beside the page, starting now: until it is here the
@@ -33,21 +32,21 @@ const BackInPlace = () => <BackButton side={useCoreTabSide()} />;
 
 /** The bar's first button in a workspace. */
 export const WorkspaceBack = (props: ComponentProps<typeof LoadedWorkspaceBack>) => (
-  <Suspense fallback={<BackInPlace />}>
+  <LoadingBoundary fallback={<BackInPlace />}>
     <LoadedWorkspaceBack {...props} />
-  </Suspense>
+  </LoadingBoundary>
 );
 
 /** The bar's first button on Profile. */
 export const ProfileBack = (props: ComponentProps<typeof LoadedProfileBack>) => (
-  <Suspense fallback={<BackInPlace />}>
+  <LoadingBoundary fallback={<BackInPlace />}>
     <LoadedProfileBack {...props} />
-  </Suspense>
+  </LoadingBoundary>
 );
 
 /** The same button where there is no bar: a screen that says why the page can't open. */
 export const ScreenBack = () => (
-  <Suspense fallback={null}>
+  <LoadingBoundary fallback={null}>
     <LoadedScreenBack />
-  </Suspense>
+  </LoadingBoundary>
 );

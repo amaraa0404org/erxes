@@ -1,5 +1,5 @@
-import { cn, Spinner } from 'erxes-ui';
-import { lazy, Suspense } from 'react';
+import { cn, lazyNamed, LoadingBoundary, Spinner } from 'erxes-ui';
+
 import { AgentByline, BESIDE_FACE } from './AgentByline';
 import { CopyButton } from './CopyButton';
 import { PageActionCard } from './PageActionCard';
@@ -10,9 +10,7 @@ import type { ActivityRow } from './stepLabels';
 import { ThinkingLine } from './ThinkingLine';
 import { replyText, type TranscriptMessage, type TranscriptRow } from './transcriptRows';
 
-const ArtifactRow = lazy(() =>
-  import('./artifacts/ArtifactCard').then((module) => ({ default: module.ArtifactRow })),
-);
+const ArtifactRow = lazyNamed(() => import('./artifacts/ArtifactCard'), 'ArtifactRow');
 
 export interface TranscriptActions extends ReplyActions {
   busy: boolean;
@@ -50,9 +48,9 @@ const Row = ({
       );
     case 'artifact':
       return (
-        <Suspense fallback={<Spinner />}>
+        <LoadingBoundary fallback={<Spinner />}>
           <ArtifactRow artifact={row.artifact} rowKey={row.key} />
-        </Suspense>
+        </LoadingBoundary>
       );
     case 'pageAction':
       return <PageActionCard action={row.action} rowKey={row.key} />;

@@ -1,9 +1,8 @@
 import { IconPlus, IconSearch, IconX } from '@tabler/icons-react';
-import { Button, InputGroup } from 'erxes-ui';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Button, InputGroup, lazyNamed, LoadingBoundary } from 'erxes-ui';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDebounce } from 'use-debounce';
-import { lazyNamed } from '~/lib/lazyNamed';
 import type { ChatListProps } from './ChatList';
 import { RailSkeleton } from './RailSkeleton';
 
@@ -84,9 +83,9 @@ export const ChatBrowser = ({
       )}
       <SearchBox value={text} focus={focusSearch} onChange={setText} />
       <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
-        <Suspense fallback={<RailSkeleton />}>
+        <LoadingBoundary fallback={<RailSkeleton />}>
           <ChatList {...list} search={search} />
-        </Suspense>
+        </LoadingBoundary>
       </div>
     </>
   );

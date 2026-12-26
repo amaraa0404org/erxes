@@ -1,5 +1,5 @@
-import { Spinner, Tabs } from 'erxes-ui';
-import { Suspense } from 'react';
+import { LoadingBoundary, Spinner, Tabs } from 'erxes-ui';
+
 import { PluginBoundary } from '~/modules/plugins/PluginBoundary';
 import { AGENT_RECORD_TYPE } from '~/modules/plugins/pluginConfig';
 import { PluginRecordExtensions } from '~/modules/plugins/PluginRecordExtensions';
@@ -20,14 +20,14 @@ export const useAgentPluginTabs = (agentId: string) =>
       content: (
         <Tabs.Content key={value} value={value}>
           <PluginBoundary name={plugin} compact resetKey={agentId}>
-            <Suspense fallback={<Spinner area="lg" />}>
+            <LoadingBoundary fallback={<Spinner area="lg" />}>
               <Content
                 contentType={AGENT_RECORD_TYPE}
                 contentId={agentId}
                 customerIds={[]}
                 companyIds={[]}
               />
-            </Suspense>
+            </LoadingBoundary>
           </PluginBoundary>
         </Tabs.Content>
       ),

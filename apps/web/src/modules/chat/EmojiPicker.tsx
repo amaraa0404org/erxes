@@ -1,8 +1,7 @@
 import { IconMoodSmile } from '@tabler/icons-react';
-import { Button, IconTip, Popover, Spinner } from 'erxes-ui';
-import { type ReactElement, Suspense, useState } from 'react';
+import { Button, IconTip, lazyNamed, LoadingBoundary, Popover, Spinner } from 'erxes-ui';
+import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { lazyNamed } from '~/lib/lazyNamed';
 
 // Loaded when a picker first opens: every message has one.
 const EmojiGrid = lazyNamed(() => import('./EmojiGrid'), 'EmojiGrid');
@@ -35,7 +34,7 @@ export const EmojiPicker = ({
         />
       </IconTip>
       <Popover.Content variant="flush" className="w-auto" align="end">
-        <Suspense
+        <LoadingBoundary
           fallback={
             <div className="flex h-80 w-72 items-center justify-center">
               <Spinner size="sm" />
@@ -48,7 +47,7 @@ export const EmojiPicker = ({
               setOpen(false);
             }}
           />
-        </Suspense>
+        </LoadingBoundary>
       </Popover.Content>
     </Popover>
   );

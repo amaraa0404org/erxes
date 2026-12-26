@@ -1,12 +1,11 @@
 import { orpc } from '@erxes/core-contract/client';
 import { useQuery } from '@tanstack/react-query';
-import { PageContainer, ScrollArea, Spinner } from 'erxes-ui';
+import { lazyNamed, LoadingBoundary, PageContainer, ScrollArea, Spinner } from 'erxes-ui';
 import { parseAsString, useQueryStates } from 'nuqs';
-import { type ReactNode, Suspense, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { i18n } from '~/i18n';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
 import { CHAT_LINKS } from '~/modules/assistant/page/usePageChat';
 import { SidepanelProvider } from '~/modules/assistant/sidepanel/sidepanelContext';
@@ -132,13 +131,13 @@ export const AgentPage = () => {
       {(!direct || !agent.isSuccess) && header()}
       <QueryState query={agent} gone={paths.home} className="py-12">
         {(saved) => (
-          <Suspense fallback={direct ? header() : <Spinner className="mx-auto my-12" />}>
+          <LoadingBoundary fallback={direct ? header() : <Spinner className="mx-auto my-12" />}>
             {direct ? (
               <EmployeeDirect key={direct.userId} employee={direct} renderHeader={header} />
             ) : (
               <AgentModeView saved={saved} mode={mode} tab={tab} tryKey={tryKey} onTab={setTab} />
             )}
-          </Suspense>
+          </LoadingBoundary>
         )}
       </QueryState>
     </PageContainer>

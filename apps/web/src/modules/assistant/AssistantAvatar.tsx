@@ -1,13 +1,12 @@
 import type { AssistantAppearance } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { useQuery } from '@tanstack/react-query';
-import { lazy, Suspense } from 'react';
+
+import { lazyNamed, LoadingBoundary } from 'erxes-ui';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import type { BloubAvatarProps } from './bloub/BloubAvatar';
 
-export const BloubAvatar = lazy(() =>
-  import('./bloub/BloubAvatar').then((module) => ({ default: module.BloubAvatar })),
-);
+export const BloubAvatar = lazyNamed(() => import('./bloub/BloubAvatar'), 'BloubAvatar');
 
 const DEFAULT_APPEARANCE: AssistantAppearance = {
   body: 'circle',
@@ -39,7 +38,7 @@ const useAppearance = (): AssistantAppearance => {
 
 /** The avatar, holding its place while its code loads, so nothing around it moves. */
 export const SteadyBloub = (props: BloubAvatarProps) => (
-  <Suspense
+  <LoadingBoundary
     fallback={
       <span
         aria-hidden
@@ -49,7 +48,7 @@ export const SteadyBloub = (props: BloubAvatarProps) => (
     }
   >
     <BloubAvatar {...props} />
-  </Suspense>
+  </LoadingBoundary>
 );
 
 export const AssistantAvatar = ({

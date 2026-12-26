@@ -1,10 +1,9 @@
-import { PageContainer, Sheet, Spinner, useMediaQuery } from 'erxes-ui';
+import { lazyNamed, LoadingBoundary, PageContainer, Sheet, Spinner, useMediaQuery } from 'erxes-ui';
 import { useSetAtom } from 'jotai';
-import { Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
 import {
   type AssistantTab,
@@ -82,7 +81,7 @@ export const AssistantPage = () => {
           </Sheet.View>
         </Sheet>
       )}
-      <Suspense
+      <LoadingBoundary
         fallback={
           <div className="flex flex-1 items-center justify-center">
             <Spinner />
@@ -99,7 +98,7 @@ export const AssistantPage = () => {
             onDeleted={onDeleted}
           />
         </SidepanelProvider>
-      </Suspense>
+      </LoadingBoundary>
     </PageContainer>
   );
 };

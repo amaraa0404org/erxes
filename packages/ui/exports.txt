@@ -188,6 +188,7 @@ value Label
 value ListFilter
 value ListFilterEmpty
 value ListViewsProvider
+value LoadingBoundary
 value LookupPicker
 value MEMBER_CONTENT_TYPE
 value MemberInline
@@ -303,6 +304,7 @@ value isRule
 value isUndefinedOrNull
 value jsonOf
 value lastDays
+value lazyNamed
 value listFilterQuery
 value loadPhoneFormatter
 value localTimeZone
@@ -318,6 +320,7 @@ value printElement
 value printHtml
 value productTitle
 value readImage
+value retryFailedLoads
 value scopeCoreAddress
 value setConnectionPicker
 value setDraftExtensions

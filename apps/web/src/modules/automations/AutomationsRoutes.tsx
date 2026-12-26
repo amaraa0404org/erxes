@@ -1,6 +1,6 @@
 import { paths } from '~/lib/paths';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { lazyNamed } from '~/lib/lazyNamed';
+import { lazyNamed } from 'erxes-ui';
 import { useCan } from '~/modules/auth/session';
 import { AutomationsListPage } from './AutomationsListPage';
 

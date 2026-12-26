@@ -1,9 +1,8 @@
 import { IconBell } from '@tabler/icons-react';
-import { Button, Popover, Spinner } from 'erxes-ui';
+import { Button, lazyNamed, LoadingBoundary, Popover, Spinner } from 'erxes-ui';
 import { useAtom } from 'jotai';
-import { Suspense, useEffect } from 'react';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { useLiveMode, usePersonLiveMode } from '~/lib/live';
 import { useCoreTabSide } from '~/modules/navigation/coreTabSide';
 import { CoreTabTooltip } from '~/modules/navigation/CoreTabTooltip';
@@ -100,9 +99,9 @@ export const NotificationsBell = () => {
         className="w-108 max-w-(--available-width)"
         aria-label={t('title', 'Notifications')}
       >
-        <Suspense fallback={<Spinner size="sm" className="my-6" />}>
+        <LoadingBoundary fallback={<Spinner size="sm" className="my-6" />}>
           {open && <BellPanel onLeave={() => setOpen(false)} />}
-        </Suspense>
+        </LoadingBoundary>
       </Popover.Content>
     </Popover>
   );

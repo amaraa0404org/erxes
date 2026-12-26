@@ -2,11 +2,10 @@ import type { ChatChannel } from '@erxes/core-contract';
 import { isApiError, messageOf, orpc } from '@erxes/core-contract/client';
 import { IconArchive, IconSpeakerphone } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, cn, Empty, Skeleton, Spinner } from 'erxes-ui';
-import { type ReactNode, Suspense } from 'react';
+import { Button, cn, Empty, lazyNamed, LoadingBoundary, Skeleton, Spinner } from 'erxes-ui';
+import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { i18n } from '~/i18n';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { ArtifactCanvasContext } from '~/modules/assistant/artifacts/canvasContext';
 import { ChannelHeader, ChannelTools } from './ChannelHeader';
 import { type DetailsTab, useChatNav } from './chatState';
@@ -48,32 +47,32 @@ const SidePanel = ({ channel }: { channel: ChatChannel }) => {
   if (nav.artifact)
     return (
       <div className="flex min-h-0 w-full flex-col bg-background @5xl/record-panel:w-1/2 @5xl/record-panel:shrink-0 @5xl/record-panel:border-l">
-        <Suspense fallback={<Spinner className="mx-auto my-8" />}>
+        <LoadingBoundary fallback={<Spinner className="mx-auto my-8" />}>
           <ArtifactPanel
             channelId={channel.id}
             fileKey={nav.artifact}
             onShow={nav.openArtifact}
             onClose={() => nav.openArtifact(null)}
           />
-        </Suspense>
+        </LoadingBoundary>
       </div>
     );
 
   if (nav.thread)
     return (
-      <Suspense fallback={<PanelLoading />}>
+      <LoadingBoundary fallback={<PanelLoading />}>
         <ThreadPanel
           key={nav.thread}
           channel={channel}
           threadId={nav.thread}
           onClose={() => nav.openThread(null)}
         />
-      </Suspense>
+      </LoadingBoundary>
     );
 
   return (
     nav.details && (
-      <Suspense fallback={<PanelLoading />}>
+      <LoadingBoundary fallback={<PanelLoading />}>
         <DetailsPanel
           key={channel.id}
           channel={channel}
@@ -82,7 +81,7 @@ const SidePanel = ({ channel }: { channel: ChatChannel }) => {
           onClose={() => nav.showDetails(null)}
           onOpenThread={nav.openThread}
         />
-      </Suspense>
+      </LoadingBoundary>
     )
   );
 };

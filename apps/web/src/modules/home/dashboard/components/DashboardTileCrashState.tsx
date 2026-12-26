@@ -1,5 +1,5 @@
 import { IconAlertTriangle, IconRefresh } from '@tabler/icons-react';
-import { Button } from 'erxes-ui';
+import { Button, retryFailedLoads } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { ErrorBoundary, useErrorBoundary } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
@@ -24,6 +24,7 @@ const DashboardTileCrashState = () => {
 /** Catches one tile's render error and shows its crash state. */
 export const DashboardTileErrorBoundary = ({ children }: { children: ReactNode }) => (
   <ErrorBoundary
+    onReset={retryFailedLoads}
     onError={(error, info) =>
       console.error('[dashboard] a tile crashed', error, info.componentStack)
     }

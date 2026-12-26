@@ -1,8 +1,7 @@
 import { IconArrowsMaximize, IconArrowsMinimize, IconX } from '@tabler/icons-react';
-import { Spinner } from 'erxes-ui';
-import { Activity, Suspense } from 'react';
+import { lazyNamed, LoadingBoundary, Spinner } from 'erxes-ui';
+import { Activity } from 'react';
 import { useTranslation } from 'react-i18next';
-import { lazyNamed } from '~/lib/lazyNamed';
 import type { CanvasFile } from '../artifacts/ArtifactCanvas';
 import { IconAction } from '../IconAction';
 import { SubagentSessionView } from '../SubagentSessionView';
@@ -133,9 +132,9 @@ export const WorkspaceSidepanel = ({
         .map((tab) => (
           <Activity key={tab.id} mode={tab.id === active?.id ? 'visible' : 'hidden'}>
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-              <Suspense fallback={<Loading />}>
+              <LoadingBoundary fallback={<Loading />}>
                 <Panel tab={tab} chat={chat} />
-              </Suspense>
+              </LoadingBoundary>
             </div>
           </Activity>
         ))}

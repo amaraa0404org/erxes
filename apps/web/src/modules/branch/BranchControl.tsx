@@ -1,9 +1,8 @@
 import { IconBuildingStore, IconChevronDown, IconChevronRight, IconX } from '@tabler/icons-react';
-import { cn, Popover, Sheet, Spinner } from 'erxes-ui';
+import { cn, lazyNamed, LoadingBoundary, Popover, Sheet, Spinner } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
-import { Suspense, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { BarButton } from '~/modules/navigation/CoreTabControls';
 import { useBranchChoice } from './branchChoice';
 import { followersState, useHasBranches, usePickedBranch } from './BranchHost';
@@ -47,9 +46,9 @@ export const BranchControl = ({ place }: { place: Place }) => {
   const button = <BarButton named className="min-w-0 shrink" aria-label={t('open', { name })} />;
 
   const options = (
-    <Suspense fallback={<Spinner size="sm" className="mx-auto my-6" />}>
+    <LoadingBoundary fallback={<Spinner size="sm" className="mx-auto my-6" />}>
       <BranchOptions onPicked={() => setOpen(false)} />
-    </Suspense>
+    </LoadingBoundary>
   );
 
   const control = (

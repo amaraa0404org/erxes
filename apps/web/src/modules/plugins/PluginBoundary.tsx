@@ -1,5 +1,5 @@
 import { IconPlugConnectedX, IconRefresh } from '@tabler/icons-react';
-import { Button } from 'erxes-ui';
+import { Button, retryFailedLoads } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { ErrorBoundary, useErrorBoundary } from 'react-error-boundary';
 import { messageOf } from '@erxes/core-contract/client';
@@ -104,6 +104,7 @@ export const PluginBoundary = ({
 }) => (
   <ErrorBoundary
     resetKeys={[resetKey]}
+    onReset={retryFailedLoads}
     onError={(error, info) =>
       console.error(`[plugins] ${name} crashed`, error, info.componentStack)
     }

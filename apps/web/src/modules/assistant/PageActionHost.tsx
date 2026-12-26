@@ -1,9 +1,8 @@
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
+import { lazyNamed, LoadingBoundary } from 'erxes-ui';
 import { usePendingPageAction } from './pageActionQueue';
 
-const PageActions = lazy(() =>
-  import('./PageActions').then((module) => ({ default: module.PageActions })),
-);
+const PageActions = lazyNamed(() => import('./PageActions'), 'PageActions');
 
 /** Loads the page action runner with the first action the assistant asks for. */
 export const PageActionHost = () => {
@@ -13,8 +12,8 @@ export const PageActionHost = () => {
   if (pending && !armed) setArmed(true);
 
   return armed ? (
-    <Suspense>
+    <LoadingBoundary>
       <PageActions />
-    </Suspense>
+    </LoadingBoundary>
   ) : null;
 };

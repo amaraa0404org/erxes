@@ -1,10 +1,9 @@
 import { IconCompass, IconPlus } from '@tabler/icons-react';
-import { IconTip, Sidebar } from 'erxes-ui';
-import { Suspense, useState } from 'react';
+import { IconTip, lazyNamed, LoadingBoundary, Sidebar } from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { i18n } from '~/i18n';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
 import { ChannelIcon } from '~/modules/chat/ChannelIcon';
 import type { RailChannelDialog } from '~/modules/chat/RailChannelDialogs';
@@ -77,9 +76,9 @@ export const RailChannels = () => {
         </Sidebar.Menu>
       </Sidebar.GroupContent>
       {dialog && (
-        <Suspense fallback={null}>
+        <LoadingBoundary fallback={null}>
           <RailChannelDialogs shown={dialog} onShow={setDialog} />
-        </Suspense>
+        </LoadingBoundary>
       )}
     </Sidebar.Group>
   );

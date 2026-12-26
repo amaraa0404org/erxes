@@ -1,13 +1,14 @@
 import { messageOf } from '@erxes/core-contract/client';
 import {
   type DraftExtensionsProps,
+  LoadingBoundary,
   type RecordExtensionsProps,
   type RecordRef,
   type TDraftExtensionSave,
-  type TRecordExtension,
   toast,
+  type TRecordExtension,
 } from 'erxes-ui';
-import { Suspense } from 'react';
+
 import { ErrorBoundary } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
 import { PluginSection, type PluginSectionFrame } from './PluginRecordSections';
@@ -67,9 +68,9 @@ export const PluginCardExtensions = ({ contentType, contentId }: RecordRef) =>
     Card
       ? [
           <ErrorBoundary key={key} fallback={null} resetKeys={[contentId]}>
-            <Suspense fallback={null}>
+            <LoadingBoundary fallback={null}>
               <Card contentType={contentType} contentId={contentId} />
-            </Suspense>
+            </LoadingBoundary>
           </ErrorBoundary>,
         ]
       : [],

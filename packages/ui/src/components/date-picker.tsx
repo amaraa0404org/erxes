@@ -122,8 +122,8 @@ const PickerPopover = ({
         ref={anchorRef}
         className="relative inline-block w-full"
         // The calendar's code loads on its first use; start it before the click that opens it.
-        onPointerEnter={() => void preloadCalendar()}
-        onFocus={() => void preloadCalendar()}
+        onPointerEnter={preloadCalendar}
+        onFocus={preloadCalendar}
         // Tabbing from the typed date to another field closes the calendar its click opened.
         onBlur={(e) => {
           if (open && e.relatedTarget && !isInside(e.relatedTarget)) onOpenChange(false);

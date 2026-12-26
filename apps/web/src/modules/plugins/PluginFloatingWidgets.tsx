@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { LoadingBoundary } from 'erxes-ui';
 import { usePageSettled } from '~/lib/pageSettled';
 import { PluginBoundary } from './PluginBoundary';
 import { AFTER_THE_PAGE, usePlugins } from './usePlugins';
@@ -24,9 +24,9 @@ export const PluginFloatingWidgets = () => {
     <div className="fixed right-4 bottom-4 z-50 flex flex-col items-end gap-2 [&>[role=alert]]:rounded-md [&>[role=alert]]:border [&>[role=alert]]:bg-background [&>[role=alert]]:p-3 [&>[role=alert]]:shadow-md">
       {widgets.map(({ remote, name, Widget }) => (
         <PluginBoundary key={remote} name={name} compact>
-          <Suspense fallback={null}>
+          <LoadingBoundary fallback={null}>
             <Widget />
-          </Suspense>
+          </LoadingBoundary>
         </PluginBoundary>
       ))}
     </div>

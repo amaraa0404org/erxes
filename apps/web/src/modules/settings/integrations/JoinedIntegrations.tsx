@@ -1,6 +1,6 @@
 import { IconChevronRight } from '@tabler/icons-react';
-import { Spinner } from 'erxes-ui';
-import { Suspense } from 'react';
+import { LoadingBoundary, Spinner } from 'erxes-ui';
+
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
@@ -35,9 +35,9 @@ export const useJoinedTabs = (integration: Integration): IntegrationTab[] => {
       label: label(joined, own),
       content: (
         <PluginBoundary name={joined.plugin ?? ''} resetKey={value}>
-          <Suspense fallback={<Spinner />}>
+          <LoadingBoundary fallback={<Spinner />}>
             <Content />
-          </Suspense>
+          </LoadingBoundary>
         </PluginBoundary>
       ),
     })),

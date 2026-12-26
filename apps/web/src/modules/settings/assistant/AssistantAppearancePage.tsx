@@ -1,7 +1,7 @@
 import type { AssistantAppearance } from '@erxes/core-contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ScrollArea, Skeleton, useToast } from 'erxes-ui';
-import { Suspense } from 'react';
+import { LoadingBoundary, ScrollArea, Skeleton, useToast } from 'erxes-ui';
+
 import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
@@ -61,9 +61,9 @@ export const AssistantAppearancePage = () => {
       <div className="mx-auto flex max-w-4xl flex-col gap-6 p-6">
         <QueryState query={appearance}>
           {(saved) => (
-            <Suspense fallback={<EditorSkeleton />}>
+            <LoadingBoundary fallback={<EditorSkeleton />}>
               <AppearanceEditor saved={saved} />
-            </Suspense>
+            </LoadingBoundary>
           )}
         </QueryState>
       </div>

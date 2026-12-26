@@ -1,10 +1,11 @@
 import type { AssistantAction } from '@erxes/core-contract';
-import { lazy, Suspense } from 'react';
+
+import { lazyNamed, LoadingBoundary } from 'erxes-ui';
 import { Markdown } from './Markdown';
 import { hasUi, withoutPartialTag, withoutUi } from './ui/blocks';
 import type { UiStage } from './ui/host';
 
-const UiReply = lazy(() => import('./ui/UiReply').then((module) => ({ default: module.UiReply })));
+const UiReply = lazyNamed(() => import('./ui/UiReply'), 'UiReply');
 
 export interface ReplyState {
   streaming: boolean;
@@ -34,8 +35,8 @@ export const Reply = ({
   }
 
   return (
-    <Suspense fallback={<Markdown text={withoutUi(text)} streaming={state.streaming} />}>
+    <LoadingBoundary fallback={<Markdown text={withoutUi(text)} streaming={state.streaming} />}>
       <UiReply text={text} state={state} actions={actions} stage={stage} />
-    </Suspense>
+    </LoadingBoundary>
   );
 };
