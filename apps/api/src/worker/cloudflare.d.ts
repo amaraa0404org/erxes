@@ -69,7 +69,7 @@ declare module 'cloudflare:node' {
 interface HeldWebSocket {
   readonly readyState: number;
   send: (message: string) => void;
-  close: (code: number) => void;
+  close: (code: number, reason?: string) => void;
 }
 
 /** Both ends of a new WebSocket. */

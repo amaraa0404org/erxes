@@ -33,7 +33,7 @@ const follow = (socket: WebSocket, { start, leave }: Admitted) => {
       if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
     },
     end: () => {
-      socket.close(LIVE_REOPEN);
+      socket.close(LIVE_REOPEN, String(Date.now()));
       setTimeout(() => socket.terminate(), GOODBYE_MS);
     },
   });

@@ -1,5 +1,5 @@
 import type { StreamMessage } from '@erxes/core-contract';
-import type { LiveRoom, Told } from '~/live/room';
+import type { Ended, LiveRoom, Told } from '~/live/room';
 import { logger } from '~/logger';
 import type { Admitted } from '~/modules/live/listen';
 import { roomNamed } from './liveSockets';
@@ -18,7 +18,7 @@ const log = logger.child({ component: 'live' });
 /** Gathers what a room's connections are told, and which end, into few calls. */
 const gather = (live: LiveRoom, onError: (error: unknown) => void) => {
   let told: Told[] = [];
-  let ended: string[] = [];
+  let ended: Ended = { at: 0, ids: [] };
   let timer: NodeJS.Timeout | null = null;
 
   const flush = () => {
@@ -26,10 +26,10 @@ const gather = (live: LiveRoom, onError: (error: unknown) => void) => {
 
     timer = null;
 
-    const calls = told.length + ended.length > 0 ? live.tell(told, ended) : null;
+    const calls = told.length + ended.ids.length > 0 ? live.tell(told, ended) : null;
 
     told = [];
-    ended = [];
+    ended = { at: 0, ids: [] };
     calls?.catch(onError);
   };
 
@@ -50,7 +50,10 @@ const gather = (live: LiveRoom, onError: (error: unknown) => void) => {
     },
     /** Has this browser connect anew, once it heard everything. */
     end: (id: string) => {
-      ended.push(id);
+      // The time of the first: the others know no more than they were told.
+      if (ended.ids.length === 0) ended.at = Date.now();
+
+      ended.ids.push(id);
       soon();
     },
     flush,

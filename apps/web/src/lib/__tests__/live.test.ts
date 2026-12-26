@@ -211,15 +211,17 @@ describe('LiveClient (one stream per browser)', () => {
 
   it('opens a lost stream again, and says until when it heard everything, and from whom', async () => {
     const { client, seen } = await listening();
-    const heard = Date.now();
+    const opened = Date.now() - 2000;
 
-    FakeSocket.current().tell({ event: 'changed', data: { topics: ['assistant'] } });
+    // Its first ping is answered 300 ms later: what core told in between may still be on its way.
+    vi.advanceTimersByTime(23_300);
+    FakeSocket.current().tell(LIVE_PONG);
     vi.advanceTimersByTime(5000);
     FakeSocket.current().end();
     expect(FakeSocket.open()).toHaveLength(0);
 
     vi.advanceTimersByTime(BACK_MS);
-    expect(known()).toEqual({ since: heard, run: 'one' });
+    expect(known()).toEqual({ since: opened + 25_000, run: 'one' });
 
     FakeSocket.current().hello(false);
     expect(client.getMode()).toBe('live');
@@ -228,47 +230,75 @@ describe('LiveClient (one stream per browser)', () => {
     client.stop();
   });
 
-  it('heard everything until core closed the stream itself', async () => {
+  it('knows no more for a message that waited while the page slept', async () => {
     const { client } = await listening();
+    const opened = Date.now() - 2000;
 
-    vi.advanceTimersByTime(5000);
+    vi.advanceTimersByTime(23_000);
+    vi.setSystemTime(Date.now() + 600_000);
+    FakeSocket.current().tell({ event: 'changed', data: { topics: ['assistant'] } });
+    FakeSocket.current().end();
+    vi.advanceTimersByTime(BACK_MS);
+    expect(known()).toEqual({ since: opened, run: 'one' });
 
-    const closed = Date.now();
+    client.stop();
+  });
 
-    FakeSocket.current().end(LIVE_REOPEN);
+  it('knows everything until core ended the stream itself, however late it hears of it', async () => {
+    const { client } = await listening();
+    const ended = Date.now() + 1000;
+
+    vi.advanceTimersByTime(20_000);
+    FakeSocket.current().end(LIVE_REOPEN, String(ended));
     vi.advanceTimersByTime(BACK_MS);
     // Any server can go on from there.
-    expect(known()).toEqual({ since: closed, run: null });
+    expect(known()).toEqual({ since: ended, run: null });
 
     client.stop();
   });
 
   it('takes no other close, and none before hello, for the end of what core had to say', async () => {
     const { client } = await listening();
-    const heard = Date.now() - 2000;
+    const opened = { since: Date.now() - 2000, run: 'one' };
 
-    vi.advanceTimersByTime(5000);
-    FakeSocket.current().end(1012);
+    FakeSocket.current().end(1012, String(Date.now()));
     vi.advanceTimersByTime(BACK_MS);
-    expect(known()).toEqual({ since: heard, run: 'one' });
+    expect(known()).toEqual(opened);
 
-    FakeSocket.current().tell(LIVE_PONG);
+    FakeSocket.current().end(LIVE_REOPEN, String(Date.now()));
+    vi.advanceTimersByTime(BACK_MS);
+    expect(known()).toEqual(opened);
+
+    FakeSocket.current().hello(false);
+
+    const again = { since: Date.now(), run: 'one' };
+
     FakeSocket.current().end(LIVE_REOPEN);
     vi.advanceTimersByTime(BACK_MS);
-    expect(known()).toEqual({ since: heard, run: 'one' });
+    expect(known()).toEqual(again);
 
     client.stop();
   });
 
-  it('counts on by itself when the computer’s clock is put right', async () => {
-    const { client } = await listening();
-    const heard = Date.now();
+  it('counts by core’s clock, whatever the computer’s own does', async () => {
+    const client = new LiveClient(alone);
 
-    vi.setSystemTime(heard + 3_600_000);
+    vi.useFakeTimers();
+    client.start();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const at = Date.now() + 90_000;
+
+    FakeSocket.current().tell({
+      event: 'hello',
+      data: { mode: 'live', at, run: 'one', resync: true },
+    });
+    vi.advanceTimersByTime(25_000);
+    vi.setSystemTime(Date.now() - 3_600_000);
     FakeSocket.current().tell(LIVE_PONG);
     FakeSocket.current().end();
     vi.advanceTimersByTime(BACK_MS);
-    expect(known().since).toBe(heard);
+    expect(known().since).toBe(at + 25_000);
 
     client.stop();
   });
@@ -285,27 +315,6 @@ describe('LiveClient (one stream per browser)', () => {
 
     FakeSocket.current().hello(false);
     expect(seen).toEqual([]);
-
-    client.stop();
-  });
-
-  it('tells the time of the last message by core’s clock', async () => {
-    const client = new LiveClient(alone);
-
-    client.start();
-    await tick();
-    vi.useFakeTimers();
-
-    const ahead = 90_000;
-    const heard = Date.now();
-
-    FakeSocket.current().tell({
-      event: 'hello',
-      data: { mode: 'live', at: heard + ahead, run: 'one', resync: true },
-    });
-    FakeSocket.current().end();
-    vi.advanceTimersByTime(BACK_MS);
-    expect(known().since).toBe(heard + ahead);
 
     client.stop();
   });

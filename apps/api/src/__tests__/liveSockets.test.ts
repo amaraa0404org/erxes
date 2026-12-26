@@ -85,12 +85,26 @@ describe('a browser’s WebSocket for live updates', () => {
     expect(await resyncs({ since: 'yesterday', run })).toBe(true);
   });
 
-  it('ends once everything was said when the server stops', async () => {
+  it('ends once everything was said when the server stops, and loses nothing if that is heard late', async () => {
     const open = await stream();
 
     await open.next('hello');
     liveHub().emit('closing');
-    expect(await open.ended).toBe(LIVE_REOPEN);
+
+    const { code, reason } = await open.ended;
+
+    expect(code).toBe(LIVE_REOPEN);
+
+    const customer = await t.owner().customers.create({ firstName: 'In between' });
+
+    // Longer than the margin for servers' clocks.
+    await sleep(2500);
+
+    const back = await stream({ since: reason });
+
+    await back.hears(`timeline:customer:${customer.id}`);
+    expect((await back.next('hello')).data).toMatchObject({ resync: false });
+    await back.close();
   });
 
   it('ends at once on a server that newer ones replaced, which then has nobody to serve', async () => {
@@ -101,7 +115,10 @@ describe('a browser’s WebSocket for live updates', () => {
 
     const late = await stream();
 
-    expect(await Promise.all([before.ended, late.ended])).toEqual([LIVE_REOPEN, LIVE_REOPEN]);
+    expect(await Promise.all([before.ended, late.ended])).toMatchObject([
+      { code: LIVE_REOPEN },
+      { code: LIVE_REOPEN },
+    ]);
     expect(liveHub().listenerCount('state')).toBe(0);
     liveHub().setReplaced(false);
   });

@@ -38,9 +38,9 @@ export class FakeSocket extends EventTarget {
   }
 
   /** Core closes it, or the network drops it. */
-  end(code = 1006) {
+  end(code = 1006, reason = '') {
     this.close();
-    this.dispatchEvent(Object.assign(new Event('close'), { code }));
+    this.dispatchEvent(Object.assign(new Event('close'), { code, reason }));
   }
 
   static open() {

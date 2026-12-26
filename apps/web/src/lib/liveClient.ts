@@ -110,8 +110,9 @@ export class LiveClient {
   /** Ends what the open stream runs beside it. */
   private release: (() => void) | null = null;
   /**
-   * Until when this browser knows everything, by core's clock, and which server told it (`run`);
-   * null for a time any server can go on from.
+   * Until when this browser knows everything, by core's clock: never later than what core had told
+   * by then, as a message may wait while the page sleeps. `run` names the server that told it; null
+   * for a time any server can go on from.
    */
   private known: { until: number; run: string | null } | null = null;
   private releaseLock: (() => void) | null = null;
@@ -266,11 +267,14 @@ export class LiveClient {
   /** Asks core for a sign of life now and then; `lost` when none comes. */
   private keepUp(socket: WebSocket, lost: () => void) {
     let answer: ReturnType<typeof setTimeout> | null = null;
+    /** When the pings without an answer were sent, by the page's clock that never jumps. */
+    const sent: number[] = [];
 
     const pings = setInterval(() => {
       if (socket.readyState !== WebSocket.OPEN) return;
 
       socket.send(LIVE_PING);
+      sent.push(performance.now());
       answer ??= setTimeout(lost, ANSWER_MS);
     }, PING_MS);
 
@@ -281,6 +285,8 @@ export class LiveClient {
 
     return {
       answered,
+      /** When the ping was sent that a pong answers. */
+      pinged: () => sent.shift(),
       stop: () => {
         clearInterval(pings);
         answered();
@@ -305,15 +311,18 @@ export class LiveClient {
       this.scheduleReopen();
     };
 
-    /** The server on this socket: what its clock showed, and when by the page's, which never jumps. */
+    /** The server on this socket: what its clock showed when the page's showed `asOf`, or before. */
     let server: { run: string; at: number; asOf: number } | null = null;
 
-    /** Until now it told everything. */
-    const isUpToDate = (run: string | null = null) => {
-      if (server) this.known = { until: server.at + performance.now() - server.asOf, run };
-    };
+    const { answered, pinged, stop } = this.keepUp(socket, lost);
 
-    const { answered, stop } = this.keepUp(socket, lost);
+    /** All that core told before the ping was there before its answer. */
+    const hearPong = () => {
+      const at = pinged();
+
+      if (server && at !== undefined)
+        this.known = { until: server.at + at - server.asOf, run: server.run };
+    };
 
     this.socket = socket;
     this.release = stop;
@@ -322,20 +331,30 @@ export class LiveClient {
 
       answered();
 
-      const message = data === LIVE_PONG ? null : readMessage(data);
+      if (data === LIVE_PONG) {
+        hearPong();
 
-      if (message?.event === 'hello')
-        server = { run: message.data.run, at: message.data.at, asOf: performance.now() };
+        return;
+      }
 
-      isUpToDate(server?.run);
+      const message = readMessage(data);
+
+      if (message?.event === 'hello') {
+        const { at, run } = message.data;
+
+        server = { run, at, asOf: performance.now() };
+        this.known = { until: at, run };
+      }
 
       if (message) this.receive(message);
     });
-    socket.addEventListener('close', ({ code }) => {
+    socket.addEventListener('close', ({ code, reason }) => {
       if (this.socket !== socket) return;
 
-      // Core said everything before it closed: any server can go on from here.
-      if (code === LIVE_REOPEN) isUpToDate();
+      const until = Number(reason);
+
+      // Core told everything until then: any server can go on from there.
+      if (code === LIVE_REOPEN && server && until > 0) this.known = { until, run: null };
 
       lost();
     });

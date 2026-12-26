@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { LIVE_PING, LIVE_PONG, LIVE_REFUSED, LIVE_REOPEN } from '@erxes/core-contract/stream';
-import { ID_HEADER, type LiveRoom, RUN_HEADER, type Told } from './room';
+import { type Ended, ID_HEADER, type LiveRoom, RUN_HEADER, type Told } from './room';
 
 /** Core says every minute whom it serves here; without its word it is gone. */
 const SILENT_MS = 150_000;
@@ -38,15 +38,15 @@ export class Live extends DurableObject implements LiveRoom {
     return new Response(null, upgrade);
   }
 
-  tell(told: Told[], ended: string[]) {
+  tell(told: Told[], ended: Ended) {
     for (const [message, ids] of told)
       for (const id of ids)
         for (const socket of this.ctx.getWebSockets(id))
           // One that is closing hears no more: sending to it fails.
           if (socket.readyState === WebSocket.OPEN) socket.send(message);
 
-    for (const id of ended)
-      this.ctx.getWebSockets(id).forEach((socket) => socket.close(LIVE_REOPEN));
+    for (const id of ended.ids)
+      this.ctx.getWebSockets(id).forEach((socket) => socket.close(LIVE_REOPEN, String(ended.at)));
 
     return Promise.resolve();
   }

@@ -59,7 +59,10 @@ const waits = (events: StreamMessage[]) => ({
 export const openStream = async (url: string, headers: Record<string, string>) => {
   const socket = new WebSocket(url.replace('http', 'ws'), { headers });
   const events: StreamMessage[] = [];
-  const ended = new Promise<number>((resolve) => socket.on('close', resolve));
+
+  const ended = new Promise<{ code: number; reason: string }>((resolve) =>
+    socket.on('close', (code, reason) => resolve({ code, reason: reason.toString() })),
+  );
 
   socket.on('message', (data: Buffer) => {
     events.push(StreamMessage.parse(JSON.parse(data.toString())));
@@ -77,7 +80,7 @@ export const openStream = async (url: string, headers: Record<string, string>) =
   return {
     status,
     ...waits(events),
-    /** The code core closes it with. */
+    /** The code core closes it with, and why. */
     ended,
     close: async () => {
       socket.close();

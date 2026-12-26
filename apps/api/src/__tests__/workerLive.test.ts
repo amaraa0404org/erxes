@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { LIVE_REOPEN } from '@erxes/core-contract';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { BACKGROUND, coreOfOrg } from '~/worker/route';
@@ -44,17 +45,26 @@ describe('live updates on Cloudflare Workers', { timeout: 60_000 }, () => {
 
   it('go on after a deploy, and nothing is asked for again', async () => {
     const before = await listen();
-    const { at } = (await before.next('hello')).data;
 
+    await before.next('hello');
     await deploy();
 
     const said = await owner().customers.create({ firstName: 'During the deploy' });
 
     await before.hears(`timeline:customer:${said.id}`);
-    expect(await before.ended).toBe(LIVE_REOPEN);
 
-    const after = await listen(`?since=${Math.max(at, Date.now())}`);
+    const { code, reason } = await before.ended;
 
+    expect(code).toBe(LIVE_REOPEN);
+
+    // The browser hears of the end late, longer than the margin for servers' clocks.
+    const next = await owner().customers.create({ firstName: 'Before it is back' });
+
+    await sleep(2500);
+
+    const after = await listen(`?since=${reason}`);
+
+    await after.hears(`timeline:customer:${next.id}`);
     expect((await after.next('hello')).data).toMatchObject({ mode: 'live', resync: false });
     await after.close();
   });
@@ -67,7 +77,7 @@ describe('live updates on Cloudflare Workers', { timeout: 60_000 }, () => {
     await crash(BACKGROUND);
     await cron();
 
-    expect(await before.ended).not.toBe(LIVE_REOPEN);
+    expect((await before.ended).code).not.toBe(LIVE_REOPEN);
     expect(Date.now() - crashed).toBeLessThan(20_000);
 
     const after = await listen(`?since=${Math.max(at, Date.now())}&run=${encodeURIComponent(run)}`);
