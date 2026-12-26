@@ -11,16 +11,14 @@ import {
 } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, cn, IconTip } from 'erxes-ui';
-import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { useTeamAgent } from '~/modules/settings/agents/useTeamAgent';
+import { Markdown } from '../Markdown';
 import { LiveDot } from './AgentSteps';
 import { PermissionLabel } from './Escalation';
-
-// Its parser is heavy, and Home draws works on a cold visit.
-const Markdown = lazy(async () => ({ default: (await import('../Markdown')).Markdown }));
 
 /** The parts of a work that its record and the member's home both draw. */
 export type WorkT = ReturnType<typeof useTranslation<'common', 'assistant-work'>>['t'];
@@ -166,9 +164,7 @@ const Result = ({ text, t }: { text: string; t: WorkT }) => {
             'after:absolute after:inset-x-0 after:bottom-0 after:h-8 after:bg-linear-to-t after:from-card',
         )}
       >
-        <Suspense fallback={<p className="text-sm whitespace-pre-wrap">{text}</p>}>
-          <Markdown text={text} streaming={false} />
-        </Suspense>
+        <Markdown text={text} streaming={false} />
       </div>
       {long && (
         <Button

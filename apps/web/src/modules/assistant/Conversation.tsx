@@ -1,6 +1,6 @@
 import { Button, cn, Spinner } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@erxes/core-contract/client';
 import { AgentBar, AgentOff } from './AgentParts';
@@ -16,6 +16,7 @@ import {
 import { CompactWelcome } from './CompactWelcome';
 import { Composer, type ComposerBlock, useFileDrop } from './Composer';
 import { DropOverlay } from './ComposerAttachments';
+import { loadMarkdown } from './Markdown';
 import { usePageContext } from './PageContextChip';
 import { SharedChatContext, useChatEmployee, useChatSharing } from './sharedChat';
 import { SubagentSessions } from './SubagentLink';
@@ -165,6 +166,11 @@ export const Conversation = ({
   const [winking, setWinking] = useState(false);
   const welcomeTab = useAtomValue(assistantWelcomeTabState);
   const { attachments, over, zone } = useChatDrop(view.loaded && block === null && !agent?.off);
+
+  // A chat that has begun has text to draw, or gets it with the first answer.
+  useEffect(() => {
+    if (tab.threadId) loadMarkdown();
+  }, [tab.threadId]);
 
   if (isApiError(view.thread.error, 'NOT_FOUND')) return <Gone onPage={onPage} onGone={onGone} />;
 

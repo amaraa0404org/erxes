@@ -7,14 +7,9 @@ import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { i18n } from '~/i18n';
 import { lazyNamed } from '~/lib/lazyNamed';
+import { Markdown } from '~/modules/assistant/Markdown';
 import { filesOf } from './messageArtifacts';
 import { MessageSections } from './MessageSections';
-
-// The Markdown renderer loads after the conversation shows; until then the text shows plain.
-const Markdown = lazyNamed<'Markdown', { text: string; streaming: boolean }>(
-  () => import('~/modules/assistant/Markdown'),
-  'Markdown',
-);
 
 // A file's row has the assistant's look and words, fetched with the first message that has one.
 const ArtifactRow = lazyNamed(async () => {
@@ -135,11 +130,7 @@ export const MessageBody = ({
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <Suspense
-        fallback={<p className="text-sm whitespace-pre-wrap text-foreground/90">{message.body}</p>}
-      >
-        <Markdown text={withMentions(message.body, mentioned)} streaming={false} />
-      </Suspense>
+      <Markdown text={withMentions(message.body, mentioned)} streaming={false} />
       <MessageArtifacts message={message} />
       <MessageSections sections={message.sections} />
       <MessageFiles fileIds={message.fileIds} />

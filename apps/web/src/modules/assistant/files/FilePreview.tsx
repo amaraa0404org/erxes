@@ -1,21 +1,20 @@
 import type { AgentFile } from '@erxes/core-contract';
 import { IconDownload } from '@tabler/icons-react';
 import { buttonVariants, ScrollArea, Spinner, ToggleGroup } from 'erxes-ui';
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { fileDownloadUrl } from '~/lib/files';
 import { sizeLabel } from '../attachments';
 import { CopyButton } from '../CopyButton';
+import { Markdown } from '../Markdown';
 import { FileIcon } from './FileIcon';
 import { formattedJson, type PreviewKind, previewKindOf } from './fileTree';
 import { FileHeader, type PreviewProps } from './FileHeader';
 import { useFileContent } from './useAgentFiles';
 
 const ReportFile = lazyNamed(() => import('./ReportFile'), 'ReportFile');
-
-const Markdown = lazy(async () => ({ default: (await import('../Markdown')).Markdown }));
 
 /** A file the browser cannot show as text, such as a spreadsheet: what it is, and its download. */
 const InfoCard = ({ file }: { file: AgentFile }) => {
@@ -102,9 +101,7 @@ const TextPreview = ({
       {kind === 'markdown' && !raw ? (
         <ScrollArea className="min-h-0 flex-1" fitWidth>
           <div className="max-w-3xl px-4 pt-4 pb-8">
-            <Suspense fallback={<Spinner />}>
-              <Markdown text={text} streaming={false} />
-            </Suspense>
+            <Markdown text={text} streaming={false} />
           </div>
         </ScrollArea>
       ) : (
