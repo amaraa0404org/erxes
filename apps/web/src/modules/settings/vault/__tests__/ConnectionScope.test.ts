@@ -13,13 +13,21 @@ vi.mock('~/modules/auth/session', () => ({
   useCan: () => (action: string) => permissions.granted.includes(action),
 }));
 
-const TUUL = { orgId: 'tuul', name: 'Tuul', role: 'Owner', userId: 'u-ana', signIn: null };
+const TUUL = {
+  orgId: 'tuul',
+  name: 'Tuul',
+  role: 'Owner',
+  userId: 'u-ana',
+  logoUrl: null,
+  signIn: null,
+};
 
 const NORTHWIND = {
   orgId: 'northwind',
   name: 'Northwind',
   role: 'Member',
   userId: 'u-nw',
+  logoUrl: null,
   signIn: null,
 };
 

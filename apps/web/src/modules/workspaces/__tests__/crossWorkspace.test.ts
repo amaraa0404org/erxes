@@ -1,12 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
-const HOME = { orgId: 'tuul', name: 'Tuul', role: 'Owner', userId: 'u-tuul', signIn: null };
+const HOME = {
+  orgId: 'tuul',
+  name: 'Tuul',
+  role: 'Owner',
+  userId: 'u-tuul',
+  logoUrl: null,
+  signIn: null,
+};
 
 const OTHER = {
   orgId: 'northwind',
   name: 'Northwind',
   role: 'Member',
   userId: 'u-nw',
+  logoUrl: null,
   signIn: null,
 };
 

@@ -953,6 +953,10 @@
   },
   "general": {
     "title": "General",
+    "logo": "Logo",
+    "upload-logo": "Upload",
+    "change-logo": "Change",
+    "remove-logo": "Remove",
     "name": "Workspace name",
     "name-required": "Enter a name",
     "currencies": "Other currencies",

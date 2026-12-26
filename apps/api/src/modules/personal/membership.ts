@@ -42,6 +42,7 @@ export const membershipsOf = (accountId: string, orgId?: string) => {
       .select({
         orgId: organizations.id,
         name: organizations.name,
+        logoUrl: organizations.logoUrl,
         role: roles.name,
         userId: users.id,
         version: users.sessionVersion,

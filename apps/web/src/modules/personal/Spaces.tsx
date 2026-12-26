@@ -29,11 +29,11 @@ const SpaceRow = ({
 }) => {
   const { t } = useTranslation('personal');
   const { ask, leaving } = useLeaveWorkspace(useRefreshWorkspaces());
-  const { name, role } = membership;
+  const { name, logoUrl, role } = membership;
 
   return (
     <li className="flex flex-wrap items-center gap-3 p-4 sm:px-5">
-      <WorkspaceBadge name={name} size="xl" />
+      <WorkspaceBadge name={name} logoUrl={logoUrl} size="xl" />
       <span className="grid min-w-32 flex-1 gap-0.5">
         <span className="truncate text-sm font-semibold">{name}</span>
         <span className="text-xs text-muted-foreground">{role}</span>

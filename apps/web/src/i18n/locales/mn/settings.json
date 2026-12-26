@@ -1021,6 +1021,10 @@
   },
   "general": {
     "title": "Ерөнхий",
+    "logo": "Лого",
+    "upload-logo": "Байршуулах",
+    "change-logo": "Солих",
+    "remove-logo": "Устгах",
     "name": "Ажлын орчны нэр",
     "name-required": "Нэр оруулна уу",
     "currencies": "Бусад валют",

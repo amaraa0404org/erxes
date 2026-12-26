@@ -8,13 +8,21 @@ import { i18nReady } from '~/i18n';
 import { type WorkspaceState, WorkspacesContext } from '~/modules/workspaces/workspaces';
 import { FavoritesList } from '../FavoritesList';
 
-const TUUL = { orgId: 'tuul', name: 'Tuul', role: 'Owner', userId: 'u-ana', signIn: null };
+const TUUL = {
+  orgId: 'tuul',
+  name: 'Tuul',
+  role: 'Owner',
+  userId: 'u-ana',
+  logoUrl: null,
+  signIn: null,
+};
 
 const NORTHWIND = {
   orgId: 'northwind',
   name: 'Northwind',
   role: 'Member',
   userId: 'u-ana-nw',
+  logoUrl: null,
   signIn: null,
 };
 

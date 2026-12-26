@@ -2,9 +2,9 @@ import { seedLeadStages } from '~/modules/leads/leadStages.service';
 import { seedUnitTypes } from '~/modules/units/unitTypes.service';
 import type { Db, MemberRestrictions } from '@erxes/core-db';
 import { assertTeam } from '~/modules/units/unitRows';
-import { newId, organizations, users, withSystem } from '@erxes/core-db';
-import { currencyOfCountry } from '@erxes/core-contract';
-import { sql } from 'drizzle-orm';
+import { files, newId, organizations, users, withSystem } from '@erxes/core-db';
+import { CORE_API_PREFIX, currencyOfCountry } from '@erxes/core-contract';
+import { and, eq, sql } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 import { diffRows } from '~/lib/changes';
 import { oneRow } from '~/lib/rows';
@@ -108,6 +108,25 @@ const assertKnownZone = async (tx: Db, timezone: string) => {
   throw fail('INVALID_INPUT', message, { issues: [{ path: ['timezone'], message }] });
 };
 
+const PUBLIC_FILES = `${CORE_API_PREFIX}/files/public/`;
+
+/** A logo is a picture of the organisation's own that anyone can open. */
+const assertLogo = async (tx: Db, logoUrl: string) => {
+  const [file] = await tx
+    .select({ id: files.id })
+    .from(files)
+    .where(
+      and(
+        eq(sql`${PUBLIC_FILES}::text || ${files.id}`, logoUrl),
+        eq(files.public, true),
+        eq(files.status, 'ready'),
+      ),
+    )
+    .limit(1);
+
+  if (!file) throw fail('INVALID_REFERENCE', 'Upload the logo first', { field: 'logoUrl' });
+};
+
 /**
  * Renames the organisation or changes where it works. A new country without
  * a currency also takes that country's currency; products and invoices keep
@@ -123,6 +142,7 @@ export const updateOrganization = async (
     /** null clears it. */
     phone?: string | null;
     email?: string | null;
+    logoUrl?: string | null;
     memberRestrictions?: MemberRestrictions;
   },
 ) => {
@@ -133,6 +153,8 @@ export const updateOrganization = async (
 
     await assertTeam(tx, 'memberRestrictions', [...allBranchesUserIds, ...allDepartmentsUserIds]);
   }
+
+  if (input.logoUrl) await assertLogo(tx, input.logoUrl);
 
   const timezone = input.timezone ?? before.timezone;
 
@@ -149,6 +171,7 @@ export const updateOrganization = async (
         timezone,
         phone: input.phone === undefined ? before.phone : input.phone,
         email: input.email === undefined ? before.email : input.email,
+        logoUrl: input.logoUrl === undefined ? before.logoUrl : input.logoUrl,
         memberRestrictions: input.memberRestrictions ?? before.memberRestrictions,
         updatedAt: sql`now()`,
       })

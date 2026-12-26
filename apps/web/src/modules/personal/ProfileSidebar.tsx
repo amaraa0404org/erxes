@@ -119,7 +119,7 @@ const BackToWorkspace = ({ person }: { person: PersonalIdentity }) => {
         <Sidebar.MenuItem>
           <Sidebar.MenuButton render={<PlainLink to={workspaceAddress(workspace.orgId)} />}>
             <IconChevronLeft className="size-4 text-muted-foreground" />
-            <WorkspaceBadge name={workspace.name} size="sm" />
+            <WorkspaceBadge name={workspace.name} logoUrl={workspace.logoUrl} size="sm" />
             <span className="min-w-0 truncate">
               {t('back-to-app', 'Back to {{name}}', { name: workspace.name })}
             </span>
