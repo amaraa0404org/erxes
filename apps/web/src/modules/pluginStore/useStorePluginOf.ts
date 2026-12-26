@@ -39,6 +39,7 @@ export const useStorePluginOf = (plan: SubscriptionInfo, prices?: Map<string, Pl
   const { plugins: loaded } = usePlugins();
   const text = usePluginText();
   const labelOf = useScopeLabel();
+  const { t } = useTranslation('marketplace');
 
   return (plugin: Plugin): StorePlugin => {
     const { name, manifest, installation, requestedScopes } = plugin;
@@ -56,7 +57,7 @@ export const useStorePluginOf = (plan: SubscriptionInfo, prices?: Map<string, Pl
       needsApproval: plugin.needsApproval,
       isPrivate: plugin.publisher !== null,
       sites: manifest?.network ?? [],
-      problem: installation?.statusReason ?? null,
+      problem: plugin.stopped ? t('stopped') : (installation?.statusReason ?? null),
       plan: plan.plugins.find((item) => item.code === name) ?? null,
       price: prices?.get(name) ?? null,
       icon: config?.icon ?? IconApps,

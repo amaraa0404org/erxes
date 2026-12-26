@@ -9,7 +9,7 @@ import {
   requestOrgId,
   users,
 } from '@erxes/core-db';
-import { and, eq, ne, type SQL, sql } from 'drizzle-orm';
+import { and, eq, ne, or, type SQL, sql } from 'drizzle-orm';
 import { wholeList } from '~/lib/keyset';
 import { oneRow } from '~/lib/rows';
 import { can, fromBrowser, refuseKeyCall } from '~/http/access';
@@ -42,7 +42,11 @@ const requested = sql<string[]>`case when ${plugins.manifest} ? 'scopes'
       from jsonb_array_elements(coalesce(${plugins.manifest} -> 'connections', '[]')) as entry)
   else ${textArray([...PLUGIN_SCOPES])} end`;
 
-/** Active plugins with this organisation's installation, as members see them. */
+/** One its extension stopped, where it is installed: its frame says so, rather than the menu losing it. */
+const stopped = sql<boolean>`${plugins.status} <> 'active' and ${plugins.publisher} is not null
+  and coalesce(${pluginInstallations.status} = 'active', false)`;
+
+/** Plugins with this organisation's installation, as members see them. */
 const selectPlugins = (client: Db, where?: SQL) =>
   client
     .select({
@@ -56,28 +60,32 @@ const selectPlugins = (client: Db, where?: SQL) =>
         installedAt: pluginInstallations.installedAt,
       },
       requestedScopes: requested,
-      needsApproval: sql<boolean>`coalesce(${pluginInstallations.status} = 'active'
+      needsApproval: sql<boolean>`coalesce(${plugins.status} = 'active' and ${pluginInstallations.status} = 'active'
         and not ${requested} <@ ${pluginInstallations.grantedScopes}, false)`,
+      stopped,
     })
     .from(plugins)
     .leftJoin(pluginInstallations, eq(pluginInstallations.plugin, plugins.name))
-    .where(and(eq(plugins.status, 'active'), where));
+    .where(where);
 
 const shownPlugin = async (client: Db, name: string) =>
   oneRow(await selectPlugins(client, eq(plugins.name, name)).limit(1));
 
 export const listPlugins = async () => ({
   data: await wholeList((limit) =>
-    selectPlugins(db(), visiblePlugins(db())).orderBy(plugins.name).limit(limit),
+    selectPlugins(db(), and(or(eq(plugins.status, 'active'), stopped), visiblePlugins(db())))
+      .orderBy(plugins.name)
+      .limit(limit),
   ),
 });
 
-const pluginOrThrow = async (client: Db, name: string) => {
+/** A plugin the caller may know of; `where` says in which state. */
+const pluginOrThrow = async (client: Db, name: string, where: SQL | undefined) => {
   const [found] = await client
     .select({ plugin: plugins })
     .from(plugins)
     .leftJoin(pluginInstallations, eq(pluginInstallations.plugin, plugins.name))
-    .where(and(eq(plugins.name, name), eq(plugins.status, 'active'), visiblePlugins(client)))
+    .where(and(eq(plugins.name, name), where, visiblePlugins(client)))
     .limit(1);
 
   const row = found?.plugin;
@@ -113,7 +121,7 @@ export const installPlugin = async ({
   const { userId } = caller('user');
   const tx = db();
 
-  const row = await pluginOrThrow(tx, name);
+  const row = await pluginOrThrow(tx, name, eq(plugins.status, 'active'));
 
   await assertPluginInPlan(requestOrgId(), row);
 
@@ -213,7 +221,7 @@ export const turnOff = async (
 export const uninstallPlugin = async (name: string) => {
   const tx = db();
 
-  const row = await pluginOrThrow(tx, name);
+  const row = await pluginOrThrow(tx, name, or(eq(plugins.status, 'active'), stopped));
 
   if (!(await turnOff(tx, row))) throw fail('NOT_INSTALLED', `${name} is not installed`);
 

@@ -1,6 +1,7 @@
 {
   "title": "Marketplace",
   "installed": "Installed",
+  "stopped": "Stopped",
   "install": "Install",
   "uninstall": "Uninstall",
   "approve": "Approve access",

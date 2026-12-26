@@ -14,7 +14,7 @@ export interface StorePlugin {
   installed: boolean;
   /** Its newer version asks for more than was approved. */
   needsApproval: boolean;
-  /** Why it is off. */
+  /** Why it is off, or that it is stopped everywhere. */
   problem: string | null;
   /** Its first page, once it is installed and has one. */
   opens: string | null;
