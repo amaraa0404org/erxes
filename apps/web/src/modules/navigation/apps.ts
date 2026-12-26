@@ -15,7 +15,7 @@ import { useCan } from '~/modules/auth/session';
 import { pluginApps } from '~/modules/plugins/pluginConfig';
 import { pluginName, usePluginText } from '~/modules/plugins/pluginText';
 import { usePlugins } from '~/modules/plugins/usePlugins';
-import { pluginReportsOf } from '~/modules/reports/pluginReports';
+import { opensPluginReport } from '~/modules/reports/pluginReports';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
 
 /** Something the top bar can open: a core app or a plugin. */
@@ -74,10 +74,10 @@ export const useNavApps = (): NavApp[] => {
   const can = useCan();
   const coreLabel = useCoreAppLabel();
   const text = usePluginText();
-  const opensPluginReport = pluginReportsOf(plugins, can).length > 0;
+  const pluginReport = opensPluginReport(plugins, can);
 
   return [
-    ...CORE_APPS.filter((app) => opensCoreApp(app.path, can, opensPluginReport)).map((app) => ({
+    ...CORE_APPS.filter((app) => opensCoreApp(app.path, can, pluginReport)).map((app) => ({
       ...app,
       label: coreLabel(app),
     })),

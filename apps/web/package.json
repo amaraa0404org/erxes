@@ -75,6 +75,7 @@
     "@rsbuild/core": "^2.3.2",
     "@rsbuild/plugin-babel": "2.1.0",
     "@rsbuild/plugin-react": "^2.1.1",
+    "@tabler/icons": "3.34.0",
     "@tailwindcss/postcss": "^4.0.0",
     "@types/d3-array": "3.2.2",
     "@types/mdast": "^4.0.4",

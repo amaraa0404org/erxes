@@ -7,8 +7,8 @@ import { usePlugins } from './usePlugins';
  * One link per plugin the member may use that has settings: to its first settings page, which
  * the plugin draws in its own layout, else to the Data model fields of its first record type.
  */
-export const usePluginSettingsLinks = () => {
-  const { plugins } = usePlugins();
+export const usePluginSettingsLinks = (toLoad?: Parameters<typeof usePlugins>[0]) => {
+  const { plugins } = usePlugins(toLoad);
   const text = usePluginText();
   const fieldTypes = pluginDataFieldsTypes(plugins);
 

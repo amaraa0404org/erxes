@@ -5,11 +5,11 @@ import { useLanding } from '~/lib/landing';
 import { paths } from '~/lib/paths';
 import { useMemberAppearance } from '~/modules/appearance/useAppearance';
 import { useNavApps } from '~/modules/navigation/apps';
-import { usePlugins } from '~/modules/plugins/usePlugins';
+import { UNTOLD_PLUGINS, usePlugins } from '~/modules/plugins/usePlugins';
 
 const ToStartPage = ({ startPage, home }: { startPage: string; home: ReactNode }) => {
   const apps = useNavApps();
-  const { loading } = usePlugins();
+  const { loading } = usePlugins(UNTOLD_PLUGINS);
   const app = apps.find((candidate) => candidate.path === startPage);
 
   if (app) return <Navigate to={paths.app(app.path)} replace />;

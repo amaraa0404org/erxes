@@ -23,6 +23,7 @@ import { PluginOAuth } from './pluginOAuth';
 import { PluginObjects } from './recordTypes';
 import { ManifestPermissionSet } from './roles';
 import { PluginTimeline } from './timelines';
+import { PluginUi } from './pluginUi';
 import { PluginTranslations } from './pluginTranslations';
 import { PluginApiDocs } from './pluginApiDocs';
 import { PluginSearchSource } from './search';
@@ -78,16 +79,7 @@ export const PluginManifest = z.object({
    * the owner granted `users:sign_in`.
    */
   signIn: z.object({ label: z.string().trim().min(1).max(60) }).optional(),
-  /** Module Federation remote: container name and `remoteEntry.js` address. */
-  ui: z
-    .object({
-      remote: z
-        .string()
-        .trim()
-        .regex(/^[a-z][a-z0-9_]{0,59}$/),
-      entry: HttpsUrl,
-    })
-    .optional(),
+  ui: PluginUi.optional(),
   /** The plugin API's public address (plugin UIs call it with a session token), and its documents. */
   api: z.object({ url: HttpsUrl, docs: PluginApiDocs.optional() }).optional(),
   oauth: PluginOAuth.optional(),

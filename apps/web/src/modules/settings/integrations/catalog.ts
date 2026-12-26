@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ComponentType } from 'react';
 import type { TIntegrationTab } from 'erxes-ui';
 import { paths } from '~/lib/paths';
-import { usePlugins } from '~/modules/plugins/usePlugins';
+import { EVERY_PLUGIN, usePlugins } from '~/modules/plugins/usePlugins';
 import { initialMark, logoOf, packageUiOf } from './logos';
 
 export const CATEGORIES = IntegrationCategory.options;
@@ -68,7 +68,7 @@ export const joinedTab = (joined: Pick<Listed, 'slug'>, tab: string) =>
   tab.startsWith(`${joined.slug}.`) ? tab : `${joined.slug}.${tab}`;
 
 export const useIntegrations = () => {
-  const { plugins, loading } = usePlugins();
+  const { plugins, loading } = usePlugins(EVERY_PLUGIN);
   const listed = useQuery(orpc.integrations.list.queryOptions());
 
   const uiOf = (plugin: string, key: string) =>

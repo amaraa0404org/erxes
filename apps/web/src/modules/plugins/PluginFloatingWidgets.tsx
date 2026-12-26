@@ -1,15 +1,18 @@
 import { Suspense } from 'react';
+import { usePageSettled } from '~/lib/pageSettled';
 import { PluginBoundary } from './PluginBoundary';
-import { usePlugins } from './usePlugins';
+import { AFTER_THE_PAGE, usePlugins } from './usePlugins';
 
 /**
  * The `floatingWidget` of each plugin the member may use, mounted once beside the app shell so
  * it stays across navigation: a softphone keeps its call while the member moves between pages.
  * They sit in the bottom-right corner above the page and take no room from it; a crashed one
- * shows its failure there.
+ * shows its failure there. Once the first page is there, it loads the plugins that have one, and
+ * those whose manifest doesn't tell what they have.
  */
 export const PluginFloatingWidgets = () => {
-  const { plugins } = usePlugins();
+  const settled = usePageSettled();
+  const { plugins } = usePlugins(settled ? AFTER_THE_PAGE : undefined);
 
   const widgets = plugins.flatMap(({ remote, config }) =>
     config.floatingWidget ? [{ remote, name: config.name, Widget: config.floatingWidget }] : [],

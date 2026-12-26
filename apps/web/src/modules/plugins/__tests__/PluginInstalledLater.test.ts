@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
-import { usePlugins } from '../usePlugins';
+import { EVERY_PLUGIN, usePlugins } from '../usePlugins';
 
 // As the runtime does, it loads only what was registered.
 vi.mock('@module-federation/enhanced/runtime', () => {
@@ -63,7 +63,7 @@ const Apps = () =>
   createElement(
     'p',
     null,
-    usePlugins()
+    usePlugins(EVERY_PLUGIN)
       .plugins.map(({ config }) => config.name)
       .join(','),
   );

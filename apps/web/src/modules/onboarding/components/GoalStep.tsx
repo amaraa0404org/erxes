@@ -2,7 +2,7 @@ import { Spinner } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { OptionCards } from '~/components/OptionCards';
 import { useCan } from '~/modules/auth/session';
-import { usePlugins } from '~/modules/plugins/usePlugins';
+import { EVERY_PLUGIN, usePlugins } from '~/modules/plugins/usePlugins';
 import { ONBOARDING_NS } from '../i18n';
 import { useGoalChoice } from '../setup/goalChoices';
 import { useSaveAnswer } from '../useSaveAnswer';
@@ -22,7 +22,7 @@ export const GoalStep = ({
 }) => {
   const { t } = useTranslation(ONBOARDING_NS);
   const { options, picked, confirm } = useGoalChoice(goal);
-  const { loading } = usePlugins();
+  const { loading } = usePlugins(EVERY_PLUGIN);
   const canChat = useCan()('assistant.chat');
   const save = useSaveAnswer('first_goal');
 

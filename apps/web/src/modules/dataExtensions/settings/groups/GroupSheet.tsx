@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { FormSheet } from '~/components/FormSheet';
 import { pluginDataFieldsTypes } from '~/modules/plugins/pluginDataFields';
 import { usePluginText } from '~/modules/plugins/pluginText';
-import { usePlugins } from '~/modules/plugins/usePlugins';
+import { EVERY_PLUGIN, usePlugins } from '~/modules/plugins/usePlugins';
 import { useRefreshDataModel } from '../../dataQueries';
 import { FormError } from '../../form/DraftEditor';
 import { useDataErrorText } from '../../useDataErrors';
@@ -25,7 +25,7 @@ const codeOf = (label: string) =>
 
 /** What a plugin type's groups can be limited to, from its UI (`dataFields.limits`). */
 const useGroupLimits = (recordType: string) => {
-  const { plugins } = usePlugins();
+  const { plugins } = usePlugins(EVERY_PLUGIN);
   const type = pluginDataFieldsTypes(plugins).find((entry) => entry.type === recordType);
 
   return { plugin: type?.plugin, limits: type?.dataFields.limits ?? [] };

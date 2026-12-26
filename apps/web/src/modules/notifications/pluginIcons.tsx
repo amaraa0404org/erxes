@@ -1,6 +1,6 @@
 import { type Icon, IconPuzzle } from '@tabler/icons-react';
 import { type ComponentType, createContext, type PropsWithChildren, use } from 'react';
-import { hostedIcon } from '~/modules/plugins/hostedPlugin';
+import { namedIcon } from '~/modules/plugins/namedIcon';
 import { usePlugins } from '~/modules/plugins/usePlugins';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
 
@@ -40,5 +40,5 @@ export const usePluginIcon = () => {
   const loaded = use(LoadedIcons);
 
   return (source: string, named: string | null): PluginIcon =>
-    loaded.get(source.toLowerCase()) ?? (named ? hostedIcon(named) : IconPuzzle);
+    loaded.get(source.toLowerCase()) ?? (named ? namedIcon(named) : IconPuzzle);
 };

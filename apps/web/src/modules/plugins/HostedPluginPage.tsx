@@ -20,7 +20,7 @@ import { useAppliedTheme } from '~/modules/app/ThemeEffect';
 import { NotFoundPage } from '~/modules/app/NotFoundPage';
 import { useSession } from '~/modules/auth/session';
 import { HostedFrame } from './HostedFrame';
-import { hostedIcon } from './hostedPlugin';
+import { namedIcon } from './namedIcon';
 import { usePluginText } from './pluginText';
 import type { HostedScreens } from './types';
 
@@ -115,7 +115,7 @@ const Pages = ({ name, title, screens, page }: HostedPlugin & { page: string }) 
                     key={path}
                     to={paths.appPage(name, path)}
                     name={text(name, label)}
-                    icon={hostedIcon(icon)}
+                    icon={namedIcon(icon)}
                   />
                 ))}
               </Sidebar.Menu>
@@ -131,7 +131,7 @@ const Pages = ({ name, title, screens, page }: HostedPlugin & { page: string }) 
                   {
                     label: text(name, open?.title ?? title),
                     to: paths.appPage(name, page),
-                    icon: hostedIcon(open?.icon ?? 'puzzle'),
+                    icon: namedIcon(open?.icon ?? 'puzzle'),
                   },
                 ]}
               />

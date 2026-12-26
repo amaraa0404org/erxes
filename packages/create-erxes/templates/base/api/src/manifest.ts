@@ -1,5 +1,5 @@
 import type { PluginManifest } from '@erxes/core-contract';
-import { config } from '#/config.ts';
+import { config, PLUGIN } from '#/config.ts';
 import { AGENTS, PERMISSIONS } from '#/core.ts';
 import { manifestJobs } from '#/jobs.ts';
 
@@ -12,7 +12,12 @@ export const manifest = {
   title: '__title__',
   description: '__description__',
   version: config.version,
-  ui: { remote: '__id___ui', entry: config.uiEntryUrl },
+  ui: {
+    remote: '__id___ui',
+    entry: config.uiEntryUrl,
+    // What erxes draws before the UI's code is there: the same as in `ui/src/config.ts`.
+    outline: { icon: 'box', apps: [{ name: PLUGIN, path: PLUGIN, icon: 'box' }] },
+  },
   // `server.ts` serves the REST routes at /api/v1 and their document here.
   api: {
     url: `${config.publicUrl}/api`,

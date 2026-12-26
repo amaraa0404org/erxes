@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
-import type { usePlugins as UsePlugins } from '../usePlugins';
+import type * as Plugins from '../usePlugins';
 
 // The slow plugin's config arrives when the test says so.
 let finishSlow: (config: unknown) => void = () => undefined;
@@ -21,7 +21,8 @@ vi.mock('@module-federation/enhanced/runtime', () => ({
   },
 }));
 
-let usePlugins: typeof UsePlugins;
+let usePlugins: typeof Plugins.usePlugins;
+let EVERY_PLUGIN: typeof Plugins.EVERY_PLUGIN;
 let root: Root | undefined;
 
 beforeAll(async () => {
@@ -35,7 +36,7 @@ beforeAll(async () => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
   // After the env stub: the module reads PUBLIC_PLUGINS when it loads.
-  ({ usePlugins } = await import('../usePlugins'));
+  ({ usePlugins, EVERY_PLUGIN } = await import('../usePlugins'));
 });
 
 afterEach(() => {
@@ -45,7 +46,7 @@ afterEach(() => {
 
 /** What a page sees: the loaded plugins' names, then whether any is still loading. */
 const Probe = () => {
-  const { plugins, loading } = usePlugins();
+  const { plugins, loading } = usePlugins(EVERY_PLUGIN);
 
   return createElement(
     'p',

@@ -2,6 +2,7 @@ import { pluginModuleFederation } from '@module-federation/rsbuild-plugin';
 import { defineConfig } from '@rsbuild/core';
 // Plugin UIs declare the same list with `import: false`, so the host provides every one.
 import { SHARED } from 'erxes-ui/federation';
+import tabler from '@tabler/icons-react/package.json' with { type: 'json' };
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pluginBundleBudget } from './bundleBudget';
@@ -13,6 +14,12 @@ const scalar = resolve(
   dirname(fileURLToPath(import.meta.resolve('@scalar/api-reference'))),
   'browser',
 );
+
+// Tabler's icons, a file each, for those a manifest names: drawing one loads that one alone. Kept
+// for good by the browser, so the version is in the address.
+const icons = dirname(fileURLToPath(import.meta.resolve('@tabler/icons/outline/apps.svg')));
+
+const iconsAt = `/static/icons/${tabler.version}`;
 
 // The dev server's port and API address come from the shell.
 const { WEB_PORT, CORE_API_URL } = process.env;
@@ -43,6 +50,7 @@ export default defineConfig({
   ],
   source: {
     entry: { index: './src/main.tsx' },
+    define: { 'import.meta.env.PUBLIC_ICONS': JSON.stringify(iconsAt) },
   },
   output: {
     copy: [
@@ -51,6 +59,7 @@ export default defineConfig({
         context: scalar,
         to: 'static/scalar/',
       },
+      { from: '*.svg', context: icons, to: `.${iconsAt}/` },
     ],
   },
   dev: {

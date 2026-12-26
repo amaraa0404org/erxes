@@ -1,12 +1,19 @@
 import { loadRemote } from '@module-federation/enhanced/runtime';
+import type { PluginOutline } from '@erxes/core-contract';
 import type { ComponentType } from 'react';
 import { addRemotes } from '~/lib/federation';
+import { compareWithOutline } from './outlinedPlugin';
 import { parsePluginConfig } from './pluginConfig';
 import type { LoadedPlugin, LoadedPluginConfig } from './types';
 
 export interface PluginRemote {
   name: string;
   entry: string;
+  /** The installed plugin's name; none for a local build of one not installed here. */
+  plugin?: string;
+  /** Its manifest's `extends`. */
+  extends?: string;
+  outline?: PluginOutline;
 }
 
 /**
@@ -68,6 +75,8 @@ export const loadPlugin = async (
       return null;
     }
 
+    if (remote.outline) compareWithOutline(remote.name, remote.outline, config);
+
     return (await allowed(config)) ? { remote: remote.name, config } : null;
   } catch (error) {
     console.error(`[plugins] could not load ${remote.name}`, error);
@@ -84,8 +93,16 @@ const components = new Map<string, ComponentType>();
 export const loadedPluginComponent = (remote: string, module: string) =>
   components.get(`${remote}/${module}`);
 
-/** A plugin page module: its default export, or the PascalCase named one (`./hr` → `Hr`). */
-export const loadPluginComponent = async (remote: string, module: string) => {
+/**
+ * A plugin page module: its default export, or the PascalCase named one (`./hr` → `Hr`), after
+ * adding all `remotes`, which it may load from. Its `./config` comes along, because that adds the
+ * plugin's words.
+ */
+export const loadPluginComponent = async (
+  remotes: PluginRemote[],
+  remote: string,
+  module: string,
+) => {
   const key = `${remote}/${module}`;
   const cached = components.get(key);
 
@@ -93,7 +110,13 @@ export const loadPluginComponent = async (remote: string, module: string) => {
     return cached;
   }
 
-  const exports = await loadRemote<Record<string, ComponentType | undefined>>(key);
+  addRemotes(remotes);
+
+  const [exports] = await Promise.all([
+    loadRemote<Record<string, ComponentType | undefined>>(key),
+    loadRemote(`${remote}/config`),
+  ]);
+
   const component = exports?.default ?? exports?.[pascalCase(module)];
 
   if (typeof component !== 'function' && typeof component !== 'object') {

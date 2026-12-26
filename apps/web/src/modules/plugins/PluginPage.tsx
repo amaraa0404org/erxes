@@ -3,17 +3,24 @@ import { useQuery } from '@tanstack/react-query';
 import { BranchHost } from '~/modules/branch/BranchHost';
 import { HostedPluginPage } from './HostedPluginPage';
 import { PluginBoundary, PluginError } from './PluginBoundary';
-import { loadedPluginComponent, loadPluginComponent } from './remotes';
+import { loadedPluginComponent, loadPluginComponent, type PluginRemote } from './remotes';
 import type { LoadedPlugin } from './types';
 
+interface PluginPageProps {
+  plugin: LoadedPlugin;
+  /** Every plugin's remote: a plugin may load from another. */
+  remotes: PluginRemote[];
+  module: string;
+}
+
 /** Renders a plugin app's page module (`./<module>`) under its `/<path>/*`; the plugin draws its own sidebar. */
-const RemotePluginPage = ({ plugin, module }: { plugin: LoadedPlugin; module: string }) => {
+const RemotePluginPage = ({ plugin, remotes, module }: PluginPageProps) => {
   const { remote } = plugin;
 
   // Module Federation loading, not an API call: keyed by the module it loads.
   const page = useQuery({
     queryKey: ['plugin-page', remote, module],
-    queryFn: () => loadPluginComponent(remote, module),
+    queryFn: () => loadPluginComponent(remotes, remote, module),
     initialData: () => loadedPluginComponent(remote, module),
     staleTime: Infinity,
     gcTime: Infinity,
@@ -49,7 +56,7 @@ const RemotePluginPage = ({ plugin, module }: { plugin: LoadedPlugin; module: st
 };
 
 /** A plugin app's pages: its own code, or its screens in a closed frame. */
-export const PluginPage = ({ plugin, module }: { plugin: LoadedPlugin; module: string }) => (
+export const PluginPage = ({ plugin, remotes, module }: PluginPageProps) => (
   <BranchHost>
     {plugin.frame && plugin.plugin ? (
       <HostedPluginPage
@@ -58,7 +65,7 @@ export const PluginPage = ({ plugin, module }: { plugin: LoadedPlugin; module: s
         screens={plugin.frame}
       />
     ) : (
-      <RemotePluginPage plugin={plugin} module={module} />
+      <RemotePluginPage plugin={plugin} remotes={remotes} module={module} />
     )}
   </BranchHost>
 );

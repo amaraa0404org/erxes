@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { TAssistantAgent } from 'erxes-ui';
 import { createContext } from 'react';
 import { pluginsQuery, usePluginText, usePluginTitle } from '~/modules/plugins/pluginText';
-import { usePlugins } from '~/modules/plugins/usePlugins';
+import { pluginsNamed, usePlugins } from '~/modules/plugins/usePlugins';
 import { agentAppearance } from './AgentBloub';
 import type { AssistantTab, ChatAgentRef } from './assistantState';
 
@@ -60,7 +60,7 @@ export const agentRefOf = (
 
 export const useChatAgent = (ref: ChatAgentRef | null): ChatAgent | null => {
   const registry = useQuery(pluginsQuery());
-  const { plugins } = usePlugins();
+  const { plugins } = usePlugins(pluginsNamed([ref?.plugin]));
   const text = usePluginText();
   const title = usePluginTitle();
 
