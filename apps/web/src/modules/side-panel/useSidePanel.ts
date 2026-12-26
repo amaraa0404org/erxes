@@ -1,7 +1,15 @@
 import { ContactState } from '@erxes/core-contract';
 import { atom, useAtomValue, useSetAtom } from 'jotai';
 import { stored } from 'erxes-ui';
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef } from 'react';
+import {
+  createContext,
+  type RefObject,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import { z } from 'zod';
 import {
   dismissPathIn,
@@ -25,6 +33,7 @@ import {
   SIDE_PANEL_WIDTH,
   type TRelationEntity,
 } from './sidePanelPaths';
+import { useAskBeforeDrop } from './unsavedForms';
 
 // The width the user dragged the panel to, kept across reloads.
 export const sidePanelWidthState = stored({
@@ -96,6 +105,10 @@ export const useSidePanelDraft = (contentType: string): DraftDefaults =>
 export const useContactDraft = (contentType: 'core:customer' | 'core:company') =>
   ContactDraft.safeParse(useSidePanelDraft(contentType)).data ?? {};
 
+/** The records an open leaves for good: all of them, but for one on top of them or in one's place. */
+const leftBy = ({ path, history }: PanelNow, options?: IOpenRecordOptions) =>
+  options?.stack || options?.replace ? [] : [path, ...history];
+
 /** A fresh id so two drafts of one type never share a stack entry. */
 const draftId = () => Math.random().toString(36).slice(2, 12);
 
@@ -117,6 +130,65 @@ const useLatestPanel = (now: PanelNow) => {
     ),
     dismissPath: useCallback((targetPath: string) => dismissPathIn(latest.current, targetPath), []),
   };
+};
+
+/** The panel's opens, which ask first when what they replace holds something not saved. */
+const usePanelOpens = (latest: RefObject<PanelNow>) => {
+  const setSession = useSetAtom(sidePanelSessionState);
+  const setDraft = useSetAtom(sidePanelDraftState);
+  const askBeforeDrop = useAskBeforeDrop();
+
+  // The open actions read the route at call time, so they keep one identity and the
+  // table cells that only open records skip rendering when the panel changes.
+  const openPath = (nextPath: string, options?: IOpenRecordOptions) => {
+    const now = latest.current;
+
+    askBeforeDrop(nextPath === now.path ? [] : leftBy(now, options), () =>
+      openPathIn(latest.current, nextPath, options, () =>
+        setSession({ path: nextPath, from: latest.current.path }),
+      ),
+    );
+  };
+
+  /** Opens a record; a repeated top-level draft starts a fresh session. */
+  const openRecord = (entity: TRelationEntity, options?: IOpenRecordOptions) => {
+    const now = latest.current;
+    const nextPath = getSidePanelRecordPath(entity);
+
+    if (nextPath !== now.path || entity.contentId !== NEW_RECORD_ID) {
+      openPath(nextPath, options);
+
+      return;
+    }
+
+    if (!options?.stack && !options?.replace) {
+      askBeforeDrop(leftBy(now), () => {
+        setSession({ path: nextPath, from: now.path });
+        latest.current.navigate(nextPath, [], false, '');
+      });
+    }
+  };
+
+  /** Opens a draft of `contentType` starting with `defaults`; Save hands its id to `onCreated`. */
+  const openNewRecord = (
+    contentType: string,
+    defaults: DraftDefaults = {},
+    options?: IOpenRecordOptions,
+    onCreated?: (id: string) => void,
+  ) => {
+    const entity = { contentType, contentId: NEW_RECORD_ID };
+
+    askBeforeDrop(leftBy(latest.current, options), () => {
+      const now = latest.current;
+
+      setDraft({ contentType, defaults, onCreated });
+
+      if (now.navigator) now.navigator.openRecord(entity, options);
+      else openPath(`${getSidePanelRecordPath(entity)}/${draftId()}`, options);
+    });
+  };
+
+  return { openPath, openRecord, openNewRecord };
 };
 
 /**
@@ -144,55 +216,18 @@ export const useSidePanel = () => {
   const sourcePath = useContext(SidePanelRecordPathContext);
   const { path, history, tab, navigate } = usePanelRoute(sourcePath);
   const { latest, ...stable } = useLatestPanel({ path, history, navigate, navigator, sourcePath });
-  const setSession = useSetAtom(sidePanelSessionState);
   const setDraft = useSetAtom(sidePanelDraftState);
   const record = useMemo(() => parseSidePanelRecord(path), [path]);
+  const askBeforeDrop = useAskBeforeDrop();
 
-  // The open actions read the route at call time, so they keep one identity and the
-  // table cells that only open records skip rendering when the panel changes.
-  const openPath = (nextPath: string, options?: IOpenRecordOptions) =>
-    openPathIn(latest.current, nextPath, options, () =>
-      setSession({ path: nextPath, from: latest.current.path }),
-    );
-
-  /** Opens a record; a repeated top-level draft starts a fresh session. */
-  const openRecord = (entity: TRelationEntity, options?: IOpenRecordOptions) => {
-    const now = latest.current;
-    const nextPath = getSidePanelRecordPath(entity);
-
-    if (nextPath !== now.path || entity.contentId !== NEW_RECORD_ID) {
-      openPath(nextPath, options);
-
-      return;
-    }
-
-    if (!options?.stack && !options?.replace) {
-      setSession({ path: nextPath, from: now.path });
-      now.navigate(nextPath, [], false, '');
-    }
-  };
+  const opens = usePanelOpens(latest);
 
   /** Discards draft defaults and clears the panel route and history. */
-  const close = () => {
-    setDraft(null);
-    navigate(null, []);
-  };
-
-  /** Opens a draft of `contentType` starting with `defaults`; Save hands its id to `onCreated`. */
-  const openNewRecord = (
-    contentType: string,
-    defaults: DraftDefaults = {},
-    options?: IOpenRecordOptions,
-    onCreated?: (id: string) => void,
-  ) => {
-    setDraft({ contentType, defaults, onCreated });
-
-    const entity = { contentType, contentId: NEW_RECORD_ID };
-    const now = latest.current;
-
-    if (now.navigator) now.navigator.openRecord(entity, options);
-    else openPath(`${getSidePanelRecordPath(entity)}/${draftId()}`, options);
-  };
+  const close = () =>
+    askBeforeDrop([path, ...history], () => {
+      setDraft(null);
+      latest.current.navigate(null, []);
+    });
 
   const panel = {
     open: Boolean(path),
@@ -201,18 +236,18 @@ export const useSidePanel = () => {
     record,
     tab,
     ...stable,
-    openPath,
-    openRecord,
-    openNewRecord,
+    ...opens,
     canGoBack: history.length > 0,
     // Returns to the last retained panel route without changing the page route.
     back: () => {
       const previous = history.at(-1);
 
-      if (previous) navigate(previous, history.slice(0, -1));
+      if (previous) {
+        askBeforeDrop([path], () => latest.current.navigate(previous, history.slice(0, -1)));
+      }
     },
     close,
-    toggle: () => (path ? close() : openPath(SIDE_PANEL_ROOT_PATH)),
+    toggle: () => (path ? close() : opens.openPath(SIDE_PANEL_ROOT_PATH)),
   };
 
   if (!navigator) return panel;

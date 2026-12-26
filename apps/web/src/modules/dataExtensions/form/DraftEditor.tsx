@@ -1,6 +1,6 @@
 import type { DataExtensionField, DataExtensionValues } from '@erxes/core-contract';
 import { IconAlertTriangle } from '@tabler/icons-react';
-import { Alert, Button, Spinner } from 'erxes-ui';
+import { Alert, Button, Spinner, useUnsavedForm } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import type { ValuesDraft } from './useValuesDraft';
 import { ValuesForm } from './ValuesForm';
@@ -36,6 +36,8 @@ export const DraftEditor = ({
   ungroupedTitle?: string;
 }) => {
   const { t } = useTranslation('data', { keyPrefix: 'form' });
+
+  useUnsavedForm(() => draft.dirty && !readOnly && !saving);
 
   return (
     <div className="flex flex-col gap-4">

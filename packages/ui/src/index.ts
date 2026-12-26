@@ -399,6 +399,12 @@ export { PanelSection } from './modules/record-panel/PanelSection';
 export { PanelExpansionContext, usePanelExpanded } from './modules/record-panel/panelExpansion';
 
 export {
+  UnsavedFormContext,
+  useDiscardConfirm,
+  useUnsavedForm,
+} from './modules/record-panel/unsavedForm';
+
+export {
   CONNECTION_CONTENT_TYPE,
   ConnectionPicker,
   type ConnectionPickerProps,

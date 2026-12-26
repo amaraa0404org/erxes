@@ -1,15 +1,15 @@
 import { IconForms, type Icon } from '@tabler/icons-react';
-import { useEffect, useId, useRef } from 'react';
+import { useId, useRef } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/button';
 import { FieldControlContext } from '../../components/field-control';
 import { Spinner } from '../../components/spinner';
-import { useConfirm } from '../../hooks/use-confirm';
 import { useFocusFirstField } from '../../hooks/use-focus-first-field';
 import { isOverlayShown } from '../../hooks/use-page-hotkey';
 import { RecordTableInlineCell } from '../record-table/components/RecordTableCellInline';
 import { PanelLabel } from './PanelLabel';
+import { useDiscardConfirm, useTyped, useUnsavedForm } from './unsavedForm';
 
 /**
  * One field of a form in the side panel, laid out like `PanelField`.
@@ -103,65 +103,47 @@ export const PanelFormRow = ({
 };
 
 /**
- * Escape while focus is in the form leaves it, once the member agrees to drop what they typed.
- * Returns the ref for the form's root; `bodyRef` holds its fields. A picker, menu or dialog keeps
- * its own Escape: focus is in its popup then, outside the form.
+ * Leaving the form: Escape while focus is in it cancels, once the member agrees to drop what they
+ * typed, and the panel around it asks the same before it closes or shows another record. Returns
+ * the ref for the form's root; `bodyRef` holds its fields. A picker, menu or dialog keeps its own
+ * Escape: focus is in its popup then, outside the form.
  */
-const useEscapeToCancel = (
+const useLeavingForm = (
   bodyRef: React.RefObject<HTMLDivElement | null>,
   onCancel: () => void,
-  saving?: boolean,
+  saving = false,
 ) => {
-  const { t } = useTranslation('common', { keyPrefix: 'form' });
-  const { confirm } = useConfirm();
-  const touched = useRef(false);
+  const discard = useDiscardConfirm();
+  const typed = useTyped(bodyRef);
 
-  // Anything typed in the form counts, whatever the control.
-  useEffect(() => {
-    const body = bodyRef.current;
+  // What Save is sending is not lost.
+  useUnsavedForm(() => !saving && typed.differs());
 
-    const onInput = () => {
-      touched.current = true;
-    };
+  const cancel = () => {
+    typed.forget();
+    onCancel();
+  };
 
-    body?.addEventListener('input', onInput);
-
-    return () => body?.removeEventListener('input', onInput);
-  }, [bodyRef]);
-
-  return useHotkeys<HTMLDivElement>(
+  const rootRef = useHotkeys<HTMLDivElement>(
     'esc',
-    () => {
-      if (!touched.current) {
-        onCancel();
-
-        return;
-      }
-
-      void confirm({
-        message: t('discard-title', 'Discard this draft?'),
-        options: {
-          description: t('discard-description', 'What you typed here is not saved.'),
-          okLabel: t('discard', 'Discard'),
-          cancelLabel: t('keep-editing', 'Keep editing'),
-          variants: { ok: 'destructive' },
-        },
-      }).then(onCancel);
-    },
+    () => (typed.differs() ? discard(cancel) : cancel()),
     {
       enableOnFormTags: true,
       enableOnContentEditable: true,
       preventDefault: true,
       ignoreEventWhen: (event) =>
-        Boolean(saving) || event.defaultPrevented || isOverlayShown(bodyRef.current),
+        saving || event.defaultPrevented || isOverlayShown(bodyRef.current),
     },
   );
+
+  return { rootRef, cancel };
 };
 
 /**
  * A new record's form in the side panel: its rows, then Cancel and Save.
  * Nothing is saved until Save. The first field takes focus when it opens; Enter in a field
- * saves, and Escape cancels (asking first once something was typed).
+ * saves, and Escape cancels. Escape, closing the panel and opening another record ask first while
+ * a field holds something typed.
  */
 export const PanelFormLayout = ({
   children,
@@ -176,7 +158,7 @@ export const PanelFormLayout = ({
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'side-panel' });
   const bodyRef = useRef<HTMLDivElement>(null);
-  const rootRef = useEscapeToCancel(bodyRef, onCancel, saving);
+  const { rootRef, cancel } = useLeavingForm(bodyRef, onCancel, saving);
 
   useFocusFirstField(bodyRef);
 
@@ -193,7 +175,7 @@ export const PanelFormLayout = ({
         data-save-bar
         className="sticky bottom-0 flex shrink-0 justify-end gap-1 border-t bg-background p-2"
       >
-        <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={onCancel}>
+        <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={cancel}>
           {t('cancel', 'Cancel')}
         </Button>
         <Button type="submit" size="sm" disabled={saving}>

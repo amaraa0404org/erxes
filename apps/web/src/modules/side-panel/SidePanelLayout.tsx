@@ -9,11 +9,17 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation } from 'react-router-dom';
+import { useLeaveCheck } from '~/lib/useLeaveWarning';
 import { usePluginText } from '~/modules/plugins/pluginText';
 import { PanelRecordOpener } from './PanelRecordOpener';
 import { useRecordPageNavigation } from './panelNavigation';
 import { recordPagePath, usePanelRecordType } from './panelRecordTypes';
-import { type RecordPanelControls, RecordPanelProvider, Spinner } from 'erxes-ui';
+import {
+  type RecordPanelControls,
+  RecordPanelProvider,
+  Spinner,
+  UnsavedFormContext,
+} from 'erxes-ui';
 import { RecordSidePanel } from './RecordSidePanel';
 import { SidePanelEmpty } from './SidePanelEmpty';
 import {
@@ -22,6 +28,7 @@ import {
   SidePanelRecordPathContext,
 } from './recordView';
 import { SidePanelRecordStack } from './SidePanelRecordStack';
+import { hasUnsavedForm, RECORD_PAGE, unsavedFormsAt, useAskBeforeDrop } from './unsavedForms';
 import { NEW_RECORD_ID, SIDE_PANEL_ROOT_PATH } from './sidePanelPaths';
 import {
   recordOpenModeState,
@@ -123,6 +130,8 @@ const RecordPanelScope = ({
 export const SidePanelRecord = (props: IRecordViewProps) => {
   const { type, loading } = usePanelRecordType(props.record.contentType);
   const isNew = props.record.contentId === NEW_RECORD_ID;
+  const path = useContext(SidePanelRecordPathContext) ?? RECORD_PAGE;
+  const forms = useMemo(() => unsavedFormsAt(path), [path]);
 
   if (loading) {
     return (
@@ -140,19 +149,21 @@ export const SidePanelRecord = (props: IRecordViewProps) => {
   // A record opened from inside this one goes on top of it, so Back returns here.
   return (
     <PanelRecordOpener stack>
-      {isNew && type.New ? (
-        <SidePanelDraft
-          {...props}
-          label={type.label}
-          newTitle={type.newTitle}
-          plugin={type.plugin}
-          New={type.New}
-        />
-      ) : (
-        <RecordPanelScope record={props.record} onClose={props.onClose}>
-          <type.View {...props} />
-        </RecordPanelScope>
-      )}
+      <UnsavedFormContext value={forms}>
+        {isNew && type.New ? (
+          <SidePanelDraft
+            {...props}
+            label={type.label}
+            newTitle={type.newTitle}
+            plugin={type.plugin}
+            New={type.New}
+          />
+        ) : (
+          <RecordPanelScope record={props.record} onClose={props.onClose}>
+            <type.View {...props} />
+          </RecordPanelScope>
+        )}
+      </UnsavedFormContext>
     </PanelRecordOpener>
   );
 };
@@ -264,7 +275,8 @@ const useOpenFullPage = (
 };
 
 const SidePanelColumn = () => {
-  const { open, path, record, tab } = useSidePanel();
+  const { open, path, history, record, tab } = useSidePanel();
+  const askBeforeDrop = useAskBeforeDrop();
   const [width, setWidth] = useAtom(sidePanelWidthState);
   const [expanded] = useQueryState('panelExpanded', parseAsBoolean);
   const { pathname } = useLocation();
@@ -274,6 +286,8 @@ const SidePanelColumn = () => {
   // Saved records expand into their own pages.
   const recordPage = record ? recordPagePath(type, record, pathname) : null;
   const openingPage = useOpenFullPage(path, recordPage, loading, tab);
+
+  useLeaveCheck(hasUnsavedForm);
 
   return (
     <>
@@ -286,7 +300,7 @@ const SidePanelColumn = () => {
           expandable={Boolean(recordPage)}
           // The page opens on the tab the panel shows, and collapses back here.
           onExpandedChange={() => {
-            if (recordPage) openPage(recordPage, tab);
+            if (recordPage) askBeforeDrop([path, ...history], () => openPage(recordPage, tab));
           }}
           width={width}
           onWidthChange={setWidth}

@@ -275,6 +275,7 @@ value Toaster
 value Toggle
 value ToggleGroup
 value Tooltip
+value UnsavedFormContext
 value Upload
 value ViewBar
 value addPluginStyles
@@ -347,6 +348,7 @@ value useBoardScroll
 value useConfirm
 value useContactOptions
 value useCurrentRecord
+value useDiscardConfirm
 value useDraftExtensions
 value useFieldControl
 value useFilterContext
@@ -383,6 +385,7 @@ value useTagOptions
 value useToast
 value useTopBarBranch
 value useUnits
+value useUnsavedForm
 value useUpload
 value workspaceBasePath
 value zoneOffset

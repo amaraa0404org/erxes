@@ -9,6 +9,7 @@ import { setupDomRender } from '../../lib/render-in-dom';
 import { Editor } from '../blocks/components/Editor';
 import { PanelFormLayout, PanelFormRow } from './PanelForm';
 import { PanelExpansionContext } from './panelExpansion';
+import { UnsavedFormContext } from './unsavedForm';
 
 const render = setupDomRender();
 
@@ -193,6 +194,32 @@ const layout = (onCancel: () => void) => (
   </form>
 );
 
+/** The form's own word on whether it holds something not saved. */
+const held = { isUnsaved: () => false };
+
+const type = (input: HTMLInputElement | null, value: string) =>
+  act(() => {
+    input?.dispatchEvent(new InputEvent('beforeinput', { bubbles: true }));
+
+    if (input) input.value = value;
+
+    input?.dispatchEvent(new InputEvent('input', { bubbles: true }));
+  });
+
+const asking = (saving = false) => (
+  <UnsavedFormContext
+    value={(isUnsaved) => {
+      held.isUnsaved = isUnsaved;
+
+      return () => undefined;
+    }}
+  >
+    <PanelFormLayout onCancel={() => undefined} saving={saving}>
+      <Input defaultValue="Bat" />
+    </PanelFormLayout>
+  </UnsavedFormContext>
+);
+
 describe('PanelFormLayout', () => {
   it('puts the cursor in the first field it can type into', () => {
     const container = render(layout(() => undefined));
@@ -212,5 +239,29 @@ describe('PanelFormLayout', () => {
     });
 
     expect(cancelled).toBe(1);
+  });
+
+  describe('in a panel that asks what a form holds', () => {
+    it('holds what was typed until it reads as it did before', () => {
+      const input = render(asking()).querySelector('input');
+
+      expect(held.isUnsaved()).toBe(false);
+      type(input, 'Bat-Erdene');
+      expect(held.isUnsaved()).toBe(true);
+      type(input, 'Bat');
+      expect(held.isUnsaved()).toBe(false);
+    });
+
+    it('holds nothing while Save is sending it, or once Cancel let it go', () => {
+      type(render(asking(true)).querySelector('input'), 'Bold');
+      expect(held.isUnsaved()).toBe(false);
+
+      const container = render(asking());
+
+      type(container.querySelector('input'), 'Bold');
+      expect(held.isUnsaved()).toBe(true);
+      act(() => container.querySelector('button')?.click());
+      expect(held.isUnsaved()).toBe(false);
+    });
   });
 });

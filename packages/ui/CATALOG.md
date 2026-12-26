@@ -133,12 +133,15 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `type TContactKind` Which contacts a picker lists: core's customers or its companies.
 - `type UnitChoice { id, name, code, parentId }` A branch or department as pickers show one: core's `Unit` has more.
 - `type UnitQueries { list }` Where branch and department pickers read core's units, a kind at a time.
+- `UnsavedFormContext` The panel a form is in, which asks before dropping it; web provides it.
 - `useCurrentRecord()` The record core's panel shows now: null when it shows none or a draft.
+- `useDiscardConfirm()` Asks before what was typed in the panel is dropped, then goes on.
 - `useHostSession()` The signed-in member, organisation and permissions; null outside erxes.
 - `useOpenRecord()` Opens a record, or a new draft, in core's side panel.
 - `usePanelExpanded()` Whether the record shows at full size on its own page.
 - `usePermissionCheck()` Whether the signed-in member may do an action.
 - `useRecordPanel()` The record a slot is in, and what the slot can do to it.
+- `useUnsavedForm(isUnsaved)` Has the side panel ask before it drops this form while `isUnsaved()`.
 
 ## Fields and pickers
 
