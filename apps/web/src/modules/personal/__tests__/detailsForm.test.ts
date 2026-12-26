@@ -7,48 +7,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vite-plus/test';
 import { i18n, i18nReady } from '~/i18n';
 import { AccountPage } from '../Account';
-
-const PERSON: PersonalIdentity = {
-  email: 'nara@example.test',
-  username: 'nara.bold',
-  fullName: 'Nara Bold',
-  firstName: 'Nara',
-  lastName: 'Bold',
-  avatarUrl: null,
-  phone: null,
-  description: null,
-  links: {},
-  timezone: null,
-  language: 'en',
-  notifyByEmail: true,
-  notifyInBrowser: true,
-  assistantBody: 'circle',
-  assistantColor: 'blue',
-  assistantExpression: 'neutral',
-  assistantProvider: null,
-  assistantModel: null,
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-  notificationGroups: {},
-  appearance: {
-    layout: 'default',
-    navPosition: 'start',
-    frameColor: 'indigo',
-    animate: true,
-    startPage: null,
-    landing: 'last',
-  },
-  hasPassword: true,
-  twoFactor: false,
-  canCreate: true,
-  ownedWorkspaces: 0,
-  workspaceLimit: 3,
-  billingEnabled: false,
-  erxesAi: false,
-  serverPages: [],
-  organizations: [],
-  locked: [],
-};
+import { PERSON } from './person';
 
 let root: Root;
 let saved: unknown[] = [];

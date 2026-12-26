@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { usePersonUpdates } from '~/lib/live';
 import { paths } from '~/lib/paths';
 import { AuthShell, TextButton } from '~/modules/auth/components/AuthParts';
 import { useSignOut } from '~/modules/auth/session';
@@ -40,6 +41,8 @@ export const WorkspaceChooser = ({
   notice?: string;
 }) => {
   const { t } = useTranslation('workspace', { keyPrefix: 'workspaces' });
+
+  usePersonUpdates();
 
   return (
     <AuthShell title={t('choose-title')} subtitle={notice}>

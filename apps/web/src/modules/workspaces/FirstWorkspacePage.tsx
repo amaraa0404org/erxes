@@ -1,6 +1,7 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
 import { useQueryState } from 'nuqs';
 import { useTranslation } from 'react-i18next';
+import { usePersonUpdates } from '~/lib/live';
 import { nextPageQuery } from '~/lib/nextPage';
 import { AuthenticationLayout } from '~/modules/auth/components/AuthenticationLayout';
 import { AuthHeading } from '~/modules/auth/components/AuthParts';
@@ -18,6 +19,8 @@ export const FirstWorkspacePage = ({ person }: { person: PersonalIdentity }) => 
   const { t } = useTranslation('workspace', { keyPrefix: 'add' });
   const [next] = useQueryState('next', nextPageQuery.next);
   const name = person.firstName || person.fullName;
+
+  usePersonUpdates();
 
   return (
     <AuthenticationLayout>

@@ -4,6 +4,7 @@ import {
   type PendingInvitation,
   type PersonalNotification,
   type Plugin,
+  type StreamTopic,
 } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -118,6 +119,10 @@ const answer = async (request: Request) => {
         invitations: core.invitations,
         browser: core.browser,
       });
+    case '/personal/invitations':
+      return Response.json(core.invitations);
+    case '/workspaces':
+      return Response.json(stateOf());
     case '/personal/notifications':
       return pageOf(
         matching(own, query).filter(({ orgId }) => orgId === query.get('organizationId')),
@@ -161,8 +166,14 @@ const stateOf = (): WorkspaceState => {
 
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
-/** Shows `screen` as the app does; a `personal` one reads every workspace's notifications. */
-export const mount = async (screen: ReactElement, { personal }: { personal: boolean }) => {
+/**
+ * Shows `screen` as the app does at the address `at`; a `personal` one reads every workspace's
+ * notifications.
+ */
+export const mount = async (
+  screen: ReactElement,
+  { personal, at = '/' }: { personal: boolean; at?: string },
+) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const container = document.createElement('div');
 
@@ -176,7 +187,7 @@ export const mount = async (screen: ReactElement, { personal }: { personal: bool
         { client },
         createElement(
           MemoryRouter,
-          null,
+          { initialEntries: [at] },
           createElement(
             NuqsAdapter,
             null,
@@ -207,16 +218,40 @@ export const mount = async (screen: ReactElement, { personal }: { personal: bool
   };
 };
 
-/** A live stream that says nothing: a test says when to read again. */
+/** A live stream that says nothing until a test `signal`s, or reads again itself (`refresh`). */
 class SilentStream extends EventTarget {
   static CLOSED = 2;
+  static open = new Set<SilentStream>();
 
   readyState = 1;
+  readonly url: string;
+
+  constructor(url: string) {
+    super();
+    this.url = url;
+    SilentStream.open.add(this);
+  }
 
   close() {
     this.readyState = SilentStream.CLOSED;
+    SilentStream.open.delete(this);
   }
 }
+
+/** The addresses of the streams the page has open. */
+export const openStreams = () => [...SilentStream.open].map(({ url }) => url);
+
+/** Says on every open stream that `topics` changed, as core does. */
+export const signal = async (...topics: StreamTopic[]) => {
+  const data = JSON.stringify({ topics });
+
+  await act(async () =>
+    SilentStream.open.forEach((stream) =>
+      stream.dispatchEvent(new MessageEvent('changed', { data })),
+    ),
+  );
+  await settle();
+};
 
 export const prepare = async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
