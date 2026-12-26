@@ -68,6 +68,7 @@ export const extension = ({ oidcSignIn }: ExtensionTools): Extension => ({
 - `claims` sends the emails it names here instead of asking for a password. With `button: false` they
   are the only ones who come.
 - `workspaces.requiredSignIn` makes a workspace open only through one sign-in method.
+- `workspaces.removed` is told when a workspace is gone for good: delete what you keep of it elsewhere.
 
 `packages/extension/src` has every part with its comments.
 

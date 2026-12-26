@@ -36,6 +36,11 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   them shows "Agent" and a notified bot can tell. `activities.create` is for entries that are not events. Tests
   run on core's own `core_publish_event` (`src/test/core-calls.sql`): assert an
   event by reading `core_events` in `withOrg`, and an audit entry in `core_audit_logs`.
+- When an organisation is removed for good, core deletes its rows from every table by `org_id`,
+  with triggers off. A guard that keeps a table append-only and a log that writes about deleted
+  rows need no exception for it: leave them as strict as they should be. A table without `org_id`
+  gives up the rows that hold the organisation's id in a text column, and those that hang on a
+  deleted row by a foreign key (`ON DELETE CASCADE`, not `SET NULL`); any other row stays behind.
 - Background work is a job in `src/jobs.ts`, which the manifest declares
   (`jobs`, with an optional `cron` in UTC, `onInstall` and `retry`). Queue one inside the
   change that needs it, `enqueueJob(context.tx, { orgId, name, payload })` from

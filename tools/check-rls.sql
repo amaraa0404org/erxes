@@ -22,6 +22,9 @@
 --    organisation. So no plugin role and not PUBLIC may use it; plugins queue
 --    work through core_events and its insert trigger, and their own jobs
 --    through core_enqueue_job().
+-- 5. No trigger or rule runs on DELETE while triggers are off, as
+--    core_purge_organization has them when it removes an organisation: it
+--    refuses to delete from a table that has one.
 create temp table no_org_id (table_name text primary key, tenant_key text, reason text not null);
 insert into no_org_id values (format('__drizzle_migrations_%s', :'scope'), null, 'The migration log.');
 \ir no-org-id.sql
@@ -107,4 +110,14 @@ from (
   select rolname from pg_roles
   where rolname like 'erxes\_plugin\_%' and has_schema_privilege(oid, to_regnamespace('core_queue')::oid, 'USAGE')
 ) as users
+union all
+select format('trigger %s on %s runs even with triggers off, so no organisation can be removed: use ENABLE TRIGGER', tg.tgname, r.relname)
+from pg_trigger tg
+join relations r on r.oid = tg.tgrelid
+where tg.tgenabled in ('A', 'R') and tg.tgtype & 8 = 8
+union all
+select format('rule %s on %s runs on DELETE, so no organisation can be removed: use a trigger', ru.rulename, r.relname)
+from pg_rewrite ru
+join relations r on r.oid = ru.ev_class
+where ru.ev_type = '4' and r.relkind in ('r', 'p')
 order by 1;
