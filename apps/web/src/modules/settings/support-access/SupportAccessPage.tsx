@@ -2,24 +2,11 @@ import type { SupportVisit } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { IconLifebuoy } from '@tabler/icons-react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  AppBreadcrumb,
-  Badge,
-  Button,
-  Empty,
-  PageContainer,
-  PageHeader,
-  ScrollArea,
-  Spinner,
-  Switch,
-  useFormat,
-  useToast,
-} from 'erxes-ui';
+import { Badge, Button, Empty, ScrollArea, Spinner, Switch, useFormat, useToast } from 'erxes-ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
 import { forwardPaging } from '~/lib/cursorList';
-import { paths } from '~/lib/paths';
 import { useMinuteClock } from '~/lib/useMinuteClock';
 
 /** Refreshes the setting, the visits and the banner after a change. */
@@ -207,29 +194,12 @@ const Visits = () => {
 
 /** Settings › Support access (SaaS, owners): whether erxes support may come in, and each visit. */
 export const SupportAccessPage = () => {
-  const { t } = useTranslation('workspace', { keyPrefix: 'support' });
-
   return (
-    <PageContainer>
-      <PageHeader>
-        <PageHeader.Start>
-          <AppBreadcrumb
-            items={[
-              {
-                label: t('title', 'Support access'),
-                to: paths.settings.supportAccess,
-                icon: IconLifebuoy,
-              },
-            ]}
-          />
-        </PageHeader.Start>
-      </PageHeader>
-      <ScrollArea className="flex-1">
-        <div className="mx-auto max-w-4xl space-y-6 p-6">
-          <AccessSwitch />
-          <Visits />
-        </div>
-      </ScrollArea>
-    </PageContainer>
+    <ScrollArea className="flex-1">
+      <div className="mx-auto max-w-4xl space-y-6 p-6">
+        <AccessSwitch />
+        <Visits />
+      </div>
+    </ScrollArea>
   );
 };

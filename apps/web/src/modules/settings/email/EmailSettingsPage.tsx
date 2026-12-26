@@ -1,26 +1,18 @@
 import type { EmailSender, EmailSettings } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
-import { IconMail } from '@tabler/icons-react';
 import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
-import {
-  Button,
-  PageContainer,
-  PageHeader,
-  ScrollArea,
-  Spinner,
-  Tabs,
-  useToast,
-  AppBreadcrumb,
-} from 'erxes-ui';
+import { Button, ScrollArea, Spinner, useToast } from 'erxes-ui';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router-dom';
 import { EmailSetupBanner, useProviderName } from '~/components/EmailSetupBanner';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
+import { SettingsActions } from '../components/SettingsPage';
 import { useIntegrationsSaved } from '../integrations/useIntegrationsSaved';
 import { DangerSection } from '../integrations/DangerSection';
-import { HowItWorks, OverviewSection, useIntegrationTab } from '../integrations/IntegrationLayout';
+import { OverviewSection, useIntegrationTab } from '../integrations/IntegrationLayout';
 import { IntegrationStatusBadge } from '../integrations/IntegrationStatusBadge';
 import { EmailAddressesTab } from './EmailAddressesTab';
 import { EmailDeliveriesTab } from './EmailDeliveriesTab';
@@ -85,20 +77,6 @@ const RemoveEmail = () => {
   );
 };
 
-const HOW_IT_WORKS = [
-  ['all', 'Invitations, sign-in, notifications and any email with no Mail service use it.'],
-  ['verify', 'SendGrid and Amazon SES only send from addresses or domains you verified with them.'],
-  ['reply-to', 'Replies go only to the Reply-To addresses you confirmed.'],
-  ['none', 'Without it, emails go out from erxes’s address.'],
-] as const;
-
-const HOW_IT_WORKS_SERVER = [
-  ['all', 'Invitations, sign-in, notifications and any email with no Mail service use it.'],
-  ['server', 'Every email goes out from erxes’ address under your organization’s name.'],
-  ['label', 'A broadcast or automation adds a label after the name, such as “Marketing”.'],
-  ['reply-to', 'Replies go only to the Reply-To addresses you confirmed.'],
-] as const;
-
 /** The server's sender and how it sends: "Acme <no-reply@erxes.io> · via SendGrid". */
 const ServerSending = ({ sender }: { sender: EmailSender }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations.email' });
@@ -126,10 +104,6 @@ const Overview = ({ sender, saved }: { sender: EmailSender; saved: EmailSettings
         <EmailSetupBanner settingsLink={false} />
         <EmailHaltNotice />
         <ServerSending sender={sender} />
-        <HowItWorks
-          title={t('how', 'How it works')}
-          lines={HOW_IT_WORKS_SERVER.map(([key, text]) => t(`how-server-${key}`, text))}
-        />
       </div>
     );
   }
@@ -161,22 +135,10 @@ const Overview = ({ sender, saved }: { sender: EmailSender; saved: EmailSettings
           </dl>
         </OverviewSection>
       ) : (
-        <>
-          <ServerSending sender={sender} />
-          <p className="text-sm text-muted-foreground">
-            {t(
-              'set-up-hint',
-              'Emails go out from erxes’s address. Set up your own server or account to send from yours.',
-            )}
-          </p>
-        </>
+        <ServerSending sender={sender} />
       )}
       {saved && saved.provider !== 'smtp' && <VerifiedDomains saved={saved} />}
       {saved && <EventsHelp saved={saved} />}
-      <HowItWorks
-        title={t('how', 'How it works')}
-        lines={HOW_IT_WORKS.map(([key, text]) => t(`how-${key}`, text))}
-      />
     </div>
   );
 };
@@ -218,82 +180,35 @@ const HeaderAction = ({
 };
 
 const EmailPage = ({ sender, saved }: { sender: EmailSender; saved: EmailSettings | null }) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'integrations' });
   const [tab, setTab] = useIntegrationTab('overview');
 
-  const tabs = [
-    {
-      value: 'overview',
-      label: t('tab.overview', 'Overview'),
-      content: <Overview sender={sender} saved={saved} />,
-    },
-    {
-      value: 'settings',
-      label: t('tab.settings', 'Settings'),
-      content: <SettingsTab sender={sender} saved={saved} />,
-    },
-    {
-      value: 'activity',
-      label: t('tab.activity', 'Activity'),
-      content: <EmailDeliveriesTab />,
-    },
-    {
-      value: 'addresses',
-      label: t('tab.addresses', 'Addresses'),
-      content: <EmailAddressesTab />,
-    },
-    {
-      value: 'limits',
-      label: t('tab.limits', 'Limits'),
-      content: <EmailLimitsTab />,
-    },
-  ];
-
-  const current = tabs.find((item) => item.value === tab) ?? tabs[0];
+  const contents: Record<string, ReactNode> = {
+    settings: <SettingsTab sender={sender} saved={saved} />,
+    activity: <EmailDeliveriesTab />,
+    addresses: <EmailAddressesTab />,
+    limits: <EmailLimitsTab />,
+  };
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-6">
-      <header className="flex flex-wrap items-start gap-4">
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-semibold">{t('name.email', 'Workspace email')}</h1>
-            <IntegrationStatusBadge
-              status={{
-                state:
-                  sender.canDeliver && (saved !== null || !sender.ownSending)
-                    ? 'connected'
-                    : 'not-set-up',
-              }}
-            />
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {t(
-              'catalog.email',
-              'Invitations, sign-in codes, notifications and whatever else erxes emails under your workspace’s name. Websites, broadcasts and automations may send through a Mail service connection instead.',
-            )}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <HeaderAction sender={sender} saved={saved} onSetUp={() => setTab('settings')} />
-        </div>
-      </header>
-      <Tabs value={current?.value} onValueChange={setTab}>
-        <Tabs.List variant="flush" className="h-9">
-          {tabs.map((item) => (
-            <Tabs.Trigger key={item.value} value={item.value}>
-              {item.label}
-            </Tabs.Trigger>
-          ))}
-        </Tabs.List>
-      </Tabs>
-      {current?.content}
+      <SettingsActions>
+        <IntegrationStatusBadge
+          status={{
+            state:
+              sender.canDeliver && (saved !== null || !sender.ownSending)
+                ? 'connected'
+                : 'not-set-up',
+          }}
+        />
+        <HeaderAction sender={sender} saved={saved} onSetUp={() => setTab('settings')} />
+      </SettingsActions>
+      {contents[tab] ?? <Overview sender={sender} saved={saved} />}
     </div>
   );
 };
 
-/** Settings › Organization email: how erxes' own emails go out for the organisation, and its settings. */
+/** Settings › Email: how erxes' own emails go out for the organisation, and its settings. */
 export const EmailSettingsPage = () => {
-  const { t } = useTranslation('settings', { keyPrefix: 'integrations' });
   const canManage = useCan()('integrations.manage');
 
   const settings = useQuery(
@@ -307,29 +222,14 @@ export const EmailSettingsPage = () => {
   if (!canManage) return <Navigate to={paths.settings.root} replace />;
 
   return (
-    <PageContainer>
-      <PageHeader>
-        <PageHeader.Start>
-          <AppBreadcrumb
-            items={[
-              {
-                label: t('name.email', 'Workspace email'),
-                to: paths.settings.email,
-                icon: IconMail,
-              },
-            ]}
-          />
-        </PageHeader.Start>
-      </PageHeader>
-      <ScrollArea className="flex-1" fitWidth>
-        <QueryState query={sender} className="py-12">
-          {(from) => (
-            <QueryState query={settings} className="py-12">
-              {(saved) => <EmailPage sender={from} saved={saved} />}
-            </QueryState>
-          )}
-        </QueryState>
-      </ScrollArea>
-    </PageContainer>
+    <ScrollArea className="flex-1" fitWidth>
+      <QueryState query={sender} className="py-12">
+        {(from) => (
+          <QueryState query={settings} className="py-12">
+            {(saved) => <EmailPage sender={from} saved={saved} />}
+          </QueryState>
+        )}
+      </QueryState>
+    </ScrollArea>
   );
 };

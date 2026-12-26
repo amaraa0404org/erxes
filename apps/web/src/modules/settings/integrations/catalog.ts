@@ -7,6 +7,7 @@ import { orpc } from '@erxes/core-contract/client';
 import { useQuery } from '@tanstack/react-query';
 import type { ComponentType } from 'react';
 import type { TIntegrationTab } from 'erxes-ui';
+import { paths } from '~/lib/paths';
 import { usePlugins } from '~/modules/plugins/usePlugins';
 import { initialMark, logoOf, packageUiOf } from './logos';
 
@@ -90,6 +91,10 @@ export const useIntegrations = () => {
 
   return { integrations: joinHosts(all), loading: loading || listed.isPending, listed };
 };
+
+/** Its page: a payment gateway's is under Payments, the others' under Integrations. */
+export const integrationPath = ({ slug, category }: Pick<Integration, 'slug' | 'category'>) =>
+  category === 'payments' ? paths.settings.gateway(slug) : paths.settings.integration(slug);
 
 /** Serves the organisation's country, or any country. */
 export const servesCountry = (integration: Integration, country: string | null) =>

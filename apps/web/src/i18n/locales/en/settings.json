@@ -5,7 +5,6 @@
   "automations": "Automations",
   "exit-settings": "Exit Settings",
   "appearance": {
-    "title": "Appearance",
     "start-page": "Start page",
     "start-home": "Home",
     "layout": "Layout",
@@ -38,7 +37,6 @@
     }
   },
   "profile": {
-    "_": "Profile",
     "email": "Email",
     "position": "Position",
     "name-description": "This is your public display name.",
@@ -53,7 +51,6 @@
     "sign-out-everywhere": "Sign out of all devices",
     "sign-out-everywhere-description": "Lost a device or signed in on a shared computer? End every session, this one included.",
     "sign-out-everywhere-failed": "Could not sign out",
-    "security-title": "Password & security",
     "basic": "Basic information",
     "basic-description": "How teammates see and reach you.",
     "picture": "Profile picture",
@@ -116,7 +113,6 @@
     "no-results-found": "No results found",
     "error": "Error",
     "success": "Success",
-    "title": "File upload",
     "limits": "Upload limits",
     "limits-description": "Apply to every upload in this workspace: team members, plugins and forms.",
     "max-size": "Largest file (MB)",
@@ -173,8 +169,6 @@
   },
   "api-keys": {
     "title": "API keys",
-    "intro": "Keys let other systems use erxes. A regular key works with data, a management key sets up the workspace. A key never does more than the person who made it.",
-    "intro-portal": "A portal key lets a portal’s apps (publishable) or its server (secret) call core and its plugins for what its customers and visitors may see. It never acts as a team member.",
     "add": "Create key",
     "member-key": "Team member key",
     "member-key-help": "Scripts and systems that work as you, within rules",
@@ -183,7 +177,6 @@
     "oauth-app": "OAuth app",
     "oauth-app-help": "Members connect it and it works as each of them",
     "tab-apps": "OAuth apps",
-    "intro-apps": "An OAuth app lets another system work in erxes as each member who connects it, within the app’s rules and that member’s role.",
     "apps-empty": "No OAuth apps yet",
     "apps-empty-description": "Members connect an app themselves.",
     "app": {
@@ -212,12 +205,7 @@
     "portal-empty-description": "A portal’s web and mobile apps, or its server, call its plugins with one, for what customers and visitors may see.",
     "unused": "Never",
     "name": "Name",
-    "kind": {
-      "management": "Management",
-      "regular": "Regular",
-      "data": "Data",
-      "member": "Old key"
-    },
+    "kind": "Kind of key",
     "access": "What it can do",
     "expires": "Expires",
     "expired": "Expired",
@@ -409,7 +397,6 @@
     "kind-head": "Kind"
   },
   "api-reference": {
-    "title": "API reference",
     "member": "Team member API",
     "customer": "Customer API",
     "employee": "Employee API",
@@ -431,7 +418,6 @@
     "branch-updated-toast": "Branch updated successfully!",
     "department-updated-toast": "Department updated successfully!",
     "invalid-time": "Invalid time",
-    "title": "Structure",
     "code": "Code",
     "description": "Branches and departments are shared by every plugin: pipelines, tickets and reports use the same ones, and supervisors see the records of the units they lead.",
     "status": "Status",
@@ -550,7 +536,6 @@
     "create-failed": "Could not add it",
     "update-failed": "Could not save it",
     "remove-failed": "Could not delete it",
-    "page-hint": "Shared by every plugin. Supervisors see the records of the units they lead.",
     "actions": "Actions for {{name}}",
     "add-sub-branch": "Add branch under it",
     "add-sub-department": "Add department under it",
@@ -676,7 +661,6 @@
     "open": "Open support access"
   },
   "event-delivery": {
-    "title": "Event delivery",
     "retry-all": "Retry all stopped",
     "all": "All",
     "retrying": "Retrying ({{count}})",
@@ -692,7 +676,6 @@
     "failed": "Something went wrong"
   },
   "vault": {
-    "integrations": "Integrations",
     "kept-by-features": "Kept by features",
     "held_one": "{{count}} kept",
     "held_other": "{{count}} kept",
@@ -728,7 +711,6 @@
     "account-unknown": "Not known"
   },
   "mcp": {
-    "title": "MCP server",
     "client": "Client",
     "other": "Other",
     "mode-sign-in": "Sign in as you",
@@ -755,11 +737,10 @@
     "tool-execute-tip": "On with \"Calculate over many records\""
   },
   "webhooks": {
-    "title": "Webhooks"
+    "secret-description": "Copy it now: it won't be shown again. Every request carries Erxes-Signature: t=<time>,v1=<HMAC-SHA256 of '<time>.<body>' with this secret>."
   },
   "portals": {
     "title": "Portals",
-    "intro": "A portal is where customers sign in: a website and its iOS and Android apps. Every plugin on it shares one sign-in, and each portal has its own accounts.",
     "empty": "No portals yet",
     "empty-description": "Add one for each shop, hotel or tour site customers sign in to, with its mobile apps. Plugins put their store or site on it.",
     "accounts_one": "{{count}} account",
@@ -952,7 +933,6 @@
     "no-match": "No permissions match"
   },
   "general": {
-    "title": "General",
     "logo": "Logo",
     "upload-logo": "Upload",
     "change-logo": "Change",
@@ -969,7 +949,6 @@
     "saved": "Workspace saved",
     "save-failed": "Could not save",
     "organization": "Workspace",
-    "organization-description": "Its name, the country and currency new records start from, and the time zone schedules run by.",
     "name-too-long": "Use at most 100 characters",
     "phone-number": "Phone number",
     "email": "Email",
@@ -979,8 +958,6 @@
     "team-members-every-departments": "Team members who can access all departments"
   },
   "payments": {
-    "currency-note": "New invoices are in {{currency}} unless a plugin names another.",
-    "change-currency": "Change",
     "refund-refused": "The gateway refused the refund",
     "refunded": "Refunded {{amount}}",
     "refund-failed": "Could not refund",
@@ -1006,15 +983,8 @@
     "refund-full-only": "This gateway refunds whole payments only. Refund part of it outside erxes and record it.",
     "refund-confirm": "Refund {{amount}}",
     "save-failed": "Could not save",
-    "default-gateway-description": "Invoices from core and every plugin go through the default, unless they name a gateway or it doesn’t take their currency.",
-    "add": "Connect a gateway",
-    "title": "Payments",
-    "gateways": "Gateways",
-    "empty": "No gateway yet",
-    "empty-description": "Connect a payment gateway in Settings › Integrations so plugins can take payments for orders, bookings and more.",
-    "invoices": "Recent invoices",
     "status-all": "All statuses",
-    "no-invoices": "No invoices yet.",
+    "no-invoices": "No invoices yet",
     "partly-refunded": "−{{amount}} refunded",
     "status": {
       "pending": "Pending",
@@ -1105,7 +1075,9 @@
     "default": "Default",
     "off": "Off",
     "make-default": "Make default",
-    "set-up": "Set up"
+    "set-up": "Set up",
+    "connected": "Connected",
+    "available": "Available"
   },
   "recycle-bin": {
     "failed": "Something went wrong",
@@ -1114,19 +1086,13 @@
     "restore": "Restore",
     "purge-confirm": "Delete these for good? This can’t be undone.",
     "purge": "Delete for good",
-    "intro": "Deleted customers and companies stay here for 30 days. Restoring brings back their tags, company links and timeline.",
     "empty": "The recycle bin is empty",
     "customer": "Customer",
     "company": "Company",
     "counts": "{{tags}} tags · {{links}} links · {{activities}} timeline entries"
   },
   "integrations": {
-    "title": "Integrations",
     "mcp-connectors": "MCP connectors",
-    "intro": "Connect the services your workspace works with. Each one runs for all your plugins.",
-    "title-org": "{{name}} integrations",
-    "personal-hint": "Looking for personal integrations?",
-    "personal-open": "Open Profile",
     "connected": "Connected",
     "off": "Off",
     "attention": "Needs attention",
@@ -1157,18 +1123,12 @@
     "no-match": "No integrations match",
     "nothing-connected": "Nothing is connected yet.",
     "browse-all": "Browse integrations",
-    "view": {
-      "connected": "Connected",
-      "browse": "Browse"
-    },
     "load-failed": "Could not load the integrations: {{message}}",
     "retry": "Retry",
     "tab": {
       "overview": "Overview",
       "settings": "Settings",
       "activity": "Activity",
-      "addresses": "Addresses",
-      "limits": "Limits",
       "print": "Print",
       "keys": "Keys",
       "programs": "Programs",
@@ -1177,12 +1137,10 @@
       "itc": "ITC"
     },
     "name": {
-      "ebarimt": "eBarimt",
-      "email": "Workspace email"
+      "ebarimt": "eBarimt"
     },
     "catalog": {
-      "ebarimt": "Mongolian tax receipts for paid invoices, sent through your PosAPI.",
-      "email": "Invitations, sign-in codes, notifications and whatever else erxes emails under your workspace’s name. Websites, broadcasts and automations may send through a Mail service connection instead."
+      "ebarimt": "Mongolian tax receipts for paid invoices, sent through your PosAPI."
     },
     "triggers": {
       "title": "Automation triggers",
@@ -1549,11 +1507,6 @@
       "sending-as": "Sending as",
       "sending-line": "{{name}} <{{address}}> · via {{provider}}",
       "server": "Server",
-      "set-up-hint": "Emails go out from erxes’s address. Set up your own server or account to send from yours.",
-      "how": "How it works",
-      "how-all": "Invitations, sign-in, notifications and any email with no Mail service use it.",
-      "how-verify": "SendGrid and Amazon SES only send from addresses or domains you verified with them.",
-      "how-none": "Without it, emails go out from erxes’s address.",
       "events-help": {
         "sendgrid": "Post SendGrid’s Event Webhook (signed) here: bounced and complained addresses get no more email.",
         "ses": "Subscribe this address over HTTPS to the configuration set’s SNS topic: bounced and complained addresses get no more email."
@@ -1562,11 +1515,6 @@
         "sendgrid": "Events are refused until you add the verification key in Settings.",
         "ses": "Events are refused until you add the SNS topic in Settings."
       },
-      "how-reply-to": "Replies go only to the Reply-To addresses you confirmed.",
-      "how-server-all": "Invitations, sign-in, notifications and any email with no Mail service use it.",
-      "how-server-server": "Every email goes out from erxes’ address under your workspace’s name.",
-      "how-server-label": "A broadcast or automation adds a label after the name, such as “Marketing”.",
-      "how-server-reply-to": "Replies go only to the Reply-To addresses you confirmed.",
       "server-sender-hint": "Emails go out from erxes’ address under your workspace’s name. A broadcast or automation adds a label after it, such as “{{name}} · Marketing”; replies go to your Reply-To address.",
       "reply-to-verified": "{{email}} is ready to use",
       "reply-to-sent": "We emailed a link to {{email}}: it works once confirmed",
@@ -1929,7 +1877,6 @@
   "exchange-rates": {
     "no-other-currencies": "Rates are between your main currency and another one. Add the currencies you trade in under Other currencies first.",
     "open-general": "Open General settings",
-    "exchange-rates-label": "Exchange Rates",
     "add-exchange-rate": "Add Exchange Rate",
     "edit-exchange-rate": "Edit Exchange Rate",
     "start-date": "Start Date",

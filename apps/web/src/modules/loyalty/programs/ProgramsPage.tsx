@@ -1,6 +1,6 @@
 import type { LoyaltyProgram } from '@erxes/core-contract';
 import { IconAward, IconPlus } from '@tabler/icons-react';
-import { AppBreadcrumb, Button, PageContainer, PageHeader, RecordTable } from 'erxes-ui';
+import { Button, RecordTable } from 'erxes-ui';
 import { Link, Navigate } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
@@ -8,6 +8,7 @@ import { useLoyaltyT } from '../i18n';
 import { LoyaltyEmpty } from '../LoyaltyEmpty';
 import { useLoyaltyAccess, usePrograms } from '../useLoyalty';
 import { programColumns } from './programColumns';
+import { SettingsActions } from '~/modules/settings/components/SettingsPage';
 
 /** The page's one action: a new programme, on its own page. */
 const AddProgram = () => {
@@ -62,28 +63,18 @@ const ProgramsTable = ({ programs }: { programs: LoyaltyProgram[] }) => {
 };
 
 /**
- * Settings › Loyalty programmes: every programme, archived ones too, oldest first. Members with
+ * Settings › Payments › Loyalty programmes: every programme, archived ones too, oldest first. Members with
  * loyalty.view see them; loyalty.manage adds and changes them.
  */
 export const ProgramsPage = () => {
-  const t = useLoyaltyT();
   const { view, manage } = useLoyaltyAccess();
   const programs = usePrograms();
 
   if (!view) return <Navigate to={paths.settings.root} replace />;
 
   return (
-    <PageContainer>
-      <PageHeader>
-        <PageHeader.Start>
-          <AppBreadcrumb
-            items={[
-              { label: t('programs.title'), to: paths.settings.loyaltyPrograms, icon: IconAward },
-            ]}
-          />
-        </PageHeader.Start>
-        <PageHeader.End>{manage && <AddProgram />}</PageHeader.End>
-      </PageHeader>
+    <>
+      <SettingsActions>{manage && <AddProgram />}</SettingsActions>
       <QueryState
         query={programs}
         className="py-12"
@@ -92,6 +83,6 @@ export const ProgramsPage = () => {
       >
         {({ data }) => <ProgramsTable programs={data} />}
       </QueryState>
-    </PageContainer>
+    </>
   );
 };

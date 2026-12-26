@@ -1,6 +1,5 @@
 import type { ApiKey, ApiKeyType } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
-import { IconApps, IconKey, IconRobot } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -19,6 +18,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { ShownOnce } from '~/components/ShownOnce';
 import { paths } from '~/lib/paths';
+import { useSettingsCrumbs } from '../../components/settingsMenu';
 import { AppConnection, AppSecret, RedirectSection } from './AppConnection';
 import { KeyForm } from './KeyForm';
 import { type KeyDraft, draftOf, keyRules, newDraft } from './keyDraft';
@@ -208,6 +208,7 @@ export const KeyEditorPage = () => {
   const [newType] = useQueryState('type');
   const plugin = id ? saved?.plugin : newFor;
   const type: ApiKeyType = id ? (saved?.type ?? 'api') : newType === 'oauth' ? 'oauth' : 'api';
+  const crumbs = useSettingsCrumbs('developer');
   const newPath = plugin ? paths.settings.apiKeyNewFor(plugin) : paths.settings.apiKeyNew;
 
   return (
@@ -216,13 +217,13 @@ export const KeyEditorPage = () => {
         <PageHeader.Start>
           <AppBreadcrumb
             items={[
-              { label: t('title', 'API keys'), to: paths.settings.apiKeys, icon: IconKey },
+              ...crumbs,
+              { label: t('title', 'API keys'), to: paths.settings.apiKeys },
               ...(type === 'oauth'
                 ? [
                     {
                       label: t('tab-apps', 'OAuth apps'),
                       to: paths.settings.oauthApps,
-                      icon: IconApps,
                     },
                   ]
                 : []),
@@ -233,7 +234,6 @@ export const KeyEditorPage = () => {
                         plugin: titleOf(plugin),
                       }),
                       to: paths.settings.pluginKeys,
-                      icon: IconRobot,
                     },
                   ]
                 : []),

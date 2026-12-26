@@ -1,15 +1,15 @@
 import type { ExtendableRecordType } from '@erxes/core-contract';
 import { IconLinkPlus, IconPlus } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, PageContainer, ScrollArea, Sidebar } from 'erxes-ui';
+import { Button, ScrollArea, Sidebar } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
 import { pluginName, usePluginText } from '~/modules/plugins/pluginText';
+import { SettingsActions } from '~/modules/settings/components/SettingsPage';
 import { recordTypesQuery } from '../dataQueries';
-import { DataModelHeader } from './DataModelHeader';
 import { FieldSheet } from './field/FieldSheet';
 import { FieldList } from './FieldList';
 import { RelationDialog } from './RelationDialog';
@@ -77,24 +77,16 @@ const FieldsOf = ({
     <div className="flex flex-auto overflow-hidden">
       <RecordTypeSidebar types={types} current={type.type} />
       <div className="flex min-w-0 flex-auto flex-col overflow-hidden">
-        <DataModelHeader
-          crumbs={[
-            { label: t('title', 'Fields'), to: paths.settings.dataFields },
-            { label: type.label, to: paths.settings.dataFieldsOf(type.type) },
-          ]}
-          actions={
-            <>
-              <Button variant="outline" onClick={() => setRelating(true)}>
-                <IconLinkPlus />
-                {t('add-relation', 'Add relation')}
-              </Button>
-              <Button onClick={() => setAdding(true)}>
-                <IconPlus />
-                {t('add', 'Add field')}
-              </Button>
-            </>
-          }
-        />
+        <SettingsActions>
+          <Button variant="outline" onClick={() => setRelating(true)}>
+            <IconLinkPlus />
+            {t('add-relation', 'Add relation')}
+          </Button>
+          <Button onClick={() => setAdding(true)}>
+            <IconPlus />
+            {t('add', 'Add field')}
+          </Button>
+        </SettingsActions>
         <ScrollArea className="flex-auto">
           <FieldList key={type.type} recordType={type.type} />
         </ScrollArea>
@@ -111,17 +103,15 @@ export const FieldsPage = () => {
   const types = useQuery(recordTypesQuery());
 
   return (
-    <PageContainer>
-      <QueryState query={types}>
-        {({ data }) => {
-          const type = data.find((entry) => entry.type === recordType);
-          const [first] = data;
+    <QueryState query={types}>
+      {({ data }) => {
+        const type = data.find((entry) => entry.type === recordType);
+        const [first] = data;
 
-          if (type) return <FieldsOf types={data} type={type} />;
+        if (type) return <FieldsOf types={data} type={type} />;
 
-          return first ? <Navigate to={paths.settings.dataFieldsOf(first.type)} replace /> : null;
-        }}
-      </QueryState>
-    </PageContainer>
+        return first ? <Navigate to={paths.settings.dataFieldsOf(first.type)} replace /> : null;
+      }}
+    </QueryState>
   );
 };

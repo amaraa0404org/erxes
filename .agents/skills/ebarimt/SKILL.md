@@ -3,7 +3,7 @@ name: ebarimt
 description: Tax a sale through eBarimt, Mongolia's tax receipts, and keep its taxInfo. Use when a plugin sells (orders, deals, POS), issues or records eBarimt receipts, or sends sales to accounting; or when changing apps/api/src/modules/ebarimt, its product rules or groups.
 ---
 
-eBarimt is a core integration (Settings › Integrations › eBarimt). Each config is a merchant's
+eBarimt is a core integration (Settings › Integrations › eBarimt; its receipts are in Settings › Payments › E-receipts). Each config is a merchant's
 PosAPI with its VAT and city tax; product rules and product groups are the organisation's, and
 core's receipts follow them (`apps/api/src/modules/ebarimt/productRules.ts`).
 

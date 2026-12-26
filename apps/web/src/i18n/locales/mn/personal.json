@@ -191,7 +191,7 @@
   "methodDisconnectHelp": "Дахин холбох хүртэл {{label}}-ээр нэвтрэх боломжгүй.",
   "activityMethodConnected": "Нэвтрэх арга холбогдсон",
   "activityMethodRemoved": "Нэвтрэх арга салгагдсан",
-  "spaceBilling": "Төлбөр",
+  "spaceBilling": "Багц ба төлбөр",
   "group-server": "Сервер",
   "onlyYou": "Зөвхөн та",
   "devices": "Нэвтэрсэн төхөөрөмжүүд",

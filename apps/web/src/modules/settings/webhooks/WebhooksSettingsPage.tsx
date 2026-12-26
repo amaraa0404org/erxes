@@ -1,7 +1,7 @@
 import { paths } from '~/lib/paths';
 import { IconWebhook } from '@tabler/icons-react';
 import { skipToken, useQuery } from '@tanstack/react-query';
-import { Empty, PageContainer, PageHeader, ScrollArea, AppBreadcrumb } from 'erxes-ui';
+import { Empty, ScrollArea } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router-dom';
@@ -11,6 +11,7 @@ import { orpc } from '@erxes/core-contract/client';
 import { useCan } from '~/modules/auth/session';
 import { NewWebhook } from './NewWebhook';
 import { WebhookRow } from './WebhookRow';
+import { SettingsActions } from '../components/SettingsPage';
 
 const NoWebhooks = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'webhooks' });
@@ -43,27 +44,12 @@ export const WebhooksSettingsPage = () => {
   if (!can('webhooks.manage')) return <Navigate to={paths.settings.root} replace />;
 
   return (
-    <PageContainer>
-      <PageHeader>
-        <PageHeader.Start>
-          <AppBreadcrumb
-            items={[
-              { label: t('title', 'Webhooks'), to: paths.settings.webhooks, icon: IconWebhook },
-            ]}
-          />
-        </PageHeader.Start>
-        <PageHeader.End>
-          <NewWebhook onCreated={setSecret} />
-        </PageHeader.End>
-      </PageHeader>
+    <>
+      <SettingsActions>
+        <NewWebhook onCreated={setSecret} />
+      </SettingsActions>
       <ScrollArea className="flex-1">
         <div className="mx-auto max-w-4xl space-y-3 p-6">
-          <p className="text-sm text-muted-foreground">
-            {t(
-              'intro',
-              'Each event is POSTed as JSON with an Erxes-Signature header (t=<time>,v1=<HMAC-SHA256 of "<time>.<body>">). Failed deliveries are retried 9 times over about half a day, each wait twice the last.',
-            )}
-          </p>
           <QueryState
             query={webhooks}
             className="py-12"
@@ -86,11 +72,11 @@ export const WebhooksSettingsPage = () => {
           title={t('secret-title', 'Signing secret')}
           description={t(
             'secret-description',
-            "Copy it now: it won't be shown again. Check every request's Erxes-Signature with it.",
+            "Copy it now: it won't be shown again. Every request carries Erxes-Signature: t=<time>,v1=<HMAC-SHA256 of '<time>.<body>' with this secret>.",
           )}
           onClose={() => setSecret(null)}
         />
       )}
-    </PageContainer>
+    </>
   );
 };

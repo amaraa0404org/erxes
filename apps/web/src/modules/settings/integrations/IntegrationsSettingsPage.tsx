@@ -1,18 +1,9 @@
-import { IconPlug, IconPlugConnected, IconSearch } from '@tabler/icons-react';
+import { IconPlug, IconSearch } from '@tabler/icons-react';
 import { messageOf } from '@erxes/core-contract/client';
-import {
-  Button,
-  InputGroup,
-  PageContainer,
-  PageHeader,
-  ScrollArea,
-  Spinner,
-  Tabs,
-  AppBreadcrumb,
-} from 'erxes-ui';
+import { Button, InputGroup, ScrollArea, Spinner } from 'erxes-ui';
 import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
@@ -20,69 +11,26 @@ import { BrowseIntegrations, useSections } from './BrowseIntegrations';
 import { CATEGORIES } from './catalog';
 import { useMayOpenIntegrations } from './useMayOpenIntegrations';
 import { ConnectedIntegrations, useConnected } from './ConnectedIntegrations';
+import { SettingsActions } from '../components/SettingsPage';
 
 const TABS = ['connected', 'browse'] as const;
 
-type Tab = (typeof TABS)[number];
-
-const Count = ({ count }: { count: number }) => (
-  <span className="ml-1 text-xs text-muted-foreground">{count}</span>
-);
-
-/** With linked organisations: whose integrations these are, and where the person's own are. */
-const OrgHeading = ({ name }: { name: string }) => {
+const Search = ({ value, onChange }: { value: string; onChange: (q: string) => void }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations' });
 
   return (
-    <>
-      <h1 className="text-lg font-semibold">{t('title-org', '{{name}} integrations', { name })}</h1>
-      <p className="text-sm text-muted-foreground">
-        {t('personal-hint', 'Looking for personal integrations?')}{' '}
-        <a
-          href={paths.personal.integrations}
-          className="text-primary-text underline underline-offset-2"
-        >
-          {t('personal-open', 'Open Profile')}
-        </a>
-      </p>
-    </>
-  );
-};
-
-const Heading = ({ search, onSearch }: { search: string; onSearch: (q: string) => void }) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'integrations' });
-  const current = useWorkspaces()?.current;
-
-  return (
-    <div className="flex flex-wrap items-start gap-3">
-      <div className="min-w-0 flex-1 space-y-1">
-        {current ? (
-          <OrgHeading name={current.name} />
-        ) : (
-          <>
-            <h1 className="text-lg font-semibold">{t('title', 'Integrations')}</h1>
-            <p className="text-sm text-muted-foreground">
-              {t(
-                'intro',
-                'Connect the services your workspace works with. Each one runs for all your plugins.',
-              )}
-            </p>
-          </>
-        )}
-      </div>
-      <InputGroup className="h-8 w-full sm:w-64">
-        <InputGroup.Addon>
-          <IconSearch className="pointer-events-none size-3.5" />
-        </InputGroup.Addon>
-        <InputGroup.Input
-          type="search"
-          placeholder={t('search', 'Search integrations…')}
-          aria-label={t('search', 'Search integrations…')}
-          value={search}
-          onChange={(event) => onSearch(event.target.value)}
-        />
-      </InputGroup>
-    </div>
+    <InputGroup className="h-8 w-full sm:w-64">
+      <InputGroup.Addon>
+        <IconSearch className="pointer-events-none size-3.5" />
+      </InputGroup.Addon>
+      <InputGroup.Input
+        type="search"
+        placeholder={t('search', 'Search integrations…')}
+        aria-label={t('search', 'Search integrations…')}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </InputGroup>
   );
 };
 
@@ -106,7 +54,7 @@ const LoadFailed = ({ listed }: { listed: ReturnType<typeof useSections>['listed
 };
 
 const Integrations = () => {
-  const { t } = useTranslation('settings', { keyPrefix: 'integrations' });
+  const location = useLocation();
 
   const [params, setParams] = useQueryStates({
     q: parseAsString,
@@ -117,41 +65,33 @@ const Integrations = () => {
   const search = params.q ?? '';
   const sections = useSections(search, params.category);
   const connected = useConnected(search);
-  const opened: Tab = connected.count ? 'connected' : 'browse';
-  const tab = params.tab ?? (connected.pending ? null : opened);
-  const open = (next: Tab) => void setParams({ tab: next });
+  const { tab } = params;
+
+  // The address without a tab, as the menu links it: what is connected, or the catalog.
+  if (!tab && !connected.pending) {
+    const query = new URLSearchParams(location.search);
+
+    query.set('tab', connected.count ? 'connected' : 'browse');
+
+    return <Navigate to={{ search: query.toString() }} replace />;
+  }
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-6">
-      <Heading search={search} onSearch={(q) => void setParams({ q: q || null })} />
+      <Search value={search} onChange={(q) => void setParams({ q: q || null })} />
       <LoadFailed listed={sections.listed} />
-      {tab === null ? (
-        <div className="flex justify-center p-6">
-          <Spinner />
-        </div>
-      ) : (
-        <div className="space-y-6">
-          <Tabs value={tab} onValueChange={open}>
-            <Tabs.List variant="flush" className="h-9">
-              <Tabs.Trigger value="connected">
-                {t('view.connected', 'Connected')}
-                {!connected.pending && <Count count={connected.count} />}
-              </Tabs.Trigger>
-              <Tabs.Trigger value="browse">
-                {t('view.browse', 'Browse')}
-                {!sections.listed.isPending && <Count count={sections.total} />}
-              </Tabs.Trigger>
-            </Tabs.List>
-          </Tabs>
-          {tab === 'connected' ? (
-            <ConnectedIntegrations connected={connected} onBrowse={() => open('browse')} />
-          ) : (
-            <BrowseIntegrations
-              sections={sections}
-              onCategory={(category) => void setParams({ category })}
-            />
-          )}
-        </div>
+      {tab === null && <Spinner area="lg" />}
+      {tab === 'connected' && (
+        <ConnectedIntegrations
+          connected={connected}
+          onBrowse={() => void setParams({ tab: 'browse' })}
+        />
+      )}
+      {tab === 'browse' && (
+        <BrowseIntegrations
+          sections={sections}
+          onCategory={(category) => void setParams({ category })}
+        />
       )}
     </div>
   );
@@ -167,31 +107,22 @@ export const IntegrationsSettingsPage = () => {
   if (!useMayOpenIntegrations()) return <Navigate to={paths.settings.root} replace />;
 
   return (
-    <PageContainer>
-      <PageHeader>
-        <PageHeader.Start>
-          <AppBreadcrumb
-            items={[
-              {
-                label: t('title', 'Integrations'),
-                to: paths.settings.integrations,
-                icon: IconPlugConnected,
-              },
-            ]}
-          />
-        </PageHeader.Start>
-        {mcp && (
-          <PageHeader.End>
-            <Button variant="outline" render={<Link to={paths.settings.assistantConnectors} />}>
-              <IconPlug />
-              {t('mcp-connectors', 'MCP connectors')}
-            </Button>
-          </PageHeader.End>
-        )}
-      </PageHeader>
+    <>
+      {mcp && (
+        <SettingsActions>
+          <Button
+            variant="outline"
+            nativeButton={false}
+            render={<Link to={paths.settings.assistantConnectors} />}
+          >
+            <IconPlug />
+            {t('mcp-connectors', 'MCP connectors')}
+          </Button>
+        </SettingsActions>
+      )}
       <ScrollArea className="flex-1">
         <Integrations />
       </ScrollArea>
-    </PageContainer>
+    </>
   );
 };

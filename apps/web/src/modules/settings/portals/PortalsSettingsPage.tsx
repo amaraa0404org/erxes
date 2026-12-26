@@ -173,12 +173,6 @@ export const PortalsSettingsPage = () => {
       </PageHeader>
       <ScrollArea className="flex-1">
         <div className="mx-auto max-w-4xl space-y-3 p-6">
-          <p className="text-sm text-muted-foreground">
-            {t(
-              'intro',
-              'A portal is where customers sign in: a website and its iOS and Android apps. Every plugin on it shares one sign-in, and each portal has its own accounts.',
-            )}
-          </p>
           <QueryState
             query={portals}
             className="py-12"

@@ -74,10 +74,7 @@ export const PeoplePicker = ({
   if (team.isSuccess && !everyone.length)
     return (
       <p className="rounded-lg border border-dashed px-3 py-4 text-center text-sm text-muted-foreground">
-        {t(
-          'no-teammates',
-          'Nobody else is on the team yet. Invite teammates in Settings › Team and roles.',
-        )}
+        {t('no-teammates', 'Nobody else is on the team yet. Invite teammates in Settings › Team.')}
       </p>
     );
 

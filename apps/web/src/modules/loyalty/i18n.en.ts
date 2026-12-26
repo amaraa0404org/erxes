@@ -1,4 +1,4 @@
-/** English strings of the loyalty screens: Settings › Loyalty programmes and the Points tab. */
+/** English strings of the loyalty screens: Settings › Payments › Loyalty programmes and the Points tab. */
 export const en = {
   points_one: '{{points}} point',
   points_other: '{{points}} points',

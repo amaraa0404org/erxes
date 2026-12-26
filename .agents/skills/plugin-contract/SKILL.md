@@ -191,7 +191,8 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      `settings` (`{ path, label, icon? }`, each `path` under `/<path>/`) are the
      plugin's own settings pages, drawn in its layout; core's settings sidebar links each plugin
      once, to its first page, else to its record type's Data model fields, in "Plugin settings"
-     (`apps/web/src/modules/settings/components/SettingsSidebar.tsx`). `integrations`
+     (`apps/web/src/modules/settings/components/SettingsSidebar.tsx`; core's own links and their tabs
+     are in `settingsMenu.ts` beside it). `integrations`
      (`TPluginIntegration`: `key`, `icon`, `tabs` of `{ value, label, component }`) give the
      icon and tabs of the integrations the manifest's `integrations` declare (`PluginIntegration`
      in `packages/contract/src/integrations.ts`: `key`, `name`, `summary`, `category`,

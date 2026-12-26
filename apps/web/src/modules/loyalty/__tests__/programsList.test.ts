@@ -25,6 +25,7 @@ vi.mock('~/modules/auth/session', async () => {
 
 const list = async (text: string) => {
   const { ProgramsPage } = await import('../programs/ProgramsPage');
+  const { SettingsPage } = await import('~/modules/settings/components/SettingsPage');
 
   return mount(
     '/settings/loyalty-programs',
@@ -33,10 +34,14 @@ const list = async (text: string) => {
       Routes,
       null,
       createElement(Route, { path: '/settings', element: 'Settings home' }),
-      createElement(Route, {
-        path: '/settings/loyalty-programs',
-        element: createElement(ProgramsPage),
-      }),
+      createElement(
+        Route,
+        { element: createElement(SettingsPage, { of: 'payments' }) },
+        createElement(Route, {
+          path: '/settings/loyalty-programs',
+          element: createElement(ProgramsPage),
+        }),
+      ),
     ),
   );
 };

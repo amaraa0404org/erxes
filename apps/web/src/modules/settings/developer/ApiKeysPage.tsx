@@ -9,17 +9,7 @@ import {
   IconWorldWww,
 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Button,
-  DropdownMenu,
-  Empty,
-  PageContainer,
-  PageHeader,
-  PageSubHeader,
-  RecordTable,
-  AppBreadcrumb,
-  Tabs,
-} from 'erxes-ui';
+import { Button, DropdownMenu, Empty, RecordTable, Select } from 'erxes-ui';
 import { parseAsBoolean, parseAsStringLiteral, useQueryState } from 'nuqs';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -30,6 +20,7 @@ import { useCan } from '~/modules/auth/session';
 import { apiKeyColumns } from './apiKeyColumns';
 import { NewPortalKey, PortalKeys } from './keys/PortalKeys';
 import { useKeyPlugins } from './keys/useKeyPlugins';
+import { SettingsActions } from '../components/SettingsPage';
 
 const NoKeys = ({ title, description }: { title: string; description: string }) => (
   <Empty>
@@ -131,6 +122,50 @@ const MemberKeys = ({ show }: { show: 'members' | 'plugins' | 'apps' }) => {
 
 const KEY_TABS = ['members', 'plugins', 'apps', 'portal'] as const;
 
+type KeyTab = (typeof KEY_TABS)[number];
+
+/** Whose keys the list shows. */
+const KindSelect = ({
+  kinds,
+  value,
+  onChange,
+}: {
+  kinds: KeyTab[];
+  value: KeyTab;
+  onChange: (kind: KeyTab) => void;
+}) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'api-keys' });
+
+  const labels = {
+    members: t('tab-members', 'Team member keys'),
+    plugins: t('tab-plugins', 'Plugin AI employee keys'),
+    apps: t('tab-apps', 'OAuth apps'),
+    portal: t('tab-portal', 'Portal keys'),
+  };
+
+  return (
+    <Select
+      value={value}
+      onValueChange={(next) => {
+        const picked = kinds.find((kind) => kind === next);
+
+        if (picked) onChange(picked);
+      }}
+    >
+      <Select.Trigger className="w-48" aria-label={t('kind', 'Kind of key')}>
+        <Select.Value>{labels[value]}</Select.Value>
+      </Select.Trigger>
+      <Select.Content>
+        {kinds.map((kind) => (
+          <Select.Item key={kind} value={kind}>
+            {labels[kind]}
+          </Select.Item>
+        ))}
+      </Select.Content>
+    </Select>
+  );
+};
+
 /** Create key: a team member key or a plugin agents' key (their own page), or a portal's key (a dialog). */
 const CreateKey = ({ onPortalKey }: { onPortalKey: () => void }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'api-keys' });
@@ -203,7 +238,7 @@ const CreateKey = ({ onPortalKey }: { onPortalKey: () => void }) => {
 };
 
 /**
- * The tab shown: plugin agents' keys once a plugin with agents is installed or a key is left from
+ * The kind of key shown, named in the address (`?tab=`): plugin agents' keys once a plugin with agents is installed or a key is left from
  * one, portal keys for those who manage portals.
  */
 const useKeyTab = () => {
@@ -224,7 +259,12 @@ const useKeyTab = () => {
   const appKeys = Boolean(keys.data?.data.some((key) => key.type === 'oauth'));
   const shown = { members: true, plugins: pluginKeys, apps: appKeys, portal: portalKeys };
 
-  return { tab: shown[chosen] ? chosen : 'members', setTab, pluginKeys, appKeys, portalKeys };
+  return {
+    tab: shown[chosen] ? chosen : 'members',
+    setTab: (tab: KeyTab) => void setTab(tab),
+    kinds: KEY_TABS.filter((kind) => shown[kind]),
+    portalKeys,
+  };
 };
 
 /**
@@ -234,56 +274,16 @@ const useKeyTab = () => {
  */
 export const ApiKeysPage = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'api-keys' });
-  const { tab, setTab, pluginKeys, appKeys, portalKeys } = useKeyTab();
+  const { tab, setTab, kinds, portalKeys } = useKeyTab();
   const [creating, setCreating] = useQueryState('new', parseAsBoolean.withDefault(false));
   const [secret, setSecret] = useState<string | null>(null);
 
   return (
-    <PageContainer>
-      <PageHeader>
-        <PageHeader.Start>
-          <AppBreadcrumb
-            items={[{ label: t('title', 'API keys'), to: paths.settings.apiKeys, icon: IconKey }]}
-          />
-        </PageHeader.Start>
-        <PageHeader.End>
-          <CreateKey onPortalKey={() => void setCreating(true)} />
-        </PageHeader.End>
-      </PageHeader>
-      <PageSubHeader className="items-center">
-        {(pluginKeys || appKeys || portalKeys) && (
-          <Tabs value={tab} onValueChange={(next) => void setTab(next)}>
-            <Tabs.List variant="flush" className="h-9">
-              <Tabs.Trigger value="members">{t('tab-members', 'Team member keys')}</Tabs.Trigger>
-              {pluginKeys && (
-                <Tabs.Trigger value="plugins">
-                  {t('tab-plugins', 'Plugin AI employee keys')}
-                </Tabs.Trigger>
-              )}
-              {appKeys && <Tabs.Trigger value="apps">{t('tab-apps', 'OAuth apps')}</Tabs.Trigger>}
-              {portalKeys && (
-                <Tabs.Trigger value="portal">{t('tab-portal', 'Portal keys')}</Tabs.Trigger>
-              )}
-            </Tabs.List>
-          </Tabs>
-        )}
-        <span className="text-sm text-muted-foreground">
-          {tab === 'portal'
-            ? t(
-                'intro-portal',
-                'A portal key lets a portal’s apps (publishable) or its server (secret) call core and its plugins for what its customers and visitors may see. It never acts as a team member.',
-              )
-            : tab === 'apps'
-              ? t(
-                  'intro-apps',
-                  'An OAuth app lets another system work in erxes as each member who connects it, within the app’s rules and that member’s role.',
-                )
-              : t(
-                  'intro',
-                  'Keys let other systems use erxes. A regular key works with data, a management key sets up the workspace. A key never does more than the person who made it.',
-                )}
-        </span>
-      </PageSubHeader>
+    <>
+      <SettingsActions>
+        {kinds.length > 1 && <KindSelect kinds={kinds} value={tab} onChange={setTab} />}
+        <CreateKey onPortalKey={() => void setCreating(true)} />
+      </SettingsActions>
       {tab === 'portal' ? (
         <PortalKeys
           secret={secret}
@@ -306,10 +306,10 @@ export const ApiKeysPage = () => {
           onOpenChange={(open) => void setCreating(open)}
           onCreated={(made) => {
             setSecret(made.kind === 'secret' ? made.secret : null);
-            void setTab('portal');
+            setTab('portal');
           }}
         />
       )}
-    </PageContainer>
+    </>
   );
 };

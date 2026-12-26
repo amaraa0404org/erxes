@@ -9,7 +9,7 @@ import { useFormat, useMoney } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { zonedDay } from '~/lib/timeZones';
 import { useSession } from '~/modules/auth/session';
-import { ReceiptRow } from '../payments/EbarimtReceipts';
+import { ReceiptRow } from './EbarimtReceipts';
 
 /** The days the totals are asked for at most, as the API takes them. */
 const MAX_DAYS = 62;

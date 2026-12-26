@@ -24,7 +24,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 ## Page
 
 - `<AppBreadcrumb items>` The page's trail: the app's icon and name, then each level, as links.
-- `<AppLayout id sidebar footer title>` An app's full-height layout under core's top bar, with its own sidebar.
+- `<AppLayout id sidebar footer title page>` An app's full-height layout under core's top bar, with its own sidebar.
 - `<AppLayoutFooterLink to name icon>` A link pinned to the foot of an app sidebar, in `AppLayout`'s `footer`.
 - `type Crumb { label, to, icon }` One level of the page's place.
 - `<NavigationMenuGroup name separate defaultOpen actions>` A titled group of sidebar links that folds open and shut, open at first.
@@ -32,6 +32,8 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `<PageContainer>` A page's outer box, full height, with `PageHeader` first inside it.
 - `PageHeader.{Start, End}` A page's title bar, with the breadcrumb and its one primary action.
 - `<PageSubHeader variant>` A bar under the page header with a rule below it, for tabs or controls.
+- `type PageTab { name, to, active }` One page of a `PageTabs` strip: name, address, whether it is open.
+- `<PageTabs label tabs>` Pages that belong together, as tabs under their shared `PageHeader`.
 - `<ReportPageContainer>` A printable report page: a toolbar, then the sheet.
 - `ReportTable.{Header, Body, Footer, Head, Row, …}` A printable report's table, bordered, sized in em.
 

@@ -5,10 +5,11 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Badge, Button, cn } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
+import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
 import type { Integration } from './catalog';
-import { EbarimtActivity } from './EbarimtActivity';
 import { ConfigSwitch, RemoveConfig, useRefreshFailed } from './EbarimtConfigParts';
 import { EbarimtForm } from './EbarimtForm';
 import { EbarimtPrint } from './EbarimtPrint';
@@ -148,13 +149,11 @@ const Overview = ({
   saved,
   count,
   failed,
-  onTab,
 }: {
   /** The default config. */
   saved: EbarimtSettings | null;
   count: number;
   failed: number;
-  onTab: (tab: string) => void;
 }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations.ebarimt' });
 
@@ -170,7 +169,12 @@ const Overview = ({
               defaultValue_other: '{{count}} receipts could not be sent.',
             })}
           </span>
-          <Button size="sm" variant="secondary" onClick={() => onTab('activity')}>
+          <Button
+            size="sm"
+            variant="secondary"
+            nativeButton={false}
+            render={<Link to={paths.settings.receipts} />}
+          >
             {t('review', 'Review')}
           </Button>
         </div>
@@ -208,6 +212,15 @@ const Overview = ({
   );
 };
 
+/** `path` with the rest of the address's query: the list's filter and saved view. */
+const withoutTab = (path: string, search: string) => {
+  const query = new URLSearchParams(search);
+
+  query.delete('tab');
+
+  return query.size ? `${path}?${query.toString()}` : path;
+};
+
 const EbarimtPage = ({
   integration,
   configs,
@@ -221,14 +234,20 @@ const EbarimtPage = ({
   // Setting it up and seeing its receipts are separate permissions.
   const canManage = can('integrations.manage');
   const [tab, setTab] = useIntegrationTab('overview');
+  const { search } = useLocation();
   const { status } = integration;
   const failed = status.state === 'attention' ? (status.count ?? 0) : 0;
+
+  // The receipts are Payments' now; links and saved views from before name this tab.
+  if (tab === 'activity') {
+    return <Navigate to={withoutTab(paths.settings.receipts, search)} replace />;
+  }
 
   const tabs = [
     {
       value: 'overview',
       label: t('tab.overview', 'Overview'),
-      content: <Overview saved={saved} count={configs.length} failed={failed} onTab={setTab} />,
+      content: <Overview saved={saved} count={configs.length} failed={failed} />,
     },
     ...(canManage
       ? [
@@ -255,10 +274,7 @@ const EbarimtPage = ({
         ]
       : []),
     ...(saved && can('ebarimt.view')
-      ? [
-          { value: 'activity', label: t('tab.activity', 'Activity'), content: <EbarimtActivity /> },
-          { value: 'itc', label: t('tab.itc', 'ITC'), content: <EbarimtItc configs={configs} /> },
-        ]
+      ? [{ value: 'itc', label: t('tab.itc', 'ITC'), content: <EbarimtItc configs={configs} /> }]
       : []),
   ];
 
@@ -277,7 +293,7 @@ const EbarimtPage = ({
   );
 };
 
-/** eBarimt's page: what it does, its configs, and the receipts they sent. */
+/** eBarimt's page: what it does, its configs and how they fill receipts in. */
 export const EbarimtIntegration = ({ integration }: { integration: Integration }) => {
   const configs = useQuery(orpc.ebarimt.configs.queryOptions());
 

@@ -24,7 +24,7 @@ test('an owner finds eBarimt in the catalog and sets it up', async ({ page, requ
   await page.getByRole('searchbox', { name: 'Search integrations…' }).fill('qpay');
   await expect(gateways).toBeVisible();
   await expect(tile).toBeHidden();
-  await expect(gateways).toHaveAttribute('href', '/settings/integrations/qpay');
+  await expect(gateways).toHaveAttribute('href', '/settings/payments/gateways/qpay');
   await page.getByRole('searchbox', { name: 'Search integrations…' }).fill('');
   await page.getByRole('button', { name: 'Government' }).click();
   await expect(tile).toBeVisible();
@@ -41,7 +41,7 @@ test('an owner finds eBarimt in the catalog and sets it up', async ({ page, requ
     await page.getByRole('button', { name: 'Add config' }).click();
   }
 
-  // PosAPI isn't called on save; the receipt below fails to reach it, which Activity shows.
+  // PosAPI isn't called on save; the receipt below fails to reach it, which its receipts show.
   await page.getByLabel('Name', { exact: true }).fill(name);
   await page.getByLabel('PosAPI address').fill('https://posapi.example.test');
   await page.getByLabel('Company name').fill('E2E Shop');
@@ -106,7 +106,7 @@ test('an owner finds eBarimt in the catalog and sets it up', async ({ page, requ
   await expect(discount).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('an owner sees a receipt that failed, on Integrations and on its invoice', async ({
+test('an owner sees a receipt that failed, among the receipts and on its invoice', async ({
   page,
   request,
   baseURL,
@@ -146,12 +146,15 @@ test('an owner sees a receipt that failed, on Integrations and on its invoice', 
     })
     .toBe('failed');
 
-  // Connected lists it, flagged, and Activity lists the failed receipt with a retry.
+  // Connected lists it, flagged, and its receipts, under Payments, list the failed with a retry.
   await page.goto('/settings/integrations');
-  await expect(page.getByRole('tab', { name: /Connected/, selected: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Connected', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
   await expect(tile.getByText('Needs attention')).toBeVisible();
-  await tile.click();
-  await page.getByRole('tab', { name: 'Activity' }).click();
+  await page.getByRole('link', { name: 'Payments', exact: true }).first().click();
+  await page.getByRole('link', { name: 'E-receipts', exact: true }).click();
 
   // The newest receipt, so the list shows it without a filter.
   const failed = page.getByRole('listitem').filter({ hasText: `order ${ref}` });
@@ -160,7 +163,7 @@ test('an owner sees a receipt that failed, on Integrations and on its invoice', 
   await expectAccessibleInBothThemes(page);
 
   // The invoice shows it too.
-  await page.goto('/settings/payments');
+  await page.goto('/settings/payments/invoices');
   await page.getByRole('button', { name: new RegExp(`Order ${ref}`) }).click();
 
   const details = page.getByRole('dialog', { name: `Order ${ref}` });

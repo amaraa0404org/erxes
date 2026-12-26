@@ -1,16 +1,6 @@
-import { paths } from '~/lib/paths';
 import type { Organization } from '@erxes/core-contract';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { IconSettings } from '@tabler/icons-react';
-import {
-  Form,
-  Input,
-  MultipleSelector,
-  PageContainer,
-  PageHeader,
-  ScrollArea,
-  AppBreadcrumb,
-} from 'erxes-ui';
+import { Form, Input, MultipleSelector, ScrollArea } from 'erxes-ui';
 import { useForm, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -166,13 +156,7 @@ const OrganizationForm = ({
   return (
     <Form {...form}>
       <form className="flex flex-col gap-4" noValidate onSubmit={(event) => void submit(event)}>
-        <Form.Section
-          title={t('organization', 'Workspace')}
-          description={t(
-            'organization-description',
-            'Its name, and the country and currency new records start from.',
-          )}
-        >
+        <Form.Section title={t('organization', 'Workspace')}>
           <LogoField organization={organization} disabled={!canEdit} />
           <Form.Field
             control={form.control}
@@ -206,26 +190,15 @@ export const GeneralSettingsPage = () => {
   const canEdit = useCan()('settings.manage');
 
   return (
-    <PageContainer>
-      <PageHeader>
-        <PageHeader.Start>
-          <AppBreadcrumb
-            items={[
-              { label: t('title', 'General'), to: paths.settings.general, icon: IconSettings },
-            ]}
-          />
-        </PageHeader.Start>
-      </PageHeader>
-      <ScrollArea className="flex-1">
-        <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-6">
-          {!canEdit && (
-            <p className="rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground">
-              {t('read-only', 'Only owners and admins can change these settings.')}
-            </p>
-          )}
-          <OrganizationForm organization={organization} canEdit={canEdit} />
-        </div>
-      </ScrollArea>
-    </PageContainer>
+    <ScrollArea className="flex-1">
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-6">
+        {!canEdit && (
+          <p className="rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground">
+            {t('read-only', 'Only owners and admins can change these settings.')}
+          </p>
+        )}
+        <OrganizationForm organization={organization} canEdit={canEdit} />
+      </div>
+    </ScrollArea>
   );
 };

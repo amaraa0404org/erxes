@@ -4,7 +4,7 @@ import { expect, expectAccessible, test } from './fixtures';
 test('an admin picks the default model, and the assistant starts on it', async ({ page, api }) => {
   await connectFakeModel({ api });
   await page.goto('/settings');
-  await page.getByRole('complementary').getByRole('link', { name: 'Model', exact: true }).click();
+  await page.getByRole('complementary').getByRole('link', { name: 'AI', exact: true }).click();
 
   await expect(page).toHaveURL(/\/settings\/assistant-model$/);
   await expectAccessible(page);
@@ -54,26 +54,22 @@ test('Assistant settings opens the model page for an admin', async ({ page }) =>
 
   await expect(page).toHaveURL(/\/settings\/assistant-model$/);
   await expect(
-    page.getByRole('complementary').getByRole('link', { name: 'Model', exact: true }),
+    page.getByRole('navigation', { name: 'AI' }).getByRole('link', { name: 'Model' }),
   ).toHaveAttribute('aria-current', 'page');
 });
 
 test('a member picks how the assistant looks, and it looks that way in the panel', async ({
   page,
 }) => {
-  await page.goto('/settings');
-  await page.getByRole('link', { name: 'Assistant look' }).click();
+  await page.goto('/settings/assistant-model');
+
+  const tabs = page.getByRole('navigation', { name: 'AI' });
+
+  await tabs.getByRole('link', { name: 'Look' }).click();
 
   await expect(page).toHaveURL(/\/settings\/assistant-look$/);
-  const sidebar = page.getByRole('complementary');
-
-  await expect(sidebar.getByRole('link', { name: 'Assistant look' })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
-  await expect(sidebar.getByRole('link', { name: 'Model', exact: true })).not.toHaveAttribute(
-    'aria-current',
-  );
+  await expect(tabs.getByRole('link', { name: 'Look' })).toHaveAttribute('aria-current', 'page');
+  await expect(tabs.getByRole('link', { name: 'Model' })).not.toHaveAttribute('aria-current');
   await expect(page.getByRole('img', { name: 'Preview' })).toBeVisible();
   await expectAccessible(page);
 

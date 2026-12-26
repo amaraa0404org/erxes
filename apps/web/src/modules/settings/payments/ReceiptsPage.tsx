@@ -7,18 +7,22 @@ import {
   Empty,
   IconTip,
   ListFilterEmpty,
+  ScrollArea,
   Spinner,
   Toggle,
   useListFilterParams,
 } from 'erxes-ui';
 import { parseAsBoolean, useQueryState } from 'nuqs';
 import { useTranslation } from 'react-i18next';
+import { Navigate } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { forwardPaging } from '~/lib/cursorList';
+import { paths } from '~/lib/paths';
+import { useCan } from '~/modules/auth/session';
 import { CoreListFilter } from '~/modules/views/CoreListFilter';
 import { ViewBar } from '~/modules/views/ViewBar';
-import { ReceiptRow } from '../payments/EbarimtReceipts';
-import { ReceiptsByDay } from './EbarimtActivityDays';
+import { ReceiptRow } from './EbarimtReceipts';
+import { ReceiptsByDay } from './ReceiptsByDay';
 
 const NoReceipts = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations.ebarimt' });
@@ -76,24 +80,30 @@ const useOptionLabel = () => {
 };
 
 /**
- * Every receipt eBarimt sent, newest first, 50 at a time, filtered the way erxes lists are (`F`,
- * saved views), in rows or under their days. A failed one can go again.
+ * Settings › Payments › E-receipts: every receipt eBarimt sent, newest first, 50 at a time,
+ * filtered the way erxes lists are (`F`, saved views), in rows or under their days. A failed one
+ * can go again.
  */
-export const EbarimtActivity = () => {
+export const ReceiptsPage = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'payments.ebarimt' });
   const [byDay] = useByDay();
   const optionLabel = useOptionLabel();
   const filters: EbarimtReceiptFilters = useListFilterParams();
 
+  const views = useCan()('ebarimt.view');
+
   const receipts = useInfiniteQuery(
     orpc.ebarimt.receipts.infiniteOptions({
       input: (page) => ({ ...page, ...filters }),
       ...forwardPaging(50),
+      enabled: views,
     }),
   );
 
+  if (!views) return <Navigate to={paths.settings.root} replace />;
+
   return (
-    <div className="space-y-3">
+    <>
       <ViewBar recordType="ebarimt_receipt" allLabel={t('all-receipts', 'All receipts')}>
         <CoreListFilter
           recordType="ebarimt_receipt"
@@ -103,39 +113,43 @@ export const EbarimtActivity = () => {
           <ByDayToggle />
         </CoreListFilter>
       </ViewBar>
-      <QueryState
-        query={receipts}
-        isEmpty={({ pages }) => !pages[0]?.data.length}
-        empty={
-          <div className="relative min-h-48">
-            <ListFilterEmpty records={t('records', 'receipts')} fallback={<NoReceipts />} />
-          </div>
-        }
-      >
-        {({ pages }) => {
-          const rows = pages.flatMap((page) => page.data);
+      <ScrollArea className="flex-1" fitWidth>
+        <div className="mx-auto max-w-4xl space-y-3 p-6">
+          <QueryState
+            query={receipts}
+            isEmpty={({ pages }) => !pages[0]?.data.length}
+            empty={
+              <div className="relative min-h-48">
+                <ListFilterEmpty records={t('records', 'receipts')} fallback={<NoReceipts />} />
+              </div>
+            }
+          >
+            {({ pages }) => {
+              const rows = pages.flatMap((page) => page.data);
 
-          return byDay ? (
-            <ReceiptsByDay receipts={rows} filters={filters} />
-          ) : (
-            <ul className="divide-y rounded-lg border text-sm">
-              {rows.map((receipt) => (
-                <ReceiptRow key={receipt.id} receipt={receipt} withInvoice />
-              ))}
-            </ul>
-          );
-        }}
-      </QueryState>
-      {receipts.hasNextPage && (
-        <Button
-          variant="secondary"
-          className="w-full"
-          disabled={receipts.isFetchingNextPage}
-          onClick={() => void receipts.fetchNextPage()}
-        >
-          {receipts.isFetchingNextPage ? <Spinner size="sm" /> : t('more', 'Show more')}
-        </Button>
-      )}
-    </div>
+              return byDay ? (
+                <ReceiptsByDay receipts={rows} filters={filters} />
+              ) : (
+                <ul className="divide-y rounded-lg border text-sm">
+                  {rows.map((receipt) => (
+                    <ReceiptRow key={receipt.id} receipt={receipt} withInvoice />
+                  ))}
+                </ul>
+              );
+            }}
+          </QueryState>
+          {receipts.hasNextPage && (
+            <Button
+              variant="secondary"
+              className="w-full"
+              disabled={receipts.isFetchingNextPage}
+              onClick={() => void receipts.fetchNextPage()}
+            >
+              {receipts.isFetchingNextPage ? <Spinner size="sm" /> : t('more', 'Show more')}
+            </Button>
+          )}
+        </div>
+      </ScrollArea>
+    </>
   );
 };

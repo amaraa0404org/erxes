@@ -229,6 +229,8 @@ export { AppBreadcrumb, type Crumb } from './modules/layout/components/AppBreadc
 
 export { PageHeader } from './modules/layout/components/PageHeader';
 
+export { PageTabs, type PageTab } from './modules/layout/components/PageTabs';
+
 export {
   NavigationMenuGroup,
   NavigationMenuLinkItem,

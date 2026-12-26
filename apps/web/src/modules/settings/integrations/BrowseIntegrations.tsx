@@ -20,7 +20,6 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { NoMatches } from '~/components/NoMatches';
-import { paths } from '~/lib/paths';
 import { countryNames } from '~/lib/region';
 import { useSession } from '~/modules/auth/session';
 import {
@@ -28,6 +27,7 @@ import {
   categoriesOf,
   type Category,
   type Integration,
+  integrationPath,
   servesCountry,
   useIntegrations,
 } from './catalog';
@@ -73,7 +73,7 @@ const IntegrationTile = ({
   return (
     <li>
       <Link
-        to={paths.settings.integration(integration.slug)}
+        to={integrationPath(integration)}
         className="flex h-full flex-col gap-3 rounded-lg border p-4 transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <span className="flex items-start gap-3">
@@ -95,7 +95,8 @@ const IntegrationTile = ({
   );
 };
 
-const Section = ({ title, items }: { title: string; items: Placed[] }) => {
+/** Services under a heading, a tile each. */
+export const IntegrationSection = ({ title, items }: { title: string; items: Placed[] }) => {
   const id = useId();
 
   return (
@@ -278,7 +279,7 @@ export const BrowseIntegrations = ({
         <NoMatches title={t('no-match', 'No integrations match')} />
       ) : (
         sections.sections.map((section) => (
-          <Section key={section.category} title={section.title} items={section.items} />
+          <IntegrationSection key={section.category} title={section.title} items={section.items} />
         ))
       )}
     </div>

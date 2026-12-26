@@ -1,16 +1,20 @@
 import type { AssistantProvider } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
-import {
-  IconCalculator,
-  IconCheck,
-  IconChevronDown,
-  IconPlugConnected,
-  IconSparkles,
-} from '@tabler/icons-react';
+import { IconCalculator, IconCheck, IconChevronDown, IconPlugConnected } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, buttonVariants, Command, Empty, Popover, Switch, useToast } from 'erxes-ui';
+import {
+  Button,
+  buttonVariants,
+  Command,
+  Empty,
+  Popover,
+  ScrollArea,
+  Switch,
+  useToast,
+} from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Navigate } from 'react-router-dom';
 import { DetourLink } from '~/modules/navigation/returnTrip';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
@@ -23,7 +27,10 @@ import {
 } from '~/modules/assistant/providers';
 import { InfoTip } from '~/modules/automations/builder/Field';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
-import { OrgSettingsPage } from './OrgSettingsPage';
+import { useCan } from '~/modules/auth/session';
+import { usePlan } from '~/modules/plan/usePlan';
+import { SettingsActions } from '../components/SettingsPage';
+import { useMayOpenIntegrations } from '../integrations/useMayOpenIntegrations';
 
 type Chosen = { provider: AssistantProvider; model: string } | null;
 
@@ -226,19 +233,39 @@ const CodeModeSwitch = ({ enabled }: { enabled: boolean }) => {
   );
 };
 
-export const AssistantModelPage = () => {
+/** The way to the connected AI providers, whose models the pickers list. */
+const ProvidersLink = () => {
   const { t } = useTranslation('assistant', { keyPrefix: 'settings' });
-  const providers = useAssistantProviders();
-
-  const crumb = {
-    label: t('model-title', 'Model'),
-    to: paths.settings.assistantModel,
-    icon: IconSparkles,
-  };
+  const mayOpenIntegrations = useMayOpenIntegrations();
+  const { data: plan } = usePlan();
+  const mayOpen = mayOpenIntegrations && plan?.aiLocked === false;
 
   return (
-    <OrgSettingsPage crumb={crumb}>
-      {(settings) => (
+    mayOpen && (
+      <SettingsActions>
+        <Button
+          variant="outline"
+          nativeButton={false}
+          render={
+            <DetourLink to={paths.settings.aiIntegrations} back={t('model-title', 'Model')} />
+          }
+        >
+          <IconPlugConnected />
+          {t('ai-providers', 'AI providers')}
+        </Button>
+      </SettingsActions>
+    )
+  );
+};
+
+const Model = () => {
+  const providers = useAssistantProviders();
+  const settings = useQuery(orpc.assistant.settings.queryOptions());
+
+  return (
+    <>
+      <ProvidersLink />
+      <ScrollArea className="flex-1">
         <div className="mx-auto flex max-w-4xl flex-col gap-4 p-6">
           <QueryState query={providers} isEmpty={({ data }) => !data.length} empty={<NoProvider />}>
             {({ data, locked }) => {
@@ -266,7 +293,11 @@ export const AssistantModelPage = () => {
             {({ codeMode }) => <CodeModeSwitch enabled={codeMode} />}
           </QueryState>
         </div>
-      )}
-    </OrgSettingsPage>
+      </ScrollArea>
+    </>
   );
 };
+
+/** Settings › AI › Model: the model the assistant and AI employees start on. */
+export const AssistantModelPage = () =>
+  useCan()('assistant.manage') ? <Model /> : <Navigate to={paths.settings.root} replace />;

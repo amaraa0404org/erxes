@@ -114,7 +114,7 @@ export function AddWithoutSignIn() {
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <Dialog.Trigger render={<Button variant="secondary" />}>
-        <IconUserPlus />
+        <IconUserPlus className="hidden sm:block" />
         {t('add-without-sign-in', 'Add without sign-in')}
       </Dialog.Trigger>
       <Dialog.Content className="max-w-md">

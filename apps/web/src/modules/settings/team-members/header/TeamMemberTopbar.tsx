@@ -9,7 +9,7 @@ export function TeamMemberTopbar() {
   if (!can('team.invite')) return null;
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center justify-end gap-2">
       <AddWithoutSignIn />
       <InviteTeamMember />
     </div>

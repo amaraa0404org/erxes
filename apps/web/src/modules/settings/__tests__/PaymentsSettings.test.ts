@@ -231,8 +231,8 @@ const invoiceDialog = (description = 'Order R1') =>
   );
 
 describe('Settings › Payments', () => {
-  it('lists the gateways with the default marked, moves it, and opens an invoice', async () => {
-    const container = await renderSettings('/settings/payments', 'Order R1');
+  it('lists the gateways with the default marked, and moves it', async () => {
+    const container = await renderSettings('/settings/payments', 'QPay shop');
 
     // None picked: the oldest one that's on takes the invoices.
     await vi.waitFor(() =>
@@ -248,6 +248,10 @@ describe('Settings › Payments', () => {
     await vi.waitFor(() => expect(rowOf(container, 'QPay shop')?.textContent).toContain('Default'));
     expect(defaultGatewayId).toBe(SHOP.id);
     expect(rowOf(container, 'Test gateway')?.textContent).toContain('Make default');
+  });
+
+  it('opens an invoice with its receipt', async () => {
+    const container = await renderSettings('/settings/payments/invoices', 'Order R1');
 
     const row = [...container.querySelectorAll('button')].find((button) =>
       button.textContent?.includes('Order R1'),
@@ -273,7 +277,7 @@ describe('Settings › Payments', () => {
   });
 
   it('shows what loyalty points paid of an invoice, and gave back in a refund', async () => {
-    const container = await renderSettings('/settings/payments', 'Order R2');
+    const container = await renderSettings('/settings/payments/invoices', 'Order R2');
 
     const row = [...container.querySelectorAll('button')].find((button) =>
       button.textContent?.includes('Order R2'),

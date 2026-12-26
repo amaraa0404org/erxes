@@ -1,12 +1,11 @@
 import { IconBox, IconPlus } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Empty, PageContainer, ScrollArea } from 'erxes-ui';
+import { Button, Empty, ScrollArea } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
-import { paths } from '~/lib/paths';
+import { SettingsActions } from '~/modules/settings/components/SettingsPage';
 import { objectsQuery } from '../dataQueries';
-import { DataModelHeader } from './DataModelHeader';
 import { ObjectDialog } from './ObjectDialog';
 import { ObjectRow } from './ObjectRow';
 
@@ -43,16 +42,13 @@ export const ObjectsPage = () => {
   const archived = useQuery(objectsQuery(true));
 
   return (
-    <PageContainer>
-      <DataModelHeader
-        crumbs={[{ label: t('title', 'Objects'), to: paths.settings.dataObjects }]}
-        actions={
-          <Button onClick={() => setAdding(true)}>
-            <IconPlus />
-            {t('add', 'Add object')}
-          </Button>
-        }
-      />
+    <>
+      <SettingsActions>
+        <Button onClick={() => setAdding(true)}>
+          <IconPlus />
+          {t('add', 'Add object')}
+        </Button>
+      </SettingsActions>
       <ScrollArea className="flex-1">
         <div className="mx-auto flex max-w-4xl flex-col gap-6 p-6">
           <QueryState
@@ -85,6 +81,6 @@ export const ObjectsPage = () => {
         </div>
       </ScrollArea>
       <ObjectDialog open={adding} onOpenChange={setAdding} />
-    </PageContainer>
+    </>
   );
 };

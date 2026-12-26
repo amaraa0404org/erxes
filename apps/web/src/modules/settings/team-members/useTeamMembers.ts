@@ -1,28 +1,19 @@
 import type { User } from '@erxes/core-contract';
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useListFilterParams, useToast } from 'erxes-ui';
-import { parseAsBoolean, useQueryState } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { patchCachedRecord, useCursorList } from '~/lib/cursorList';
 import { useCan, useSession } from '~/modules/auth/session';
 import { TEAM_MEMBER_CURSOR_SESSION_KEY } from './constants';
 
-/** The list's Deactivated tab (`?deactivated=true`): only those switched off, to switch back on. */
-export const useDeactivatedTab = () =>
-  useQueryState('deactivated', parseAsBoolean.withDefault(false));
-
 /**
  * The list's filter bar: its conditions and search. Deactivated members stay out until a
- * condition asks about status, so the list opens on those who work here; the Deactivated tab
- * shows only them.
+ * condition asks about status, so the list opens on those who work here.
  */
 const useTeamMemberFilters = () => {
   const { filter, search } = useListFilterParams();
-  const [deactivated] = useDeactivatedTab();
   const byStatus = filter?.includes('"subject.status"') ?? false;
-
-  if (deactivated) return { filter, search, isActive: false };
 
   return { filter, search, ...(byStatus ? {} : { isActive: true }) };
 };

@@ -1,18 +1,14 @@
-import { paths } from '~/lib/paths';
-import { IconCircleCheck, IconCircleX, IconKey, IconLock } from '@tabler/icons-react';
+import { IconCircleCheck, IconCircleX, IconKey } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   Badge,
   Button,
   Form,
   Input,
-  PageContainer,
-  PageHeader,
   RelativeDateDisplay,
   ScrollArea,
   Spinner,
   useToast,
-  AppBreadcrumb,
 } from 'erxes-ui';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
@@ -246,28 +242,11 @@ export const SecurityControls = () => (
 );
 
 export const SecuritySettingsPage = () => {
-  const { t } = useTranslation('settings', { keyPrefix: 'profile' });
-
   return (
-    <PageContainer>
-      <PageHeader>
-        <PageHeader.Start>
-          <AppBreadcrumb
-            items={[
-              {
-                label: t('security-title', 'Password & security'),
-                to: paths.settings.security,
-                icon: IconLock,
-              },
-            ]}
-          />
-        </PageHeader.Start>
-      </PageHeader>
-      <ScrollArea className="flex-1">
-        <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-6">
-          <SecurityControls />
-        </div>
-      </ScrollArea>
-    </PageContainer>
+    <ScrollArea className="flex-1">
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-6">
+        <SecurityControls />
+      </div>
+    </ScrollArea>
   );
 };

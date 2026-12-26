@@ -2,17 +2,7 @@ import { paths } from '~/lib/paths';
 import type { EventFailure } from '@erxes/core-contract';
 import { IconAlertTriangle, IconPlugConnected, IconRefresh, IconTrash } from '@tabler/icons-react';
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Badge,
-  Button,
-  Empty,
-  PageContainer,
-  PageHeader,
-  RelativeDateDisplay,
-  ScrollArea,
-  useToast,
-  AppBreadcrumb,
-} from 'erxes-ui';
+import { Badge, Button, Empty, RelativeDateDisplay, ScrollArea, useToast } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router-dom';
@@ -20,6 +10,8 @@ import { QueryState } from '~/components/QueryState';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { pluginLabel } from '~/lib/members';
 import { useCan } from '~/modules/auth/session';
+import { InfoTip } from '~/modules/automations/builder/Field';
+import { SettingsActions } from '../components/SettingsPage';
 
 /** What each consumer does, in words. */
 const CONSUMERS: Record<string, string> = {
@@ -194,12 +186,12 @@ const StatusFilter = ({
           {labels[status]}
         </Button>
       ))}
-      <p className="ml-auto text-xs text-muted-foreground">
-        {t(
+      <InfoTip
+        text={t(
           'explain',
           'Failed events are retried 9 times over about half a day, each wait twice the last, then stop here.',
         )}
-      </p>
+      />
     </div>
   );
 };
@@ -227,30 +219,17 @@ export const EventDeliveryPage = () => {
   const counts = failures.data?.counts ?? { retrying: 0, dead: 0 };
 
   return (
-    <PageContainer>
-      <PageHeader>
-        <PageHeader.Start>
-          <AppBreadcrumb
-            items={[
-              {
-                label: t('title', 'Event delivery'),
-                to: paths.settings.eventDelivery,
-                icon: IconPlugConnected,
-              },
-            ]}
-          />
-        </PageHeader.Start>
-        <PageHeader.End>
-          <Button
-            variant="outline"
-            disabled={!counts.dead || actions.retry.isPending}
-            onClick={() => actions.retry.mutate({ allDead: true })}
-          >
-            <IconRefresh />
-            {t('retry-all', 'Retry all stopped')}
-          </Button>
-        </PageHeader.End>
-      </PageHeader>
+    <>
+      <SettingsActions>
+        <Button
+          variant="outline"
+          disabled={!counts.dead || actions.retry.isPending}
+          onClick={() => actions.retry.mutate({ allDead: true })}
+        >
+          <IconRefresh />
+          {t('retry-all', 'Retry all stopped')}
+        </Button>
+      </SettingsActions>
       <StatusFilter value={status} counts={counts} onChange={setStatus} />
       <ScrollArea className="flex-1">
         <QueryState
@@ -272,6 +251,6 @@ export const EventDeliveryPage = () => {
           )}
         </QueryState>
       </ScrollArea>
-    </PageContainer>
+    </>
   );
 };

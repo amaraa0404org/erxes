@@ -27,7 +27,7 @@ Use synthetic data only. Never point the app at a copy of production data.
      consumer shows it. Never disable an axe rule or filter it out of `expectAccessible`.
    - A new screen in a daily flow gets a step and an `expectAccessible` in its spec
      (`e2e/*.spec.ts`; CI's `e2e` job runs them against the built images).
-3. For permission changes, invite a member in Settings › Team members and set their password there,
+3. For permission changes, invite a member in Settings › Team and set their password there,
    then repeat the journey as that member.
 4. Walk the journey the change touches in a browser (the agent-browser skill, or your browser
    tool), as old core-ui would: the page, the action, the result. Reload and check the change

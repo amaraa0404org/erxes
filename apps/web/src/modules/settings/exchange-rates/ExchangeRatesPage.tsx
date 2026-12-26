@@ -1,29 +1,18 @@
 import type { ExchangeRate } from '@erxes/core-contract';
-import {
-  IconArrowsExchange,
-  IconCurrencyDollar,
-  IconPlus,
-  IconSearch,
-  IconTrash,
-} from '@tabler/icons-react';
+import { IconArrowsExchange, IconPlus, IconSearch, IconTrash } from '@tabler/icons-react';
 import {
   Button,
-  buttonVariants,
   CommandBar,
   Empty,
   InputGroup,
-  PageContainer,
-  PageHeader,
   RecordTable,
   Separator,
   useConfirm,
 } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { CursorRecordTable } from '~/components/CursorRecordTable';
 import { useSelectedRows } from '~/components/useSelectedRows';
-import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
 import { exchangeRateColumns, type RateActions } from './ExchangeRateColumns';
 import { ExchangeRateSheet } from './ExchangeRateSheet';
@@ -32,6 +21,7 @@ import {
   useExchangeRates,
   useRemoveExchangeRates,
 } from './useExchangeRates';
+import { SettingsActions } from '../components/SettingsPage';
 
 /** 3.x's search: either currency, applied on Enter or the search button. */
 const ExchangeRatesSearch = () => {
@@ -49,7 +39,7 @@ const ExchangeRatesSearch = () => {
   const apply = () => void setSearchValue(search.trim() || null);
 
   return (
-    <InputGroup className="w-48">
+    <InputGroup className="w-32 sm:w-48">
       <InputGroup.Input
         value={search}
         placeholder={t('search', 'Search')}
@@ -186,24 +176,16 @@ export const ExchangeRatesPage = () => {
   });
 
   return (
-    <PageContainer>
-      <PageHeader>
-        <PageHeader.Start>
-          <Link to={paths.settings.exchangeRates} className={buttonVariants({ variant: 'ghost' })}>
-            <IconCurrencyDollar />
-            {t('exchange-rates-label', 'Exchange Rates')}
-          </Link>
-        </PageHeader.Start>
-        <PageHeader.End>
-          <ExchangeRatesSearch />
-          {canManage && (
-            <Button onClick={add}>
-              <IconPlus />
-              {t('add-exchange-rate', 'Add Exchange Rate')}
-            </Button>
-          )}
-        </PageHeader.End>
-      </PageHeader>
+    <>
+      <SettingsActions>
+        <ExchangeRatesSearch />
+        {canManage && (
+          <Button onClick={add}>
+            <IconPlus />
+            {t('add-exchange-rate', 'Add Exchange Rate')}
+          </Button>
+        )}
+      </SettingsActions>
       <div className="flex w-full flex-auto flex-col overflow-hidden">
         <CursorRecordTable
           cursor={cursor}
@@ -222,6 +204,6 @@ export const ExchangeRatesPage = () => {
         open={sheet.open}
         onOpenChange={(open) => setSheet((current) => ({ ...current, open }))}
       />
-    </PageContainer>
+    </>
   );
 };

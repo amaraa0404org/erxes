@@ -78,16 +78,12 @@ export const ChatBridgesOverview = () => {
   return (
     <section className="flex flex-col gap-1 rounded-lg border bg-background p-5">
       <div className="flex items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h2 className="text-base font-semibold">{t('apps', 'Connected apps')}</h2>
-          <p className="text-sm text-muted-foreground">
-            {t(
-              'apps-overview-hint',
-              'Channels bridged to Slack, Discord, Telegram or a webhook app. Their tokens are kept in Integrations.',
-            )}
-          </p>
-        </div>
-        <Button variant="outline" render={<Link to={paths.settings.integrations} />}>
+        <h2 className="text-base font-semibold">{t('apps', 'Connected apps')}</h2>
+        <Button
+          variant="outline"
+          nativeButton={false}
+          render={<Link to={paths.settings.integrations} />}
+        >
           {t('integrations', 'Integrations')}
         </Button>
       </div>

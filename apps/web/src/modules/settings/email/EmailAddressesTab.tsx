@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
 import { forwardPaging } from '~/lib/cursorList';
 import { useCan } from '~/modules/auth/session';
+import { InfoTip } from '~/modules/automations/builder/Field';
 import {
   flattenPages,
   LoadMore,
@@ -185,12 +186,6 @@ export const EmailAddressesTab = () => {
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        {t(
-          'intro',
-          'Proven: your provider delivered to it in the last 180 days. Unknown: no recent delivery. Suppressed: it gets no email (an unsubscribe stops only broadcasts).',
-        )}
-      </p>
       <SearchBar value={q} onChange={setQ} label={t('search', 'Search addresses')}>
         <OptionSelect
           label={t('lane-filter', 'Standing')}
@@ -198,6 +193,12 @@ export const EmailAddressesTab = () => {
           options={EmailLane.options}
           onChange={setLane}
           text={(option) => t(`lane.${option}`, option)}
+        />
+        <InfoTip
+          text={t(
+            'intro',
+            'Proven: your provider delivered to it in the last 180 days. Unknown: no recent delivery. Suppressed: it gets no email (an unsubscribe stops only broadcasts).',
+          )}
         />
       </SearchBar>
       <QueryState

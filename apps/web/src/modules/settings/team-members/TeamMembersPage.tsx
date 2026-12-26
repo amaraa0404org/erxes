@@ -1,13 +1,14 @@
-import { IconLayoutList, IconUserOff } from '@tabler/icons-react';
-import { ListFilter, PageContainer, PageHeader, TabButton, ViewBar } from 'erxes-ui';
+import { ListFilter, type TConditionGroup, ViewBar } from 'erxes-ui';
 import { memberQueries } from '@erxes/core-contract/client';
+import { parseAsBoolean, useQueryState } from 'nuqs';
 import { useTranslation } from 'react-i18next';
+import { Navigate } from 'react-router-dom';
 import { useMemberFilterFields } from './header/useMemberFilterFields';
-import { TeamMemberSettingsBreadcrumb } from './header/TeamMemberSettingsBreadcrumb';
 import { TeamMemberTopbar } from './header/TeamMemberTopbar';
 import { TEAM_MEMBER_LIST } from './constants';
 import { TeamMemberTable } from './TeamMemberTable';
-import { useDeactivatedTab, useTeamMembers } from './useTeamMembers';
+import { useTeamMembers } from './useTeamMembers';
+import { SettingsActions } from '../components/SettingsPage';
 
 /** The list's filter, on the right of its bar as on customers, with how many members match. */
 const TeamMemberFilter = () => {
@@ -23,57 +24,36 @@ const TeamMemberFilter = () => {
   );
 };
 
-/** The list's tabs: those on the team, and those deactivated (to activate again). */
-const TeamMemberTabs = () => {
-  const { t } = useTranslation('settings', { keyPrefix: 'team-member' });
-  const [deactivated, setDeactivated] = useDeactivatedTab();
-
-  return (
-    <>
-      <TabButton
-        type="button"
-        active={!deactivated}
-        aria-current={deactivated ? undefined : 'page'}
-        onClick={() => void setDeactivated(null)}
-      >
-        <IconLayoutList />
-        {t('all-team-members', 'All team members')}
-      </TabButton>
-      <TabButton
-        type="button"
-        active={deactivated}
-        aria-current={deactivated ? 'page' : undefined}
-        onClick={() => void setDeactivated(true)}
-      >
-        <IconUserOff />
-        {t('deactivated', 'Deactivated')}
-      </TabButton>
-    </>
-  );
+/** The filter that lists those switched off, to switch them back on. */
+const DEACTIVATED: TConditionGroup = {
+  match: 'all',
+  rules: [{ path: 'subject.status', op: 'eq', value: 'disabled' }],
 };
 
 /**
- * Settings › Team members, as core's customers list draws itself: the breadcrumb and the actions,
- * then one bar with the list's tabs on the left and its filter on the right. A member opens in
- * core's side panel.
+ * Settings › Team › Members, as core's customers list draws itself: one bar with the list's
+ * filter, which finds the deactivated too, then the members. One opens in core's side panel.
  */
 export const TeamMembersPage = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'team-member' });
+  const [deactivated] = useQueryState('deactivated', parseAsBoolean);
+
+  // The address of the Deactivated tab the list had.
+  if (deactivated) {
+    const query = new URLSearchParams({ advanced: JSON.stringify(DEACTIVATED) });
+
+    return <Navigate to={{ search: query.toString() }} replace />;
+  }
 
   return (
-    <PageContainer>
-      <PageHeader>
-        <PageHeader.Start>
-          <TeamMemberSettingsBreadcrumb />
-        </PageHeader.Start>
-        <PageHeader.End>
-          <TeamMemberTopbar />
-        </PageHeader.End>
-      </PageHeader>
-      <ViewBar allLabel={t('all-team-members', 'All team members')} tabs={<TeamMemberTabs />}>
+    <>
+      <SettingsActions>
+        <TeamMemberTopbar />
+      </SettingsActions>
+      <ViewBar allLabel={t('all-team-members', 'All team members')}>
         <TeamMemberFilter />
       </ViewBar>
       <TeamMemberTable />
-    </PageContainer>
+    </>
   );
 };

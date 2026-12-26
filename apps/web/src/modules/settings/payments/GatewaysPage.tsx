@@ -1,12 +1,13 @@
-import { IconCash, IconPlugConnected } from '@tabler/icons-react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Empty, useToast } from 'erxes-ui';
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Badge, Button, ScrollArea, useToast } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
+import { QueryState } from '~/components/QueryState';
 import type { PaymentGateway } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { paths } from '~/lib/paths';
-import { DetourLink } from '~/modules/navigation/returnTrip';
+import { useCan } from '~/modules/auth/session';
+import { IntegrationSection, useSections } from '../integrations/BrowseIntegrations';
 import { logoUrlOf } from '../integrations/logos';
 
 type Gateway = PaymentGateway;
@@ -29,7 +30,7 @@ const GatewayLogo = ({ gateway }: { gateway: Gateway }) => {
 
 /**
  * One connected gateway: its service, its own name, whether it's on, and whether invoices that
- * name no gateway go through it. Its keys are set up on its Integrations page.
+ * name no gateway go through it. Its keys are set up on a page of its own.
  */
 const GatewayRow = ({
   gateway,
@@ -68,7 +69,7 @@ const GatewayRow = ({
         size="sm"
         variant="outline"
         nativeButton={false}
-        render={<Link to={paths.settings.integration(gateway.key)} />}
+        render={<Link to={paths.settings.gateway(gateway.key)} />}
       >
         {t('set-up', 'Set up')}
       </Button>
@@ -80,7 +81,7 @@ const GatewayRow = ({
  * The connected gateways, the default marked. Invoices from core and every plugin go through the
  * default unless they name a gateway or it doesn't take their currency; with none, the oldest.
  */
-export const Gateways = ({ gateways }: { gateways: Gateway[] }) => {
+const Gateways = ({ gateways }: { gateways: Gateway[] }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'payments' });
   const { toast } = useToast();
   const client = useQueryClient();
@@ -111,13 +112,7 @@ export const Gateways = ({ gateways }: { gateways: Gateway[] }) => {
 
   return (
     <section className="space-y-2">
-      <h2 className="text-sm font-medium">{t('gateways', 'Gateways')}</h2>
-      <p className="text-sm text-muted-foreground">
-        {t(
-          'default-gateway-description',
-          'Invoices from core and every plugin go through the default, unless they name a gateway or it doesn’t take their currency.',
-        )}
-      </p>
+      <h2 className="text-sm font-medium text-muted-foreground">{t('connected')}</h2>
       <ul className="divide-y rounded-lg border">
         {gateways.map((gateway) => (
           <GatewayRow
@@ -133,40 +128,51 @@ export const Gateways = ({ gateways }: { gateways: Gateway[] }) => {
   );
 };
 
-export const ConnectGateways = () => {
+/** The services a gateway can be connected with, those not connected yet. */
+const AvailableGateways = ({ connected }: { connected: Gateway[] }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'payments' });
+  const { sections, listed } = useSections('', 'payments');
+  const keys = new Set(connected.map((gateway) => gateway.key));
 
   return (
-    <Button
-      nativeButton={false}
-      render={<DetourLink to={paths.settings.paymentIntegrations} back={t('title', 'Payments')} />}
-    >
-      <IconPlugConnected />
-      {t('add', 'Connect a gateway')}
-    </Button>
+    <QueryState query={listed}>
+      {() =>
+        sections.map(({ category, items }) => {
+          const available = items.filter(({ integration }) => !keys.has(integration.key));
+
+          return (
+            available.length > 0 && (
+              <IntegrationSection key={category} title={t('available')} items={available} />
+            )
+          );
+        })
+      }
+    </QueryState>
   );
 };
 
-export const NoGateways = () => {
-  const { t } = useTranslation('settings', { keyPrefix: 'payments' });
+/** Settings › Payments: the connected gateways with the default marked, and those to connect. */
+export const GatewaysPage = () => {
+  const canManage = useCan()('payments.manage');
+
+  const gateways = useQuery(
+    orpc.payments.gateways.queryOptions({ input: canManage ? undefined : skipToken }),
+  );
+
+  if (!canManage) return <Navigate to={paths.settings.root} replace />;
 
   return (
-    <Empty>
-      <Empty.Header>
-        <Empty.Media variant="icon">
-          <IconCash />
-        </Empty.Media>
-        <Empty.Title>{t('empty', 'No gateway yet')}</Empty.Title>
-        <Empty.Description>
-          {t(
-            'empty-description',
-            'Connect a payment gateway in Settings › Integrations so plugins can take payments for orders, bookings and more.',
+    <ScrollArea className="flex-1">
+      <div className="mx-auto max-w-4xl space-y-8 p-6">
+        <QueryState query={gateways} className="py-12">
+          {({ data }) => (
+            <>
+              {data.length > 0 && <Gateways gateways={data} />}
+              <AvailableGateways connected={data} />
+            </>
           )}
-        </Empty.Description>
-      </Empty.Header>
-      <Empty.Content>
-        <ConnectGateways />
-      </Empty.Content>
-    </Empty>
+        </QueryState>
+      </div>
+    </ScrollArea>
   );
 };

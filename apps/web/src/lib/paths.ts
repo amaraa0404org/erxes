@@ -120,7 +120,12 @@ export const paths = {
     license: '/settings/license',
     supportAccess: '/settings/support-access',
     recycleBin: '/settings/recycle-bin',
+    /** Payments' first tab: the gateways. */
     payments: '/settings/payments',
+    gateway: (key: string) => `/settings/payments/gateways/${id(key)}`,
+    invoices: '/settings/payments/invoices',
+    /** The eBarimt receipts sent. */
+    receipts: '/settings/payments/receipts',
     loyaltyPrograms: '/settings/loyalty-programs',
     loyaltyProgramNew: '/settings/loyalty-programs/new',
     loyaltyProgramOf: (programId: string) => `/settings/loyalty-programs/${id(programId)}`,
@@ -129,12 +134,14 @@ export const paths = {
     integration: (key: string) => `/settings/integrations/${id(key)}`,
     integrationTab: (key: string, tab: string) =>
       `/settings/integrations/${id(key)}?tab=${id(tab)}`,
-    paymentIntegrations: '/settings/integrations?tab=browse&category=payments',
+    connectedIntegrations: '/settings/integrations?tab=connected',
+    browseIntegrations: '/settings/integrations?tab=browse',
     aiIntegrations: '/settings/integrations?tab=browse&category=ai',
     mailIntegrations: '/settings/integrations?tab=browse&category=email',
     integrationConnection: (connectionId: string) =>
       `/settings/integrations/connections/${id(connectionId)}`,
     email: '/settings/email',
+    emailTab: (tab: string) => `/settings/email?tab=${id(tab)}`,
     webhooks: '/settings/webhooks',
     portals: '/settings/portals',
     portalOf: (portalId: string) => `/settings/portals/${id(portalId)}`,
@@ -162,6 +169,7 @@ export const paths = {
     assistantLook: '/settings/assistant-look',
     assistantConnectors: '/settings/assistant-connectors',
     assistantMemory: '/settings/assistant-memory',
+    assistantSkills: '/settings/assistant-skills',
     /** Data model: custom objects, the fields of each record type, connected plugins. */
     dataModel: '/settings/data-model',
     dataObjects: '/settings/data-model/objects',
@@ -178,5 +186,5 @@ export const LIST_PATHS = {
   lead: paths.contacts.leads,
   company_lead: paths.contacts.companyLeads,
   product: paths.products.list,
-  ebarimt_receipt: paths.settings.integrationTab('ebarimt', 'activity'),
+  ebarimt_receipt: paths.settings.receipts,
 } satisfies Record<ViewRecordType, string>;

@@ -82,7 +82,7 @@ describe('i18n namespaces', () => {
     await i18n.loadNamespaces('settings');
 
     expect(i18n.hasResourceBundle('en', 'settings')).toBe(true);
-    expect(i18n.t('general.title', { ns: 'settings' })).toBe('General');
+    expect(i18n.t('payments.paid', { ns: 'settings' })).toBe('Paid');
   });
 
   it('keeps each word in one namespace', () => {
