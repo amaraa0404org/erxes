@@ -16,7 +16,7 @@
     "db:sign-in-role": "tsx --env-file-if-exists=../../.env --env-file-if-exists=../../.env.local scripts/sign-in-role.ts",
     "bench:filters": "tsx --env-file-if-exists=../../.env --env-file-if-exists=../../.env.local scripts/bench-filters.ts",
     "openapi": "tsx scripts/openapi.ts",
-    "worker:deploy": "export WRANGLER_BUILD_CONDITIONS=workerd,worker,node WRANGLER_BUILD_PLATFORM=node && wrangler deploy -c wrangler.compute.jsonc && wrangler deploy ${WORKER_EXTENSIONS:+--alias \"~/worker/extensions:$WORKER_EXTENSIONS\"}",
+    "worker:deploy": "tsx scripts/deploy-worker.ts",
     "worker:deploy:sign-in": "tsx scripts/deploy-sign-in.ts"
   },
   "dependencies": {
