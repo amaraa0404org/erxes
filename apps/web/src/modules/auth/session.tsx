@@ -4,6 +4,7 @@ import { HostSessionProvider, useToast } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { createContext, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
+import { forgetPluginFiles } from '~/modules/plugins/pluginFiles';
 import { pageOrganization } from '~/modules/workspaces/workspaces';
 import { isApiError, messageOf, orpc, workspaceOrgId } from '@erxes/core-contract/client';
 
@@ -89,7 +90,10 @@ const useSignOutHandlers = (onSuccess = () => window.location.assign('/')) => {
   const { t } = useTranslation('organization');
 
   return {
-    onSuccess,
+    onSuccess: () => {
+      forgetPluginFiles();
+      onSuccess();
+    },
     onError: (error: Error) =>
       toast({
         variant: 'destructive',

@@ -1,8 +1,9 @@
 import { getDefaultStore } from 'jotai';
-import { stored } from 'erxes-ui';
+import { forgetStored, stored } from 'erxes-ui';
 import { useEffect } from 'react';
 import { z } from 'zod';
-import { PLUGIN_FILES } from '~/start/openPluginFiles';
+import { ranScripts } from '~/lib/federation';
+import { PLUGIN_FILES, type PluginFiles } from '~/start/openPluginFiles';
 
 /** How long after a plugin's page shows its files are noted: by then its lists have come too. */
 const NOTED_AFTER = 3000;
@@ -10,23 +11,13 @@ const NOTED_AFTER = 3000;
 /** More would hold up erxes's own scripts; a page loads about 15. */
 const MOST = 40;
 
-const keptFiles = stored<Record<string, string[]>>({
-  key: `erxes:${PLUGIN_FILES}`,
-  schema: z.record(z.string(), z.array(z.string())),
+const KEY = `erxes:${PLUGIN_FILES}`;
+
+const keptFiles = stored<Record<string, PluginFiles>>({
+  key: KEY,
+  schema: z.record(z.string(), z.object({ folder: z.url(), files: z.array(z.string()) })),
   initial: {},
 });
-
-/** The scripts that ran in this tab: files asked for ahead that a new version dropped never do. */
-const ran = new Set<string>();
-
-// A script's `load` doesn't bubble; on its way down the document hears it.
-document.addEventListener(
-  'load',
-  ({ target }) => {
-    if (target instanceof HTMLScriptElement && target.src) ran.add(target.src);
-  },
-  true,
-);
 
 /**
  * Notes which files the plugin's page at `base` loaded from its build, `entry`'s folder, for
@@ -38,11 +29,30 @@ export const useKeepPluginFiles = (base: string, entry: string | undefined, show
 
     const noted = setTimeout(() => {
       const folder = new URL('.', new URL(entry, location.href)).href;
-      const files = [...ran].filter((src) => src.startsWith(folder)).slice(0, MOST);
 
-      if (files.length) getDefaultStore().set(keptFiles, (kept) => ({ ...kept, [base]: files }));
+      const files = [...ranScripts]
+        .filter((src) => src.startsWith(folder))
+        .slice(0, MOST)
+        .map((src) => src.slice(folder.length));
+
+      if (files.length)
+        getDefaultStore().set(keptFiles, (kept) => ({ ...kept, [base]: { folder, files } }));
     }, NOTED_AFTER);
 
     return () => clearTimeout(noted);
   }, [base, entry, shown]);
 };
+
+/** Drops the files of the plugin that was at `path` and isn't there any more. */
+export const useDropPluginFiles = (path: string) => {
+  useEffect(() => {
+    getDefaultStore().set(keptFiles, (kept) =>
+      Object.fromEntries(
+        Object.entries(kept).filter(([base]) => path !== base && !path.startsWith(`${base}/`)),
+      ),
+    );
+  }, [path]);
+};
+
+/** Drops every workspace's list, for who signs in here next. */
+export const forgetPluginFiles = () => forgetStored(KEY);

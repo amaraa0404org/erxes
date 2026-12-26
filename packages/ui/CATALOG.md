@@ -349,6 +349,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `displayNum(value, p)` A number with separators and exactly `p` decimals (2 by default).
 - `type DraftExtensionsProps { contentType, defaults, contacts, onSave }` What the host component of a draft's extensions is given.
 - `fixNum(value, p)` A number, or "1,234.5" text, rounded to `p` decimals (4 by default).
+- `forgetStored(key)` Drops one value (`erxes:<area>:<name>`) in every organisation.
 - `forgetWorkspaceStorage(orgId)` Drops what the browser keeps for one organisation.
 - `formatAmount(amount, kind)` An amount to read: 2 decimals, or with `short` "1.2k", "3m", "4b".
 - `formatMoney(amount, currency, language)` An amount as people read it in `language`: 150000 MNT → "MNT 1,500.00".

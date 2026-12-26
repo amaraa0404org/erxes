@@ -288,6 +288,7 @@ value daysOfPeriod
 value displayNum
 value editorText
 value fixNum
+value forgetStored
 value forgetWorkspaceStorage
 value formatAmount
 value formatMoney

@@ -1,19 +1,25 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it } from 'vite-plus/test';
-import { askForOpenPluginFiles, PLUGIN_FILES } from '../openPluginFiles';
+import { askForOpenPluginFiles, PLUGIN_FILES, type PluginFiles } from '../openPluginFiles';
 
-const TMS = ['https://tms.test/ui/remoteEntry.js', 'https://tms.test/ui/static/js/a.12345678.js'];
+const KEY = 'erxes:o:acme:plugins:files';
+const FOLDER = 'https://tms.test/ui/';
+const TMS = { folder: FOLDER, files: ['remoteEntry.js', 'static/js/a.12345678.js'] };
 
-const keep = (key: string, value: string) => {
-  window.localStorage.setItem(key, value);
+const keep = (key: string, value: Record<string, PluginFiles>) => {
+  window.localStorage.setItem(key, JSON.stringify(value));
 };
+
+const links = () => [...document.head.querySelectorAll('link')];
 
 const askedAt = (address: string) => {
   window.history.replaceState(null, '', address);
   askForOpenPluginFiles(PLUGIN_FILES);
 
-  return [...document.head.querySelectorAll('link')].map(({ rel, href }) => `${rel} ${href}`);
+  return links().map(({ rel, href }) => `${rel} ${href}`);
 };
+
+const TMS_ASKED = TMS.files.map((file) => `preload ${FOLDER}${file}`);
 
 afterEach(() => {
   window.localStorage.clear();
@@ -21,28 +27,47 @@ afterEach(() => {
 });
 
 it('asks for the files of the plugin the address names, as its last visit left them', () => {
-  keep('erxes:o:acme:plugins:files', JSON.stringify({ '/tms': TMS, '/pms': ['https://pms.test'] }));
+  keep(KEY, { '/tms': TMS, '/pms': { ...TMS, folder: 'https://pms.test/ui/' } });
 
-  expect(askedAt('/o/acme/tms/bookings?tab=1')).toEqual(TMS.map((href) => `preload ${href}`));
+  expect(askedAt('/o/acme/tms/bookings?tab=1')).toEqual(TMS_ASKED);
 });
 
 it.each(['/o/acme/tmsx', '/o/acme', '/o/other/tms', '/tms'])(
   'asks for nothing at %s',
   (address) => {
-    keep('erxes:o:acme:plugins:files', JSON.stringify({ '/tms': TMS }));
+    keep(KEY, { '/tms': TMS });
 
     expect(askedAt(address)).toEqual([]);
   },
 );
 
 it('knows a page outside a workspace address too', () => {
-  keep('erxes:plugins:files', JSON.stringify({ '/tms': TMS }));
+  keep('erxes:plugins:files', { '/tms': TMS });
 
-  expect(askedAt('/tms')).toHaveLength(2);
+  expect(askedAt('/tms')).toEqual(TMS_ASKED);
 });
 
-it.each(['', '{', 'null', '[]', '{"/tms":3}'])('leaves the page alone when it finds %j', (kept) => {
-  keep('erxes:o:acme:plugins:files', kept);
+it('never asks outside the folder of the plugin', () => {
+  const outside = ['https://other.test/a.js', '//other.test/a.js', '../a.js', '/a.js', 'data:,a'];
 
-  expect(askedAt('/o/acme/tms')).toEqual([]);
+  keep(KEY, { '/tms': { ...TMS, files: [...outside, ...TMS.files] } });
+
+  expect(askedAt('/o/acme/tms')).toEqual(TMS_ASKED);
 });
+
+it('drops the list when a file in it is gone', () => {
+  keep(KEY, { '/tms': TMS });
+  askedAt('/o/acme/tms');
+  links()[1]?.dispatchEvent(new Event('error'));
+
+  expect(window.localStorage.getItem(KEY)).toBeNull();
+});
+
+it.each(['', '{', 'null', '[]', '{"/tms":3}', '{"/tms":{"folder":"x","files":["a"]}}'])(
+  'leaves the page alone when it finds %j',
+  (kept) => {
+    window.localStorage.setItem(KEY, kept);
+
+    expect(askedAt('/o/acme/tms')).toEqual([]);
+  },
+);

@@ -31,13 +31,13 @@ const pageAt = async (pathname: string) => {
     removeEventListener: () => {},
   });
 
-  const [{ stored, forgetWorkspaceStorage }, { readImage }, { workspaceBasePath }] =
+  const [{ stored, forgetStored, forgetWorkspaceStorage }, { readImage }, { workspaceBasePath }] =
     await Promise.all([import('../lib/stored'), import('./core'), import('./workspace')]);
 
   const tabs = stored({ key: 'erxes:tabs:open', schema: z.array(z.string()), initial: [] });
   const theme = stored({ key: 'erxes:ui:theme', schema: z.string(), initial: 'system' });
 
-  return { tabs, theme, forgetWorkspaceStorage, readImage, workspaceBasePath };
+  return { tabs, theme, forgetStored, forgetWorkspaceStorage, readImage, workspaceBasePath };
 };
 
 describe('a page under /o/<orgId>/', () => {
@@ -86,6 +86,20 @@ describe('a page under /o/<orgId>/', () => {
     expect(local.getItem('erxes:o:org-a:tabs:open')).toBeNull();
     expect(local.getItem('erxes:o:org-b:tabs:open')).toBe('[]');
     expect(local.getItem('erxes:ui:theme')).toBe('"dark"');
+  });
+
+  it('forgets one value in every organisation', async () => {
+    const page = await pageAt('/o/org-b/');
+
+    local.setItem('erxes:tabs:open', '[]');
+    local.setItem('erxes:o:org-a:tabs:open', '[]');
+    local.setItem('erxes:o:org-b:tabs:open', '[]');
+    local.setItem('erxes:o:org-b:tabs:closed', '[]');
+
+    page.forgetStored('erxes:tabs:open');
+
+    expect(local.length).toBe(1);
+    expect(local.getItem('erxes:o:org-b:tabs:closed')).toBe('[]');
   });
 
   it('shows core files from the page’s organisation', async () => {
