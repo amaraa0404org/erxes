@@ -82,9 +82,9 @@ const readScan = ({ calls, results, seen, images }: Turn): Reply => {
 
   if (calls.length === 0) return { tool: 'readFile', input: { id } };
 
-  const firstLine = parsed(FileText, results[0])?.text.split('\n')[0];
+  const start = parsed(FileText, results[0])?.text.split('\n').slice(0, 2).join(' ');
 
-  return { text: `I see ${images} page images. The scan starts with: ${firstLine}.` };
+  return { text: `I see ${images} page images. The scan starts with: ${start}.` };
 };
 
 const SUBAGENT_RESEARCH = '[E2E research] Try to add a customer named ';

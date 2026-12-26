@@ -74,13 +74,15 @@ test('a scanned PDF reaches the model as page images, and reading it returns the
 
   await ask(panel, 'What does the scan say?');
   await expect(
-    panel.getByText('I see 2 page images. The scan starts with: INVOICE No. 4471.'),
+    panel.getByText('I see 2 page images. The scan starts with: [Page 1] INVOICE No. 4471.'),
   ).toBeVisible();
   await expectAccessible(page);
 
   await page.reload();
   await expect(panel.getByRole('link', { name: new RegExp(name) })).toBeVisible();
-  await expect(panel.getByText(/The scan starts with: INVOICE No\. 4471\./)).toBeVisible();
+  await expect(
+    panel.getByText(/The scan starts with: \[Page 1\] INVOICE No\. 4471\./),
+  ).toBeVisible();
 });
 
 test('a delegated task cannot change records, saves its findings in the chat and names itself in the steps', async ({
