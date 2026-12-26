@@ -24,7 +24,7 @@ import {
   PanelFormRow,
 } from 'erxes-ui';
 import { useState } from 'react';
-import { useForm, useFormContext, type UseFormReturn } from 'react-hook-form';
+import { useForm, useFormContext, useFormState, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import {
@@ -117,14 +117,11 @@ const orNull = (value: string) => value.trim() || null;
 
 /** A registered text input with its field label and validation error. */
 const TextRow = ({ code, label }: { code: TTextCode; label: string }) => {
-  const { register, formState } = useFormContext<TCustomerForm>();
+  const { control, register } = useFormContext<TCustomerForm>();
+  const { errors } = useFormState({ control });
 
   return (
-    <PanelFormRow
-      icon={TEXT_FIELD_ICONS[code]}
-      label={label}
-      error={formState.errors[code]?.message}
-    >
+    <PanelFormRow icon={TEXT_FIELD_ICONS[code]} label={label} error={errors[code]?.message}>
       <Input
         {...register(code)}
         type={TEXT_FIELD_TYPES[code]}
@@ -170,13 +167,14 @@ const SexRow = () => {
 
 const BirthDateRow = () => {
   const { t } = useTranslation('contact', { keyPrefix: 'customer.add' });
-  const { control, formState } = useFormContext<TCustomerForm>();
+  const { control } = useFormContext<TCustomerForm>();
+  const { errors } = useFormState({ control });
 
   return (
     <PanelFormRow
       icon={IconCalendar}
       label={t('birth-date', 'Birth date')}
-      error={formState.errors.birthDate?.message}
+      error={errors.birthDate?.message}
     >
       <Form.Field
         control={control}
