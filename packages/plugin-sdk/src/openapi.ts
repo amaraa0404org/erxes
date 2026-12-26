@@ -176,30 +176,42 @@ export const pluginRestHandler = <T extends Context>(
  * serve it at its path in the manifest's `api.docs` (`/openapi/member.json` under `api.url`).
  * Each audience signs in its own way (`securityOf`), and the document says how.
  *
+ * It is made when somebody first awaits it, then kept: making it takes a large plugin a second,
+ * which each start would wait for and few starts are asked for.
+ *
  *   const rest = new OpenAPIHandler(router);   // mounted at `<api path>/v1`, like the RPC handler
  *   const doc = pluginOpenApi(router, {
  *     plugin: 'sales', audience: 'member', title, version, server: `${publicUrl}/api`, prefix: '/v1',
  *   });
  *   app.get('/api/openapi/member.json', async (_req, res) => res.json(await doc));
  */
-export const pluginOpenApi = async (
+export const pluginOpenApi = (
   router: Documented,
   { plugin, audience, title, version, description, server, prefix }: PluginOpenApiOptions,
-): Promise<OpenAPI.Document> => {
-  const doc = await new OpenAPIGenerator({
-    schemaConverters: [new ZodToJsonSchemaConverter()],
-  }).generate(router, {
-    info: { title, version, description },
-    servers: [{ url: server }],
-    ...securityOf(plugin, audience),
-  });
+): PromiseLike<OpenAPI.Document> => {
+  let made: OpenAPI.Document | undefined;
 
-  doc.paths = Object.fromEntries(
-    Object.entries(doc.paths ?? {}).map(([path, item]) => [
-      `${prefix}${path}`,
-      audience === 'portal' && isMine(path) ? signedIn(item) : item,
-    ]),
-  );
+  const document = async () => {
+    if (made) return made;
 
-  return doc;
+    const doc = await new OpenAPIGenerator({
+      schemaConverters: [new ZodToJsonSchemaConverter()],
+    }).generate(router, {
+      info: { title, version, description },
+      servers: [{ url: server }],
+      ...securityOf(plugin, audience),
+    });
+
+    doc.paths = Object.fromEntries(
+      Object.entries(doc.paths ?? {}).map(([path, item]) => [
+        `${prefix}${path}`,
+        audience === 'portal' && isMine(path) ? signedIn(item) : item,
+      ]),
+    );
+    made = doc;
+
+    return doc;
+  };
+
+  return { then: (onMade, onFailed) => document().then(onMade, onFailed) };
 };
