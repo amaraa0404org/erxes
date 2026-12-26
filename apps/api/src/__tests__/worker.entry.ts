@@ -1,8 +1,10 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { connect } from 'cloudflare:sockets';
 import { env } from 'cloudflare:workers';
+import { z } from 'zod';
 import { coreNamed } from '~/worker/cores';
-import handler, { Core as DeployedCore } from '~/worker/index';
+import handler, { Core as DeployedCore, type Front } from '~/worker/index';
+import { NEAREST } from '~/worker/nearest';
 import { coreOfOrg } from '~/worker/route';
 
 /** The first deploy settled an hour ago. */
@@ -16,6 +18,11 @@ const broken = new Set<string>();
 
 /** What the object that knows the deploys does when it is asked. */
 const deploysCore = { how: 'answers' };
+
+/** How far each object is from Postgres, by the end of its name; measured when no end fits. */
+const distances = new Map<string, number>();
+
+const Distances = z.record(z.string(), z.number());
 
 let isStarting = false;
 
@@ -56,6 +63,14 @@ export class Core extends DeployedCore {
     return super.deploys();
   }
 
+  override async distance() {
+    const told = [...distances].find(([end]) => this.ctx.id.name?.endsWith(end));
+
+    if (told?.[1] === -1) throw new Error('a test took Postgres away from this object');
+
+    return told ? told[1] : super.distance();
+  }
+
   override async fetch(request: Request) {
     if (new URL(request.url).pathname === '/__crash') this.ctx.abort('a test crashed it');
 
@@ -63,16 +78,19 @@ export class Core extends DeployedCore {
     // The core that answered first names its deploy, also when another one passes the answer on.
     const named = new Response(answer.body, answer);
 
-    if (!named.headers.has('x-test-deploy')) named.headers.set('x-test-deploy', this.code);
+    if (!named.headers.has('x-test-deploy')) {
+      named.headers.set('x-test-deploy', this.code);
+      named.headers.set('x-test-core', this.ctx.id.name ?? '');
+    }
 
     return named;
   }
 }
 
 const crash = async (orgId: string) => {
-  await coreNamed(coreOfOrg(orgId), deploys.runs)
-    .fetch(new Request('https://core/__crash'))
-    .catch(() => undefined);
+  const core = await coreNamed(coreOfOrg(orgId), deploys.runs);
+
+  await core.fetch(new Request('https://core/__crash')).catch(() => undefined);
 
   return new Response('crashed');
 };
@@ -91,6 +109,16 @@ const deploy = (at: string, how: string | null) => {
   return new Response('deployed');
 };
 
+/** Says how far objects are: `/3` for each one whose name ends so, -1 for out of reach. */
+const setDistances = async (request: Request) => {
+  distances.clear();
+
+  for (const [end, ms] of Object.entries(Distances.parse(await request.json())))
+    distances.set(end, ms);
+
+  return new Response('noted');
+};
+
 const TESTS: Record<string, (asked: URLSearchParams) => Response | Promise<Response>> = {
   '/__crash': (asked) => crash(asked.get('org') ?? ''),
   '/__deploy': (asked) => deploy(asked.get('at') ?? '', asked.get('how')),
@@ -101,11 +129,18 @@ const TESTS: Record<string, (asked: URLSearchParams) => Response | Promise<Respo
   },
 };
 
+export { Front } from '~/worker/index';
+
 export default {
   ...handler,
-  fetch: async (request: Request) => {
+  /** Core gets a call as web's Worker makes it; its own go to `fetch`. */
+  fetch: async (request: Request, bound: { FRONT: Front }) => {
     const { pathname, searchParams } = new URL(request.url);
 
-    return TESTS[pathname]?.(searchParams) ?? handler.fetch(request);
+    if (pathname === '/__distances') return setDistances(request);
+
+    if (pathname === NEAREST) return handler.fetch(request);
+
+    return TESTS[pathname]?.(searchParams) ?? bound.FRONT.answer(request);
   },
 };

@@ -28,6 +28,10 @@ const coreWorker = (modelUrl: string, vars: Record<string, string>) => {
   return {
     ...raw,
     main: resolve(import.meta.dirname, 'worker.entry.ts'),
+    services: [
+      ...(raw.services ?? []),
+      { binding: 'FRONT', service: 'erxes-core', entrypoint: 'Front' },
+    ],
     vars: {
       ...raw.vars,
       DATA_URL: testDatabaseUrl(),
@@ -89,6 +93,9 @@ export const useWorkerd = (vars: Record<string, string> = {}) => {
 
       return at;
     },
+    /** How many ms objects are from Postgres, by the end of their names; -1: they can't reach it. */
+    distances: (far: Record<string, number>) =>
+      fetch(`${started.base}/__distances`, { method: 'POST', body: JSON.stringify(far) }),
     /** What the object that knows the deploys does from now on, when it is asked. */
     deploysCore: (how: 'answers' | 'fails' | 'hangs') =>
       fetch(`${started.base}/__deploys-core?how=${how}`),

@@ -13,11 +13,13 @@ import {
   deploysCore,
   hostOf,
   isSettled,
+  objectNamed,
   readName,
 } from './cores';
 import { announce, readDeploys, type Word } from './deploys';
 import { logFailedStart } from './failedStart';
 import type { Relay } from './liveRelay';
+import { askNearest } from './nearest';
 import { BACKGROUND } from './route';
 import type { Server } from './server';
 
@@ -29,6 +31,9 @@ const QUIET_MS = 1000;
 
 /** How long an announced call (`expectCall`) may take to arrive. */
 const EXPECT_MS = 5000;
+
+/** Where a home keeps the name of the core it stands for (`Core.place`). */
+const PLACE = 'place';
 
 interface Started {
   server: Server;
@@ -61,6 +66,8 @@ export class Core extends DurableObject {
   private stopping: NodeJS.Timeout | undefined;
   /** When a call was last announced. */
   private expected = 0;
+  /** The name of the object that has this one's role. */
+  private placed: Promise<string> | null = null;
 
   private newHost() {
     return hostOf(this.ctx.id.name ?? '', this.deploy);
@@ -201,6 +208,46 @@ export class Core extends DurableObject {
     }
   }
 
+  private async findPlace() {
+    const kept = await this.ctx.storage.get<string>(PLACE);
+
+    if (kept) return kept;
+
+    const place = await askNearest(this.ctx.id.name ?? '');
+
+    await this.ctx.storage.put(PLACE, place);
+
+    return place;
+  }
+
+  /**
+   * The name of the object that has this one's role: itself, or a spare nearer to Postgres. The
+   * first call settles it for as long as the deploy lasts.
+   */
+  async place() {
+    if (this.name.isSpare) return this.ctx.id.name ?? '';
+
+    this.beginCall();
+    this.placed ??= this.findPlace().catch((error: unknown) => {
+      this.placed = null;
+
+      throw error;
+    });
+
+    try {
+      return await this.placed;
+    } finally {
+      this.endCall();
+    }
+  }
+
+  /** How many milliseconds a question to Postgres takes from here. */
+  async distance() {
+    const { distance } = await import('./distance');
+
+    return distance();
+  }
+
   /** Answers a request, which counts as a call until its answer is sent whole. */
   override async fetch(request: Request) {
     this.beginCall();
@@ -233,6 +280,10 @@ export class Core extends DurableObject {
    * code, when this one can't start or its deploy never took over: nothing has begun here.
    */
   private async answer(request: Request): Promise<Response> {
+    const place = await this.place();
+
+    if (place !== this.ctx.id.name) return objectNamed(place).fetch(request);
+
     const failure: { error?: unknown } = {};
 
     const server = await this.serve((started) => started).catch((error: unknown) => {
@@ -248,7 +299,7 @@ export class Core extends DurableObject {
 
     const before = this.hasOwnCode ? await deployBefore(this.deploy) : null;
 
-    if (before) return coreNamed(this.name.role, before).fetch(request);
+    if (before) return (await coreNamed(this.name.role, before)).fetch(request);
 
     if (server) return this.run(() => askServer(server.PORT, request));
 

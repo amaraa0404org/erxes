@@ -117,6 +117,10 @@ automation webhooks). Code that only one deployment needs is an extension (`src/
   began: calls, jobs, agents. So for a while two servers run one organisation, as in Node: what they
   must agree on is in Postgres, and one tells the other with a notice (`core_live`). A message for a
   conversation an agent still works in goes to the core that holds it (`submit`, `src/modules/agents/agentRun.ts`).
+- Cloudflare picks the city an object stays in. So the first object with a role (its home, `Core.place`)
+  notes once which one has that role: itself, or the nearest to Postgres of a few spares, which core's
+  Worker starts from the city of `placement` (`src/worker/nearest.ts`). Reach a core with `coreNamed`
+  or `servingCore`, which ask its home. Web calls `Front.answer`: `placement` would move a `fetch`.
 - Several can share one process. State a module keeps goes in `perHost` (`@erxes/core-db`), one per
   core, never in a plain module variable; a constant or a cache of pure results may.
 - What only Workers have (the bucket, the compute runner) comes from `bindings()`

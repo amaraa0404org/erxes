@@ -30,7 +30,7 @@ let coreUrl = '';
 const env = {
   /** Like Cloudflare's binding: the stand-in's address, whatever host the URL has. */
   CORE: {
-    fetch: (request: Request) => {
+    answer: (request: Request) => {
       const { pathname, search } = new URL(request.url);
 
       return fetch(new Request(new URL(`${pathname}${search}`, coreUrl), request));
