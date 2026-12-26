@@ -126,7 +126,7 @@ it('does not hold a quick answer back for a slow one', async () => {
   expect(await slow).toBe('slow');
 });
 
-it('sends changes, long reports and a read by itself each alone', async () => {
+it('sends changes to their own address, and a long report to the shared one by itself', async () => {
   const cache = queries();
   const remove = () => cache.getMutationCache().build(cache, orpc.remove.mutationOptions());
 
@@ -136,8 +136,72 @@ it('sends changes, long reports and a read by itself each alone', async () => {
     cache.query(orpc.yearly.queryOptions()),
     cache.query(orpc.me.queryOptions()),
   ]);
-  expect(paths().toSorted()).toEqual(['rpc/me', 'rpc/remove', 'rpc/remove', 'rpc/yearly']);
-  expect(info).not.toHaveBeenCalled();
+  expect(paths().toSorted()).toEqual([
+    'rpc/__batch__',
+    'rpc/__batch__',
+    'rpc/remove',
+    'rpc/remove',
+  ]);
+});
+
+it('gives a read by itself its own answer or failure from the shared address', async () => {
+  const cache = queries();
+
+  expect(await cache.query(orpc.list.queryOptions())).toEqual(['one']);
+  await expect(cache.query(orpc.missing.queryOptions())).rejects.toMatchObject({
+    code: 'NOT_FOUND',
+    status: 404,
+  });
+  expect(paths()).toEqual(['rpc/__batch__', 'rpc/__batch__']);
+  expect(info.mock.calls.map(([{ call, status }]) => `${call} ${status}`)).toEqual([
+    '/api/rpc/list 200',
+    '/api/rpc/missing 404',
+  ]);
+});
+
+it('says why the API refused a read before looking at it', async () => {
+  const refused = createTanstackQueryUtils(
+    createORPCClient<typeof client>(
+      pluginLink(() =>
+        Promise.resolve(
+          Response.json(
+            {
+              json: { defined: false, code: 'UNAUTHORIZED', status: 401, message: 'Sign in again' },
+            },
+            { status: 401 },
+          ),
+        ),
+      ),
+    ),
+  );
+
+  await expect(queries().query(refused.me.queryOptions())).rejects.toMatchObject({
+    code: 'UNAUTHORIZED',
+    message: 'Sign in again',
+  });
+});
+
+it('stops a read by itself when nobody waits for it any more', async () => {
+  const cache = queries();
+  const signals: (AbortSignal | null | undefined)[] = [];
+
+  const waiting = createTanstackQueryUtils(
+    createORPCClient<typeof client>(
+      pluginLink((_, { signal }) => {
+        signals.push(signal);
+
+        return new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(new Error('stopped')));
+        });
+      }),
+    ),
+  );
+
+  const read = cache.query(waiting.me.queryOptions());
+
+  await vi.waitFor(() => expect(signals).toHaveLength(1));
+  await Promise.all([cache.cancelQueries(), expect(read).rejects.toThrow('CancelledError')]);
+  expect(signals[0]?.aborted).toBe(true);
 });
 
 it('logs a line for each call of a shared request', async () => {
