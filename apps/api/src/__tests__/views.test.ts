@@ -117,6 +117,26 @@ describe('saved views', { timeout: 300_000 }, () => {
       await t.member().views.update({ id: shared.id, filter: rule('subject.amount', 'gt', 5) }),
     ).toMatchObject({ filter: rule('subject.amount', 'gt', 5) });
 
+    // Asked for without a list: those of every list, and nobody else's own ones.
+    const own = await t.owner().views.create({ name: 'Mine', recordType: 'lead' });
+    const every = (await t.owner().views.list({})).data.map(({ id }) => id);
+
+    expect(every).toEqual(expect.arrayContaining([shared.id, own.id]));
+    expect((await t.member().views.list({})).data.map(({ id }) => id)).not.toContain(own.id);
+
+    // Nor those of a list they may not see.
+    const receipts = await t
+      .owner()
+      .views.create({ name: 'Returned', recordType: 'ebarimt_receipt', shared: true });
+
+    const listed = async (who: 'owner' | 'viewer') =>
+      (await t[who]().views.list({})).data.some(({ id }) => id === receipts.id);
+
+    expect([await listed('owner'), await listed('viewer')]).toEqual([true, false]);
+    await expect(t.viewer().views.list({ recordType: 'ebarimt_receipt' })).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+    });
+
     // Only `<plugin>:<record>` names a plugin's list.
     await expect(
       t.member().views.create({ ...won, recordType: 'Sales:Deal' }),

@@ -13,6 +13,7 @@ import { personalRouter } from '~/modules/personal/personal.router';
 import { saasRouter } from '~/modules/plans/plans.router';
 import { pluginsRouter } from '~/modules/plugins/plugins.router';
 import { supportAccessRouter } from '~/modules/supportAccess/supportAccess.router';
+import { viewsRouter } from '~/modules/views/views.router';
 import { workspacesRouter } from '~/modules/workspaces/workspaces.router';
 import { type CoreContext, unscoped } from '~/orpc';
 
@@ -28,6 +29,7 @@ const procedures = (context: CoreContext) =>
       plugins: { list: pluginsRouter.list, session: pluginsRouter.session },
       saas: { plan: saasRouter.plan },
       supportAccess: { settings: supportAccessRouter.settings },
+      views: { list: viewsRouter.list },
       workspaces: { list: workspacesRouter.list },
     },
     { context },
@@ -62,16 +64,18 @@ const inTime = async <T>(answer: Promise<T>) => {
 /** The workspace's own part, read in one transaction, so that its statements travel together. */
 const ofWorkspace = (ask: ReturnType<typeof procedures>, page?: string) =>
   withOrg(requestOrgId(), async () => {
-    const [me, plugins, license, favorites, supportAccess, pluginSession] = await Promise.all([
-      unlessRefused(ask.auth.me()),
-      unlessRefused(ask.plugins.list()),
-      unlessRefused(ask.license.status()),
-      unlessRefused(ask.favorites.list()),
-      unlessRefused(ask.supportAccess.settings()),
-      page === undefined ? undefined : inTime(unlessRefused(ask.plugins.session({ name: page }))),
-    ]);
+    const [me, plugins, license, favorites, supportAccess, views, pluginSession] =
+      await Promise.all([
+        unlessRefused(ask.auth.me()),
+        unlessRefused(ask.plugins.list()),
+        unlessRefused(ask.license.status()),
+        unlessRefused(ask.favorites.list()),
+        unlessRefused(ask.supportAccess.settings()),
+        unlessRefused(ask.views.list({})),
+        page === undefined ? undefined : inTime(unlessRefused(ask.plugins.session({ name: page }))),
+      ]);
 
-    return { me, plugins, license, favorites, supportAccess, pluginSession };
+    return { me, plugins, license, favorites, supportAccess, views, pluginSession };
   });
 
 /** The person's part spans their workspaces, and the plan may wait on its source: no transaction. */
@@ -86,7 +90,7 @@ const ofPerson = async (ask: ReturnType<typeof procedures>) => {
   return { workspaces, person, plan, slots };
 };
 
-/** One start is ten calls' work. A page refused here asks for its parts itself. */
+/** One start is eleven calls' work. A page refused here asks for its parts itself. */
 const countStarts = personLimit('start', [{ windowSeconds: 60, max: 60 }]);
 
 export const startRouter = {

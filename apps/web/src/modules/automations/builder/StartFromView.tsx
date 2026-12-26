@@ -13,7 +13,7 @@ const useSubjectViews = (subject: 'customer' | 'company') => {
   const lists = [useViews(first), useViews(second)];
 
   return {
-    views: lists.flatMap((list) => list.data?.data ?? []),
+    views: lists.flatMap((list) => list.data ?? []),
     error: lists.find((list) => list.isError)?.error,
   };
 };

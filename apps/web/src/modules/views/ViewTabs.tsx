@@ -68,7 +68,7 @@ const useViewCopyAndDelete = (
 ) => {
   const { t } = useTranslation('views');
   const { confirm } = useConfirm();
-  const { create, remove } = useViewMutations(recordType);
+  const { create, remove } = useViewMutations();
 
   return {
     duplicate: () =>
@@ -104,7 +104,7 @@ const ViewMenu = ({
   const { t } = useTranslation('views');
   const canShare = useCanShareViews(recordType);
   const copyLink = useCopyViewLink(recordType);
-  const { update } = useViewMutations(recordType);
+  const { update } = useViewMutations();
   const { duplicate, deleteView } = useViewCopyAndDelete(view, recordType, onOpen, onClosed);
   const [renaming, setRenaming] = useState(false);
 
@@ -213,7 +213,7 @@ const ViewsFailed = ({ onRetry, retrying }: { onRetry: () => void; retrying: boo
 const NewViewButton = ({ recordType }: { recordType: ViewListType }) => {
   const { t } = useTranslation('views');
   const { query } = useViewState(recordType);
-  const { create } = useViewMutations(recordType);
+  const { create } = useViewMutations();
   const [adding, setAdding] = useState(false);
 
   return (

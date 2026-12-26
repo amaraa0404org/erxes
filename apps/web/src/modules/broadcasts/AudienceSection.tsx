@@ -36,8 +36,8 @@ const ViewSelect = ({
   const error = customers.error ?? leads.error;
 
   const groups: [string, View[]][] = [
-    [t('views-customers', 'Customers'), customers.data?.data ?? []],
-    [t('views-leads', 'Leads'), leads.data?.data ?? []],
+    [t('views-customers', 'Customers'), customers.data ?? []],
+    [t('views-leads', 'Leads'), leads.data ?? []],
   ];
 
   if (error) return <p className="text-sm text-destructive-text">{messageOf(error)}</p>;

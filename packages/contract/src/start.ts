@@ -9,6 +9,7 @@ import { personalContract } from './personal';
 import { saasContract } from './plans';
 import { pluginsContract } from './plugins';
 import { supportAccessContract } from './supportAccess';
+import { viewsContract } from './views';
 import { workspacesContract } from './workspaces';
 
 /** What `procedure` answers with; left out when it refused this member. */
@@ -35,6 +36,8 @@ export const StartAnswer = z
     slots: answerOf(extensionsContract.slots),
     favorites: answerOf(favoritesContract.list),
     supportAccess: answerOf(supportAccessContract.settings),
+    /** The saved views of every list, for the sidebars. */
+    views: answerOf(viewsContract.list),
     /** The session of the plugin the page belongs to. */
     pluginSession: answerOf(pluginsContract.session),
   })

@@ -30,7 +30,7 @@ export const NestedViews = ({
   const { pathname } = useLocation();
   const [viewId] = useQueryState('view');
   const [folded, setFolded] = useAtom(foldedState(recordType));
-  const views = data?.data ?? [];
+  const views = data ?? [];
 
   if (error) {
     return (
