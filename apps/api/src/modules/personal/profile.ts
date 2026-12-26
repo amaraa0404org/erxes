@@ -58,6 +58,7 @@ export const identity = async (person: Person) => {
     billingEnabled: billingEnabled(),
     erxesAi: platformManaged('erxes'),
     serverPages: await serverPages({
+      accountId: person.accountId,
       email: profile.email,
       fullName: profile.fullName,
       workspace: null,

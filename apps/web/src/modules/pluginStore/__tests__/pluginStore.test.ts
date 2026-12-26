@@ -1,7 +1,19 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { unmount } from '~/modules/settings/__tests__/settingsHarness';
-import { button, click, menu, open, reset, SALES, setUp, state, TASKS, text } from './storeHarness';
+import {
+  button,
+  click,
+  menu,
+  open,
+  plugin,
+  reset,
+  SALES,
+  setUp,
+  state,
+  TASKS,
+  text,
+} from './storeHarness';
 
 vi.mock('@module-federation/enhanced/runtime', () => ({
   registerRemotes: () => undefined,
@@ -35,6 +47,18 @@ describe('the plugins of a server', { timeout: 20_000 }, () => {
     expect(menu()).toBe('tasks.view');
     expect(state.calls).toEqual(['install tasks']);
     expect(button('Uninstall')).toBeDefined();
+  });
+
+  it('names the sites a plugin sends data to, and installs with the access it showed', async () => {
+    state.plugins = [
+      plugin('visits', 'Visits', { publisher: 'dev', manifest: { network: ['api.example.com'] } }),
+    ];
+    await open('Visits');
+    expect(text()).toContain('Sends data to api.example.com');
+
+    await click('Install');
+    await vi.waitFor(() => expect(text()).toContain('Visits is ready'));
+    expect(state.sent).toEqual({ scopes: ['customers:read'] });
   });
 
   it('says why a change failed and leaves the plugin as it was', async () => {

@@ -3,6 +3,7 @@ import {
   type AUTOMATION_SUBJECTS,
   type DefaultGrantRole,
   type INTEGRATION_CATEGORIES,
+  PLUGIN_AUDIENCES,
   type PLUGIN_FIELD_TYPES,
   PLUGIN_STATUSES,
   type RELATION_FIELD_TYPES,
@@ -10,8 +11,9 @@ import {
   type TAX_RECEIPT_ISSUERS,
 } from '../enums';
 import { sql } from 'drizzle-orm';
-import { foreignKey, index, jsonb, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
-import { orgIdColumn, pgTable } from '../table';
+import { check, foreignKey, index, jsonb, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
+import { inList, orgIdColumn, pgTable } from '../table';
+import { accounts } from './accounts';
 import { type ContentType, createdAt, type PluginListType, updatedAt } from './common';
 import { organizations } from './organizations';
 
@@ -67,6 +69,10 @@ export interface StoredPluginManifest {
   /** A sign-in provider: members sign in with their account in another system, shown as `label`. */
   signIn?: { label: string };
   ui?: { remote: string; entry: string };
+  /** Its screens as pages of their own, in a closed frame: data, so installing it runs none of its code in erxes. */
+  frame?: { url: string; pages: { path: string; title: string; icon: string }[] };
+  /** Sites its server calls, shown to whoever installs it. */
+  network?: string[];
   /** `docs`: its OpenAPI documents' paths under `url`, one per audience, shown in the API reference. */
   api?: {
     url: string;
@@ -208,19 +214,63 @@ export interface StoredPluginManifest {
  * short-lived tokens per organisation. Rotation keeps the previous secret
  * working until `previousSecretExpiresAt`.
  */
-export const plugins = pgTable('plugins', {
-  name: text().primaryKey(),
-  status: text({ enum: PLUGIN_STATUSES }).default('active').notNull(),
-  manifest: jsonb().$type<StoredPluginManifest>(),
-  secretHash: text(),
-  previousSecretHash: text(),
-  previousSecretExpiresAt: timestamptz(),
-  secretRotatedAt: timestamptz(),
-  /** Last token issued to the plugin (any organisation). */
-  lastSeenAt: timestamptz(),
-  createdAt: createdAt(),
-  updatedAt: updatedAt(),
-});
+export const plugins = pgTable(
+  'plugins',
+  {
+    name: text().primaryKey(),
+    /**
+     * The extension that keeps this plugin: it alone writes its manifest. Null: the server's own,
+     * which registers itself with its key.
+     */
+    publisher: text(),
+    audience: text({ enum: PLUGIN_AUDIENCES }).default('all').notNull(),
+    status: text({ enum: PLUGIN_STATUSES }).default('active').notNull(),
+    manifest: jsonb().$type<StoredPluginManifest>(),
+    secretHash: text(),
+    previousSecretHash: text(),
+    previousSecretExpiresAt: timestamptz(),
+    secretRotatedAt: timestamptz(),
+    /** Last token issued to the plugin (any organisation). */
+    lastSeenAt: timestamptz(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [check('core_plugins_audience_check', inList(table.audience, PLUGIN_AUDIENCES))],
+);
+
+/**
+ * Who may see and install a plugin whose audience is `listed`: this person, in this workspace.
+ * Once it is installed there, every member uses it.
+ */
+export const pluginAudience = pgTable(
+  'plugin_audience',
+  {
+    orgId: orgIdColumn(),
+    plugin: text().notNull(),
+    accountId: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.orgId, table.plugin], name: 'core_plugin_audience_pkey' }),
+    index('core_plugin_audience_plugin_idx').on(table.plugin),
+    index('core_plugin_audience_account_idx').on(table.accountId),
+    foreignKey({
+      columns: [table.orgId],
+      foreignColumns: [organizations.id],
+      name: 'core_plugin_audience_org_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.plugin],
+      foreignColumns: [plugins.name],
+      name: 'core_plugin_audience_plugin_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.accountId],
+      foreignColumns: [accounts.id],
+      name: 'core_plugin_audience_account_id_fkey',
+    }).onDelete('cascade'),
+  ],
+);
 
 /**
  * A plugin installed in an organisation, with the core scopes its owner

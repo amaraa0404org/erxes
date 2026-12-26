@@ -5,16 +5,18 @@ import { iconsState } from '../states/iconsState';
 
 /**
  * A Tabler icon by its name, such as one stored on a record.
- * It shows `Icon123` for an unknown name, or until `IconsProvider` has loaded the icons.
+ * It shows `fallback` for an unknown name, or until `IconsProvider` has loaded the icons.
  */
 export const IconComponent = ({
   name,
+  fallback = Icon123,
   ...props
 }: ComponentProps<TablerIcon> & {
   name?: string;
+  fallback?: TablerIcon;
 }) => {
   const icons = useAtomValue(iconsState);
-  const Icon = (name && icons[name]) || Icon123;
+  const Icon = (name && icons[name]) || fallback;
 
   return <Icon {...props} />;
 };

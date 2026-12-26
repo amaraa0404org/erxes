@@ -48,6 +48,12 @@ export interface LoadedPluginConfig extends PluginConfig {
   onboarding: ReturnType<typeof parseOnboarding>;
 }
 
+/** A plugin's screens in a closed frame: its manifest's `frame`. */
+export interface HostedScreens {
+  url: string;
+  pages: { path: string; title: string; icon: string }[];
+}
+
 export interface LoadedPlugin {
   /** Module Federation remote name, e.g. `hr_ui`. */
   remote: string;
@@ -59,4 +65,8 @@ export interface LoadedPlugin {
    * it extends. Its apps sit with core's, or right after that plugin's.
    */
   extends?: string;
+  /** Its screens run in a closed frame, and none of its code in erxes. */
+  frame?: HostedScreens;
+  /** Its manifest's title, for one without a `config` of its own. */
+  title?: string;
 }

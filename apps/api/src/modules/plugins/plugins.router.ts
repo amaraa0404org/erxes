@@ -16,7 +16,7 @@ export const pluginsRouter = {
     registerManifest(input),
   ),
   list: scoped.plugins.list.handler(() => listPlugins()),
-  install: scoped.plugins.install.handler(({ input }) => installPlugin(input.name)),
+  install: scoped.plugins.install.handler(({ input }) => installPlugin(input)),
   uninstall: scoped.plugins.uninstall.handler(({ input }) => uninstallPlugin(input.name)),
   session: scoped.plugins.session.handler(({ input }) => pluginSession(input.name)),
   callToken: scoped.plugins.callToken.handler(({ input }) => pluginCallToken(input.name)),

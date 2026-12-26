@@ -93,7 +93,7 @@ describe('MCP connectors on a shared server', { timeout: 120_000 }, () => {
       });
 
       expect(bare.status).toBe(400);
-      expect(await bare.text()).toBe('Start sign-in from Settings › Connectors.');
+      expect(await bare.text()).toBe('Start sign-in from Settings › AI › MCP connectors.');
     } finally {
       config.integrations.oauthCallbackUrl = undefined;
     }

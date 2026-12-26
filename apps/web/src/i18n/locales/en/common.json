@@ -350,7 +350,9 @@
     "no-notification-events-description": "This plugin sends no notifications you can choose."
   },
   "plugins": {
-    "try-again": "Try again"
+    "try-again": "Try again",
+    "left": "{{title}} was closed",
+    "reopen": "Open again"
   },
   "no-access": {
     "title": "Access Denied",

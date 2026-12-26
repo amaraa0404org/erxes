@@ -12,6 +12,7 @@
   "uninstall-help": "Its data stays.",
   "access": "Access",
   "new-scope": "(new, needs approval)",
+  "sends-to": "Sends data to {{site}}",
   "empty": "No plugins yet",
   "scope": {
     "reads": "Read {{permission}} in {{plugin}}: {{reason}}",

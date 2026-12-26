@@ -3,6 +3,8 @@ import { type ExtensionStore, type ExtensionTools, oidcSignIn } from '@erxes/ext
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { logger } from '~/logger';
 import { allWorkspaces } from '~/modules/organizations/workspaces.service';
+import { workspacesOwnedBy } from '~/modules/personal/membership';
+import { managedPlugins } from '~/modules/plugins/managedPlugins';
 
 const LIST_MAX = 1000;
 
@@ -34,6 +36,13 @@ const storeOf = (extension: string): ExtensionStore => {
     delete: async (key) => {
       await withSystem(reason, (tx) => tx.delete(extensionValues).where(at(key)));
     },
+    take: async (key) => {
+      const [row] = await withSystem(reason, (tx) =>
+        tx.delete(extensionValues).where(at(key)).returning({ value: extensionValues.value }),
+      );
+
+      return row?.value;
+    },
     list: (prefix) =>
       withSystem(reason, (tx) =>
         tx
@@ -55,6 +64,8 @@ const storeOf = (extension: string): ExtensionStore => {
 export const extensionTools: ExtensionTools = {
   oidcSignIn,
   workspaces: allWorkspaces,
+  people: { workspacesOwnedBy },
+  plugins: managedPlugins,
   store: storeOf,
   log: logger.child({ component: 'extensions' }),
 };

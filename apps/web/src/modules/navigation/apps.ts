@@ -81,12 +81,14 @@ export const useNavApps = (): NavApp[] => {
       ...app,
       label: coreLabel(app),
     })),
-    ...plugins.flatMap(({ remote, config, extends: extended }) =>
+    ...plugins.flatMap(({ remote, config, title, extends: extended }) =>
       pluginApps(config).map((app): NavApp => ({
         id: app.name === config.name ? `plugin:${remote}` : `plugin:${remote}/${app.name}`,
         label:
           app.name === config.name
-            ? pluginName(text, config.name)
+            ? title === undefined
+              ? pluginName(text, config.name)
+              : text(config.name, title)
             : text(config.name, capitalized(app.name)),
         icon: app.icon ?? IconApps,
         path: app.path.replace(/^\/+|\/+$/g, ''),

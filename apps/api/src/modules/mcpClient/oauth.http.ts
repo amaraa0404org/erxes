@@ -15,7 +15,7 @@ const SETTINGS = '/settings/assistant-connectors';
 
 const EXPIRED = 'This sign-in expired. Start again from Settings.';
 
-const NO_STATE = 'Start sign-in from Settings › Connectors.';
+const NO_STATE = 'Start sign-in from Settings › AI › MCP connectors.';
 
 const ELSEWHERE =
   'This sign-in was started by another erxes account or browser. Start again from Settings.';

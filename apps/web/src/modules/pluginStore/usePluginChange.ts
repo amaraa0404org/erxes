@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next';
 
 interface Change {
   name: string;
+  /** What the page says it may do: nothing it asks for later comes along. */
+  scopes: string[];
   title: string;
   install: boolean;
 }
@@ -18,8 +20,8 @@ export const usePluginChange = (plugins: StorePlugin[]) => {
   const client = useQueryClient();
 
   const change = useMutation({
-    mutationFn: ({ name, install }: Change) =>
-      install ? orpc.plugins.install.call({ name }) : orpc.plugins.uninstall.call({ name }),
+    mutationFn: ({ name, scopes, install }: Change) =>
+      install ? orpc.plugins.install.call({ name, scopes }) : orpc.plugins.uninstall.call({ name }),
     onSuccess: async (next, { title, install }) => {
       // What the member may do comes with the plugin, whose pages show by it: before they can open it.
       await client.invalidateQueries({ queryKey: orpc.auth.me.key() });
@@ -43,18 +45,27 @@ export const usePluginChange = (plugins: StorePlugin[]) => {
       toast({ variant: 'destructive', title: t('failed'), description: messageOf(error) }),
   });
 
-  const titleOf = (name: string) => plugins.find((plugin) => plugin.name === name)?.title ?? name;
+  const shown = (name: string) => {
+    const plugin = plugins.find((item) => item.name === name);
+
+    return {
+      name,
+      title: plugin?.title ?? name,
+      scopes: plugin?.access.map(({ scope }) => scope) ?? [],
+    };
+  };
 
   return {
     changing: change.isPending,
-    install: (name: string) => change.mutate({ name, title: titleOf(name), install: true }),
+    install: (name: string) => change.mutate({ ...shown(name), install: true }),
     uninstall: (name: string) => {
-      const title = titleOf(name);
+      const plugin = shown(name);
+      const { title } = plugin;
 
       void confirm({
         message: t('uninstall-question', { title }),
         options: { description: t('uninstall-help'), okLabel: t('uninstall') },
-      }).then(() => change.mutate({ name, title, install: false }));
+      }).then(() => change.mutate({ ...plugin, install: false }));
     },
   };
 };

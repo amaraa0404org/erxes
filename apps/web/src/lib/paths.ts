@@ -34,6 +34,8 @@ export const paths = {
   confirmReplyTo: '/confirm-reply-to',
   /** A plugin's (or core app's) first page: `config.path` without slashes. */
   app: (path: string) => `/${path}`,
+  /** A page of a plugin whose screens run in a closed frame. */
+  appPage: (plugin: string, page: string) => `/${plugin}/${page}`,
   notifications: '/notifications',
   /** Plugins, and what a plan costs where an extension sells them. */
   marketplace: {

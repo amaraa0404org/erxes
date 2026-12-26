@@ -1,12 +1,18 @@
 import type { oidcSignIn } from './oidc';
+import type { People } from './people';
 import type { Plans } from './plans';
+import type { ManagedPlugins } from './plugins';
 import type { SignInMethod } from './signIn';
 import type { ExtensionWeb, Visitor } from './web';
 import type { Workspaces } from './workspaces';
 
 export * from './oidc';
 
+export type * from './people';
+
 export * from './plans';
+
+export type * from './plugins';
 
 export * from './signIn';
 
@@ -68,6 +74,8 @@ export interface ExtensionStore {
   get: (key: string) => Promise<unknown>;
   set: (key: string, value: unknown) => Promise<void>;
   delete: (key: string) => Promise<void>;
+  /** Its value, taken away in the same step: of two calls at once, one gets it. */
+  take: (key: string) => Promise<unknown>;
   /** Every value whose key starts with `prefix`, by key; 1000 at most. */
   list: (prefix: string) => Promise<{ key: string; value: unknown }[]>;
 }
@@ -76,6 +84,8 @@ export interface ExtensionStore {
 export interface ExtensionTools {
   oidcSignIn: typeof oidcSignIn;
   workspaces: Workspaces;
+  people: People;
+  plugins: ManagedPlugins;
   /** The values kept under this extension's name. */
   store: (extension: string) => ExtensionStore;
   log: {

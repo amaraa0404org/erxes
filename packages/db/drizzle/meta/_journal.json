@@ -1583,6 +1583,13 @@
       "when": 1798259630375,
       "tag": "0225_usernames",
       "breakpoints": true
+    },
+    {
+      "idx": 226,
+      "version": "7",
+      "when": 1798264412997,
+      "tag": "0226_developer_plugins",
+      "breakpoints": true
     }
   ]
 }

@@ -52,7 +52,13 @@ export type Caller =
         memberAllows: readonly string[];
       };
     }
-  | { type: 'plugin'; plugin: string; scopes: readonly string[] }
+  | {
+      type: 'plugin';
+      plugin: string;
+      scopes: readonly string[];
+      /** An extension keeps it (`publisher`): no plan sells it, so none turns it off. */
+      managed?: true;
+    }
   | {
       type: 'customer';
       customerId: string;

@@ -359,7 +359,9 @@
     "no-notification-events-description": "Энэ plugin сонгох боломжтой мэдэгдэл илгээдэггүй."
   },
   "plugins": {
-    "try-again": "Дахин оролдох"
+    "try-again": "Дахин оролдох",
+    "left": "{{title}} хаагдлаа",
+    "reopen": "Дахин нээх"
   },
   "no-access": {
     "title": "Нэвтрэх эрх хориглогдсон",

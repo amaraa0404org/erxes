@@ -18,6 +18,7 @@ export const plugin = (
   more: Partial<Omit<Plugin, 'manifest'>> & { manifest?: Partial<Plugin['manifest']> } = {},
 ): Plugin => ({
   name,
+  publisher: null,
   requestedScopes: ['customers:read'],
   needsApproval: false,
   installation: null,
@@ -58,6 +59,8 @@ const fresh = () => ({
   refuses: false,
   manages: true,
   calls: [] as string[],
+  /** What the last change was sent with. */
+  sent: null as unknown,
 });
 
 export const state = fresh();
@@ -161,6 +164,8 @@ export const setUp = async () => {
     if (pathname === '/core/v1/extensions/prices') {
       return Response.json({ data: [{ code: 'tasks', amount: 19, currency: 'USD' }] });
     }
+
+    state.sent = request.body ? await request.clone().json() : null;
 
     return change(pathname) ?? Response.json({ code: 'NOT_FOUND' }, { status: 404 });
   });

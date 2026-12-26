@@ -45,6 +45,9 @@ export const can = (
   return member.permissions.includes('*') || member.permissions.includes(action);
 };
 
+/** A member at their own browser: not a key, an app or an agent acting for them. */
+export const fromBrowser = (who: Member) => !who.apiKeyId && !who.via && !who.onBehalfOf;
+
 /** Is the caller a member whose role allows `action`? */
 export const callerCan = (action: string) => {
   const who = caller();
