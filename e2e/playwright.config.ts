@@ -3,7 +3,7 @@ import { MODEL_PORT } from './assistantModel';
 import { OWNER_STATE } from './fixtures';
 
 // The stack under test: CI's deploy/docker-compose.yml on :8080, or `pnpm dev` on :3500.
-const { CI, E2E_BASE_URL } = process.env;
+const { CI, E2E_BASE_URL, E2E_MULTI_ORG } = process.env;
 
 /**
  * Specs that change a setting every run shares (eBarimt, who owns the organisation) run in
@@ -11,6 +11,12 @@ const { CI, E2E_BASE_URL } = process.env;
  * two runs at once would undo each other's settings.
  */
 const ORG_WIDE = ['ebarimt.spec.ts', 'onboarding.spec.ts'];
+
+/**
+ * People's own accounts, which only a server many organisations share has: run alone, with
+ * E2E_MULTI_ORG=true against `CORE_MULTI_ORG=true vp run dev:stack up`.
+ */
+const PEOPLE = 'passkeys.spec.ts';
 
 /**
  * Daily flows in Chromium against a running stack on a fresh database. The setup
@@ -37,12 +43,21 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'setup', testMatch: 'owner.setup.ts' },
-    ...(['light', 'dark'] as const).map((colorScheme) => ({
-      name: colorScheme,
-      dependencies: ['setup'],
-      ...(colorScheme === 'dark' && { testIgnore: ORG_WIDE }),
-      use: { ...devices['Desktop Chrome'], colorScheme, storageState: OWNER_STATE },
-    })),
+    { name: 'setup', testMatch: E2E_MULTI_ORG ? 'person.setup.ts' : 'owner.setup.ts' },
+    ...(E2E_MULTI_ORG
+      ? [
+          {
+            name: 'people',
+            dependencies: ['setup'],
+            testMatch: PEOPLE,
+            use: { ...devices['Desktop Chrome'], storageState: OWNER_STATE },
+          },
+        ]
+      : (['light', 'dark'] as const).map((colorScheme) => ({
+          name: colorScheme,
+          dependencies: ['setup'],
+          testIgnore: [PEOPLE, ...(colorScheme === 'dark' ? ORG_WIDE : [])],
+          use: { ...devices['Desktop Chrome'], colorScheme, storageState: OWNER_STATE },
+        }))),
   ],
 });

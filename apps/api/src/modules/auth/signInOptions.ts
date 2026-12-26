@@ -11,6 +11,7 @@ import { canEmailCodes } from '../personal/codeEmail';
 import { enterAs } from '../personal/enter';
 import { attach } from '../personal/membership';
 import { enterWithIdentity } from '../personal/methods';
+import { passkeyHost } from '../personal/passkeyRows';
 import { httpOf } from '~/orpc';
 import { signInMemberWithIdentity } from './memberIdentity';
 import { finishSignIn } from './memberSession';
@@ -31,6 +32,7 @@ export const signInOptions = () => ({
       icon: method.icon ?? null,
       loginLabel: method.kind === 'password' ? (method.loginLabel ?? null) : null,
     })),
+  passkeys: passkeyHost(),
   byEmail: signInMethodsWork() && signInMethods().some((method) => method.claims),
 });
 

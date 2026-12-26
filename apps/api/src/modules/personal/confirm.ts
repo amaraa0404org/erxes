@@ -1,30 +1,26 @@
 import type { ConfirmWay, coreContract } from '@erxes/core-contract';
 import type { InferContractRouterInputs } from '@orpc/contract';
+import { accountSessions, withAccount } from '@erxes/core-db';
+import { eq } from 'drizzle-orm';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { verifyPassword } from '~/lib/crypto';
 import type { CoreContext } from '~/orpc';
-import {
-  assertWay,
-  confirmFirst,
-  countConfirming,
-  hasConfirmed,
-  keepConfirmed,
-} from '../auth/confirmation';
+import { assertWay, confirmFirst, countConfirming } from '../auth/confirmation';
 import { accountByEmail } from './accounts';
 import { recordPersonalEvent } from './activity';
 import { canEmailCodes } from './codeEmail';
 import { useAccountCode } from './codes';
+import { listPasskeys, passkeyHost } from './passkeyRows';
 import { profileOf } from './profile';
 import { proveFactor } from './secondFactor';
 import { type Person, personOf } from './session';
 import { assertNotLocked } from './signIn';
 
-/** Where nothing can be typed to confirm, a sign-in as fresh as a confirmation stands for one. */
 const FRESH_MS = 10 * 60_000;
 
 /** With a second factor only that proves it is them: a password or a mailbox may be somebody else's by now. */
-export const waysOf = (profile: { twoFactorEnabled: boolean; hasPassword: boolean }) => {
+const typedWaysOf = (profile: { twoFactorEnabled: boolean; hasPassword: boolean }) => {
   if (profile.twoFactorEnabled) return ['app', 'recovery'] satisfies ConfirmWay[];
 
   return [
@@ -33,13 +29,43 @@ export const waysOf = (profile: { twoFactorEnabled: boolean; hasPassword: boolea
   ];
 };
 
-export const isConfirmed = async (person: Person, ways: ConfirmWay[]) =>
-  ways.length ? hasConfirmed(person.sessionId) : Date.now() - person.startedAt.getTime() < FRESH_MS;
+/** What guards the account, and how its person confirms: a passkey is both steps by itself. */
+export const protectionOf = async (person: Person) => {
+  const [profile, passkeys] = await Promise.all([
+    profileOf(person),
+    listPasskeys(person.accountId),
+  ]);
+
+  const ways: ConfirmWay[] = [
+    ...(passkeys.length && passkeyHost() ? ['passkey' as const] : []),
+    ...typedWaysOf(profile),
+  ];
+
+  return { profile, passkeys, ways };
+};
+
+const isFresh = (at: Date | null) => at !== null && Date.now() - at.getTime() < FRESH_MS;
+
+/**
+ * Whether this browser confirmed in the last 10 minutes. Where nothing can be typed to confirm, a
+ * sign-in as fresh stands for it: the device with the only passkey may be lost.
+ */
+export const isConfirmed = ({ confirmedAt, startedAt }: Person, ways: ConfirmWay[]) =>
+  isFresh(confirmedAt) || (ways.every((way) => way === 'passkey') && isFresh(startedAt));
 
 /** 403 CONFIRM_FIRST unless this browser confirmed in the last 10 minutes. */
 export const requireConfirmed = async (person: Person) => {
-  if (!(await isConfirmed(person, waysOf(await profileOf(person))))) throw confirmFirst();
+  if (!isConfirmed(person, (await protectionOf(person)).ways)) throw confirmFirst();
 };
+
+/** This browser proved just now that it is them. It ends with its session. */
+export const keepConfirmed = ({ accountId, sessionId }: Person) =>
+  withAccount(accountId, (tx) =>
+    tx
+      .update(accountSessions)
+      .set({ confirmedAt: new Date() })
+      .where(eq(accountSessions.id, sessionId)),
+  );
 
 const provePassword = async ({ accountId, email }: Person, typed: string) => {
   await assertNotLocked(accountId);
@@ -59,12 +85,12 @@ export const confirmPerson = async (
 ) => {
   const person = personOf(context);
 
-  assertWay(waysOf(await profileOf(person)), way);
+  assertWay((await protectionOf(person)).ways, way);
   await countConfirming(person.accountId);
 
   if (way === 'password') await provePassword(person, value);
   else if (way === 'code') await useAccountCode(person.email, value);
   else await proveFactor(context, way === 'app' ? { code: value } : { recoveryCode: value });
 
-  await keepConfirmed(person.sessionId);
+  await keepConfirmed(person);
 };

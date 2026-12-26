@@ -9,6 +9,7 @@ import { randomToken } from '~/lib/crypto';
 import { auth, sessionExpiry } from '../personal/betterAuth';
 import { comeBack, leave } from './attempts';
 import { challengeOf, ERXES, issueCode, redeemCode } from './codes';
+import { isFreshEnough, withArrival } from './freshSignIn';
 import { readHint } from './hints';
 import { BRIDGE, ERXES_CALLBACK, withQuery } from './pages';
 
@@ -30,6 +31,15 @@ const Authorize = z.object({
   joined: z.literal('1').optional(),
   /** erxes was asked already whether they are signed in there. */
   asked: z.literal('1').optional(),
+  /** The site wants a sign-in made for this request, or one from the last `max_age` seconds. */
+  prompt: z.literal('login').optional(),
+  max_age: z
+    .string()
+    .regex(/^\d{1,9}$/)
+    .transform(Number)
+    .optional(),
+  /** `withArrival`, on the way back to this request. */
+  since: z.string().max(1000).optional(),
 });
 
 type Authorize = z.infer<typeof Authorize>;
@@ -42,10 +52,12 @@ const callbacksOf = (app: string) => {
 };
 
 /** A request this server answers; anything short of one goes nowhere. */
-const requestOf = (req: Request) => {
+const requestOf = async (req: Request) => {
   const asked = Authorize.safeParse(req.query).data;
 
-  return asked && callbacksOf(asked.client_id).includes(asked.redirect_uri) ? asked : null;
+  return asked && callbacksOf(asked.client_id).includes(asked.redirect_uri)
+    ? withArrival(asked)
+    : null;
 };
 
 /** Keeps the session of a person who came by; false while they haven't said who they are. */
@@ -64,17 +76,25 @@ const greet = ({ accountId, sessionId }: Person) =>
 /** This same request, to come back to. */
 const again = (asked: Authorize, added: Partial<Authorize> = {}) => {
   const { pathname, search } = new URL(
-    withQuery(`${config.app.url}/authorize`, { ...asked, ...added }),
+    withQuery(`${config.app.url}/authorize`, {
+      ...asked,
+      ...added,
+      max_age: asked.max_age?.toString(),
+    }),
   );
 
   return `${pathname}${search}`;
 };
 
-const signInPage = (asked: Authorize) =>
-  `${SIGN_IN_PATH}?${new URLSearchParams({
+/** A page of this server that comes back to this request when it is done. */
+const pageFor = (page: string, asked: Authorize) =>
+  `${page}?${new URLSearchParams({
     next: again(asked),
     ...(asked.ui_locales ? { lang: asked.ui_locales } : {}),
   }).toString()}`;
+
+/** Where somebody signed in here confirms it is them. */
+const CONFIRM_PATH = '/confirm';
 
 const BRIDGED = 'sign-in-bridge';
 
@@ -98,7 +118,7 @@ const needsJoin = async ({ hint, joined }: Authorize) =>
   !joined && hint !== undefined && (await readHint(hint)).invitation !== null;
 
 const authorize = async (req: Request, res: Response) => {
-  const asked = requestOf(req);
+  const asked = await requestOf(req);
 
   if (!asked) return res.redirect(302, `${SIGN_IN_PATH}?problem=link`);
 
@@ -109,14 +129,16 @@ const authorize = async (req: Request, res: Response) => {
     return res.redirect(
       302,
       asked.client_id === ERXES || asked.asked
-        ? signInPage(asked)
+        ? pageFor(SIGN_IN_PATH, asked)
         : await askErxes(req, res, again(asked, { asked: '1' })),
     );
   }
 
   if (!(await greet(person)) || (await needsJoin(asked))) {
-    return res.redirect(302, signInPage(asked));
+    return res.redirect(302, pageFor(SIGN_IN_PATH, asked));
   }
+
+  if (!(await isFreshEnough(asked, person))) return res.redirect(302, pageFor(CONFIRM_PATH, asked));
 
   const code = await issueCode(person, {
     app: asked.client_id,

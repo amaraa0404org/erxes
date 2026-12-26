@@ -8,6 +8,7 @@ import { ServerPage } from './extensions';
 import { personalAccountRoutes } from './personalAccount';
 import { personalInboxRoutes } from './personalInbox';
 import { PersonalProfile, ProfileChange } from './personalProfile';
+import { personalPasskeyRoutes } from './personalPasskeys';
 import { personalSignInRoutes } from './personalSignIn';
 import { Workspace } from './workspaces';
 
@@ -64,6 +65,7 @@ export type PersonalConversation = z.infer<typeof conversation>;
 
 export const personalContract = {
   ...personalSecurityRoutes,
+  ...personalPasskeyRoutes,
   ...personalSignInRoutes,
   ...personalAccountRoutes,
   ...personalInboxRoutes,

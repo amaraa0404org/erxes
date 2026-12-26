@@ -27,3 +27,21 @@ export const deviceOf = (agent: string | null) => {
 
   return system ? `${browser} · ${system}` : browser;
 };
+
+const DEVICES: [RegExp, string][] = [
+  [/iPhone/, 'iPhone'],
+  [/iPad/, 'iPad'],
+  [/Mac OS X/, 'Mac'],
+  [/Windows/, 'Windows'],
+  [/Android/, 'Android'],
+  [/CrOS/, 'Chromebook'],
+  [/Linux/, 'Linux'],
+];
+
+/** What the person would call the device this page is open on, when the browser says enough. */
+export const thisDevice = () => {
+  const name = DEVICES.find(([sign]) => sign.test(navigator.userAgent))?.[1];
+
+  // An iPad says it is a Mac, which has no screen to touch.
+  return name === 'Mac' && navigator.maxTouchPoints > 1 ? 'iPad' : name;
+};

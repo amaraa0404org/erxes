@@ -12,6 +12,7 @@ import { logger } from '~/logger';
 import { signInMethodsRouter } from '~/modules/auth/signInMethods.http';
 import { appsRouter } from './apps.http';
 import { authorizeRouter } from './authorize.http';
+import { pictureRouter } from './picture.http';
 import { signInRouter } from './signInRouter';
 
 /** Where passwords and codes are typed: as many tries an address gets as at erxes, counted together. */
@@ -20,6 +21,7 @@ const GUESSED_PATHS = [
   '/core/v1/personal/verify',
   '/core/v1/personal/introduce',
   '/core/v1/personal/confirm',
+  '/core/v1/personal/passkey/sign-in',
   '/core/v1/auth/sign-in',
 ];
 
@@ -71,12 +73,14 @@ export const createSignInApp = (log: Logger = logger): Express => {
 
   app.use('/core/v1', express.json({ limit: '16kb' }));
   app.use(GUESSED_PATHS, limit.signIn);
+  app.use('/core/v1/personal/passkey/start', limit.signInMethod);
   app.use('/core/v1/sign-in', limit.signInMethod, signInMethodsRouter);
   app.use('/core/v1', authenticate(publicPaths()), serveRouter(signInRouter));
 
   app.use('/apps', limit.oauth, appsRouter);
   app.use(['/authorize', '/bridge', '/enter', '/home'], limit.signInMethod);
   app.use(authorizeRouter);
+  app.use(pictureRouter);
 
   app.use(() => {
     throw fail('NOT_FOUND', 'No such route');

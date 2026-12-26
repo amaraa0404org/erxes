@@ -3,14 +3,22 @@ import { z } from 'zod';
 import { base } from './authBase';
 import { Id, isoDate } from './common';
 import { ERRORS } from './errors';
+import { Passkey } from './personalPasskeys';
 import { NewPassword } from './values';
 
 const route = base.errors({ CONFIRM_FIRST: ERRORS.CONFIRM_FIRST });
 
 const ok = z.object({ ok: z.literal(true) });
 
-/** How somebody signed in proves it is still them: `code` is one emailed to their own address. */
-export const CONFIRM_WAYS = ['app', 'recovery', 'password', 'code'] as const;
+/** What somebody signed in types to prove it is still them: `code` is one emailed to their own address. */
+export const TYPED_WAYS = ['app', 'recovery', 'password', 'code'] as const;
+
+const TypedWay = z.enum(TYPED_WAYS);
+
+export type TypedWay = z.infer<typeof TypedWay>;
+
+/** Every way to prove it, the quickest first: `passkey` is `personal.confirmWithPasskey`. */
+export const CONFIRM_WAYS = ['passkey', ...TYPED_WAYS] as const;
 
 export const ConfirmWay = z.enum(CONFIRM_WAYS);
 
@@ -29,6 +37,8 @@ export const AccountSecurity = z.object({
     /** Unused recovery codes; null while it is off. */
     recoveryCodes: z.int().nullable(),
   }),
+  /** The passkeys that sign in to the account, the first one first. */
+  passkeys: z.array(Passkey),
   /** Google and the other services this server signs in with; `email` is the one connected. */
   methods: z.array(z.object({ id: z.string(), label: z.string(), email: z.string().nullable() })),
   confirm: z.object({
@@ -64,7 +74,7 @@ const protectionFor = (group: Group) => ({
       path: `/${group}/security`,
       summary: 'Get how my account is protected',
       description:
-        'The password, two-factor sign-in and connected services of the signed-in account, and how it confirms a change to them',
+        'The password, passkeys, two-factor sign-in and connected services of the signed-in account, and how it confirms a change to them',
     })
     .output(AccountSecurity),
   confirm: route
@@ -75,7 +85,7 @@ const protectionFor = (group: Group) => ({
       description:
         'Lets this browser change how the account is protected for 10 minutes, for one of the `ways` of `security`. 400 WRONG_PASSWORD or WRONG_CODE; 429 after 10 tries in 15 minutes',
     })
-    .input(z.object({ way: ConfirmWay, value: z.string().trim().min(1).max(200) }))
+    .input(z.object({ way: TypedWay, value: z.string().trim().min(1).max(200) }))
     .output(ok),
   changePassword: route
     .route({

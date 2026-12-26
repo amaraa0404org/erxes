@@ -38,7 +38,7 @@ const factorCookieName = async () =>
  * A cookie Better Auth sets: as it goes to the browser, and the value it signed. Set twice in one
  * answer (a session renewed, then replaced), the last one is what the browser keeps.
  */
-const signedCookie = (headers: Headers, name: string) => {
+export const signedCookie = (headers: Headers, name: string) => {
   const set = headers.getSetCookie().findLast((cookie) => cookie.startsWith(`${name}=`));
   const cookie = set?.slice(name.length + 1).split(';')[0];
 
@@ -67,7 +67,7 @@ export const arrive = async (
 };
 
 /** Signs a proved person in on this browser. */
-const open = async (
+export const open = async (
   context: CoreContext,
   { headers, token, accountId }: { headers: Headers; token: string; accountId: string },
   arrival: Arrival,

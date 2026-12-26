@@ -8,6 +8,7 @@ import { acceptPendingInvitation, declinePendingInvitation, leaveWorkspace } fro
 import { claimWorkspaces, unlockWorkspace } from './claim';
 import { inboxOf, notificationsIn, readIn, removeIn, sourcesIn } from './inbox';
 import { invitationsFor } from './invitationList';
+import { askPasskey, signInWithPasskey } from './passkeys';
 import { identity, updateIdentity } from './profile';
 import { authorize, complete, inspectConnection } from './resources';
 import { securityRoutes } from './security';
@@ -38,6 +39,10 @@ export const personalRouter = {
   ...securityRoutes,
   start: api.start.handler(({ input }) => startWithCode(input.email)),
   verify: api.verify.handler(({ context, input }) => verifyCode(context, input)),
+  passkeyStart: api.passkeyStart.handler(() => askPasskey()),
+  signInWithPasskey: api.signInWithPasskey.handler(({ context, input }) =>
+    signInWithPasskey(context, input),
+  ),
   claim: api.claim.handler(({ context, input }) =>
     moving(context, claimWorkspaces(personOf(context), input.email, input.code)),
   ),

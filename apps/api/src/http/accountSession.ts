@@ -22,6 +22,8 @@ export interface Person {
   /** The session at the sign-in server it came from; null when they signed in here. */
   parentId: string | null;
   startedAt: Date;
+  /** When this browser last confirmed it is them; null until it did. */
+  confirmedAt: Date | null;
   /** When the sign-in ends, however much it is used: they sign in again after 30 days. */
   endsAt: Date;
 }
@@ -90,6 +92,7 @@ const readSession = async (req: Request, disableRefresh: boolean) => {
     sessionId: session.id,
     parentId: session.parentId ?? null,
     startedAt: session.createdAt,
+    confirmedAt: session.confirmedAt ?? null,
     endsAt,
   };
 

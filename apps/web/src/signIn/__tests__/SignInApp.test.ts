@@ -21,7 +21,7 @@ const ANSWERS: Record<string, () => Response> = {
       multiOrg: true,
       registration: true,
       signInPage: null,
-      signIn: { password: true, emailCode: true, methods: [], byEmail: false },
+      signIn: { password: true, emailCode: true, methods: [], byEmail: false, passkeys: null },
     }),
   '/core/v1/auth/sign-in/providers': () => Response.json({ providers: [] }),
 };
@@ -125,6 +125,7 @@ it('offers a workspace’s own way in at erxes, which can ask for it', async () 
 const PROTECTED = {
   email: NARA.email,
   password: { set: true, changedAt: null },
+  passkeys: [],
   twoFactor: { on: false, recoveryCodes: null },
   methods: [],
   confirm: { done: false, ways: ['password'] },

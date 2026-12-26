@@ -1,5 +1,6 @@
 import { isApiError, messageOf } from '@erxes/core-contract/client';
 import { useToast } from 'erxes-ui';
+import { isMadeAlready } from '~/modules/passkeys/passkeys';
 import { useSecurityWords } from './useSecurityWords';
 
 /** What went wrong with a change to the account, in the person's language where it is usual. */
@@ -10,6 +11,10 @@ export const useProblem = () => {
     if (isApiError(error, 'WRONG_PASSWORD')) return t('wrong-password');
 
     if (isApiError(error, 'WRONG_CODE')) return t('wrong-code');
+
+    if (isApiError(error, 'WRONG_PASSKEY')) return t('wrong-passkey');
+
+    if (isMadeAlready(error)) return t('passkey-made');
 
     if (isApiError(error, 'SAME_PASSWORD')) return t('same-password');
 

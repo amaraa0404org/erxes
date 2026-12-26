@@ -43,11 +43,19 @@ interface Former {
   startedAt: Date;
 }
 
-/** `token`'s new session takes the place of `former` in its browser. */
+/**
+ * `token`'s new session takes the place of `former` in its browser. What confirmed that one counts
+ * no more: from now on it takes the second step.
+ */
 export const takePlace = async (tx: Transaction, former: Former, token: string) => {
   const [session] = await tx
     .update(accountSessions)
-    .set({ app: ownApp(), parentId: former.parentId, createdAt: former.startedAt })
+    .set({
+      app: ownApp(),
+      parentId: former.parentId,
+      createdAt: former.startedAt,
+      confirmedAt: null,
+    })
     .where(eq(accountSessions.token, token))
     .returning({ id: accountSessions.id });
 

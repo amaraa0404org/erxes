@@ -21,9 +21,11 @@ import { ProblemLine } from '~/modules/auth/ProblemLine';
 import { isSignedOut, useSetupStatus } from '~/modules/auth/session';
 import { SignInPage } from '~/modules/auth/SignInPage';
 import { useAuthWords } from '~/modules/auth/useAuthWords';
-import { HOME, hintOf, joinAddress, requestWith, SECURITY } from './request';
+import { CONFIRM, HOME, hintOf, joinAddress, requestWith, SECURITY } from './request';
 
 const SecurityScreen = lazyNamed(() => import('./SecurityScreen'), 'SecurityScreen');
+
+const ConfirmScreen = lazyNamed(() => import('./ConfirmScreen'), 'ConfirmScreen');
 
 /** Where the person goes on to; a language they pick here goes along. */
 const useNext = () => {
@@ -135,14 +137,18 @@ const SignInScreen = () => {
   );
 };
 
-const Screen = () =>
-  useLocation().pathname === SECURITY ? (
+const Screen = () => {
+  const { pathname } = useLocation();
+
+  // For somebody signed in; every other address signs them in.
+  if (pathname !== SECURITY && pathname !== CONFIRM) return <SignInScreen />;
+
+  return (
     <Suspense fallback={<FullScreenSpinner />}>
-      <SecurityScreen />
+      {pathname === SECURITY ? <SecurityScreen /> : <ConfirmScreen />}
     </Suspense>
-  ) : (
-    <SignInScreen />
   );
+};
 
 /**
  * The pages of a sign-in server at its own address: erxes's sign-in, and the person's Password &

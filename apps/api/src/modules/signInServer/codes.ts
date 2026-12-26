@@ -45,6 +45,7 @@ export interface Redeemed {
   /** The session the code came from, whose family the new one joins. */
   parentId: string;
   startedAt: Date;
+  confirmedAt: Date | null;
   joined: boolean;
 }
 
@@ -75,6 +76,7 @@ export const redeemCode = async (
         avatarUrl: accounts.avatarUrl,
         method: accountSessions.method,
         startedAt: accountSessions.createdAt,
+        confirmedAt: accountSessions.confirmedAt,
       })
       .from(accountSessions)
       .innerJoin(accounts, eq(accounts.id, accountSessions.accountId))

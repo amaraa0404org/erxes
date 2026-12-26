@@ -16,7 +16,7 @@ export default defineConfig({
   server: {
     port: Number(WEB_PORT) || 3510,
     proxy: Object.fromEntries(
-      ['/core', '/apps', '/authorize', '/bridge', '/enter', '/home'].map((path) => [
+      ['/core', '/apps', '/picture', '/authorize', '/bridge', '/enter', '/home'].map((path) => [
         path,
         { target: SIGN_IN_API_URL || 'http://localhost:3401', xfwd: true },
       ]),

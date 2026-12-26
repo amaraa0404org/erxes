@@ -6,6 +6,7 @@ import { AuthHeading, OrDivider } from './components/AuthParts';
 import { AuthenticationLayout } from './components/AuthenticationLayout';
 import { EmailStep } from './EmailStep';
 import { type LoginMethod, LoginMethodForm, MethodButtons, type MethodLink } from './MethodButtons';
+import { PasskeySignIn } from './PasskeySignIn';
 import { PasswordSignIn } from './PasswordSignIn';
 import { ProblemLine } from './ProblemLine';
 import { type SetupStatus, useSignInProviders } from './session';
@@ -108,11 +109,14 @@ export const SignInPage = ({
       <LaterSteps steps={steps}>
         <AuthHeading title={setup.registration ? t('account-or-new-title') : t('account-title')} />
         {problem}
-        <Ways signIn={setup.signIn} links={links} onLogin={setLogin}>
-          {(setup.signIn.password || setup.signIn.emailCode) && (
-            <EmailWay setup={setup} steps={steps} />
-          )}
-        </Ways>
+        <div className="grid gap-3">
+          <Ways signIn={setup.signIn} links={links} onLogin={setLogin}>
+            {(setup.signIn.password || setup.signIn.emailCode) && (
+              <EmailWay setup={setup} steps={steps} />
+            )}
+          </Ways>
+          <PasskeySignIn steps={steps} />
+        </div>
       </LaterSteps>
     </AuthenticationLayout>
   );

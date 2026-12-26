@@ -83,10 +83,13 @@ export const ERRORS = {
   // Sign-in, passwords, two-factor, invitations, setup.
   INVALID_CREDENTIALS: { status: 401 },
   CHALLENGE_EXPIRED: { status: 401 },
+  // What the sign-in server tells another site of a session it held: its person signed out.
+  SESSION_ENDED: { status: 401 },
   // Signed in, but this browser has to prove who it is once more (`auth.confirm`, `personal.confirm`).
   CONFIRM_FIRST: { status: 403 },
   WRONG_CODE: { status: 400 },
   WRONG_PASSWORD: { status: 400 },
+  WRONG_PASSKEY: { status: 400 },
   SAME_PASSWORD: { status: 400 },
   TOO_MANY_ATTEMPTS: { status: 429 },
   ORGANIZATION_REQUIRED: { status: 400 },

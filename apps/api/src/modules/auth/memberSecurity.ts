@@ -160,6 +160,7 @@ export const memberSecurity = async (context: CoreContext) => {
       on: member.totpEnabledAt !== null,
       recoveryCodes: member.totpEnabledAt ? (member.recoveryCodes?.length ?? 0) : null,
     },
+    passkeys: [],
     methods: [],
     confirm: { done: await isDone(context, ways), ways: [...ways] },
   };

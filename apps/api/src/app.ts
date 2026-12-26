@@ -76,6 +76,7 @@ const SIGN_IN_PATHS = [
   '/core/v1/personal/claim',
   '/core/v1/personal/unlock',
   '/core/v1/personal/confirm',
+  '/core/v1/personal/passkey/sign-in',
   '/core/v1/personal/workspace',
   '/core/v1/auth/confirm',
   '/core/v1/auth/sign-in',
@@ -129,7 +130,7 @@ export const createApp = (log: Logger = logger): Express => {
   app.use('/core/v1', appHooksRouter(limit.appHooks));
 
   // Signing in at a server of its own, or with Google or another method on its page, and back.
-  app.use('/core/v1/sign-in', limit.signInMethod);
+  app.use(['/core/v1/sign-in', '/core/v1/personal/passkey/start'], limit.signInMethod);
   app.use(signInServerRouter);
   app.use('/core/v1/sign-in', signInMethodsRouter);
 

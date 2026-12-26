@@ -124,7 +124,7 @@ export const PasswordSignIn = ({
         <AuthField
           label={t('email')}
           type="email"
-          autoComplete="username"
+          autoComplete="username webauthn"
           placeholder={t('email-example', 'name@company.com')}
           value={email}
           onChange={setEmail}

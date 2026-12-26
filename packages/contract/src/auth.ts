@@ -34,6 +34,8 @@ export const authContract = {
           methods: z.array(SignInMethod),
           /** Some emails sign in at their company: `signInAt` tells which. */
           byEmail: z.boolean(),
+          /** The host people's passkeys belong to; null where they don't sign in with them. */
+          passkeys: z.string().nullable(),
         }),
       }),
     ),

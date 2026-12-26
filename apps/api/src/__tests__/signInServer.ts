@@ -88,7 +88,7 @@ const browserWith = () => {
     const way = [...seen, url];
 
     // A site nobody runs here is where the test looks.
-    if (new URL(url).hostname !== '127.0.0.1') return way;
+    if (!['127.0.0.1', 'localhost'].includes(new URL(url).hostname)) return way;
 
     const { to } = await open(url);
 
@@ -126,7 +126,8 @@ export const useSignInServer = (core: ReturnType<typeof useTestServer>) => {
     const { kty, crv, x, y } = await exportJWK(publicKey);
     const database = new URL(testDatabaseUrl());
 
-    state.base = `http://127.0.0.1:${port}`;
+    // By name: passkeys belong to a host, and a bare address is none.
+    state.base = `http://localhost:${port}`;
     config.app.url = core.url('');
     config.auth.registration = true;
     config.signInServer.url = state.base;

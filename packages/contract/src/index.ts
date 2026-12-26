@@ -252,6 +252,8 @@ export * from './people';
 
 export * from './accountSecurity';
 
+export * from './personalPasskeys';
+
 export * from './personalAccount';
 
 export * from './personalInbox';

@@ -10,6 +10,7 @@ const REACH = {
   core_account_codes: EVERY,
   core_account_events: 'insert select',
   core_account_identities: EVERY,
+  core_account_passkeys: EVERY,
   core_account_sessions: EVERY,
   core_account_two_factors: EVERY,
   core_account_verifications: EVERY,

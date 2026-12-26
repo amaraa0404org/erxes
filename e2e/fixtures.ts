@@ -32,7 +32,8 @@ export const coreClient = (request: APIRequestContext, baseURL: string | undefin
 
         return new Response(body || null, {
           status: response.status(),
-          headers: response.headers(),
+          // One by one: an answer may set several cookies.
+          headers: response.headersArray().map(({ name, value }) => [name, value]),
         });
       },
     }),
