@@ -2,22 +2,25 @@ import {
   accountMembers,
   accounts,
   organizations,
+  readInOrg,
   roles,
   type Transaction,
   users,
   withOrg,
   withSystem,
+  entitlements,
 } from '@erxes/core-db';
 import { and, asc, count, eq, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import type { Request } from 'express';
 import { z } from 'zod';
 import { config } from '~/config';
 import { extensions, signInMethod } from '~/extensions/extensions';
-import { memberOf } from '~/http/members';
+import { callerOfRow } from '~/http/members';
 import { workspaceUnavailable } from '~/http/requestedOrg';
 import { inTurn } from '~/lib/inTurn';
 import { signJwt } from '~/lib/signing';
 import { notDeleted } from '~/modules/organizations/live';
+import { heardStanding, standingNow } from '~/modules/plans/standing';
 import type { Person } from './session';
 
 /** A member who signs in as a person: active, theirs to use, not a visiting erxes employee. */
@@ -53,6 +56,9 @@ export const membershipsOf = async (accountId: string, orgId?: string) => {
         roleKey: roles.key,
         userId: users.id,
         version: users.sessionVersion,
+        permissions: roles.permissions,
+        isSupport: users.isSupport,
+        standing: standingNow(eq(entitlements.orgId, users.orgId)),
       })
       .from(accountMembers)
       .innerJoin(users, isTheirMember)
@@ -61,7 +67,7 @@ export const membershipsOf = async (accountId: string, orgId?: string) => {
       .where(and(eq(accountMembers.accountId, accountId), signsIn))
       .orderBy(asc(organizations.name), asc(organizations.id));
 
-  return orgId ? withOrg(orgId, read) : withSystem('a person’s workspaces', read);
+  return orgId ? readInOrg(orgId, read) : withSystem('a person’s workspaces', read);
 };
 
 /** The workspaces the person owns at this moment. */
@@ -122,7 +128,10 @@ export const workspacesOf = async (person: Person) => {
 export const accessible = async (person: Person) =>
   (await workspacesOf(person)).filter((row) => !row.signIn);
 
-/** The person's member in `target`, or in their first workspace when the request names none. */
+/**
+ * The person's member in `target`, or in their first workspace when the request names none. Their
+ * membership holds only for an active member who may sign in, so it is all a request asks.
+ */
 export const enterWorkspace = async (req: Request, person: Person, target?: string) => {
   const [row] = target
     ? await membershipsOf(person.accountId, target)
@@ -130,14 +139,13 @@ export const enterWorkspace = async (req: Request, person: Person, target?: stri
 
   if (!row || (target && (await missingSignIn(person, target)))) throw workspaceUnavailable();
 
-  const caller = await memberOf(row.orgId, row.userId, row.version);
+  const { orgId, userId, roleKey, permissions, isSupport, version, standing } = row;
 
-  if (!caller) throw workspaceUnavailable();
+  heardStanding(orgId, standing);
+  req.sessionVersion = version;
+  req.log.setBindings({ orgId, actorId: userId, accountId: person.accountId });
 
-  req.sessionVersion = row.version;
-  req.log.setBindings({ orgId: row.orgId, actorId: row.userId, accountId: person.accountId });
-
-  return { caller, orgId: row.orgId };
+  return { caller: callerOfRow({ id: userId, role: roleKey, permissions, isSupport }), orgId };
 };
 
 interface Member {

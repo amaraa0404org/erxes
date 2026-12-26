@@ -15,7 +15,10 @@ export const requestedOrg = (req: Request) => {
 
   const asked = [req.get('x-erxes-org'), query].flatMap((value) => value?.trim() || []);
 
-  if (new Set(asked).size > 1) throw workspaceUnavailable();
+  const [org, ...others] = new Set(asked);
 
-  return asked[0];
+  // Ids are letters, digits, `_` and `-`: anything else names no workspace.
+  if (others.length || (org && !/^[\w-]+$/.test(org))) throw workspaceUnavailable();
+
+  return org;
 };

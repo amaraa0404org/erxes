@@ -92,12 +92,17 @@ const openPool = () => {
 
   const pool = new Pool({
     ...connectionSettings(),
+    // Statements go out as they are asked for, in order, without waiting for the answers before them.
+    pipeline: true,
     max: poolMax ?? 10,
     idleTimeoutMillis: 30_000,
     // With every connection taken, a call fails instead of waiting for ever.
     connectionTimeoutMillis: 15_000,
     statement_timeout: statementTimeoutMs ?? 15_000,
   });
+
+  // The statements a connection was running say it broke; unheard, the same error would end the process.
+  pool.on('connect', (client) => client.on('error', () => undefined));
 
   pool.on('error', (error) => {
     if (onIdleError) onIdleError(error);

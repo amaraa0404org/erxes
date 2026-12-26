@@ -34,8 +34,9 @@ The rules core shares with plugins are `@erxes/lint`'s preset (`packages/lint`);
 - Tenancy is row level security. `withOrg` runs a request in one transaction for its organisation,
   and Postgres hides every other organisation's rows, so queries carry no org filter and inserts
   leave `orgId` to the column default (lint rule `erxes/no-org-filter`). System work that needs one
-  organisation's rows runs them in `withOrg(orgId, ...)` inside its `withSystem` scope. The org comes
-  from the token, never from input. `pnpm check:rls` fails a table with `org_id` and no forced RLS.
+  organisation's rows runs them in `withOrg(orgId, ...)` inside its `withSystem` scope. `readInOrg` is
+  `withOrg` for a single statement, in one trip to Postgres. The org comes from the token, never from
+  input. `pnpm check:rls` fails a table with `org_id` and no forced RLS.
 - Services return rows. The output schema declares the fields the API sends and encodes dates with
   `isoDate`, so credentials and `org_id` stay out because no schema picks them. Only a procedure
   that issues a token or secret returns one.

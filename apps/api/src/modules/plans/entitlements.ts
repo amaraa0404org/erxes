@@ -19,21 +19,20 @@ import { recordAudit } from '~/modules/audit/audit.service';
 import { notDeleted } from '~/modules/organizations/live';
 import { accessOfPlugin, type EntitlementRow } from './access';
 import { reconcilePlugins } from './reconcile';
+import { keptPlans } from './standing';
 
 const log = logger.child({ component: 'plans' });
 
-/** An answer older than this is read again (in the background). */
+/** A kept answer older than this is read again (in the background). */
 const FRESH_MS = 60_000;
 
 /** How long an organisation's first request waits for its plan. */
 const FIRST_READ_MS = 3_000;
 
-/** Rows read on every request: kept a minute per process, replaced at once when this process refreshes. */
-const cached = perHost(() => new Map<string, { row: EntitlementRow | null; at: number }>());
 const reading = perHost(() => new Map<string, Promise<EntitlementRow | null>>());
 
 /** Drops this process's cached answer (the next request reads the database). */
-export const forgetEntitlements = (orgId: string) => cached.get().delete(orgId);
+export const forgetEntitlements = (orgId: string) => keptPlans.get().delete(orgId);
 
 const describe = (list: EntitledPlugin[] = []) =>
   list
@@ -167,7 +166,7 @@ export const refreshEntitlements = (orgId: string): Promise<EntitlementRow | nul
 
   const run = fetchEntitlements(orgId)
     .then((row) => {
-      cached.get().set(orgId, { row, at: Date.now() });
+      keptPlans.get().set(orgId, { row, at: Date.now() });
 
       return row;
     })
@@ -185,14 +184,14 @@ export const refreshEntitlements = (orgId: string): Promise<EntitlementRow | nul
  * at most, then the organisation is let in and read again later).
  */
 export const entitlementsOf = async (orgId: string): Promise<EntitlementRow | null> => {
-  const hit = cached.get().get(orgId);
+  const hit = keptPlans.get().get(orgId);
 
   if (hit && Date.now() - hit.at < FRESH_MS) return hit.row;
 
   const row = await storedEntitlements(orgId);
 
   if (!planSource()) {
-    cached.get().set(orgId, { row, at: Date.now() });
+    keptPlans.get().set(orgId, { row, at: Date.now() });
 
     return row;
   }
@@ -204,7 +203,7 @@ export const entitlementsOf = async (orgId: string): Promise<EntitlementRow | nu
   };
 
   if (row?.fetchedAt) {
-    cached.get().set(orgId, { row, at: Date.now() });
+    keptPlans.get().set(orgId, { row, at: Date.now() });
 
     if (Date.now() - row.fetchedAt.getTime() > FRESH_MS) refreshEntitlements(orgId).catch(failed);
 

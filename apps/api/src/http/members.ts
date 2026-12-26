@@ -1,10 +1,11 @@
-import { type Caller, roles, users, withOrg } from '@erxes/core-db';
+import { type Caller, readInOrg, roles, users, entitlements } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
+import { heardStanding, standingNow } from '~/modules/plans/standing';
 import { actsNow } from '~/modules/supportAccess/onVisit';
 
 /** A member with their role's permissions, read on every request (erxes support while visiting). */
 export const memberRow = async (orgId: string, userId: string) => {
-  const [user] = await withOrg(orgId, (tx) =>
+  const [user] = await readInOrg(orgId, (tx) =>
     tx
       .select({
         id: users.id,
@@ -15,6 +16,7 @@ export const memberRow = async (orgId: string, userId: string) => {
         sessionVersion: users.sessionVersion,
         permissions: roles.permissions,
         isSupport: users.isSupport,
+        standing: standingNow(eq(entitlements.orgId, users.orgId)),
       })
       .from(users)
       .innerJoin(roles, and(eq(roles.orgId, users.orgId), eq(roles.key, users.role)))
@@ -22,12 +24,14 @@ export const memberRow = async (orgId: string, userId: string) => {
       .limit(1),
   );
 
+  if (user) heardStanding(orgId, user.standing);
+
   return user;
 };
 
 type MemberRow = NonNullable<Awaited<ReturnType<typeof memberRow>>>;
 
-export const callerOfRow = (user: MemberRow) =>
+export const callerOfRow = (user: Pick<MemberRow, 'id' | 'role' | 'permissions' | 'isSupport'>) =>
   ({
     type: 'user',
     userId: user.id,
