@@ -12,6 +12,11 @@ export const TokenResponse = z.object({
   scope: z.string(),
   /** What it may do in `org`, for a plugin that workspaces need access to: its tokens say it too. */
   standing: z.enum(PLUGIN_ACCESS).optional(),
+  /**
+   * `org` pays for it, or tries it before paying; else left out. Only here: members' browsers hold a
+   * plugin's session tokens, and who pays is not its developer's to know.
+   */
+  pays: z.literal(true).optional(),
 });
 
 const { INVALID_CLIENT, NOT_INSTALLED } = ERRORS;
