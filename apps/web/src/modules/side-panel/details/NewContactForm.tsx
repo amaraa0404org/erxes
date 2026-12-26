@@ -52,12 +52,14 @@ export const NewContactForm = <T extends FieldValues>({
   form,
   onSave,
   saving,
+  failed,
   saveLabel,
   children,
 }: {
   form: UseFormReturn<T>;
   onSave: SubmitHandler<T>;
   saving: boolean;
+  failed: boolean;
   saveLabel: string;
   children: ReactNode;
 }) => {
@@ -74,6 +76,7 @@ export const NewContactForm = <T extends FieldValues>({
         <PanelFormLayout
           onCancel={() => (canGoBack ? back() : close())}
           saving={saving}
+          failed={failed}
           saveLabel={saveLabel}
         >
           {children}

@@ -74,7 +74,7 @@ const useProductSave = (
     }
   };
 
-  return { save, saving: create.isPending, existingId };
+  return { save, saving: create.isPending, failed: create.isError, existingId };
 };
 
 /**
@@ -102,7 +102,7 @@ export const ProductPanelNew = () => {
   });
 
   const data = useCreateValues('core.product');
-  const { save, saving, existingId } = useProductSave(form, data);
+  const { save, saving, failed, existingId } = useProductSave(form, data);
   const { errors } = form.formState;
 
   return (
@@ -110,6 +110,7 @@ export const ProductPanelNew = () => {
       form={form}
       onSave={save}
       saving={saving}
+      failed={failed}
       saveLabel={t('actions.create', 'Create product')}
     >
       <CategoryRow />

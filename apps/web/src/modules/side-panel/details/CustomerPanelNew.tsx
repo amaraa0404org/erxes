@@ -250,7 +250,12 @@ const useCustomerSave = (
     }
   };
 
-  return { save, saving: create.isPending || linking, isLead: state === 'lead' };
+  return {
+    save,
+    saving: create.isPending || linking,
+    failed: create.isError,
+    isLead: state === 'lead',
+  };
 };
 
 /**
@@ -283,13 +288,14 @@ export const CustomerPanelNew = () => {
   });
 
   const data = useCreateValues('core.customer');
-  const { save, saving, isLead } = useCustomerSave(form, companyIds, data);
+  const { save, saving, failed, isLead } = useCustomerSave(form, companyIds, data);
 
   return (
     <NewContactForm
       form={form}
       onSave={save}
       saving={saving}
+      failed={failed}
       saveLabel={isLead ? addT('create-lead', 'Create lead') : addT('create', 'Create customer')}
     >
       <ContactAvatarRow label={addT('picture', 'Picture')} />

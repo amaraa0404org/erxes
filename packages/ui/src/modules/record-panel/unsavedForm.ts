@@ -44,14 +44,45 @@ const contentBefore = (field: HTMLElement) => {
   return field.type === 'radio' ? String(field.defaultChecked) : '';
 };
 
+/** What a field somebody was in held before they typed, whether they did, and what they typed. */
+interface Seen {
+  before: string;
+  typed: boolean;
+  last: string;
+}
+
+type Fields = Map<HTMLElement, Seen>;
+
+const seenIn = (field: HTMLElement): Seen => {
+  const content = contentOf(field);
+
+  return { before: content, typed: false, last: content };
+};
+
+/** The field drawn in the form now in place of one a hidden row took along. */
+const drawnAgain = (body: HTMLElement | null, field: HTMLElement) => {
+  const name = field.getAttribute('name');
+
+  return name
+    ? [...(body?.querySelectorAll<HTMLElement>('[name]') ?? [])].find(
+        (drawn) => drawn.getAttribute('name') === name,
+      )
+    : undefined;
+};
+
 /**
  * What was typed in the form under `bodyRef`, whatever its controls: `differs()` while a field a
- * member typed in holds something else than before. What the form fills in by itself is not typed.
- * What a Save sends is no longer unsaved from when it starts (`saving`), and what is typed
- * meanwhile is. `forget()` once the member lets it go.
+ * member typed in holds something else than before, also in a row that hides since. What the form
+ * fills in by itself is not typed. What a Save sends is no longer unsaved from when it starts
+ * (`saving`) unless it `failed`, and what is typed meanwhile is. `forget()` once the member lets
+ * it go.
  */
-export const useTyped = (bodyRef: React.RefObject<HTMLElement | null>, saving: boolean) => {
-  const seen = useRef(new Map<HTMLElement, { before: string; typed: boolean }>());
+export const useTyped = (
+  bodyRef: React.RefObject<HTMLElement | null>,
+  { saving, failed }: { saving: boolean; failed: boolean },
+) => {
+  const seen = useRef<Fields>(new Map());
+  const sent = useRef<Fields>(new Map());
 
   useEffect(() => {
     const body = bodyRef.current;
@@ -62,9 +93,7 @@ export const useTyped = (bodyRef: React.RefObject<HTMLElement | null>, saving: b
     const remember = (event: Event) => {
       const field = fieldOf(event);
 
-      if (field && !fields.get(field)?.typed) {
-        fields.set(field, { before: contentOf(field), typed: false });
-      }
+      if (field && !fields.get(field)?.typed) fields.set(field, seenIn(field));
     };
 
     const onInput = (event: Event) => {
@@ -73,7 +102,7 @@ export const useTyped = (bodyRef: React.RefObject<HTMLElement | null>, saving: b
       if (field) {
         const before = fields.get(field)?.before ?? contentBefore(field);
 
-        fields.set(field, { before, typed: true });
+        fields.set(field, { before, typed: true, last: contentOf(field) });
       }
     };
 
@@ -102,16 +131,36 @@ export const useTyped = (bodyRef: React.RefObject<HTMLElement | null>, saving: b
 
     const fields = seen.current;
 
+    sent.current = new Map([...fields].filter(([, { typed }]) => typed));
+
     for (const field of fields.keys()) {
-      fields.set(field, { before: contentOf(field), typed: false });
+      if (field.isConnected) fields.set(field, seenIn(field));
+      else fields.delete(field);
     }
   }, [saving]);
 
+  useEffect(() => {
+    if (saving || !failed) return;
+
+    for (const [field, { before, last }] of sent.current) {
+      seen.current.set(field, { before, typed: true, last: seen.current.get(field)?.last ?? last });
+    }
+
+    sent.current.clear();
+  }, [saving, failed]);
+
   return {
     differs: () =>
-      [...seen.current].some(
-        ([field, { before, typed }]) => typed && field.isConnected && contentOf(field) !== before,
-      ),
-    forget: () => seen.current.clear(),
+      [...seen.current].some(([field, { before, typed, last }]) => {
+        if (!typed) return false;
+
+        const drawn = field.isConnected ? field : drawnAgain(bodyRef.current, field);
+
+        return (drawn ? contentOf(drawn) : last) !== before;
+      }),
+    forget: () => {
+      seen.current.clear();
+      sent.current.clear();
+    },
   };
 };

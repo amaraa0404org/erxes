@@ -212,7 +212,15 @@ const onCancel = vi.fn<() => void>();
 afterEach(() => onCancel.mockClear());
 
 /** An edit form, as it stays open after its Save. */
-const asking = ({ saving, kept }: { saving?: boolean; kept?: boolean } = {}) => (
+interface Asking {
+  saving?: boolean;
+  failed?: boolean;
+  kept?: boolean;
+  /** The row with the field hides. */
+  hidden?: boolean;
+}
+
+const asking = ({ saving, failed, kept, hidden }: Asking = {}) => (
   <UnsavedFormContext
     value={(isUnsaved) => {
       held.isUnsaved = isUnsaved;
@@ -220,8 +228,8 @@ const asking = ({ saving, kept }: { saving?: boolean; kept?: boolean } = {}) => 
       return () => undefined;
     }}
   >
-    <PanelFormLayout onCancel={onCancel} saving={saving} kept={kept}>
-      <Input defaultValue="Bat" />
+    <PanelFormLayout onCancel={onCancel} saving={saving} failed={failed} kept={kept}>
+      {!hidden && <Input name="name" defaultValue="Bat" />}
     </PanelFormLayout>
   </UnsavedFormContext>
 );
@@ -237,7 +245,7 @@ const staying = () => {
     container.remove();
   });
 
-  const show = (props?: Parameters<typeof asking>[0]) => act(() => root.render(asking(props)));
+  const show = (props?: Asking) => act(() => root.render(asking(props)));
 
   show();
 
@@ -306,6 +314,32 @@ describe('PanelFormLayout', () => {
       type(input, 'Bold-Erdene');
       show();
       expect(held.isUnsaved()).toBe(true);
+    });
+
+    it('holds again what a Save that failed sent', () => {
+      const { show, input } = staying();
+
+      type(input, 'Bold');
+      show({ saving: true });
+      show({ failed: true });
+      expect(held.isUnsaved()).toBe(true);
+      type(input, 'Bat');
+      expect(held.isUnsaved()).toBe(false);
+      type(input, 'Bold');
+      show({ saving: true, failed: true });
+      expect(held.isUnsaved()).toBe(false);
+      show();
+      expect(held.isUnsaved()).toBe(false);
+    });
+
+    it('holds what was typed in a row that hides, until its field is drawn as it was', () => {
+      const { show, input } = staying();
+
+      type(input, 'Bold');
+      show({ hidden: true });
+      expect(held.isUnsaved()).toBe(true);
+      show();
+      expect(held.isUnsaved()).toBe(false);
     });
 
     it('holds nothing the form filled in by itself, also in the field with the focus', () => {

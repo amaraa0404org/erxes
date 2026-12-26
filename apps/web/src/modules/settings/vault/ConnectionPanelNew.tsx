@@ -89,6 +89,7 @@ const ConnectForm = ({
       <PanelFormLayout
         onCancel={onCancel}
         saving={form.saving}
+        failed={form.failed}
         saveLabel={t('connect-named', 'Connect {{name}}', { name: brand })}
       >
         <div className="space-y-3 p-1">

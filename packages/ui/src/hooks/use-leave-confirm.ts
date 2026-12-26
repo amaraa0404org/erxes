@@ -12,7 +12,6 @@ export const useLeaveConfirm = () => {
     void confirm({
       message: t('leave-title', 'Leave without saving?'),
       options: {
-        description: t('leave-description', 'Your changes here are not saved.'),
         okLabel: t('leave', 'Leave'),
         cancelLabel: t('keep-editing', 'Keep editing'),
         variants: { ok: 'destructive' },

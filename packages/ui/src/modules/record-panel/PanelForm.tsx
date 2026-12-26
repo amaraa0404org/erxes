@@ -112,10 +112,14 @@ export const PanelFormRow = ({
 const useLeavingForm = (
   bodyRef: React.RefObject<HTMLDivElement | null>,
   onCancel: () => void,
-  { saving = false, kept = false }: { saving?: boolean; kept?: boolean },
+  {
+    saving = false,
+    failed = false,
+    kept = false,
+  }: { saving?: boolean; failed?: boolean; kept?: boolean },
 ) => {
   const confirmLeave = useLeaveConfirm();
-  const typed = useTyped(bodyRef, saving);
+  const typed = useTyped(bodyRef, { saving, failed });
   const unsaved = () => !kept && typed.differs();
 
   useUnsavedForm(unsaved);
@@ -145,19 +149,22 @@ export const PanelFormLayout = ({
   children,
   onCancel,
   saving,
+  failed,
   saveLabel,
   kept,
 }: {
   children: React.ReactNode;
   onCancel: () => void;
   saving?: boolean;
+  /** The last Save was refused or never arrived, so what it sent is unsaved again. */
+  failed?: boolean;
   saveLabel?: string;
   /** What is typed is a draft that comes back when the form opens again: leaving asks nothing. */
   kept?: boolean;
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'side-panel' });
   const bodyRef = useRef<HTMLDivElement>(null);
-  const { rootRef, cancel } = useLeavingForm(bodyRef, onCancel, { saving, kept });
+  const { rootRef, cancel } = useLeavingForm(bodyRef, onCancel, { saving, failed, kept });
 
   useFocusFirstField(bodyRef);
 

@@ -44,7 +44,7 @@ const ItemForm = ({
 
   const create = useMutation(orpc.items.create.mutationOptions({ onSuccess }));
   const update = useMutation(orpc.items.update.mutationOptions({ onSuccess }));
-  const { error, isPending } = item ? update : create;
+  const { error, isError, isPending } = item ? update : create;
 
   const takenName =
     isDefinedError(error) && error.code === 'ITEM_NAME_TAKEN' ? error.data.name : null;
@@ -60,10 +60,19 @@ const ItemForm = ({
   };
 
   return (
-    <form ref={formRef} action={save} className="flex min-h-0 flex-1 flex-col">
+    // onSubmit rather than a form action, which clears the fields when the API refuses them.
+    <form
+      ref={formRef}
+      onSubmit={(event) => {
+        event.preventDefault();
+        save(new FormData(event.currentTarget));
+      }}
+      className="flex min-h-0 flex-1 flex-col"
+    >
       <PanelFormLayout
         onCancel={onCancel ?? (() => formRef.current?.reset())}
         saving={isPending}
+        failed={isError}
         saveLabel={item ? t('save', 'Save') : t('create', 'Create item')}
       >
         <PanelFormRow

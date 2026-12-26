@@ -102,7 +102,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `PanelExpansionContext` Provided by the host's record panel; erxes-ui's panel parts read it.
 - `<PanelField label icon placeholder htmlFor cell>` A side panel row: icon and label, then the value as a table cell.
 - `<PanelFieldTrigger>` A table cell trigger with the side panel's rounded hover.
-- `<PanelFormLayout onCancel saving saveLabel kept>` A new record's form in the side panel: its rows, then Cancel and Save.
+- `<PanelFormLayout onCancel saving failed saveLabel kept>` A new record's form in the side panel: its rows, then Cancel and Save.
 - `<PanelFormRow label icon required error hint>` One field of a form in the side panel, laid out like `PanelField`.
 - `<PanelLabel tooltip>` A side panel label cut at two lines, with the full text on hover.
 - `<PanelSection title icon nested>` A plain heading that groups the side panel's rows.
