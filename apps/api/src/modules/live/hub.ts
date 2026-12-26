@@ -65,15 +65,12 @@ interface ListenOptions {
 /**
  * One LISTEN connection per API server, shared by every open stream:
  * `signal` for each committed change, `state` when the connection is up or lost, `resync` after a
- * reconnect (notifications sent meanwhile were missed, so clients refetch), `moved` when newer
- * servers took over, and browsers should follow those. On Workers only one core listens; the others
- * get the same from it through `receive`, `setConnected`, `missed` and `setReplaced`
+ * reconnect (notifications sent meanwhile were missed, so clients refetch). On Workers only one
+ * core listens; the others get the same from it through `receive`, `setConnected` and `missed`
  * (`src/worker/liveRelay.ts`).
  */
 class LiveHub extends EventEmitter {
   connected = false;
-  /** Newer servers take the calls: this one only finishes what it began. */
-  isReplaced = false;
   private client: Client | null = null;
   private stopped = false;
   private attempt = 0;
@@ -158,13 +155,6 @@ class LiveHub extends EventEmitter {
       this.connected = connected;
       this.emit('state', connected);
     }
-  }
-
-  /** Newer servers took over, or no longer do. Browsers' streams end, and open again there. */
-  setReplaced(isReplaced: boolean) {
-    this.isReplaced = isReplaced;
-
-    if (isReplaced) this.emit('moved');
   }
 
   async stop() {

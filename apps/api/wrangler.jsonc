@@ -19,9 +19,6 @@
       { "name": "CORE", "class_name": "Core" },
       { "name": "RUNNER", "class_name": "Runner", "script_name": "erxes-compute" },
     ],
-    // How long the cores of the deploy before may go on with what they began (src/worker/core.ts):
-    // longer than the longest job. Cloudflare's own limit is 5 minutes.
-    "code_update_strategy": { "mode": "deferred", "max_delay": 7200 },
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Core"] }],
   // Its domain is set up with `wrangler email sending enable` (deploy/README.md).
@@ -33,7 +30,7 @@
     { "binding": "POSTGRES", "service_id": "01a2a767-77f4-7a21-8773-2a67f2d764d7" },
     { "binding": "POOLER", "service_id": "01a2b331-4eae-7dd1-8f80-bf7dc4a46fe7" },
   ],
-  // Which deploy this is: each has its own cores (src/worker/cores.ts).
+  // Which deploy is running: a core that isn't the latest restarts (src/worker/core.ts).
   "version_metadata": { "binding": "VERSION" },
   "triggers": { "crons": ["* * * * *"] },
   "vars": {

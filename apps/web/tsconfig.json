@@ -10,5 +10,5 @@
       "erxes-ui/*": ["../../packages/ui/src/*"]
     }
   },
-  "include": ["src", "worker", "rsbuild.config.ts", "bundleBudget.ts", "keepBuild.ts"]
+  "include": ["src", "worker", "rsbuild.config.ts", "bundleBudget.ts"]
 }

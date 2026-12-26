@@ -37,10 +37,6 @@ const env = {
     },
   },
   ASSETS: { fetch: async (url: URL) => new Response(`file ${url.pathname}`) },
-  BUILDS: {
-    get: async (key: string) =>
-      key === 'static/js/older.1a2b3c4d5e.js' ? { body: new Blob(['older()']).stream() } : null,
-  },
 };
 
 beforeAll(async () => {
@@ -105,15 +101,7 @@ test('a page of the app is index.html', async () => {
   expect(await (await visit('/settings/team?tab=roles')).text()).toBe('file /');
 });
 
-test('a tab from before the last deploy still gets the scripts of its build', async () => {
-  const answer = await visit('/static/js/older.1a2b3c4d5e.js');
-
-  expect(await answer.text()).toBe('older()');
-  expect(answer.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
-  expect(answer.headers.get('cache-control')).toContain('immutable');
-});
-
-test('a script no build has is not found', async () => {
+test('a script the build does not have is not found', async () => {
   expect((await visit('/static/js/gone.js')).status).toBe(404);
 });
 

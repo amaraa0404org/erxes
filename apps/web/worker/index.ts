@@ -3,8 +3,6 @@ type Env = {
   CORE: { fetch: (request: Request) => Promise<Response> };
   /** The build's files. */
   ASSETS: { fetch: (url: URL) => Promise<Response> };
-  /** The files of the builds before (`keepBuild.ts`), by path. */
-  BUILDS: { get: (key: string) => Promise<{ body: ReadableStream<Uint8Array> } | null> };
   /** Where hosted plugins' screens are served from, with spaces between; unset: any site may be framed. */
   PLUGIN_FRAMES?: string;
 };
@@ -63,33 +61,6 @@ const page = async (env: Env, url: URL) => {
   return answer;
 };
 
-const TYPES: Record<string, string> = {
-  js: 'text/javascript; charset=utf-8',
-  css: 'text/css; charset=utf-8',
-  svg: 'image/svg+xml',
-  png: 'image/png',
-  webp: 'image/webp',
-};
-
-/**
- * A script, style or picture this build doesn't have: a tab opened before the last deploys asks for
- * one of its own build, which `keepBuild.ts` kept. Never index.html, which the browser would cache
- * as that script.
- */
-const olderFile = async (env: Env, path: string) => {
-  const file = await env.BUILDS.get(path.slice(1));
-
-  if (!file) return new Response(null, { status: 404 });
-
-  return new Response(file.body, {
-    headers: {
-      'Cache-Control': 'public, max-age=31536000, immutable',
-      'Content-Type': TYPES[path.slice(path.lastIndexOf('.') + 1)] ?? 'application/octet-stream',
-      'X-Content-Type-Options': 'nosniff',
-    },
-  });
-};
-
 /**
  * erxes web on Cloudflare Workers. Cloudflare serves the build's files itself; this gets every
  * other path: core's, and the app's pages, `/` included, which are index.html.
@@ -100,7 +71,8 @@ export default {
 
     if (isCore(url.pathname)) return env.CORE.fetch(toCore(request, url));
 
-    if (url.pathname.startsWith('/static/')) return olderFile(env, url.pathname);
+    // A script of an older build is gone, and index.html in its place would be cached as that script.
+    if (url.pathname.startsWith('/static/')) return new Response(null, { status: 404 });
 
     return page(env, url);
   },

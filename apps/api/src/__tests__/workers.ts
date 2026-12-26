@@ -10,13 +10,6 @@ import { clientsOf, type useTwoOrgs } from './support';
 
 const api = resolve(import.meta.dirname, '../..');
 
-interface TestDeploy {
-  /** `lags`: Cloudflare still starts cores on the code of the deploy before. */
-  how?: 'lags' | 'broken';
-  /** How many milliseconds ago it was. */
-  ago?: number;
-}
-
 export const WORKER_MODEL_KEY = 'fake-kimi-key-for-tests-0022';
 
 /** The settings core's Worker deploys with, on the test's entry and database. */
@@ -81,19 +74,6 @@ export const useWorkerd = (vars: Record<string, string> = {}) => {
     },
     /** Ends an organisation's core as a crash does (`./worker.entry.ts`). */
     crash: (orgId: string) => fetch(`${started.base}/__crash?org=${orgId}`),
-    /** Deploys anew, and answers when that was. */
-    deploy: async ({ how, ago = 0 }: TestDeploy = {}) => {
-      const at = new Date(Date.now() - ago).toISOString();
-
-      await fetch(`${started.base}/__deploy?at=${at}&how=${how ?? ''}`);
-
-      return at;
-    },
-    /** What the object that knows the deploys does from now on, when it is asked. */
-    deploysCore: (how: 'answers' | 'fails' | 'hangs') =>
-      fetch(`${started.base}/__deploys-core?how=${how}`),
-    /** Cron's call, as each minute. */
-    cron: () => harness.getWorker('erxes-core').scheduled({ cron: '* * * * *' }),
   };
 };
 

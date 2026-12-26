@@ -32,7 +32,7 @@ export interface CoreEnv {
   /** Cloudflare's email sending, for the domain `EMAIL_FROM` is on. */
   EMAIL: { send: (message: EmailMessage) => Promise<unknown> };
   /** The deploy this code came with. */
-  VERSION: { id: string; timestamp: string };
+  VERSION: { timestamp: string };
   CORE_JWT_SECRET: string;
   CORE_SIGNING_KEY: string;
 }

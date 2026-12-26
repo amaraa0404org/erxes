@@ -1,7 +1,6 @@
 import { DurableObject, env } from 'cloudflare:workers';
 import { type Host, runInHost } from '@erxes/core-db/host';
 import { askServer } from '../askServer';
-import { readName } from '../cores';
 import { publicCore } from '../route';
 
 /** What it is bound to, as wrangler.sign-in.jsonc names it, besides what core's Worker has. */
@@ -9,18 +8,14 @@ interface SignInEnv {
   SIGN_IN: { getByName: (name: string, options?: { locationHint?: string }) => SignIn };
   /** The build of the pages (apps/web/rsbuild.sign-in.config.ts). */
   ASSETS: { fetch: (url: URL) => Promise<Response> };
+  /** The deploy this is. */
+  VERSION: { id: string };
 }
-
-/** How long nobody calls a server before it may start anew. */
-const QUIET_MS = 2000;
 
 /** One running sign-in server, near Postgres, which one request asks several times. */
 export class SignIn extends DurableObject {
   private readonly host: Host = { name: this.ctx.id.name ?? 'sign-in' };
   private started: Promise<number> | null = null;
-  /** How many calls it answers now. */
-  private calls = 0;
-  private renewal: NodeJS.Timeout | undefined;
 
   private async start() {
     // Its modules take longer to load than a Worker may take to start.
@@ -31,7 +26,7 @@ export class SignIn extends DurableObject {
     return server.PORT;
   }
 
-  private answer(request: Request) {
+  override fetch(request: Request) {
     return runInHost(this.host, async () => {
       this.started ??= this.start().catch((error: unknown) => {
         // The next call tries again.
@@ -42,27 +37,6 @@ export class SignIn extends DurableObject {
 
       return askServer(await this.started, request);
     });
-  }
-
-  /**
-   * For a while after a deploy, Cloudflare may start a server on the code of the one before. It
-   * serves with that, and stops once nobody calls it for a moment: the next call starts it anew.
-   */
-  override async fetch(request: Request) {
-    clearTimeout(this.renewal);
-    this.calls += 1;
-
-    try {
-      return await this.answer(request);
-    } finally {
-      this.calls -= 1;
-
-      if (this.calls === 0 && readName(this.ctx.id.name).deploy !== env.VERSION.timestamp)
-        this.renewal = setTimeout(
-          () => this.ctx.abort('started on the code of another deploy'),
-          QUIET_MS,
-        );
-    }
   }
 }
 
@@ -77,7 +51,7 @@ const isServed = (path: string) =>
  */
 const serverFor = (bound: SignInEnv, address: string) =>
   bound.SIGN_IN.getByName(
-    `${env.VERSION.timestamp}/${publicCore(address)}`,
+    `${bound.VERSION.id}:${publicCore(address)}`,
     env.CORE_LOCATION ? { locationHint: env.CORE_LOCATION } : {},
   );
 

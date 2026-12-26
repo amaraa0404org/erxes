@@ -362,14 +362,14 @@ const failedRunUsage = async (stored: StoredConversation, settled: SubmissionRec
 
 /**
  * Calls `failed` with why and the tokens the run used, once a run that goes on after its request
- * ends without an answer. A run whose server stops hasn't ended: another one goes on with it.
+ * ends without an answer.
  */
 export const whenUnanswered = (
-  started: Awaited<ReturnType<typeof startRun>>,
+  submission: Awaited<ReturnType<typeof startRun>>,
   stored: StoredConversation,
   failed: (reason: string, usage: RunUsage) => unknown,
 ) => {
-  void started.wait().then(
+  void submission.wait(BACKGROUND_CONTEXT).then(
     async (settled) =>
       settled.status === 'done'
         ? undefined
@@ -377,8 +377,6 @@ export const whenUnanswered = (
             runFailureText(settled.reason, settled.detail),
             await failedRunUsage(stored, settled),
           ),
-    (error: unknown) => {
-      log.warn({ err: error, ...stored }, 'agents: a run lost its server');
-    },
+    (error: unknown) => failed(error instanceof Error ? error.message : 'failed', null),
   );
 };

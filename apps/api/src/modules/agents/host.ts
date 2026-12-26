@@ -34,6 +34,19 @@ const running = perHost(() => {
 /** Whether a conversation is open on this server. */
 export const runsAgents = () => running.get().size > 0;
 
+/** Whether an agent works on this server, or a caller waits for one. */
+export const agentsWork = async () => {
+  const work = await Promise.all(
+    [...running.get().entries()].map(async ([storageKey, started]) => {
+      const entry = await started.catch(() => null);
+
+      return entry !== null && inUse(storageKey, entry);
+    }),
+  );
+
+  return work.includes(true);
+};
+
 const closeHarness = (storageKey: string, harness: Harness) =>
   harness.close(BACKGROUND_CONTEXT).catch((error: unknown) => {
     log.warn({ err: error, storageKey }, 'agents: could not close a conversation');
@@ -214,25 +227,6 @@ export const withHarness = async <T>(
   }
 };
 
-/**
- * Whether an agent works in the conversation here. One that is only open closes, so the server that
- * asks can open it.
- */
-export const isAtWork = async (storageKey: string) => {
-  const entry = await running
-    .get()
-    .get(storageKey)
-    ?.catch(() => null);
-
-  if (!entry) return false;
-
-  if (inUse(storageKey, entry)) return true;
-
-  await close(storageKey, entry);
-
-  return false;
-};
-
 const stopHere = async (storageKey: string) => {
   const started = running.get().get(storageKey);
 
@@ -302,7 +296,6 @@ export const evictConversations = async (client: Db, orgId: string, prefixes: st
 
 const followSignals = () => {
   liveHub().on('resync', () => void evictLogged(['']));
-  liveHub().on('moved', () => void evictLogged(['']));
 
   liveHub().on('signal', (signal: LiveSignal) => {
     if (signal.k === 'agent-evict') {
