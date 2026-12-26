@@ -28,6 +28,7 @@ import { config } from '~/config';
 import type { CustomProvider } from '~/envFields';
 import { lockedProvider, redactIdentity } from './locked';
 import { findModelsDevModel, listModelsDevModels } from './modelsDev';
+import { keepingPages } from './pageCache';
 
 /** With managed AI the platform signs each workspace's Erxes AI key, so nobody connects one. */
 export const platformManaged = (provider: string) =>
@@ -290,7 +291,7 @@ export const modelsFor = (keys: RunEndpoint[]): MutableModels => {
   const models = createModels();
 
   for (const key of keys) {
-    const api = apiOf(key.provider);
+    const api = keepingPages(apiOf(key.provider));
     const name = providerLabel(key.provider);
 
     models.setProvider(
