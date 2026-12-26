@@ -5,6 +5,7 @@ import {
   type AssistantSelection,
   AssistantSelections,
 } from '@erxes/core-contract';
+import { IconAlertTriangle } from '@tabler/icons-react';
 import { cn } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { fileDownloadUrl } from '~/lib/files';
@@ -24,6 +25,19 @@ export const attachmentsOf = (parts: AssistantMessagePart[]) => ({
       : [],
   ),
 });
+
+const UnreadPages = ({ pages }: { pages: string }) => {
+  const { t } = useTranslation('assistant');
+
+  return (
+    <span className="flex items-center gap-1 text-warning-text">
+      <IconAlertTriangle className="size-3 shrink-0" />
+      <span className="truncate">
+        {t('attach.unreadPages', 'Pages not read: {{pages}}', { pages })}
+      </span>
+    </span>
+  );
+};
 
 const FileCard = ({ file }: { file: AssistantAttachment }) => (
   <li>
@@ -45,9 +59,13 @@ const FileCard = ({ file }: { file: AssistantAttachment }) => (
       )}
       <span className="flex min-w-0 flex-col">
         <span className="truncate font-medium">{file.name}</span>
-        <span className="truncate text-muted-foreground">
-          {`${typeLabel(file)} · ${sizeLabel(file.size)}`}
-        </span>
+        {file.unreadPages ? (
+          <UnreadPages pages={file.unreadPages} />
+        ) : (
+          <span className="truncate text-muted-foreground">
+            {`${typeLabel(file)} · ${sizeLabel(file.size)}`}
+          </span>
+        )}
       </span>
     </a>
   </li>

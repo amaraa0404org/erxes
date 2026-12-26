@@ -16,6 +16,7 @@ export default defineConfig({
     // The compute runner (COMPUTE_URL) and the workers it and the API run.
     compute: 'src/compute/main.ts',
     'documentText.worker': 'src/modules/assistant/documentText.worker.ts',
+    'pdfPages.worker': 'src/modules/assistant/pdfPages.worker.ts',
     'codeMode.worker': 'src/modules/apiTools/codeMode.worker.ts',
     'documents.worker': 'src/modules/apiTools/documents.worker.ts',
   },

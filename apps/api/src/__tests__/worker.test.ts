@@ -8,6 +8,7 @@ import { useTestDatabase } from './db';
 import { connectProvider, inSteps } from './fakeModel';
 import { openStream } from './liveStream';
 import { HR_SECRET } from './plugin';
+import { PICTURES, scannedPdf } from './scannedPdf';
 import { type CoreClient, useTwoOrgs } from './support';
 import { useWorkers, WORKER_MODEL_KEY } from './workers';
 
@@ -21,12 +22,12 @@ describe('core on Cloudflare Workers', () => {
   const t = useTwoOrgs();
   const { worker, owner, other, model } = useWorkers(t);
 
-  const upload = async (as: CoreClient, bytes: Buffer) => {
-    const started = await as.files.createUpload({
-      name: 'notes.txt',
-      contentType: 'text/plain',
-      size: bytes.length,
-    });
+  const upload = async (
+    as: CoreClient,
+    bytes: Buffer,
+    { name, contentType } = { name: 'notes.txt', contentType: 'text/plain' },
+  ) => {
+    const started = await as.files.createUpload({ name, contentType, size: bytes.length });
 
     const put = async (body: Buffer) => {
       const answer = await fetch(worker.url(started.upload.url), {
@@ -174,6 +175,36 @@ return [made.ok, [1, 2, 3].map((n) => n * 7)]`,
 
     expect(model().lastToolResult()).toContain('[true,[7,14,21]]');
     expect(await names(owner())).toContain('Made by a program');
+  });
+
+  it('sees every page of a scan, however the scanner stored it', async () => {
+    const pictures = Object.values(PICTURES);
+
+    const body = scannedPdf(pictures.length, (page) =>
+      (pictures[page - 1] ?? PICTURES['a JPEG'])(),
+    );
+
+    const pdf = { name: 'scan.pdf', contentType: 'application/pdf' };
+    const file = await upload(owner(), body, pdf);
+    const before = model().chats().length;
+
+    expect(await file.put(body)).toBe(204);
+    await owner().files.complete({ id: file.id });
+    model().script(() => ({ text: 'Read.' }));
+    await chat(owner(), {
+      model: 'kimi-k3',
+      message: {
+        parts: [
+          { type: 'text', text: 'Read this scan' },
+          { type: 'data-files', data: { files: [{ id: file.id, ...pdf, size: body.length }] } },
+        ],
+      },
+    });
+
+    const asked = JSON.stringify(model().chats()[before]);
+
+    expect(asked.split('data:image/jpeg;base64,')).toHaveLength(pictures.length + 1);
+    expect(asked).not.toContain('Not read');
   });
 
   it.each([

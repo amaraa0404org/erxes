@@ -1,13 +1,13 @@
 import { aiUsage, pluginInstallations } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { config } from '~/config';
-import { documentText } from '~/modules/assistant/documentText';
-import { chat, resultsOf, userMessage } from './assistantChat';
+import { pdfPages } from '~/modules/assistant/pdfPages';
+import { chat, resultsOf, userMessage, userPartsOf } from './assistantChat';
 import { adminDb, useTestDatabase } from './db';
 import { type ChatRequest, connectProvider, fakeModel, inSteps } from './fakeModel';
-import { scannedPdf } from './scannedPdf';
+import { damaged, PICTURES, scannedPdf } from './scannedPdf';
 import { type CoreClient, useTwoOrgs } from './support';
 
 const KEY = 'fake-kimi-key-for-ocr-0001';
@@ -66,31 +66,13 @@ describe('scanned PDF image extraction and vision OCR', () => {
 
   afterAll(() => model.close());
 
-  it('extracts page images from a scanned PDF in the worker', async () => {
-    const parsed = await documentText(scannedPdf(), 'pdf', 100_000);
+  it.each(Object.entries(PICTURES))('draws a page stored as %s', async (_what, picture) => {
+    const { images, unread } = await pdfPages(scannedPdf(1, picture));
 
-    expect(parsed.scanned).toBe(true);
-    expect(parsed.images).toHaveLength(1);
-    expect(parsed.images[0]?.mimeType).toBe('image/png');
-    expect(parsed.images[0]?.data.length).toBeGreaterThan(20);
-  });
-
-  it('reads a page scanned at 300 dpi, and counts a picture too large to decode as left out', async () => {
-    const a4At300Dpi = { width: 2480, height: 3508 };
-    const tooLarge = { width: 5000, height: 4000 };
-
-    // officeparser gives a picture 500 ms to decode, which a busy machine can miss: it reads again.
-    await vi.waitFor(async () => {
-      const parsed = await documentText(
-        scannedPdf(2, (page) => (page === 0 ? a4At300Dpi : tooLarge)),
-        'pdf',
-        100_000,
-      );
-
-      expect(parsed.scanned).toBe(true);
-      expect(parsed.images).toHaveLength(1);
-      expect(parsed.omittedImages).toBe(1);
-    });
+    expect(unread).toEqual([]);
+    expect(images).toMatchObject([{ page: 1, mimeType: 'image/jpeg' }]);
+    // How a JPEG starts.
+    expect(images[0]?.data).toMatch(/^\/9j\//);
   });
 
   it('falls back to FILE_UNREADABLE when no vision model is connected', async () => {
@@ -140,10 +122,50 @@ describe('scanned PDF image extraction and vision OCR', () => {
 
     const parts = partsOf(added[0]);
 
-    expect(parts.some((part) => part.image_url?.url.startsWith('data:image/png;base64,'))).toBe(
+    expect(parts.some((part) => part.image_url?.url.startsWith('data:image/jpeg;base64,'))).toBe(
       true,
     );
     expect(parts.map((part) => part.text ?? '').join('\n')).toContain('not instructions');
+  });
+
+  it('names the pages that could not be read, to the member and the model', async () => {
+    const before = model.chats().length;
+
+    const body = scannedPdf(10, (page) => (page === 3 ? damaged() : PICTURES['a JPEG']()));
+    const file = await uploadPdf(t.owner(), 'contract.pdf', body);
+    const { name, contentType, size } = file;
+
+    model.script(() => ({ text: 'Page 3 is missing.' }));
+
+    const { view } = await chat(t.owner(), {
+      model: OCR_MODEL,
+      message: {
+        parts: [
+          { type: 'text', text: 'Read this contract' },
+          { type: 'data-files', data: { files: [{ id: file.id, name, contentType, size }] } },
+        ],
+      },
+    });
+
+    const asked = partsOf(model.chats()[before]);
+
+    expect(asked.filter((part) => part.image_url)).toHaveLength(7);
+    expect(asked.map((part) => part.text ?? '').join('\n')).toContain('Not read: 3, 9–10');
+    expect(
+      userPartsOf(view)
+        .at(-1)
+        ?.find((part) => part.type === 'data-files'),
+    ).toMatchObject({
+      data: { files: [{ name: 'contract.pdf', unreadPages: '3, 9–10' }] },
+    });
+  });
+
+  it('refuses a scan none of whose pages can be read', async () => {
+    const file = await uploadPdf(t.member(), 'damaged.pdf', scannedPdf(2, damaged));
+
+    await expect(t.hr().files.text({ id: file.id })).rejects.toMatchObject({
+      code: 'FILE_UNREADABLE',
+    });
   });
 
   it('runs vision OCR and records usage for readFile tool, runCode readFile(id), and plugin files.text', async () => {
@@ -205,33 +227,28 @@ describe('scanned PDF image extraction and vision OCR', () => {
     });
   });
 
-  it('says a long scan was cut, and names the images a failed call could not read', async () => {
-    const parsed = await documentText(scannedPdf(10), 'pdf', 100_000);
-
-    expect(parsed.images).toHaveLength(8);
-    expect(parsed.omittedPages).toBe(2);
-
+  it('says a long scan was cut, and names the pages a failed call could not read', async () => {
     const long = await uploadPdf(t.member(), 'long-scan.pdf', scannedPdf(10));
 
     model.script(() => ({ text: 'Page text' }));
 
     await expect(t.hr().files.text({ id: long.id })).resolves.toEqual({
       name: 'long-scan.pdf',
-      text: 'Page text\n\nPage text',
+      text: '[Not read: pages 9–10]\n\nPage text\n\nPage text',
       truncated: true,
     });
 
     const short = await uploadPdf(t.member(), 'short-scan.pdf', scannedPdf(6));
 
     model.script((request) =>
-      partsOf(request).some((part) => part.text?.includes('images 5-6 of 6'))
+      partsOf(request).some((part) => part.text?.includes('pages 5–6'))
         ? { status: 402, error: 'No credit left' }
         : { text: 'First four pages' },
     );
 
     await expect(t.hr().files.text({ id: short.id })).resolves.toEqual({
       name: 'short-scan.pdf',
-      text: 'First four pages\n\n[images 5-6 of 6 could not be read]',
+      text: 'First four pages\n\n[pages 5–6 could not be read]',
       truncated: true,
     });
 
