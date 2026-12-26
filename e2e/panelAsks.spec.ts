@@ -99,3 +99,22 @@ test('the panel asks nothing once an open form is saved', async ({ page, api }) 
   await expect(question(page)).toHaveCount(0);
   await api.integrations.remove({ key: 'callpro', id });
 });
+
+test('the panel still asks after a Save that failed', async ({ page, api }) => {
+  const email = `grace-${unique()}@example.com`.toLowerCase();
+
+  await api.customers.create({ firstName: 'Grace', primaryEmail: email });
+  await page.goto('/contacts/customers');
+  await page.getByRole('button', { name: /^Add Customer/ }).click();
+  await panel(page).getByRole('textbox', { name: 'First name' }).fill('Ada');
+  await panel(page).getByRole('textbox', { name: 'Email' }).fill(email);
+  await panel(page).getByRole('button', { name: 'Create customer' }).click();
+  await expect(
+    panel(page)
+      .getByText(/already/)
+      .first(),
+  ).toBeVisible();
+  await close(page).click();
+  await answer(page, 'Leave');
+  await expect(panel(page)).toHaveCount(0);
+});
