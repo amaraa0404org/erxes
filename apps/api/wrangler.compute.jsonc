@@ -12,5 +12,10 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Runner"] }],
   // A member's program may work for 3 minutes; Cloudflare's default is 30 s.
   "limits": { "cpu_ms": 180000 },
-  "observability": { "enabled": true },
+  // Our own lines and uncaught errors, but not each request: its address can hold names and codes.
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": { "enabled": true, "invocation_logs": false },
+  },
 }

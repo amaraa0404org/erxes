@@ -26,13 +26,17 @@ const SECRET_FIELDS = [
 ];
 
 /**
- * pino's `redact` paths: the request's credentials (pino-http's `req` and `res`) and the secret
- * fields at the top of a line and one level down (`{ input: { password } }`).
+ * pino's `redact` paths: the request's credentials and other addresses (pino-http's `req` and
+ * `res`), and the secret fields at the top of a line and one level down (`{ input: { password } }`).
  * `pino({ redact: LOG_REDACT })`; a new secret field name goes here.
  */
 export const LOG_REDACT = [
   'req.headers.authorization',
   'req.headers.cookie',
   'res.headers["set-cookie"]',
+  // Addresses whose query can hold search words, names and one-time codes.
+  'req.query',
+  'req.headers.referer',
+  'res.headers.location',
   ...SECRET_FIELDS.flatMap((field) => [field, `*.${field}`]),
 ];

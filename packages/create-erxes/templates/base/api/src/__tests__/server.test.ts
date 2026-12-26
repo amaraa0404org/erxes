@@ -79,7 +79,7 @@ describe('server', () => {
     }
   });
 
-  it('keeps credentials out of its request logs', async () => {
+  it('keeps credentials and what was searched out of its request logs', async () => {
     const lines: string[] = [];
     const log = pino({ ...loggerOptions, level: 'info' }, { write: (line) => lines.push(line) });
     const logged = createApp(log).listen(0);
@@ -90,13 +90,13 @@ describe('server', () => {
 
     if (!address || typeof address === 'string') throw new Error('not listening on a port');
 
-    await fetch(`http://127.0.0.1:${address.port}/health`, {
+    await fetch(`http://127.0.0.1:${address.port}/health?search=searched-name`, {
       headers: { authorization: 'Bearer session-secret', cookie: 'sid=cookie-secret' },
     });
     logged.close();
 
     await vi.waitFor(() => expect(lines.join('')).toContain('request completed'));
-    expect(lines.join('')).not.toMatch(/session-secret|cookie-secret/);
+    expect(lines.join('')).not.toMatch(/session-secret|cookie-secret|searched-name/);
     expect(lines.join('')).toContain('"authorization":"[Redacted]"');
   });
 
