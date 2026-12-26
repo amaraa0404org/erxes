@@ -307,6 +307,7 @@ value lastDays
 value lazyNamed
 value listFilterQuery
 value loadPhoneFormatter
+value loadPluginSession
 value localTimeZone
 value meFirst
 value memberName
