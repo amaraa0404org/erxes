@@ -136,7 +136,8 @@ export const removeBucket = async (client: Db) => {
   if (!current) return fileSettingsOf(client);
 
   await assertEmpty(client);
-  await client.delete(fileBuckets);
+  // By its own secret: these can't be brought back, so the statement names the one.
+  await client.delete(fileBuckets).where(eq(fileBuckets.secretId, current.secretId));
   await recordAudit(client, {
     action: 'settings.files_bucket_removed',
     targetType: 'organization',

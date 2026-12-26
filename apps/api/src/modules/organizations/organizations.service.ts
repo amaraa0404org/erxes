@@ -2,7 +2,7 @@ import { seedLeadStages } from '~/modules/leads/leadStages.service';
 import { seedUnitTypes } from '~/modules/units/unitTypes.service';
 import type { Db, MemberRestrictions } from '@erxes/core-db';
 import { assertTeam } from '~/modules/units/unitRows';
-import { files, newId, organizations, users, withSystem } from '@erxes/core-db';
+import { files, newId, organizations, requestOrgId, users, withSystem } from '@erxes/core-db';
 import { CORE_API_PREFIX, currencyOfCountry } from '@erxes/core-contract';
 import { and, eq, sql } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
@@ -175,6 +175,7 @@ export const updateOrganization = async (
         memberRestrictions: input.memberRestrictions ?? before.memberRestrictions,
         updatedAt: sql`now()`,
       })
+      .where(eq(organizations.id, requestOrgId()))
       .returning(),
   );
 

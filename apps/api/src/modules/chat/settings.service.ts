@@ -1,5 +1,5 @@
-import { chatMessages, type Db, organizations } from '@erxes/core-db';
-import { sql } from 'drizzle-orm';
+import { chatMessages, type Db, organizations, requestOrgId } from '@erxes/core-db';
+import { eq, sql } from 'drizzle-orm';
 import { oneRow } from '~/lib/rows';
 import { deleteInBatches } from '~/lib/sequence';
 import { recordAudit } from '~/modules/audit/audit.service';
@@ -41,6 +41,7 @@ export const updateChatSettings = async (client: Db, changes: Inputs['updateSett
         settings: sql`jsonb_set(${organizations.settings}, '{chat}', ${JSON.stringify(chat)}::jsonb)`,
         updatedAt: sql`now()`,
       })
+      .where(eq(organizations.id, requestOrgId()))
       .returning({ id: organizations.id }),
   );
 

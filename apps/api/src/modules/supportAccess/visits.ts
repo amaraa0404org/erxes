@@ -1,5 +1,5 @@
 import type { CursorQuery } from '@erxes/core-contract';
-import { caller, type Db, organizations, supportVisits } from '@erxes/core-db';
+import { caller, type Db, organizations, requestOrgId, supportVisits } from '@erxes/core-db';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { config } from '~/config';
 import { notFound } from '~/http/errors';
@@ -37,6 +37,7 @@ export const updateSupportAccess = async (client: Db, input: { enabled: boolean 
         settings: sql`jsonb_set(${organizations.settings}, '{supportAccess}', ${JSON.stringify({ enabled: input.enabled })}::jsonb)`,
         updatedAt: sql`now()`,
       })
+      .where(eq(organizations.id, requestOrgId()))
       .returning({ id: organizations.id }),
   );
 

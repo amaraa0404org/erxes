@@ -1,5 +1,5 @@
 import { entitlements, files, organizations, withOrg, withSystem } from '@erxes/core-db';
-import { and, count, gt, isNotNull, lte, ne, sql } from 'drizzle-orm';
+import { and, count, eq, gt, isNotNull, lte, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
 import { extensions } from '~/extensions/extensions';
@@ -23,6 +23,12 @@ const FILE_ROUNDS = 200;
  */
 const LATE_ROWS_MS = 24 * 3600 * 1000;
 
+/**
+ * The statements here can't be undone, so each names its workspace: one that trusted row level
+ * security alone would close or empty every workspace the day that is off.
+ */
+const isWorkspace = (orgId: string) => eq(organizations.id, orgId);
+
 const deletionKey = (orgId: string) => `saas.workspace.delete:${orgId}`;
 
 /** Stored files first: their bytes go before the rows that name them. */
@@ -31,12 +37,21 @@ const purgeFiles = async (orgId: string) => {
     tx
       .update(files)
       .set({ status: 'deleting', updatedAt: sql`now()` })
-      .where(ne(files.status, 'deleting')),
+      .from(organizations)
+      .where(
+        and(isWorkspace(orgId), eq(files.orgId, organizations.id), ne(files.status, 'deleting')),
+      ),
   );
 
   await repeatWhile(FILE_ROUNDS, async () => (await purgeDeletedFiles(0, orgId)) > 0);
 
-  const [left] = await withOrg(orgId, (tx) => tx.select({ files: count() }).from(files));
+  const [left] = await withOrg(orgId, (tx) =>
+    tx
+      .select({ files: count() })
+      .from(files)
+      .innerJoin(organizations, eq(organizations.id, files.orgId))
+      .where(isWorkspace(orgId)),
+  );
 
   if (left?.files) throw new Error(`${left.files} stored files are not deleted yet`);
 };
@@ -50,6 +65,7 @@ const purgeWorkspace = async (orgId: string, late: boolean): Promise<void> => {
         due: sql<boolean>`${and(isNotNull(organizations.deletedAt), lte(organizations.purgeAt, sql`now()`))}`,
       })
       .from(organizations)
+      .where(isWorkspace(orgId))
       .limit(1),
   );
 
@@ -114,6 +130,7 @@ export const startWorkspaceDeletion = async (orgId: string, { now }: { now: bool
             ? sql`now()`
             : sql`coalesce(${organizations.purgeAt}, now() + ${RESTORE_WINDOW}::interval)`,
         })
+        .where(isWorkspace(orgId))
         .returning({
           subdomain: organizations.subdomain,
           deletedAt: organizations.deletedAt,
@@ -155,6 +172,7 @@ export const restoreWorkspace = async (orgId: string) => {
     const [org] = await tx
       .select({ deletedAt: organizations.deletedAt })
       .from(organizations)
+      .where(isWorkspace(orgId))
       .limit(1);
 
     if (!org) return 'gone';
@@ -165,12 +183,16 @@ export const restoreWorkspace = async (orgId: string) => {
     const [restored] = await tx
       .update(organizations)
       .set({ deletedAt: null, purgeAt: null, updatedAt: sql`now()` })
-      .where(gt(organizations.purgeAt, sql`now()`))
+      .where(and(isWorkspace(orgId), gt(organizations.purgeAt, sql`now()`)))
       .returning({ id: organizations.id });
 
     if (!restored) return 'too late';
 
-    await tx.update(entitlements).set({ orgStatus: 'active' });
+    await tx
+      .update(entitlements)
+      .set({ orgStatus: 'active' })
+      .from(organizations)
+      .where(and(isWorkspace(orgId), eq(entitlements.orgId, organizations.id)));
 
     return 'restored';
   });

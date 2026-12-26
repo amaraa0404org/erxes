@@ -168,14 +168,13 @@ const seed = () => {
       ['--email', OWNER.email, '--password', OWNER.password],
       ['--full-name', `${OWNER.firstName} ${OWNER.lastName}`],
     ].flat(),
-    ownerEnv,
+    // It migrates as the owner, which makes the role, and makes the organisation as the role.
+    { ...ownerEnv, DATA_ROLE: RUNTIME_ROLE, DATA_RUNTIME_ROLE: RUNTIME_ROLE },
   );
 
   const token = /^token\s+(\S+)/m.exec(printed)?.[1];
 
   if (!token) throw new Error(`bootstrap printed no token:\n${printed}`);
-
-  db(['db:grant', RUNTIME_ROLE]);
 
   return token;
 };

@@ -5,6 +5,7 @@ import {
   paymentInvoices,
   pluginInstallations,
   plugins,
+  requestOrgId,
   withOrg,
 } from '@erxes/core-db';
 import { and, eq, inArray, sql } from 'drizzle-orm';
@@ -186,6 +187,7 @@ export const savePaymentSettings = async (
     await client
       .update(organizations)
       .set({ defaultGatewayId: input.defaultGatewayId, updatedAt: sql`now()` })
+      .where(eq(organizations.id, requestOrgId()))
       .returning(),
   );
 

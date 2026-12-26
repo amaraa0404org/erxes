@@ -8,6 +8,7 @@ import {
   type Db,
   newId,
   organizations,
+  requestOrgId,
   sourceOf,
 } from '@erxes/core-db';
 import { and, eq, getTableColumns, gte, ilike, like, lte, or, sql } from 'drizzle-orm';
@@ -324,6 +325,7 @@ export const updateAuditSettings = async (client: Db, input: { retentionDays: nu
         settings: sql`jsonb_set(${organizations.settings}, '{audit}', ${JSON.stringify({ retentionDays: input.retentionDays })}::jsonb)`,
         updatedAt: sql`now()`,
       })
+      .where(eq(organizations.id, requestOrgId()))
       .returning({ id: organizations.id }),
   );
 

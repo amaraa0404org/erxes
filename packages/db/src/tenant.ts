@@ -35,14 +35,34 @@ const clearRowLimits = async (tx: Transaction) => {
 };
 
 /**
+ * Whether row level security holds for the connection's role, read by the first statement of
+ * every scope, so it costs no round trip and holds behind a transaction pooler too.
+ */
+const HELD = sql`row_security_active('core_organizations') as held`;
+
+/**
+ * Queries carry no organisation filter (`erxes/no-org-filter`): as a superuser or a role with
+ * BYPASSRLS, one meant for an organisation would reach them all. So such a role gets no scope.
+ */
+const assertHeld = ({ rows }: { rows: { held: boolean }[] }) => {
+  if (rows[0]?.held) return;
+
+  throw new Error(
+    "This database role bypasses row level security, so a query for one organisation would reach every one. Connect as the runtime role: DATA_URL with its login, or DATA_ROLE next to the owner's (pnpm db:grant <role> makes one). Only migrations run as the owner (DATA_MIGRATION_URL).",
+  );
+};
+
+/**
  * Starts the transaction's work for the organisation, in one statement: its id for row level
  * security, the key's row limits, and no JIT compilation. Row level security puts a subquery
  * on every contact row, so the planner prices even a 100-row page above `jit_above_cost`, and
  * compiling took 70–230 ms of queries that run in a few.
  */
-const enterOrg = (tx: Transaction, orgId: string, rows: RowLimits | undefined) =>
-  tx.execute(
-    sql`select set_config('app.org_id', ${orgId}, true), set_config('jit', 'off', true)${rows ? sql`, ${rowLimitSettings(rows)}` : sql``}`,
+const enterOrg = async (tx: Transaction, orgId: string, rows: RowLimits | undefined) =>
+  assertHeld(
+    await tx.execute<{ held: boolean }>(
+      sql`select ${HELD}, set_config('app.org_id', ${orgId}, true), set_config('jit', 'off', true)${rows ? sql`, ${rowLimitSettings(rows)}` : sql``}`,
+    ),
   );
 
 /** Runs `fn` in a savepoint that sees only the rows `rows` leaves (checking what a key would see). */
@@ -70,14 +90,24 @@ const callerFor = (reason: string) => currentScope()?.caller ?? system(reason);
 const becomeSystem = (tx: Transaction) =>
   tx.execute(sql`set local role ${sql.identifier(systemRole())}`);
 
+/** Starts system work: the connection's own role must be held before it becomes the system role. */
+const enterSystem = async (tx: Transaction) =>
+  assertHeld(
+    await tx.execute<{ held: boolean }>(
+      sql`select ${HELD}, set_config('role', ${systemRole()}, true)`,
+    ),
+  );
+
 /** A personal account's transaction never widens to an organisation or to system work. */
 const outOfAccount = (asked: string, accountId: string) =>
   new Error(`${asked} asked for inside the scope of account ${accountId}`);
 
 /** Starts the transaction's work for one personal account: no organisation, no JIT (`enterOrg`). */
-const enterAccount = (tx: Transaction, accountId: string) =>
-  tx.execute(
-    sql`select set_config('app.account_id', ${accountId}, true), set_config('app.org_id', '', true), set_config('jit', 'off', true)`,
+const enterAccount = async (tx: Transaction, accountId: string) =>
+  assertHeld(
+    await tx.execute<{ held: boolean }>(
+      sql`select ${HELD}, set_config('app.account_id', ${accountId}, true), set_config('app.org_id', '', true), set_config('jit', 'off', true)`,
+    ),
   );
 
 /**
@@ -87,7 +117,9 @@ const enterAccount = (tx: Transaction, accountId: string) =>
  * (`app.org_id`, set locally with `set_config(…, true)`). System work, jobs
  * that span organisations, acts as `erxes_core_system` (`SET LOCAL ROLE`),
  * which bypasses row level security. Both are transaction-local, so a pooled
- * connection never carries them over.
+ * connection never carries them over. A connection whose own role bypasses
+ * row level security (the owner, a superuser) gets no scope: it throws before
+ * `fn` runs.
  *
  * - `withOrg(orgId, fn)`: everything `db()` does inside runs in one
  *   transaction for that organisation (every API request does this).
@@ -163,7 +195,7 @@ export const withSystem = async <T>(
 
   return rootDb().transaction(async (tx) => {
     // core_grant_runtime lets the runtime role take it.
-    await becomeSystem(tx);
+    await enterSystem(tx);
 
     return scopeStorage.run({ caller: who, tx, orgId: null }, () => fn(tx));
   });
@@ -264,8 +296,8 @@ export const requestOrgId = () => {
 };
 
 /**
- * Who the database sees us as. Production refuses a role that bypasses row
- * level security (a superuser or BYPASSRLS): isolation would be off.
+ * Who the database sees us as. The API doesn't start as a role that bypasses
+ * row level security (a superuser or BYPASSRLS): every scope would throw.
  */
 export const runtimeRole = async () => {
   const result = await rootDb().execute<{ name: string; bypass: boolean; superuser: boolean }>(sql`

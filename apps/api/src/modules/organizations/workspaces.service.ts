@@ -158,7 +158,12 @@ const create: Workspaces['create'] = async ({ name, subdomain, country, owner })
 const setStatus = async (orgId: string, status: WorkspaceStatus) => {
   await runAs(system('server console'), () =>
     withOrg(orgId, async (tx) => {
-      const [org] = await tx.select().from(organizations).for('no key update').limit(1);
+      const [org] = await tx
+        .select()
+        .from(organizations)
+        .where(eq(organizations.id, orgId))
+        .for('no key update')
+        .limit(1);
 
       if (!org) throw noSuchWorkspace();
 
@@ -166,7 +171,12 @@ const setStatus = async (orgId: string, status: WorkspaceStatus) => {
         throw fail('WORKSPACE_DELETED', 'The workspace was deleted: restore it first');
       }
 
-      const [before] = await tx.select().from(entitlements).limit(1);
+      const [before] = await tx
+        .select({ orgStatus: entitlements.orgStatus })
+        .from(entitlements)
+        .innerJoin(organizations, eq(organizations.id, entitlements.orgId))
+        .where(eq(organizations.id, orgId))
+        .limit(1);
 
       if ((before?.orgStatus ?? 'active') === status) return;
 

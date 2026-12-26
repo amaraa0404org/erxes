@@ -163,7 +163,8 @@ export const removeSettings = async (client: Db) => {
 
   if (!before) return { ok: true as const };
 
-  await client.delete(emailSettings);
+  // By its own secret: these can't be brought back, so the statement names the one.
+  await client.delete(emailSettings).where(eq(emailSettings.secretId, before.secretId));
   await clearEventsNotice(client);
   await recordAudit(client, {
     action: 'email.removed',
