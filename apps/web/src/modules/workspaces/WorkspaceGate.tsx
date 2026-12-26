@@ -1,9 +1,9 @@
 import { paths } from '~/lib/paths';
 import { useQuery } from '@tanstack/react-query';
 import { orpc, workspaceOrgId } from '@erxes/core-contract/client';
-import { lazyNamed, Spinner } from 'erxes-ui';
+import { endWithPerson, keepOnlyFor, lazyNamed, Spinner } from 'erxes-ui';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { SessionProvider, useSession } from '~/modules/auth/session';
@@ -37,6 +37,30 @@ const RememberWorkspace = ({ orgId }: { orgId: string }) => {
   useEffect(() => setLast(orgId), [orgId, setLast]);
 
   return null;
+};
+
+/** The app, once what the browser kept for another account is gone. */
+const OwnStorage = ({
+  organizations,
+  children,
+}: {
+  organizations?: Workspaces['organizations'];
+  children: ReactNode;
+}) => {
+  const { user } = useSession();
+
+  // Before anything in the app reads what the browser keeps: an effect would run after that.
+  const [members] = useState(() => {
+    const ids = organizations?.map(({ userId }) => userId) ?? [user.id];
+
+    keepOnlyFor(ids);
+
+    return ids;
+  });
+
+  useEffect(() => endWithPerson(members), [members]);
+
+  return children;
 };
 
 const PersonalDefaults = ({ children }: { children: ReactNode }) => {
@@ -134,12 +158,14 @@ const personalPageOf = ({ pathname, search }: { pathname: string; search: string
  * keeping the page it named. A member's session has one organisation and runs unscoped, and a
  * scoped address loads its unscoped page.
  */
-export const WorkspaceGate = ({ children }: { children: ReactNode }) => {
+export const WorkspaceGate = ({ children: app }: { children: ReactNode }) => {
   const query = useWorkspacesQuery();
   const location = useLocation();
   const path = `${location.pathname}${location.search}${location.hash}`;
 
   if (query.isPending) return <FullPageSpinner />;
+
+  const children = <OwnStorage organizations={query.data?.organizations}>{app}</OwnStorage>;
 
   // Core can't list organisations: the session's own works as before, unscoped or scoped.
   if (query.isError) return children;

@@ -1,10 +1,9 @@
 import type { Session } from '@erxes/core-contract';
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { HostSessionProvider, useToast } from 'erxes-ui';
+import { forgetPerson, HostSessionProvider, useToast } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { createContext, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
-import { forgetPluginFiles } from '~/modules/plugins/pluginFiles';
 import { pageOrganization } from '~/modules/workspaces/workspaces';
 import { isApiError, messageOf, orpc, workspaceOrgId } from '@erxes/core-contract/client';
 
@@ -91,7 +90,7 @@ const useSignOutHandlers = (onSuccess = () => window.location.assign('/')) => {
 
   return {
     onSuccess: () => {
-      forgetPluginFiles();
+      forgetPerson();
       onSuccess();
     },
     onError: (error: Error) =>

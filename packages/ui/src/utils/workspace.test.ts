@@ -1,4 +1,4 @@
-import { createStore } from 'jotai';
+import { createStore, getDefaultStore } from 'jotai';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 
@@ -20,24 +20,54 @@ const memoryStorage = (): Storage => {
 
 const local = memoryStorage();
 
+const everyValue = () =>
+  Array.from({ length: local.length }, (_, index) => local.getItem(local.key(index) ?? ''));
+
 /** erxes-ui as a page at `pathname` loads it, sharing one browser's storage. */
 const pageAt = async (pathname: string) => {
+  const heard: ((event: Partial<StorageEvent>) => void)[] = [];
+  const session = memoryStorage();
+
   vi.resetModules();
   vi.stubGlobal('location', new URL(`https://erxes.example${pathname}`));
   vi.stubGlobal('window', {
     localStorage: local,
-    sessionStorage: memoryStorage(),
-    addEventListener: () => {},
+    sessionStorage: session,
+    addEventListener: (_type: string, hear: (event: Partial<StorageEvent>) => void) =>
+      void heard.push(hear),
     removeEventListener: () => {},
   });
 
-  const [{ stored, forgetStored, forgetWorkspaceStorage }, { readImage }, { workspaceBasePath }] =
-    await Promise.all([import('../lib/stored'), import('./core'), import('./workspace')]);
+  const [{ stored, ...storage }, { readImage }, { workspaceBasePath }] = await Promise.all([
+    import('../lib/stored'),
+    import('./core'),
+    import('./workspace'),
+  ]);
 
   const tabs = stored({ key: 'erxes:tabs:open', schema: z.array(z.string()), initial: [] });
   const theme = stored({ key: 'erxes:ui:theme', schema: z.string(), initial: 'system' });
 
-  return { tabs, theme, forgetStored, forgetWorkspaceStorage, readImage, workspaceBasePath };
+  const width = stored({ key: 'pms:list-width', schema: z.number(), initial: 300, view: true });
+  const draft = stored({ key: 'tms:registration-draft', schema: z.string(), initial: '' });
+
+  const note = stored({ key: 'tms:note', schema: z.string(), initial: '', session: true });
+
+  /** Another tab of the browser wrote who it keeps its values for, or null: nobody. */
+  const hear = (newValue: string | null) =>
+    heard.forEach((tell) => tell({ key: 'erxes:account:members', newValue }));
+
+  return {
+    tabs,
+    theme,
+    width,
+    draft,
+    note,
+    session,
+    hear,
+    ...storage,
+    readImage,
+    workspaceBasePath,
+  };
 };
 
 describe('a page under /o/<orgId>/', () => {
@@ -88,18 +118,85 @@ describe('a page under /o/<orgId>/', () => {
     expect(local.getItem('erxes:ui:theme')).toBe('"dark"');
   });
 
-  it('forgets one value in every organisation', async () => {
-    const page = await pageAt('/o/org-b/');
+  it('keeps a plugin’s values with their organisation, and drops them once it is left', async () => {
+    const a = await pageAt('/o/org-a/tms');
 
-    local.setItem('erxes:tabs:open', '[]');
-    local.setItem('erxes:o:org-a:tabs:open', '[]');
-    local.setItem('erxes:o:org-b:tabs:open', '[]');
-    local.setItem('erxes:o:org-b:tabs:closed', '[]');
+    createStore().set(a.width, 420);
+    createStore().set(a.draft, 'Gobi Travel LLC');
 
-    page.forgetStored('erxes:tabs:open');
+    const b = await pageAt('/o/org-b/tms');
 
-    expect(local.length).toBe(1);
-    expect(local.getItem('erxes:o:org-b:tabs:closed')).toBe('[]');
+    expect(createStore().get(b.width)).toBe(300);
+    expect(createStore().get(b.draft)).toBe('');
+
+    b.forgetWorkspaceStorage('org-a');
+    expect(local.length).toBe(0);
+  });
+
+  it('forgets all but the views once they sign out, in every organisation, whoever wrote it', async () => {
+    const a = await pageAt('/o/org-a/tms');
+
+    createStore().set(a.draft, 'Gobi Travel LLC');
+    createStore().set(a.width, 420);
+    createStore().set(a.theme, 'dark');
+
+    const b = await pageAt('/o/org-b/tms');
+    const store = getDefaultStore();
+
+    // An older version's copy, a plugin that writes past `stored`, a library.
+    local.setItem('tms:registration-draft:7', '"Passport of Bat LLC"');
+    b.session.setItem('some-library', 'LLC');
+    store.set(b.draft, 'Lake House LLC');
+    b.forgetPerson();
+
+    // The page still shows for a moment, and what runs in it writes on.
+    store.set(b.draft, 'Lake House LLC, again');
+
+    expect(new Set(everyValue())).toEqual(new Set(['"dark"', '420']));
+    expect(b.session.length).toBe(0);
+    expect(createStore().get((await pageAt('/o/org-a/tms')).width)).toBe(420);
+  });
+
+  it('keeps what is there for whose it is, in any of their organisations, and for nobody else', async () => {
+    const saraa = ['saraa-in-a', 'saraa-in-b'];
+    const a = await pageAt('/o/org-a/tms');
+
+    a.keepOnlyFor(saraa);
+    createStore().set(a.draft, 'Gobi Travel LLC');
+    createStore().set(a.width, 420);
+
+    // Signed in again, and in one organisation more.
+    const again = await pageAt('/o/org-a/tms');
+
+    again.keepOnlyFor([...saraa, 'saraa-in-c']);
+    expect(createStore().get(again.draft)).toBe('Gobi Travel LLC');
+
+    const other = await pageAt('/o/org-b/tms');
+
+    other.keepOnlyFor(['bat-in-b']);
+    expect(JSON.stringify(everyValue())).not.toContain('LLC');
+
+    const back = await pageAt('/o/org-a/tms');
+
+    expect(createStore().get(back.draft)).toBe('');
+    expect(createStore().get(back.width)).toBe(420);
+  });
+
+  it('ends in a tab left open once another one signs the person out', async () => {
+    const page = await pageAt('/o/org-a/tms');
+    const store = getDefaultStore();
+
+    page.keepOnlyFor(['saraa']);
+    page.endWithPerson(['saraa']);
+    store.set(page.note, 'Gobi Travel LLC');
+
+    page.hear('saraa,saraa-in-b');
+    expect(store.get(page.note)).toBe('Gobi Travel LLC');
+
+    page.hear(null);
+    expect(store.get(page.note)).toBe('');
+    store.set(page.note, 'Gobi Travel LLC');
+    expect(page.session.length).toBe(0);
   });
 
   it('shows core files from the page’s organisation', async () => {

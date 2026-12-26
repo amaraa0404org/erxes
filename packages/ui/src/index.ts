@@ -179,7 +179,14 @@ export { fixNum } from './lib/numbers';
 
 export { type CurrencyCode, isCurrencyCode } from './constants/currencyCode';
 
-export { forgetStored, forgetWorkspaceStorage, stored, storedFamily } from './lib/stored';
+export {
+  endWithPerson,
+  forgetPerson,
+  forgetWorkspaceStorage,
+  keepOnlyFor,
+  stored,
+  storedFamily,
+} from './lib/stored';
 
 export { oneOf, textOf } from './lib/text';
 

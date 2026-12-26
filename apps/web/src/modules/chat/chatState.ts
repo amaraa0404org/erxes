@@ -24,6 +24,7 @@ export const chatFullscreenState = atom(false);
 
 export const chatWidthState = stored({
   key: 'erxes:chat:width',
+  view: true,
   schema: z.number(),
   initial: CHAT_WIDTH.default,
 });
