@@ -9,6 +9,7 @@ import { pinoHttp } from 'pino-http';
 import { config, PLUGIN } from '#/config.ts';
 import { manifest } from '#/manifest.ts';
 import { coreCalls } from '#/coreCalls.ts';
+import { keepError } from '#/keepError.ts';
 import { logger } from '#/logger.ts';
 import { router } from '#/router.ts';
 
@@ -100,6 +101,8 @@ export const createApp = (log = logger) => {
   app.use('/api', coreCalls);
 
   if (config.uiDir) app.use('/ui', express.static(config.uiDir));
+
+  app.use(keepError);
 
   return app;
 };

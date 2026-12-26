@@ -1,2 +1,5 @@
 /ui/*
   Access-Control-Allow-Origin: *
+
+/ui/static/*
+  Cache-Control: public, max-age=31536000, immutable
