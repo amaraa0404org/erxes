@@ -1,8 +1,14 @@
 import type { coreContract, FileSettings } from '@erxes/core-contract';
 import type { InferContractRouterInputs } from '@orpc/contract';
-import { type Db, files, organizations, type OrganizationSettings } from '@erxes/core-db';
+import {
+  type Db,
+  files,
+  organizations,
+  type OrganizationSettings,
+  requestOrgId,
+} from '@erxes/core-db';
 import { EMAIL_IMAGE_TYPES } from '@erxes/core-db/emailEnums';
-import { sql, sum } from 'drizzle-orm';
+import { eq, sql, sum } from 'drizzle-orm';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { unique } from '~/lib/contacts';
@@ -159,6 +165,7 @@ export const updateFileSettings = async (
         settings: sql`jsonb_set(${organizations.settings}, '{files}', ${JSON.stringify(next)}::jsonb)`,
         updatedAt: sql`now()`,
       })
+      .where(eq(organizations.id, requestOrgId()))
       .returning({ id: organizations.id }),
   );
 

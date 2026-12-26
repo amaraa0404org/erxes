@@ -64,6 +64,8 @@ const time = async (fn: () => Promise<unknown>) => {
 const prepare = async (url: string): Promise<Bench> => {
   configureDb({ url, applicationName: 'erxes-bench-migrate' });
   await runMigrations(MIGRATION_STEPS);
+  await closeDb();
+  await useRuntimeRole(url);
 
   const org = await createOrganization({
     subdomain: 'bench',
@@ -162,10 +164,7 @@ const main = async () => {
   say(`database ${name}, ${rows.toLocaleString('en')} customers`);
 
   try {
-    const org = await prepare(url.toString());
-
-    await useRuntimeRole(url.toString());
-    await bench(org);
+    await bench(await prepare(url.toString()));
   } finally {
     await closeDb();
     await run(baseUrl, `DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);

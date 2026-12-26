@@ -41,18 +41,16 @@ const start = async () => {
   });
 
   // Tenant isolation relies on row level security: a role that bypasses it
-  // (superuser, BYPASSRLS) turns it off. Refused in production.
+  // (superuser, BYPASSRLS) turns it off, so it is refused.
   const role = await runtimeRole();
 
   if (role.bypassesRls) {
-    const message = `the database role "${role.name}" bypasses row level security: tenant isolation is off. Use a runtime role (pnpm db:grant <role>).`;
-
-    if (config.isProduction) throw new Error(message);
-
-    log.warn(message);
+    throw new Error(
+      `the database role "${role.name}" bypasses row level security: tenant isolation is off. Set DATA_ROLE and DATA_RUNTIME_ROLE to a runtime role (.env.example), or DATA_URL to its login (pnpm db:grant <role>).`,
+    );
   }
 
-  const blocked = role.bypassesRls ? [] : await blockedIndexFunctions();
+  const blocked = await blockedIndexFunctions();
 
   if (blocked.length) {
     log.warn(

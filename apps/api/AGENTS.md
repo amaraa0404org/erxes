@@ -40,6 +40,9 @@ automation webhooks). Code that only one deployment needs is an extension (`src/
   fails the filter. A `withSystem` job that needs one organisation's rows runs that part in
   `withOrg(orgId, ...)`, which narrows the system scope until it returns. Only inserts under
   `withSystem` (setup, plugin installs, audit, jobs, notifications) name `orgId`.
+- A statement that can't be undone and has no id of its own names its organisation all the same,
+  through `core_organizations`: `where(eq(organizations.id, orgId))`, another table joined to it
+  (`src/modules/organizations/deletion.ts`). Core's code runs as the runtime role, scripts too.
 - A person's own data (`docs/personal-accounts.md`) is read and written inside `withAccount`.
   Use `personOf(context)` from `src/modules/personal/session.ts` for personal routes.
   The server resolves the account from the browser's session cookie. Core never reads an account id from input, the selected organisation, an email, a
