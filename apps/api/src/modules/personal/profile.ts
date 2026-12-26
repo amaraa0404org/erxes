@@ -14,7 +14,6 @@ import { platformManaged } from '../assistant/providers';
 import { linkChanges } from '../users/userProfile';
 import { recordAccountEvent } from './activity';
 import { claimMembers, ownWorkspaces, workspacesOf } from './membership';
-import { connectedMethods } from './connectedMethods';
 import { type Person, registrationOpen } from './session';
 import { syncWorkspaces } from './syncProfile';
 import { assertNotReserved, giveUsername } from './usernames';
@@ -25,7 +24,7 @@ const signInAgain = () => fail('UNAUTHORIZED', 'Sign in again');
 export const profileOf = async (person: Person) => {
   const [row] = await withAccount(person.accountId, (tx) =>
     tx
-      .select({ ...getTableColumns(accounts), passwordId: accountIdentities.id })
+      .select({ ...getTableColumns(accounts), password: accountIdentities })
       .from(accounts)
       .leftJoin(accountIdentities, eq(accountIdentities.method, PASSWORD_IDENTITY))
       .limit(1),
@@ -33,17 +32,20 @@ export const profileOf = async (person: Person) => {
 
   if (!row) throw signInAgain();
 
-  const { passwordId, ...profile } = row;
+  const { password, ...profile } = row;
 
-  return { ...profile, hasPassword: passwordId !== null };
+  return {
+    ...profile,
+    hasPassword: password !== null,
+    passwordChangedAt: password?.updatedAt ?? null,
+  };
 };
 
 /** Who is signed in, what they may do and every workspace they work in, new ones included. */
 export const identity = async (person: Person) => {
-  const [profile, { locked }, methods] = await Promise.all([
+  const [profile, { locked }] = await Promise.all([
     profileOf(person),
     claimMembers(person.accountId, person.email),
-    connectedMethods(person.accountId),
   ]);
 
   const { fullName } = profile;
@@ -65,7 +67,6 @@ export const identity = async (person: Person) => {
     }),
     organizations: await workspacesOf(person),
     locked,
-    methods,
   };
 };
 

@@ -69,10 +69,8 @@ describe('session security', () => {
     const phone = await signedIn(MEMBER, 'Member-pass-1');
     const before = laptop.cookie();
 
-    await laptop.api.auth.changePassword({
-      currentPassword: 'Member-pass-1',
-      newPassword: 'Member-pass-2',
-    });
+    await laptop.api.auth.confirm({ way: 'password', value: 'Member-pass-1' });
+    await laptop.api.auth.changePassword({ newPassword: 'Member-pass-2' });
 
     expect(await signedInWith(phone.cookie())).toBe(false);
     expect(await signedInWith(before)).toBe(false);
@@ -95,14 +93,20 @@ describe('session security', () => {
     expect(await signedInWith(after.cookie())).toBe(false);
   });
 
-  it('signs out everywhere', async () => {
+  it('signs out everywhere else, and stays signed in here', async () => {
     const first = await signedIn(MEMBER, 'Member-pass-3');
     const second = await signedIn(MEMBER, 'Member-pass-3');
     const cookie = first.cookie();
 
-    await first.api.auth.signOutEverywhere({});
+    await expect(first.api.auth.signOutOthers({})).rejects.toMatchObject({
+      code: 'CONFIRM_FIRST',
+    });
+    await first.api.auth.confirm({ way: 'password', value: 'Member-pass-3' });
+    await first.api.auth.signOutOthers({});
     expect(await signedInWith(second.cookie())).toBe(false);
+    // A copy of this browser's old cookie ends with the rest.
     expect(await signedInWith(cookie)).toBe(false);
+    expect(await signedInWith(first.cookie())).toBe(true);
   });
 
   it('refuses dates that do not exist with 400, not a database error', async () => {
@@ -119,14 +123,23 @@ describe('session security', () => {
   });
 
   it('locks an account after 10 failed sign-ins in 15 minutes', async () => {
-    for (let attempt = 0; attempt < 10; attempt += 1)
-      await expect(
-        server.browser().api.auth.signIn({ email: OWNER.email, password: `wrong-${attempt}` }),
-      ).rejects.toMatchObject({ status: 401 });
+    /** Each from an address of its own, so only the account's count applies. */
+    const tryPassword = async (from: number, password: string) => {
+      const response = await fetch(server.url('/core/v1/auth/sign-in'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': `198.51.100.${from}` },
+        body: JSON.stringify({ email: OWNER.email, password }),
+      });
 
-    await expect(server.browser().api.auth.signIn(OWNER)).rejects.toMatchObject({
+      return { status: response.status, body: await response.json() };
+    };
+
+    for (let attempt = 0; attempt < 10; attempt += 1)
+      expect((await tryPassword(attempt, `wrong-${attempt}`)).status).toBe(401);
+
+    expect(await tryPassword(10, OWNER.password)).toMatchObject({
       status: 429,
-      code: 'TOO_MANY_ATTEMPTS',
+      body: { code: 'TOO_MANY_ATTEMPTS' },
     });
   });
 

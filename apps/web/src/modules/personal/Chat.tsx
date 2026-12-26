@@ -137,7 +137,6 @@ export const AssistantPage = ({ person }: Props) => {
       <section aria-label={t('assistant')} className="flex min-w-0 flex-1 flex-col bg-background">
         <div className="flex items-center gap-2.5 border-b border-border/70 px-4 py-2.5">
           <PersonalAvatar person={person} size={28} />
-          <h1 className="sr-only">{t('assistant')}</h1>
           <span className="min-w-0 truncate text-sm font-semibold max-md:hidden">{title}</span>
           <PersonalThreadSwitcher current={id} onOpen={open} className="md:hidden" />
         </div>

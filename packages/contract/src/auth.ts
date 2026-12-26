@@ -1,11 +1,10 @@
 import { z } from 'zod';
+import { securityFor } from './accountSecurity';
 import { appearanceContract } from './authAppearance';
 import { base, OrganizationId, Subdomain } from './authBase';
 import { Session } from './authSession';
 import { signInContract, SignInMethod } from './authSignIn';
-import { twoFactorContract } from './authTwoFactor';
 import { workspaceContract } from './authWorkspace';
-import { isoDate } from './common';
 import { NewPassword } from './values';
 import { OrganizationRegion } from './organizations';
 
@@ -117,17 +116,9 @@ export const authContract = {
     )
     .output(Session),
   ...signInContract,
-  ...twoFactorContract,
+  ...securityFor('auth'),
   ...workspaceContract,
   ...appearanceContract,
-  signOutEverywhere: base
-    .route({
-      method: 'POST',
-      path: '/auth/sign-out-everywhere',
-      summary: 'Sign out everywhere',
-      description: 'End every session of the signed-in member, on every device',
-    })
-    .output(z.object({ ok: z.literal(true) })),
   signOut: base
     .route({
       method: 'POST',
@@ -152,42 +143,4 @@ export const authContract = {
       description: 'The signed-in member finished the welcome steps (on every browser)',
     })
     .output(Session),
-  changePassword: base
-    .route({
-      method: 'POST',
-      path: '/auth/password',
-      summary: 'Change my password',
-      description:
-        'Change my own password, or set my first one (no current one then). 400 WRONG_PASSWORD when the current one is wrong or missing; SAME_PASSWORD when unchanged',
-    })
-    .input(
-      z.object({
-        /** Left out by a member who has no password yet (`Session.hasPassword`). */
-        currentPassword: z.string().min(1).max(200).optional(),
-        newPassword: NewPassword,
-      }),
-    )
-    .output(z.object({ ok: z.literal(true) })),
-  signIns: base
-    .route({
-      method: 'GET',
-      path: '/auth/sign-ins',
-      summary: 'List my recent sign-ins',
-      description: 'My 15 most recent sign-ins and failed attempts, newest first',
-    })
-    .output(
-      z.object({
-        data: z
-          .array(
-            z.object({
-              id: z.string(),
-              success: z.boolean(),
-              ip: z.string().nullable(),
-              userAgent: z.string().nullable(),
-              createdAt: isoDate(),
-            }),
-          )
-          .max(15),
-      }),
-    ),
 };

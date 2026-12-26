@@ -250,6 +250,8 @@ export * from './personal';
 
 export * from './people';
 
+export * from './accountSecurity';
+
 export * from './personalAccount';
 
 export * from './workspacePaths';

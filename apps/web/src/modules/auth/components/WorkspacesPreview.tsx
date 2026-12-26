@@ -1,10 +1,12 @@
+import { IconChevronDown } from '@tabler/icons-react';
 import { Badge, cn } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
 import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { WorkspaceBadge } from '~/modules/workspaces/WorkspaceBadge';
 import { previewNamesState } from './previewNames';
 
-const WORKSPACES = ['Tuul Foods', 'Nomad Tours', 'Lake House'];
+/** Whose picture it is until the person names their own. */
+const WORKSPACE = 'Tuul Foods';
 
 /** Rows of the pictured inbox: who wrote, and how long their message is. */
 const ROWS = [
@@ -29,44 +31,35 @@ const Face = ({ name, className }: { name: string; className?: string }) => (
 export const WorkspacesPreview = () => {
   const { t } = useAuthWords();
   const names = useAtomValue(previewNamesState);
-  const [first = '', ...others] = WORKSPACES;
-  const open = names.workspace.trim() || first;
+  const person = names.person.trim();
 
   return (
-    <div className="flex w-full overflow-hidden rounded-2xl border border-white/20 bg-background/90 text-foreground shadow-2xl shadow-black/40 backdrop-blur-xl">
-      <div className="flex flex-col items-center gap-2.5 border-r border-border/60 bg-muted/40 px-3 py-4">
-        <span className="rounded-lg p-0.5 outline-2 outline-primary outline-solid">
-          <WorkspaceBadge name={open} size="xl" />
+    <div className="w-full overflow-hidden rounded-2xl border border-white/20 bg-background/90 text-foreground shadow-2xl shadow-black/40 backdrop-blur-xl">
+      <div className="flex h-14 items-center gap-2.5 border-b border-border/60 bg-muted/40 px-4">
+        <WorkspaceBadge name={names.workspace.trim() || WORKSPACE} size="sm" />
+        <span className="min-w-0 truncate font-semibold">
+          {names.workspace.trim() || WORKSPACE}
         </span>
-        {others.map((name) => (
-          <span key={name} className="p-0.5">
-            <WorkspaceBadge name={name} size="xl" />
-          </span>
-        ))}
-        {names.person.trim() && (
-          <Face name={names.person.trim()} className="mt-auto bg-primary text-primary-foreground" />
-        )}
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-3 border-b border-border/60 px-5 py-4">
-          <span className="truncate font-semibold">{open}</span>
+        <IconChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+        <span className="ml-auto flex shrink-0 items-center gap-2.5">
           <Badge variant="secondary" size="sm">
             {t('preview-new', '2 new')}
           </Badge>
-        </div>
-        <ul className="divide-y divide-border/60">
-          {ROWS.map(({ name, lines, unread }) => (
-            <li key={name} className="arrive flex items-center gap-3 px-5 py-3.5">
-              <Face name={name} />
-              <span className="grid min-w-0 flex-1 gap-1.5">
-                <span className="text-xs font-medium">{name}</span>
-                <span className={cn('h-1.5 rounded-full bg-muted-foreground/20', lines)} />
-              </span>
-              {unread && <span className="size-2 shrink-0 rounded-full bg-primary" />}
-            </li>
-          ))}
-        </ul>
+          {person && <Face name={person} className="bg-primary text-primary-foreground" />}
+        </span>
       </div>
+      <ul className="divide-y divide-border/60">
+        {ROWS.map(({ name, lines, unread }) => (
+          <li key={name} className="arrive flex items-center gap-3 px-5 py-3.5">
+            <Face name={name} />
+            <span className="grid min-w-0 flex-1 gap-1.5">
+              <span className="text-xs font-medium">{name}</span>
+              <span className={cn('h-1.5 rounded-full bg-muted-foreground/20', lines)} />
+            </span>
+            {unread && <span className="size-2 shrink-0 rounded-full bg-primary" />}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 };

@@ -6,7 +6,7 @@ import { randomToken } from '~/lib/crypto';
 import { codeAt, currentStep } from '~/modules/auth/totp';
 import { z } from 'zod';
 import { adminDb, useTestDatabase } from './db';
-import { emailedCode, emailedToken } from './people';
+import { confirmByCode, emailedCode, emailedToken } from './people';
 import { settle } from './settle';
 import { codeIn, lastOf, NARA, useSignInServer } from './signInServer';
 import { PAT_ACME, useWorkspaces } from './workspaces.fixture';
@@ -177,17 +177,13 @@ describe('a sign-in server of its own', { timeout: 120_000 }, () => {
     await phone.goOn(way);
     expect(await laptop.erxes.personal.sessions({})).toHaveLength(2);
 
-    await laptop.erxes.personal.start({ email: NARA.email });
-
-    await laptop.erxes.personal.password({
-      code: emailedCode(NARA.email),
-      newPassword: 'Nara-pass-1',
-    });
+    await confirmByCode(laptop.erxes, NARA.email);
+    await laptop.erxes.personal.changePassword({ newPassword: 'Nara-pass-1' });
     await expect(phone.erxes.personal.get({})).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
     await expect(phone.id.personal.get({})).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
     expect(await laptop.id.personal.get({})).toMatchObject({ email: NARA.email });
 
-    await laptop.erxes.personal.endSessions({});
+    await laptop.erxes.auth.signOut({});
     await expect(laptop.id.personal.get({})).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
     expect(await adminDb().select().from(accountSessions)).toEqual([]);
   });
@@ -195,11 +191,10 @@ describe('a sign-in server of its own', { timeout: 120_000 }, () => {
   it('keeps the browser one through setting up the second step, which the next sign-in owes', async () => {
     const { erxes: api, id } = await nara();
 
-    await api.personal.start({ email: NARA.email });
+    await confirmByCode(api, NARA.email);
+    await api.personal.changePassword({ newPassword: 'Nara-pass-1' });
 
-    await api.personal.password({ code: emailedCode(NARA.email), newPassword: 'Nara-pass-1' });
-
-    const { secret } = await api.personal.twoFactorSetup({ password: 'Nara-pass-1' });
+    const { secret } = await api.personal.twoFactorSetup({});
 
     await api.personal.twoFactorEnable({ code: codeAt(secret, currentStep()) });
     expect(await id.personal.get({})).toMatchObject({ twoFactor: true });

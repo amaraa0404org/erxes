@@ -14,6 +14,16 @@ export const findFirstField = (root: Element | null | undefined) =>
  */
 export const useFocusFirstField = (ref: RefObject<HTMLElement | null>) => {
   useEffect(() => {
+    const focus = () => {
+      if (!ref.current?.contains(document.activeElement))
+        findFirstField(ref.current)?.focus({ preventScroll: true });
+    };
+
     findFirstField(ref.current)?.focus({ preventScroll: true });
+
+    // A dialog whose focused button just went away takes the focus itself a frame later.
+    const frame = requestAnimationFrame(focus);
+
+    return () => cancelAnimationFrame(frame);
   }, [ref]);
 };

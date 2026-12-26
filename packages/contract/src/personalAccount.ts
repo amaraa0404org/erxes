@@ -1,4 +1,4 @@
-import { ACCOUNT_EVENT_ACTIONS, AVATAR_CONTENT_TYPES } from '@erxes/core-db/enums';
+import { AVATAR_CONTENT_TYPES } from '@erxes/core-db/enums';
 import { z } from 'zod';
 import { base } from './authBase';
 import { Id, isoDate } from './common';
@@ -25,75 +25,8 @@ export const PendingInvitation = z.object({
 
 export type PendingInvitation = z.infer<typeof PendingInvitation>;
 
-export const PersonalActivity = z.object({
-  id: Id,
-  action: z.enum(ACCOUNT_EVENT_ACTIONS),
-  ip: z.string().nullable(),
-  userAgent: z.string().nullable(),
-  method: z.string().nullable(),
-  fields: z.array(z.string()).optional(),
-  createdAt: isoDate(),
-});
-
-export type PersonalActivity = z.infer<typeof PersonalActivity>;
-
-export const AuthorizedApp = z.object({
-  familyId: Id,
-  orgId: Id,
-  orgName: z.string(),
-  clientId: z.string(),
-  clientName: z.string(),
-  scope: z.string(),
-  createdAt: isoDate(),
-  expiresAt: isoDate(),
-});
-
-export type AuthorizedApp = z.infer<typeof AuthorizedApp>;
-
-/** A browser the person is signed in on. */
-export const PersonalSession = z.object({
-  id: Id,
-  /** The one that asks. */
-  current: z.boolean(),
-  ipAddress: z.string().nullable(),
-  userAgent: z.string().nullable(),
-  /** The sign-in method they came through; null for a password or an emailed code. */
-  method: z.string().nullable(),
-  createdAt: isoDate(),
-  /** When it was last used, to a quarter hour. */
-  updatedAt: isoDate(),
-});
-
-export type PersonalSession = z.infer<typeof PersonalSession>;
-
-/** Profile avatar, workspace invitations/leave, security activity and authorized OAuth apps. */
+/** Profile avatar, workspace invitations and leaving. */
 export const personalAccountRoutes = {
-  sessions: route
-    .route({
-      method: 'GET',
-      path: '/personal/sessions',
-      summary: 'List where I am signed in',
-      description: 'The browsers signed in to this account, the one that asks first.',
-    })
-    .output(z.array(PersonalSession)),
-  endSession: route
-    .route({
-      method: 'POST',
-      path: '/personal/sessions/end',
-      summary: 'Sign out of one device',
-      description:
-        'End one other session of this account. 404 NOT_FOUND when it ended already or is this one.',
-    })
-    .input(z.object({ id: Id }))
-    .output(ok),
-  endSessions: route
-    .route({
-      method: 'POST',
-      path: '/personal/end-sessions',
-      summary: 'Sign out of every device',
-      description: 'End every personal account session and retain all workspace memberships.',
-    })
-    .output(ok),
   avatarUpload: route
     .route({
       method: 'POST',
@@ -166,33 +99,5 @@ export const personalAccountRoutes = {
         'Deactivate your membership in a workspace and remove it from this account. Refuses if you are the sole active owner.',
     })
     .input(z.object({ organizationId: Id }))
-    .output(ok),
-  activity: route
-    .route({
-      method: 'GET',
-      path: '/personal/activity',
-      summary: 'List recent account security activity',
-      description:
-        'Return recent sign-ins, failed attempts and security changes on this personal account.',
-    })
-    .output(z.array(PersonalActivity)),
-  authorizedApps: route
-    .route({
-      method: 'GET',
-      path: '/personal/authorized-apps',
-      summary: 'List authorized apps across workspaces',
-      description:
-        'Return active OAuth and MCP sessions granted by this person in any accessible workspace.',
-    })
-    .output(z.array(AuthorizedApp)),
-  revokeApp: route
-    .route({
-      method: 'POST',
-      path: '/personal/authorized-apps/revoke',
-      summary: 'Revoke an authorized app session',
-      description:
-        'Revoke a refresh-token family granted by this person in one of their workspaces.',
-    })
-    .input(z.object({ organizationId: Id, familyId: Id }))
     .output(ok),
 };

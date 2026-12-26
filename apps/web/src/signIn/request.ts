@@ -3,6 +3,9 @@ import { nextPage } from '~/lib/nextPage';
 /** Someone with nowhere else to go on to: the server sends them to erxes. */
 export const HOME = '/home';
 
+/** Password & security, the one page here for somebody who is signed in. */
+export const SECURITY = '/security';
+
 const REQUEST = '/authorize';
 
 /** `?next=` as the request of the site the person came from; null when they came by themselves. */
@@ -28,3 +31,10 @@ export const requestWith = (next: string | null, added: Record<string, string>) 
 
 /** They pressed Join: the site they go back to accepts the invitation with this. */
 export const joinAddress = () => requestWith(nextPage(), { joined: '1' }) ?? HOME;
+
+/** Back to the page `to` they came from, or to erxes. The server knows which sites those can be. */
+export const wayBack = (to: string | null) =>
+  to === null ? HOME : `${HOME}?to=${encodeURIComponent(to)}`;
+
+/** To `page` here once somebody is signed in: as in erxes, or by signing in. */
+export const enterAddress = (page: string) => `/enter?next=${encodeURIComponent(page)}`;

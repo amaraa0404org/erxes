@@ -26,6 +26,12 @@ export const verifyEmail = async (
   return api.personal.verify({ email, code: emailedCode(email), ...extra });
 };
 
+/** Confirms it is them with a code emailed to `email`, as the page's dialog does. */
+export const confirmByCode = async (api: CoreClient, email: string) => {
+  await api.personal.sendConfirmCode({});
+  await api.personal.confirm({ way: 'code', value: emailedCode(email) });
+};
+
 interface NewPerson {
   email: string;
   fullName: string;

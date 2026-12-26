@@ -47,7 +47,11 @@ describe('the database role of a sign-in server', () => {
     expect(await reachOf(SIGN_IN_SYSTEM_ROLE)).toEqual(REACH);
     expect(await reachOf(TEST_SIGN_IN_ROLE)).toEqual({ ...REACH, core_rate_limits: EVERY });
     expect(await functionsOf(TEST_SIGN_IN_ROLE)).toEqual([]);
-    expect(await functionsOf(SIGN_IN_SYSTEM_ROLE)).toEqual(['core_sign_in_person']);
+    expect((await functionsOf(SIGN_IN_SYSTEM_ROLE)).toSorted()).toEqual([
+      'core_sign_in_apps',
+      'core_sign_in_end_app',
+      'core_sign_in_person',
+    ]);
   });
 
   it('becomes no other role, and sees no account without saying whose it is', async () => {

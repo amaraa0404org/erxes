@@ -19,16 +19,17 @@ describe('own account', () => {
 
     const before = t.client(await t.token());
 
-    const change = (currentPassword: string, newPassword: string) =>
-      t.owner().auth.changePassword({ currentPassword, newPassword });
+    const owner = t.client(await t.token());
+    const change = (newPassword: string) => owner.auth.changePassword({ newPassword });
 
-    await expect(change('nope', 'Owner-pass-456')).rejects.toMatchObject({
+    await expect(change('Owner-pass-456')).rejects.toMatchObject({ code: 'CONFIRM_FIRST' });
+    await expect(owner.auth.confirm({ way: 'password', value: 'nope' })).rejects.toMatchObject({
       code: 'WRONG_PASSWORD',
     });
-    await expect(change('Owner-pass-123', 'Owner-pass-123')).rejects.toMatchObject({
-      code: 'SAME_PASSWORD',
-    });
-    await change('Owner-pass-123', 'Owner-pass-456');
+    await expect(change('Owner-pass-456')).rejects.toMatchObject({ code: 'CONFIRM_FIRST' });
+    await owner.auth.confirm({ way: 'password', value: 'Owner-pass-123' });
+    await expect(change('Owner-pass-123')).rejects.toMatchObject({ code: 'SAME_PASSWORD' });
+    await change('Owner-pass-456');
     // The change ended every other session, this bearer token's too.
     await expect(before.auth.me({})).rejects.toMatchObject({ status: 401 });
 
@@ -39,13 +40,17 @@ describe('own account', () => {
     await expect(signIn('Owner-pass-123')).rejects.toMatchObject({ status: 401 });
     await signIn('Owner-pass-456');
 
-    const mine = await t.owner().auth.signIns({});
+    const mine = await t.owner().auth.activity({});
 
-    expect(mine.data.map((entry) => entry.success).slice(0, 2)).toEqual([true, false]);
-    expect((await t.member().auth.signIns({})).data).toHaveLength(0);
+    expect(mine.map((entry) => entry.action).slice(0, 3)).toEqual([
+      'account.signed_in',
+      'account.sign_in_failed',
+      'account.password_changed',
+    ]);
+    expect(await t.member().auth.activity({})).toHaveLength(0);
   });
 
-  it('lets a member without a password set their first one, with no current one', async () => {
+  it('lets a member without a password set their first one, with nothing to confirm', async () => {
     await adminDb().update(users).set({ passwordHash: null }).where(eq(users.id, t.ids.owner));
 
     expect((await t.owner().auth.me({})).hasPassword).toBe(false);
@@ -64,7 +69,7 @@ describe('own account', () => {
     await expect(
       t.owner().auth.changePassword({ newPassword: 'Other-pass-456' }),
     ).rejects.toMatchObject({
-      code: 'WRONG_PASSWORD',
+      code: 'CONFIRM_FIRST',
     });
     await expect(signIn('Other-pass-456')).rejects.toMatchObject({ status: 401 });
   });

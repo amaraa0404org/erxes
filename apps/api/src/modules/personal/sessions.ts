@@ -6,10 +6,40 @@ import {
   withAccount,
 } from '@erxes/core-db';
 import { desc, gt, lt, sql } from 'drizzle-orm';
+import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { recordAccountEvent } from './activity';
+import { ERXES } from '../signInServer/codes';
 import type { Person } from './session';
-import { endFamily } from './sessionFamily';
+import { endFamily, ownApp } from './sessionFamily';
+
+type Session = typeof accountSessions.$inferSelect;
+
+/** What a session at the sign-in server's own address is no news about: every browser has one. */
+const appsOf = (sessions: Session[]) =>
+  config.signInServer.home
+    ? [
+        ...new Set(sessions.flatMap(({ app }) => (app === ownApp() ? [] : [app ?? ERXES]))),
+      ].toSorted()
+    : [];
+
+/** One browser, as its session `shown` describes it. */
+const browserOf = (person: Person, sessions: Session[]) => {
+  const current = sessions.find((row) => row.id === person.sessionId);
+  // A site's own server started some of them: the browser is known by one it started itself.
+  const shown = current ?? sessions.find((row) => row.userAgent) ?? sessions[0];
+
+  return shown
+    ? [
+        {
+          ...shown,
+          current: current !== undefined,
+          apps: appsOf(sessions),
+          updatedAt: sessions[0]?.updatedAt ?? shown.updatedAt,
+        },
+      ]
+    : [];
+};
 
 /** The browsers the person is signed in on, this one first. */
 export const listSessions = async (person: Person) => {
@@ -21,16 +51,8 @@ export const listSessions = async (person: Person) => {
       .orderBy(desc(accountSessions.updatedAt)),
   );
 
-  // Each browser once, by the session used last there.
-  const browsers = Map.groupBy(rows, (row) => row.parentId ?? row.id);
-
-  return [...browsers.values()]
-    .flatMap((sessions) => {
-      const current = sessions.find((row) => row.id === person.sessionId);
-      const shown = current ?? sessions[0];
-
-      return shown ? [{ ...shown, current: current !== undefined }] : [];
-    })
+  return [...Map.groupBy(rows, (row) => row.parentId ?? row.id).values()]
+    .flatMap((sessions) => browserOf(person, sessions))
     .toSorted((one, other) => Number(other.current) - Number(one.current));
 };
 

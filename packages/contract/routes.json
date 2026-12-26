@@ -1364,6 +1364,56 @@
         }
       }
     },
+    "security": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/auth/security"
+        }
+      }
+    },
+    "confirm": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/auth/confirm"
+        }
+      }
+    },
+    "changePassword": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/auth/password"
+        }
+      }
+    },
+    "signOutOthers": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/auth/sign-out-others"
+        }
+      }
+    },
+    "activity": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/auth/activity"
+        }
+      }
+    },
     "twoFactorSetup": {
       "~orpc": {
         "errorMap": {},
@@ -1424,16 +1474,6 @@
         }
       }
     },
-    "signOutEverywhere": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/auth/sign-out-everywhere"
-        }
-      }
-    },
     "signOut": {
       "~orpc": {
         "errorMap": {},
@@ -1461,26 +1501,6 @@
         "route": {
           "method": "POST",
           "path": "/auth/onboarded"
-        }
-      }
-    },
-    "changePassword": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/auth/password"
-        }
-      }
-    },
-    "signIns": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "GET",
-          "path": "/auth/sign-ins"
         }
       }
     }
@@ -5940,6 +5960,56 @@
     }
   },
   "personal": {
+    "security": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/personal/security"
+        }
+      }
+    },
+    "confirm": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/confirm"
+        }
+      }
+    },
+    "changePassword": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/password"
+        }
+      }
+    },
+    "signOutOthers": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/sign-out-others"
+        }
+      }
+    },
+    "activity": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/personal/activity"
+        }
+      }
+    },
     "twoFactorSetup": {
       "~orpc": {
         "errorMap": {},
@@ -5977,6 +6047,66 @@
         "route": {
           "method": "POST",
           "path": "/personal/2fa/recovery-codes"
+        }
+      }
+    },
+    "sendConfirmCode": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/confirm/code"
+        }
+      }
+    },
+    "disconnectMethod": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/sign-in-methods/disconnect"
+        }
+      }
+    },
+    "sessions": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/personal/sessions"
+        }
+      }
+    },
+    "endSession": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/sessions/end"
+        }
+      }
+    },
+    "authorizedApps": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/personal/authorized-apps"
+        }
+      }
+    },
+    "revokeApp": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/authorized-apps/revoke"
         }
       }
     },
@@ -6030,26 +6160,6 @@
         }
       }
     },
-    "password": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/personal/password"
-        }
-      }
-    },
-    "disconnectMethod": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/personal/sign-in-methods/disconnect"
-        }
-      }
-    },
     "claim": {
       "~orpc": {
         "errorMap": {},
@@ -6067,36 +6177,6 @@
         "route": {
           "method": "POST",
           "path": "/personal/unlock"
-        }
-      }
-    },
-    "sessions": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "GET",
-          "path": "/personal/sessions"
-        }
-      }
-    },
-    "endSession": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/personal/sessions/end"
-        }
-      }
-    },
-    "endSessions": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/personal/end-sessions"
         }
       }
     },
@@ -6167,36 +6247,6 @@
         "route": {
           "method": "POST",
           "path": "/personal/leave"
-        }
-      }
-    },
-    "activity": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "GET",
-          "path": "/personal/activity"
-        }
-      }
-    },
-    "authorizedApps": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "GET",
-          "path": "/personal/authorized-apps"
-        }
-      }
-    },
-    "revokeApp": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/personal/authorized-apps/revoke"
         }
       }
     },

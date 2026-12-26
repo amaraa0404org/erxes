@@ -1,46 +1,67 @@
 import type { coreContract } from '@erxes/core-contract';
 import { withSystem } from '@erxes/core-db';
 import type { InferContractRouterInputs } from '@orpc/contract';
-import { endAccountSession, sessionHeaders } from '~/http/accountSession';
 import { fail } from '~/http/errors';
 import { personLimit } from '~/http/rateLimit';
-import { type CoreContext, httpOf, unscoped } from '~/orpc';
-import { changePassword, endOtherSessions, keepPassword } from './accounts';
-import { recordPersonalEvent } from './activity';
-import { auth } from './betterAuth';
-import { answered } from './betterAuthErrors';
-import { useAccountCode } from './codes';
+import { verifyPassword } from '~/lib/crypto';
+import { type CoreContext, unscoped } from '~/orpc';
+import { accountByEmail, changePassword, endOtherSessions, keepPassword } from './accounts';
+import { listActivity, recordPersonalEvent } from './activity';
+import { sendAccountCode } from './codes';
+import { confirmPerson, isConfirmed, requireConfirmed, waysOf } from './confirm';
+import { connectedMethods, disconnectMethod } from './connectedMethods';
 import { namesOf } from './newAccounts';
+import { listAuthorizedApps, revokeAuthorizedApp } from './oauthApps';
 import { profileOf, updateIdentity } from './profile';
-import { changeFactor, setUpFactor, turnOnFactor } from './secondFactor';
-import { personOf } from './session';
-import { mayTake, suggestUsername } from './usernames';
+import {
+  countRecoveryCodes,
+  renewRecoveryCodes,
+  setUpFactor,
+  turnOffFactor,
+  turnOnFactor,
+} from './secondFactor';
+import { type Person, personOf } from './session';
 import { endSession, listSessions } from './sessions';
+import { mayTake, suggestUsername } from './usernames';
 
 type Inputs = InferContractRouterInputs<typeof coreContract>['personal'];
 
-/** A new password, proved with the old one or with a code emailed to the person. */
-const setPassword = async (context: CoreContext, input: Inputs['password']) => {
-  const person = personOf(context);
+/** How the account is protected, as the page shows it. */
+const securityOf = async (person: Person) => {
+  const [profile, methods] = await Promise.all([
+    profileOf(person),
+    connectedMethods(person.accountId),
+  ]);
 
-  if (input.code) await useAccountCode(person.email, input.code);
-  else {
-    await answered(
-      auth.get().api.verifyPassword({
-        body: { password: input.currentPassword ?? '' },
-        headers: sessionHeaders(httpOf(context).req),
-      }),
-    );
-  }
+  const ways = waysOf(profile);
 
-  if (input.currentPassword === input.newPassword) {
+  return {
+    email: profile.email,
+    password: { set: profile.hasPassword, changedAt: profile.passwordChangedAt },
+    twoFactor: {
+      on: profile.twoFactorEnabled,
+      recoveryCodes: profile.twoFactorEnabled ? await countRecoveryCodes(person.accountId) : null,
+    },
+    methods,
+    confirm: { done: await isConfirmed(person, ways), ways },
+  };
+};
+
+/** A first password, or another one: every other session ends. */
+const setPassword = async ({ accountId, email, sessionId }: Person, newPassword: string) => {
+  const account = await accountByEmail(email);
+
+  if (await verifyPassword(newPassword, account?.passwordHash ?? null)) {
     throw fail('SAME_PASSWORD', 'Choose a password different from the current one');
   }
 
-  await changePassword(person.accountId, input.newPassword, { sessionId: person.sessionId });
-  await recordPersonalEvent(person.accountId, 'account.password_changed', {
-    method: input.code ? 'emailed code' : 'password',
-  });
+  await changePassword(accountId, newPassword, { sessionId });
+  await recordPersonalEvent(accountId, 'account.password_changed');
+};
+
+const endOthers = async ({ accountId, sessionId }: Person) => {
+  await withSystem('end account sessions', (tx) => endOtherSessions(tx, accountId, { sessionId }));
+  await recordPersonalEvent(accountId, 'account.sessions_ended');
 };
 
 /** A new person says who they are, once: their code just proved the rest. */
@@ -60,6 +81,21 @@ const introduce = async (context: CoreContext, input: Inputs['introduce']) => {
 
 /** Usernames asked about while typing one: 60 a minute. */
 const countUsernames = personLimit('usernames', [{ windowSeconds: 60, max: 60 }]);
+
+const done = async (work: Promise<unknown>) => {
+  await work;
+
+  return { ok: true as const };
+};
+
+/** Runs `work` for the person at this browser once they confirmed it is them. */
+const confirmed = async <T>(context: CoreContext, work: (person: Person) => Promise<T>) => {
+  const person = personOf(context);
+
+  await requireConfirmed(person);
+
+  return work(person);
+};
 
 const api = unscoped.personal;
 
@@ -81,40 +117,37 @@ export const securityRoutes = {
 
     return { free: await mayTake(accountId, input.username) };
   }),
-  password: api.password.handler(async ({ context, input }) => {
-    await setPassword(context, input);
-
-    return { ok: true as const };
-  }),
-  sessions: api.sessions.handler(({ context }) => listSessions(personOf(context))),
-  endSession: api.endSession.handler(async ({ context, input }) => {
-    await endSession(personOf(context), input.id);
-
-    return { ok: true as const };
-  }),
-  endSessions: api.endSessions.handler(async ({ context }) => {
-    const { accountId } = personOf(context);
-    const { req, res } = httpOf(context);
-
-    await withSystem('end account sessions', (tx) => endOtherSessions(tx, accountId, {}));
-    await recordPersonalEvent(accountId, 'account.sessions_ended');
-    await endAccountSession(req, res);
-
-    return { ok: true as const };
-  }),
-  twoFactorSetup: api.twoFactorSetup.handler(({ context, input }) =>
-    setUpFactor(context, input.password),
+  security: api.security.handler(({ context }) => securityOf(personOf(context))),
+  confirm: api.confirm.handler(({ context, input }) => done(confirmPerson(context, input))),
+  sendConfirmCode: api.sendConfirmCode.handler(({ context }) =>
+    done(sendAccountCode(personOf(context).email)),
   ),
-  twoFactorEnable: api.twoFactorEnable.handler(async ({ context, input }) => ({
-    recoveryCodes: await turnOnFactor(context, input.code),
-  })),
-  twoFactorDisable: api.twoFactorDisable.handler(async ({ context, input }) => {
-    await changeFactor(context, input, true);
-    await recordPersonalEvent(personOf(context).accountId, 'account.two_factor_disabled');
-
-    return { ok: true as const };
-  }),
-  twoFactorRecoveryCodes: api.twoFactorRecoveryCodes.handler(async ({ context, input }) => ({
-    recoveryCodes: await changeFactor(context, input, false),
-  })),
+  changePassword: api.changePassword.handler(({ context, input }) =>
+    done(confirmed(context, (person) => setPassword(person, input.newPassword))),
+  ),
+  twoFactorSetup: api.twoFactorSetup.handler(({ context }) => confirmed(context, setUpFactor)),
+  twoFactorEnable: api.twoFactorEnable.handler(({ context, input }) =>
+    confirmed(context, async () => ({ recoveryCodes: await turnOnFactor(context, input.code) })),
+  ),
+  twoFactorDisable: api.twoFactorDisable.handler(({ context }) =>
+    done(confirmed(context, turnOffFactor)),
+  ),
+  twoFactorRecoveryCodes: api.twoFactorRecoveryCodes.handler(({ context }) =>
+    confirmed(context, async (person) => ({ recoveryCodes: await renewRecoveryCodes(person) })),
+  ),
+  disconnectMethod: api.disconnectMethod.handler(({ context, input }) =>
+    done(confirmed(context, (person) => disconnectMethod(person, input.method))),
+  ),
+  sessions: api.sessions.handler(({ context }) => listSessions(personOf(context))),
+  endSession: api.endSession.handler(({ context, input }) =>
+    done(confirmed(context, (person) => endSession(person, input.id))),
+  ),
+  signOutOthers: api.signOutOthers.handler(({ context }) => done(confirmed(context, endOthers))),
+  activity: api.activity.handler(({ context }) => listActivity(personOf(context).accountId)),
+  authorizedApps: api.authorizedApps.handler(({ context }) =>
+    listAuthorizedApps(personOf(context)),
+  ),
+  revokeApp: api.revokeApp.handler(({ context, input }) =>
+    done(revokeAuthorizedApp(personOf(context), input.familyId)),
+  ),
 };

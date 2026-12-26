@@ -19,6 +19,7 @@ const GUESSED_PATHS = [
   '/core/v1/personal/start',
   '/core/v1/personal/verify',
   '/core/v1/personal/introduce',
+  '/core/v1/personal/confirm',
   '/core/v1/auth/sign-in',
 ];
 
@@ -74,7 +75,7 @@ export const createSignInApp = (log: Logger = logger): Express => {
   app.use('/core/v1', authenticate(publicPaths()), serveRouter(signInRouter));
 
   app.use('/apps', limit.oauth, appsRouter);
-  app.use(['/authorize', '/bridge', '/home'], limit.signInMethod);
+  app.use(['/authorize', '/bridge', '/enter', '/home'], limit.signInMethod);
   app.use(authorizeRouter);
 
   app.use(() => {

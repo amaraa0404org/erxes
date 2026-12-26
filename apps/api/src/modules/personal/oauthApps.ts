@@ -1,197 +1,65 @@
-import {
-  apiKeys,
-  oauthClients,
-  oauthRefreshTokens,
-  plugins,
-  runAs,
-  users,
-  withOrg,
-  withSystem,
-} from '@erxes/core-db';
-import { and, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+import { newId, withSystem } from '@erxes/core-db';
+import { type SQL, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { config } from '~/config';
 import { fail } from '~/http/errors';
-import { recordAudit } from '../audit/audit.service';
-import { asMember } from '../auth/account.service';
-import { accessible } from './membership';
+import { requestInfo } from '~/http/requestContext';
+import { APPS_SQL, END_APP_SQL } from './appsSql';
 import type { Person } from './session';
 
-interface RawFamily {
-  familyId: string;
-  orgId: string;
-  orgName: string;
-  clientId: string;
-  scope: string;
-  createdAt: Date;
-  expiresAt: Date;
-}
+/** The function of a sign-in server, or the statement it is made of. */
+const either = (called: SQL, statement: SQL) => (config.signInServer.home ? called : statement);
 
-const fallbackClientName = (clientId: string) => {
-  const parsed = URL.parse(clientId);
+const App = z.object({
+  family_id: z.string(),
+  client_id: z.string(),
+  workspace: z.string(),
+  name: z.string().nullable(),
+  created_at: z.coerce.date(),
+});
 
-  return parsed?.hostname || clientId;
-};
+/** An app that registered nowhere is known by its address. */
+const hostOf = (clientId: string) => URL.parse(clientId)?.hostname || clientId;
 
-const resolveGlobalClientNames = async (clientIds: string[]) => {
-  const names = new Map<string, string>();
+/** Every connection an app has in the person's name, whichever workspace it works in. */
+export const listAuthorizedApps = async ({ accountId }: Person) => {
+  const { rows } = await withSystem('apps a person let in', (tx) =>
+    tx.execute(
+      either(
+        sql`select * from core_sign_in_apps(${accountId})`,
+        sql`with person as (select ${accountId}::text as account_id) ${sql.raw(APPS_SQL)}`,
+      ),
+    ),
+  );
 
-  if (clientIds.length === 0) return names;
-
-  await withSystem('oauth client names', async (tx) => {
-    const [pluginRows, clientRows] = await Promise.all([
-      tx
-        .select({ name: plugins.name, manifest: plugins.manifest })
-        .from(plugins)
-        .where(inArray(plugins.name, clientIds)),
-      tx
-        .select({ id: oauthClients.id, name: oauthClients.name })
-        .from(oauthClients)
-        .where(inArray(oauthClients.id, clientIds)),
-    ]);
-
-    for (const row of pluginRows) names.set(row.name, row.manifest?.title ?? row.name);
-
-    for (const row of clientRows) names.set(row.id, row.name);
-  });
-
-  return names;
-};
-
-const workspaceFamilies = async (space: {
-  orgId: string;
-  name: string;
-  userId: string;
-}): Promise<{ orgId: string; families: RawFamily[]; orgAppNames: Map<string, string> }> =>
-  withOrg(space.orgId, async (tx) => {
-    const [member] = await tx
-      .select({ sessionVersion: users.sessionVersion, status: users.status })
-      .from(users)
-      .where(eq(users.id, space.userId))
-      .limit(1);
-
-    if (member?.status !== 'active') {
-      return { orgId: space.orgId, families: [], orgAppNames: new Map() };
-    }
-
-    const active = await tx
-      .select({
-        familyId: oauthRefreshTokens.familyId,
-        clientId: oauthRefreshTokens.clientId,
-        scope: oauthRefreshTokens.scope,
-        createdAt: oauthRefreshTokens.createdAt,
-        expiresAt: oauthRefreshTokens.expiresAt,
-      })
-      .from(oauthRefreshTokens)
-      .where(
-        and(
-          eq(oauthRefreshTokens.userId, space.userId),
-          eq(oauthRefreshTokens.sessionVersion, member.sessionVersion),
-          isNull(oauthRefreshTokens.revokedAt),
-          isNull(oauthRefreshTokens.usedAt),
-          gt(oauthRefreshTokens.expiresAt, sql`now()`),
-        ),
-      );
-
-    if (active.length === 0) return { orgId: space.orgId, families: [], orgAppNames: new Map() };
-
-    const grouped = new Map<string, RawFamily>();
-
-    for (const row of active) {
-      const existing = grouped.get(row.familyId);
-
-      if (!existing) {
-        grouped.set(row.familyId, {
-          familyId: row.familyId,
-          orgId: space.orgId,
-          orgName: space.name,
-          clientId: row.clientId,
-          scope: row.scope,
-          createdAt: row.createdAt,
-          expiresAt: row.expiresAt,
-        });
-      } else {
-        if (row.createdAt < existing.createdAt) existing.createdAt = row.createdAt;
-
-        if (row.expiresAt > existing.expiresAt) existing.expiresAt = row.expiresAt;
-      }
-    }
-
-    const clientIds = [...new Set(active.map((row) => row.clientId))];
-
-    const appRows = await tx
-      .select({ id: apiKeys.id, name: apiKeys.name })
-      .from(apiKeys)
-      .where(and(eq(apiKeys.type, 'oauth'), inArray(apiKeys.id, clientIds)));
-
-    return {
-      orgId: space.orgId,
-      families: [...grouped.values()],
-      orgAppNames: new Map(appRows.map((row) => [row.id, row.name])),
-    };
-  });
-
-/** Lists active OAuth and MCP sessions granted by this person across all accessible workspaces. */
-export const listAuthorizedApps = async (person: Person) => {
-  const spaces = await accessible(person);
-  const perSpace = await Promise.all(spaces.map((space) => workspaceFamilies(space)));
-  const allFamilies = perSpace.flatMap((entry) => entry.families);
-  const orgNamesByOrg = new Map(perSpace.map((entry) => [entry.orgId, entry.orgAppNames]));
-
-  const globalNames = await resolveGlobalClientNames([
-    ...new Set(allFamilies.map((family) => family.clientId)),
-  ]);
-
-  return allFamilies
-    .map((family) => ({
-      ...family,
-      clientName:
-        orgNamesByOrg.get(family.orgId)?.get(family.clientId) ??
-        globalNames.get(family.clientId) ??
-        fallbackClientName(family.clientId),
+  return z
+    .array(App)
+    .parse(rows)
+    .map(({ family_id, client_id, workspace, name, created_at }) => ({
+      familyId: family_id,
+      name: name ?? hostOf(client_id),
+      workspace,
+      createdAt: created_at,
     }))
-    .toSorted((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    .toSorted((one, other) => other.createdAt.getTime() - one.createdAt.getTime());
 };
 
-/** Revokes an authorized OAuth/MCP refresh-token family granted by this person in `organizationId`. */
-export const revokeAuthorizedApp = async (
-  person: Person,
-  input: { organizationId: string; familyId: string },
-) => {
-  const space = (await accessible(person)).find((s) => s.orgId === input.organizationId);
+/** Ends a connection of the person's. 404 NOT_FOUND for anybody else's, or one that ended. */
+export const revokeAuthorizedApp = async ({ accountId }: Person, familyId: string) => {
+  const { ip, userAgent } = requestInfo();
+  const logId = newId();
 
-  if (!space) throw fail('NOT_FOUND', 'Authorized app not found');
+  const { rows } = await withSystem('end an app a person let in', (tx) =>
+    tx.execute(
+      either(
+        sql`select * from core_sign_in_end_app(${accountId}, ${familyId}, ${logId}, ${ip}, ${userAgent})`,
+        sql`with person as (
+          select ${accountId}::text as account_id, ${familyId}::text as family_id,
+            ${logId}::text as log_id, ${ip}::text as ip, ${userAgent}::text as user_agent
+        ), ${sql.raw(END_APP_SQL)}`,
+      ),
+    ),
+  );
 
-  await withOrg(input.organizationId, async (tx) => {
-    const revoked = await tx
-      .update(oauthRefreshTokens)
-      .set({ revokedAt: sql`now()` })
-      .where(
-        and(
-          eq(oauthRefreshTokens.familyId, input.familyId),
-          eq(oauthRefreshTokens.userId, space.userId),
-          isNull(oauthRefreshTokens.revokedAt),
-        ),
-      )
-      .returning({ id: oauthRefreshTokens.id, clientId: oauthRefreshTokens.clientId });
-
-    const [first] = revoked;
-
-    if (!first) throw fail('NOT_FOUND', 'Authorized app not found');
-
-    const [member] = await tx
-      .select({ id: users.id, role: users.role, email: users.email })
-      .from(users)
-      .where(eq(users.id, space.userId))
-      .limit(1);
-
-    if (member) {
-      await runAs(asMember(member), () =>
-        recordAudit(tx, {
-          action: 'auth.app_revoked',
-          targetType: 'oauth',
-          targetId: input.familyId,
-          targetLabel: first.clientId,
-        }),
-      );
-    }
-  });
+  if (!rows.length) throw fail('NOT_FOUND', 'That app is not connected');
 };

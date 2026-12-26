@@ -16,6 +16,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./accountSecurity": "./src/accountSecurity.ts",
     "./activities": "./src/activities.ts",
     "./activityEntries": "./src/activityEntries.ts",
     "./agentFiles": "./src/agentFiles.ts",
@@ -37,7 +38,6 @@
     "./authBase": "./src/authBase.ts",
     "./authSession": "./src/authSession.ts",
     "./authSignIn": "./src/authSignIn.ts",
-    "./authTwoFactor": "./src/authTwoFactor.ts",
     "./authWorkspace": "./src/authWorkspace.ts",
     "./automation": "./src/automation.ts",
     "./automationBase": "./src/automationBase.ts",
@@ -190,6 +190,7 @@
   "publishConfig": {
     "exports": {
       ".": "./dist/index.js",
+      "./accountSecurity": "./dist/accountSecurity.js",
       "./activities": "./dist/activities.js",
       "./activityEntries": "./dist/activityEntries.js",
       "./agentFiles": "./dist/agentFiles.js",
@@ -211,7 +212,6 @@
       "./authBase": "./dist/authBase.js",
       "./authSession": "./dist/authSession.js",
       "./authSignIn": "./dist/authSignIn.js",
-      "./authTwoFactor": "./dist/authTwoFactor.js",
       "./authWorkspace": "./dist/authWorkspace.js",
       "./automation": "./dist/automation.js",
       "./automationBase": "./dist/automationBase.js",

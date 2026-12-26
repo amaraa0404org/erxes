@@ -4,12 +4,13 @@ import { QueryClientProvider, skipToken, useQuery } from '@tanstack/react-query'
 import { Button, Toaster } from 'erxes-ui';
 import { useQueryState } from 'nuqs';
 import { NuqsAdapter } from 'nuqs/adapters/react-router/v7';
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { I18nextProvider } from 'react-i18next';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter, useLocation } from 'react-router-dom';
 import { CrashBoundary } from '~/components/CrashBoundary';
 import { FullScreenError, FullScreenSpinner, LoadPage } from '~/components/FullScreen';
 import { i18n } from '~/i18n';
+import { lazyNamed } from '~/lib/lazyNamed';
 import { nextPageQuery } from '~/lib/nextPage';
 import { queryClient } from '~/lib/queryClient';
 import { ThemeEffect } from '~/modules/app/ThemeEffect';
@@ -20,7 +21,9 @@ import { ProblemLine } from '~/modules/auth/ProblemLine';
 import { isSignedOut, useSetupStatus } from '~/modules/auth/session';
 import { SignInPage } from '~/modules/auth/SignInPage';
 import { useAuthWords } from '~/modules/auth/useAuthWords';
-import { HOME, hintOf, joinAddress, requestWith } from './request';
+import { HOME, hintOf, joinAddress, requestWith, SECURITY } from './request';
+
+const SecurityScreen = lazyNamed(() => import('./SecurityScreen'), 'SecurityScreen');
 
 /** Where the person goes on to; a language they pick here goes along. */
 const useNext = () => {
@@ -76,7 +79,7 @@ const SignedInScreen = ({
   return broken ? <BrokenLink /> : <LoadPage href={next ?? HOME} />;
 };
 
-const Screen = () => {
+const SignInScreen = () => {
   const { t } = useAuthWords();
   const next = useNext();
   const [problem] = useQueryState('problem');
@@ -132,7 +135,19 @@ const Screen = () => {
   );
 };
 
-/** The pages of a sign-in server at its own address: erxes's sign-in, without erxes. */
+const Screen = () =>
+  useLocation().pathname === SECURITY ? (
+    <Suspense fallback={<FullScreenSpinner />}>
+      <SecurityScreen />
+    </Suspense>
+  ) : (
+    <SignInScreen />
+  );
+
+/**
+ * The pages of a sign-in server at its own address: erxes's sign-in, and the person's Password &
+ * security, without erxes.
+ */
 export const SignInApp = () => (
   <QueryClientProvider client={queryClient}>
     <I18nextProvider i18n={i18n}>

@@ -121,3 +121,42 @@ it('offers a workspace’s own way in at erxes, which can ask for it', async () 
   act(() => button('Continue with HR')?.click());
   expect(assign).toHaveBeenCalledWith(url);
 });
+
+const PROTECTED = {
+  email: NARA.email,
+  password: { set: true, changedAt: null },
+  twoFactor: { on: false, recoveryCodes: null },
+  methods: [],
+  confirm: { done: false, ways: ['password'] },
+};
+
+it('has the person’s Password & security, and leads back to where they came from', async () => {
+  const back = 'https://erxes.example/profile';
+
+  Object.assign(ANSWERS, {
+    '/core/v1/personal/me': () => Response.json(NARA),
+    '/core/v1/personal/security': () => Response.json(PROTECTED),
+    '/core/v1/personal/sessions': () => Response.json([]),
+    '/core/v1/personal/activity': () => Response.json([]),
+    '/core/v1/personal/authorized-apps': () => Response.json([]),
+  });
+  await openAt(`/security?back=${encodeURIComponent(back)}&lang=en`);
+  await vi.waitFor(() => expect(button('Set up')).toBeDefined());
+  expect(title()).toBe('Password & security');
+  expect(document.querySelector('header a')?.getAttribute('href')).toBe(
+    `/home?to=${encodeURIComponent(back)}`,
+  );
+  // The language is theirs to change from here on.
+  await vi.waitFor(() => expect(window.location.search).not.toContain('lang'));
+});
+
+it('signs a stranger in first, and comes back to the page', async () => {
+  const replace = vi.spyOn(window.location, 'replace').mockReturnValue(undefined);
+
+  await openAt('/security?back=https%3A%2F%2Ferxes.example%2F');
+  await vi.waitFor(() =>
+    expect(replace).toHaveBeenCalledWith(
+      `/enter?next=${encodeURIComponent('/security?back=https%3A%2F%2Ferxes.example%2F')}`,
+    ),
+  );
+});

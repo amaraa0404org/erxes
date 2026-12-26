@@ -1,4 +1,4 @@
-import { SIGN_IN_PATH } from '@erxes/core-contract/workspacePaths';
+import { ownPage, SIGN_IN_PATH } from '@erxes/core-contract/workspacePaths';
 import { accounts, accountSessions, withAccount } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { type Request, type Response, Router } from 'express';
@@ -80,10 +80,13 @@ const BRIDGED = 'sign-in-bridge';
 
 const Going = z.object({ to: z.string(), verifier: z.string() });
 
-/** Asks erxes, once, who is signed in there: people who signed in before this server was here. */
-const askErxes = async (req: Request, res: Response, asked: Authorize) => {
+/**
+ * Asks erxes, once, who is signed in there: people who signed in before this server was here. They
+ * come back to the page `to`.
+ */
+const askErxes = async (req: Request, res: Response, to: string) => {
   const verifier = randomToken(32);
-  const going: z.infer<typeof Going> = { to: again(asked, { asked: '1' }), verifier };
+  const going: z.infer<typeof Going> = { to, verifier };
 
   return withQuery(`${config.signInServer.home}${BRIDGE}`, {
     state: await leave(req, res, BRIDGED, going),
@@ -107,7 +110,7 @@ const authorize = async (req: Request, res: Response) => {
       302,
       asked.client_id === ERXES || asked.asked
         ? signInPage(asked)
-        : await askErxes(req, res, asked),
+        : await askErxes(req, res, again(asked, { asked: '1' })),
     );
   }
 
@@ -176,7 +179,53 @@ authorizeRouter.get('/authorize', authorize);
 
 authorizeRouter.get('/bridge', bridge);
 
-/** Someone with nowhere else to go on to. */
-authorizeRouter.get('/home', (_req, res) => {
-  res.redirect(302, `${config.signInServer.home}/`);
+const Enter = z.object({
+  /** A page of this server. */
+  next: z.string().max(4000).default('/'),
+  /** Whose page it is, for erxes: somebody else may be signed in here. */
+  as: z.string().max(100).optional(),
+  lang: z.string().max(20).optional(),
+  asked: z.literal('1').optional(),
+});
+
+type Enter = z.infer<typeof Enter>;
+
+const enterPage = ({ next, as, lang }: Enter) =>
+  `/enter?${new URLSearchParams({ next, asked: '1', ...(as && { as }), ...(lang && { lang }) }).toString()}`;
+
+/** To a page of this server that needs somebody signed in, as whoever erxes knows them to be. */
+const enter = async (req: Request, res: Response) => {
+  const asked = Enter.safeParse(req.query).data ?? Enter.parse({});
+  const person = await personOfCookie(req);
+  const isThem = person !== null && (!asked.as || asked.as === person.accountId);
+
+  if (!isThem && !asked.asked) {
+    return res.redirect(302, await askErxes(req, res, enterPage(asked)));
+  }
+
+  if (person && (await greet(person))) return res.redirect(302, ownPage(asked.next) ?? '/');
+
+  return res.redirect(
+    302,
+    `${SIGN_IN_PATH}?${new URLSearchParams({
+      next: enterPage(asked),
+      ...(asked.lang && { lang: asked.lang }),
+    }).toString()}`,
+  );
+};
+
+authorizeRouter.get('/enter', enter);
+
+/** The sites people come from: erxes and the ones that sign in here. */
+const isKnownSite = (origin: string) =>
+  [
+    config.signInServer.home ?? '',
+    ...Object.values(config.signInServer.apps).flatMap(({ callbacks }) => callbacks),
+  ].some((address) => URL.parse(address)?.origin === origin);
+
+/** Back to the page `to` of a site they came from, or to erxes. */
+authorizeRouter.get('/home', (req, res) => {
+  const to = typeof req.query.to === 'string' ? URL.parse(req.query.to) : null;
+
+  res.redirect(302, to && isKnownSite(to.origin) ? to.href : `${config.signInServer.home}/`);
 });

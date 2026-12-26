@@ -6,6 +6,7 @@ import {
 } from '@erxes/core-contract';
 import { BOOLEAN_STRINGS } from '@erxes/core-db/enums';
 import { z } from 'zod';
+import { isPublicKey } from '~/lib/crypto';
 
 /** The kinds of value `env.ts` reads. Blank counts as unset; values are trimmed. */
 export const optional = <T extends z.ZodType>(schema: T) =>
@@ -184,7 +185,9 @@ const SignInApps = z.record(
     /** Where people may come back to, each spelled exactly. */
     callbacks: z.array(z.url({ protocol: /^https?$/ })).min(1),
     /** Its P-256 public key: it signs its calls with the private one. */
-    key: z.object({ kty: z.literal('EC'), crv: z.literal('P-256'), x: z.string(), y: z.string() }),
+    key: z
+      .object({ kty: z.literal('EC'), crv: z.literal('P-256'), x: z.string(), y: z.string() })
+      .refine(isPublicKey),
   }),
 );
 
@@ -198,7 +201,7 @@ export const signInApps = optional(z.string()).transform((value, ctx) => {
     ctx.addIssue({
       code: 'custom',
       message:
-        'SIGN_IN_APPS is JSON: {"<name>":{"callbacks":["https://…"],"key":{"kty":"EC","crv":"P-256","x":"…","y":"…"}}}',
+        'SIGN_IN_APPS is JSON, each key a real P-256 public key: {"<name>":{"callbacks":["https://…"],"key":{"kty":"EC","crv":"P-256","x":"…","y":"…"}}}',
     });
 
     return z.NEVER;

@@ -1,6 +1,6 @@
 import { oidcSignIn } from '@erxes/extension';
-import { users } from '@erxes/core-db';
-import { eq } from 'drizzle-orm';
+import { accountSessions, users } from '@erxes/core-db';
+import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
 import { useExtensions } from '~/extensions/extensions';
@@ -8,10 +8,16 @@ import { codeAt, currentStep } from '~/modules/auth/totp';
 import { allWorkspaces } from '~/modules/organizations/workspaces.service';
 import { adminDb, useTestDatabase } from './db';
 import { fakeOidc, type FakePerson } from './fakeOidc';
-import { signUp, verifyEmail } from './people';
+import { confirmByCode, signUp, verifyEmail } from './people';
 import { PAT_ACME, PAT_GLOBEX, useWorkspaces } from './workspaces.fixture';
 
 const NARA = { sub: 'google-nara', email: 'nara@example.test', name: 'Nara Bat' };
+
+/** Every session started a while ago: longer than a confirmation lasts. */
+const ageSessions = () =>
+  adminDb()
+    .update(accountSessions)
+    .set({ createdAt: sql`now() - interval '11 minutes'` });
 
 /** `/sign-in?problem=…` and `/sign-in#challenge=…`, taken apart. */
 const pageOf = (location: string) => {
@@ -54,8 +60,13 @@ describe('signing in through another service', () => {
 
     if (started.status !== 302) return { status: started.status, page: pageOf('/'), session: '' };
 
+    const away = started.headers.get('location') ?? '';
+
+    // Refused before leaving for Google: a page of ours.
+    if (away.startsWith('/')) return { status: 302, page: pageOf(away), session: '' };
+
     const attempt = started.headers.getSetCookie()[0]?.split(';')[0] ?? '';
-    const back = tamper(google.consent(started.headers.get('location') ?? '', person));
+    const back = tamper(google.consent(away, person));
 
     const finished = await fetch(t.server.url(`${back.pathname}${back.search}`), {
       redirect: 'manual',
@@ -89,8 +100,10 @@ describe('signing in through another service', () => {
       email: NARA.email,
       fullName: NARA.name,
       hasPassword: false,
-      methods: [{ id: 'google', label: 'Google', email: NARA.email }],
     });
+    expect((await t.server.browser(session).api.personal.security({})).methods).toEqual([
+      { id: 'google', label: 'Google', email: NARA.email },
+    ]);
 
     // The next time they are in at once, whatever email Google has for them now.
     const again = await through(
@@ -232,12 +245,12 @@ describe('signing in through another service', () => {
     expect(again.session).not.toBe('');
     expect(asked).toEqual([null, PAT_ACME.email]);
     // Theirs to disconnect, and nobody else's to connect.
-    expect((await t.server.browser(session).api.personal.get({})).methods).toHaveLength(1);
+    expect((await t.server.browser(session).api.personal.security({})).methods).toHaveLength(1);
 
     const nara = t.server.browser();
 
     await signUp(nara.api, { email: NARA.email, fullName: NARA.name });
-    expect((await nara.api.personal.get({})).methods).toEqual([]);
+    expect((await nara.api.personal.security({})).methods).toEqual([]);
   });
 
   it('goes on only to pages of this erxes', async () => {
@@ -259,6 +272,8 @@ describe('signing in through another service', () => {
     const { api } = t.server.browser();
 
     await signUp(api, { email: NARA.email, fullName: NARA.name });
+
+    await confirmByCode(api, NARA.email);
 
     const { secret } = await api.personal.twoFactorSetup({});
     const step = currentStep();
@@ -283,6 +298,12 @@ describe('signing in through another service', () => {
 
     // Nobody signed in, or another site sending the browser here.
     expect((await through(theirs, { query })).status).toBe(401);
+    // Nor before this browser confirmed it is them.
+    expect((await through(theirs, { query, cookie: pat.cookie() })).page).toMatchObject({
+      path: '/profile/security',
+      query: { problem: 'connect' },
+    });
+    await confirmByCode(pat.api, PAT_ACME.email);
 
     const connected = await through(theirs, { query, cookie: pat.cookie() });
 
@@ -290,7 +311,7 @@ describe('signing in through another service', () => {
       path: '/profile/security',
       query: { connected: 'google' },
     });
-    expect((await pat.api.personal.get({})).methods).toEqual([
+    expect((await pat.api.personal.security({})).methods).toEqual([
       { id: 'google', label: 'Google', email: theirs.email },
     ]);
     // Connected, the id is enough: the email there needs no proof.
@@ -300,9 +321,11 @@ describe('signing in through another service', () => {
 
     await verifyEmail(boss.api, 'boss@globex.mn');
 
+    await confirmByCode(boss.api, 'boss@globex.mn');
+
     const taken = await through(theirs, { query, cookie: boss.cookie() });
 
-    expect(taken.page.query.problem).toContain('belongs to another');
+    expect(taken.page.query.problem).toBe('taken');
 
     await pat.api.personal.disconnectMethod({ method: 'google' });
     await expect(pat.api.personal.disconnectMethod({ method: 'google' })).rejects.toMatchObject({
@@ -314,13 +337,20 @@ describe('signing in through another service', () => {
   it('keeps the only way in connected where the server sends no email', async () => {
     const { session } = await through({ sub: 'google-pat', email: PAT_ACME.email });
     const pat = t.server.browser(session);
+
     const { driver, smtpUrl } = config.email;
 
     Object.assign(config.email, { driver: 'smtp', smtpUrl: undefined });
 
     try {
+      // Nothing to type there: having just signed in is what counts, and not for long.
+      expect((await pat.api.personal.security({})).confirm).toEqual({ done: true, ways: [] });
       await expect(pat.api.personal.disconnectMethod({ method: 'google' })).rejects.toMatchObject({
         code: 'LAST_LOGIN',
+      });
+      await ageSessions();
+      await expect(pat.api.personal.disconnectMethod({ method: 'google' })).rejects.toMatchObject({
+        code: 'CONFIRM_FIRST',
       });
     } finally {
       Object.assign(config.email, { driver, smtpUrl });

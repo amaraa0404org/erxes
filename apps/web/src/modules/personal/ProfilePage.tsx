@@ -11,7 +11,6 @@ import { type WorkspaceState, WorkspacesContext } from '~/modules/workspaces/wor
 import { AccountPage } from './Account';
 import { PersonalTopBar } from './PersonalTopBar';
 import { ProfileSidebar } from './ProfileSidebar';
-import { SecurityPage } from './Security';
 import { WorkspacesPage } from './Spaces';
 
 // The heavier pages load on their first visit: the assistant draws its avatar and chat, the
@@ -19,6 +18,7 @@ import { WorkspacesPage } from './Spaces';
 const AssistantPage = lazyNamed(() => import('./Chat'), 'AssistantPage');
 const NotificationsPage = lazyNamed(() => import('./Notifications'), 'NotificationsPage');
 const PreferencesPage = lazyNamed(() => import('./Preferences'), 'PreferencesPage');
+const SecurityPage = lazyNamed(() => import('./Security'), 'SecurityPage');
 const IntegrationsPage = lazyNamed(() => import('./Connections'), 'IntegrationsPage');
 const MemoryPage = lazyNamed(() => import('./Memory'), 'MemoryPage');
 const ServerPage = lazyNamed(() => import('~/modules/extensions/ServerPage'), 'ServerPage');
@@ -50,7 +50,7 @@ const ProfileRoutes = ({ person }: { person: PersonalIdentity }) => (
   <Routes>
     <Route path={p.root} element={<AccountPage person={person} />} />
     <Route path={p.notifications} element={<NotificationsPage />} />
-    <Route path={p.security} element={<SecurityPage person={person} />} />
+    <Route path={p.security} element={<SecurityPage />} />
     <Route path={p.preferences} element={<PreferencesPage person={person} />} />
     <Route path={p.integrations} element={<IntegrationsPage person={person} />} />
     <Route path={p.assistant} element={<AssistantPage person={person} />} />

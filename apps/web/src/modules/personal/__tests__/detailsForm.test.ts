@@ -48,7 +48,6 @@ const PERSON: PersonalIdentity = {
   serverPages: [],
   organizations: [],
   locked: [],
-  methods: [],
 };
 
 let root: Root;

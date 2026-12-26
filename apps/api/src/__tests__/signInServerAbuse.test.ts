@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
 import { randomToken } from '~/lib/crypto';
 import { adminDb, useTestDatabase } from './db';
-import { emailedCode } from './people';
+import { confirmByCode } from './people';
 import { codeIn, lastOf, NARA, SITE, SITE_CALLBACK, useSignInServer } from './signInServer';
 import { useWorkspaces } from './workspaces.fixture';
 
@@ -234,9 +234,8 @@ describe('a sign-in server of its own, misused', { timeout: 120_000 }, () => {
     it('answers the same for an email with an account and one without, locked or not', async () => {
       const { erxes: api } = await nara();
 
-      await api.personal.start({ email: NARA.email });
-
-      await api.personal.password({ code: emailedCode(NARA.email), newPassword: 'Nara-pass-1' });
+      await confirmByCode(api, NARA.email);
+      await api.personal.changePassword({ newPassword: 'Nara-pass-1' });
 
       const known = await answers(NARA.email, 114);
 
@@ -310,7 +309,7 @@ describe('a sign-in server of its own, misused', { timeout: 120_000 }, () => {
     const cookie = `erxes_id=${jar(signIn.url()).get('erxes_id')}`;
 
     const statuses = await Promise.all(
-      ['/auth/me', '/contacts/customers', '/users', '/personal/activity'].map(
+      ['/auth/me', '/contacts/customers', '/users', '/personal/vault'].map(
         async (path) =>
           (await fetch(signIn.url(`/core/v1${path}`), { headers: { cookie } })).status,
       ),

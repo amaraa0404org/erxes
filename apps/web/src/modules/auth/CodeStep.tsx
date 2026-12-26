@@ -105,7 +105,7 @@ export const CodeStep = ({
           {newPassword ? t('reset-save', 'Save and sign in') : t('continue', 'Continue')}
         </SubmitButton>
       </AuthForm>
-      <ResendCode email={email} />
+      <ResendCode send={() => orpc.personal.start.call({ email })} />
     </>
   );
 };

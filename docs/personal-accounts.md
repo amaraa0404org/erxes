@@ -42,9 +42,13 @@ Register `<APP_URL>/core/v1/sign-in/google/callback` (or `/oidc/callback`) at th
 `SIGN_IN_PASSWORD=false` turns passwords off. For your own way to sign in, write an
 [extension](extensions.md).
 
-Forgot the password: "Use a password", then "Forgot password?". A code to the same email sets a new one. Changing it needs the current password
-or a code, and signs out the other devices. Two-factor sign-in, its recovery codes and the devices
-signed in, each with a way to sign it out, are in **Profile › Password & security**.
+Forgot the password: "Use a password", then "Forgot password?". A code to the same email sets a new one.
+
+**Profile › Password & security** has the password, two-factor sign-in and its recovery codes, the
+devices signed in, the apps let in and what happened. A change there first asks the person to
+confirm it is them: with the app or a recovery code once two-factor sign-in is on, else with the
+password or an emailed code. That holds for 10 minutes, in that browser session only. Changing the
+password signs out the other devices.
 
 ## A sign-in server at its own address
 
@@ -61,6 +65,10 @@ stays at erxes, one button away.
 A browser is one line in **Password & security** whatever it is signed in to, and signing out
 anywhere signs it out everywhere.
 
+**Password & security** is a page of that server too, `/security`: core sends `/profile/security`
+there. Another site links to `/enter?next=<page>`, where the page is `/security?back=<its address>`
+URL-encoded: whoever is signed in stays so, and the page leads back to a site the server knows.
+
 Another site signs people in as OAuth's code flow with PKCE (S256) does. `SIGN_IN_APPS` names it,
 with its callback addresses and the public half of an ES256 key:
 
@@ -74,6 +82,9 @@ with its callback addresses and the public half of an ES256 key:
 The calls are form-encoded and signed with the site's key: `client_id`, `client_assertion_type`
 (`urn:ietf:params:oauth:client-assertion-type:jwt-bearer`) and `client_assertion`, a JWT of a minute
 at most whose `iss` and `sub` are the site's name and `aud` the server's address.
+
+A key in `SIGN_IN_APPS` that isn't a real P-256 key is refused when the server starts and, before
+that, by the deploy command.
 
 [Deploying](../deploy/README.md) has the steps.
 

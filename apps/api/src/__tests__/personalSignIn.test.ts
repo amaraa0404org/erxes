@@ -3,7 +3,15 @@ import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { config } from '~/config';
 import { adminDb, useTestDatabase } from './db';
-import { codesSent, emailedCode, repeat, signUp, verifyEmail, wrongCode } from './people';
+import {
+  codesSent,
+  confirmByCode,
+  emailedCode,
+  repeat,
+  signUp,
+  verifyEmail,
+  wrongCode,
+} from './people';
 import { PAT_ACME, SAM_INITECH, useWorkspaces } from './workspaces.fixture';
 
 const NARA = { email: 'nara@example.test', fullName: 'Nara Bat', password: 'Personal-pass-1' };
@@ -99,12 +107,13 @@ describe('signing up and in as a person', () => {
     await expect(
       t.server.browser().api.auth.signIn({ email: NARA.email, password: 'Anything-1' }),
     ).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
+    expect((await api.personal.security({})).confirm).toEqual({ done: false, ways: ['code'] });
     await expect(
-      api.personal.password({ currentPassword: 'Anything-1', newPassword: 'Chosen-pass-1' }),
-    ).rejects.toMatchObject({ code: 'WRONG_PASSWORD' });
+      api.personal.confirm({ way: 'password', value: 'Anything-1' }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
 
-    await api.personal.start({ email: NARA.email });
-    await api.personal.password({ code: emailedCode(NARA.email), newPassword: 'Chosen-pass-1' });
+    await confirmByCode(api, NARA.email);
+    await api.personal.changePassword({ newPassword: 'Chosen-pass-1' });
     expect((await api.personal.get({})).hasPassword).toBe(true);
     await expect(
       t.server.browser().api.auth.signIn({ email: NARA.email, password: 'Chosen-pass-1' }),

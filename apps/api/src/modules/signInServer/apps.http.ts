@@ -34,16 +34,18 @@ const callerOf = async (req: Request) => {
 
   const { client_id: id, client_assertion: assertion } = claimed;
 
-  await jwtVerify(assertion, await importJWK(app.key, 'ES256'), {
-    algorithms: ['ES256'],
-    issuer: id,
-    subject: id,
-    audience: config.app.url,
-    maxTokenAge: '60s',
-    clockTolerance: 5,
-  }).catch(() => {
+  try {
+    await jwtVerify(assertion, await importJWK(app.key, 'ES256'), {
+      algorithms: ['ES256'],
+      issuer: id,
+      subject: id,
+      audience: config.app.url,
+      maxTokenAge: '60s',
+      clockTolerance: 5,
+    });
+  } catch {
     throw refused();
-  });
+  }
 
   return id;
 };
