@@ -29,10 +29,30 @@ const onRefused = (error: Error, queryHash?: string) => {
   if (ended && queryHash !== hashKey(SESSION_KEY)) void recheckSession();
 };
 
+/**
+ * How long an answer does for every part of a page that asks the same. The parts of a page appear
+ * one after another, and each would ask again.
+ */
+const FRESH = 5000;
+
+/** When somebody last saved something here: an answer from before may not show it. */
+let savedAt = 0;
+
 export const queryClient: QueryClient = new QueryClient({
   queryCache: new QueryCache({ onError: (error, query) => onRefused(error, query.queryHash) }),
-  mutationCache: new MutationCache({ onError: (error) => onRefused(error) }),
-  defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } },
+  mutationCache: new MutationCache({
+    onError: (error) => onRefused(error),
+    onSettled: () => {
+      savedAt = Date.now();
+    },
+  }),
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      retry: 1,
+      staleTime: ({ state }) => (state.dataUpdatedAt > savedAt ? FRESH : 0),
+    },
+  },
 });
 
 // A paged list nothing shows keeps one page, so showing it again refetches one.
