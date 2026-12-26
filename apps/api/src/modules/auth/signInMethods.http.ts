@@ -1,4 +1,4 @@
-import { SIGN_IN_PATH } from '@erxes/core-contract/workspacePaths';
+import { ownPage, SIGN_IN_PATH } from '@erxes/core-contract/workspacePaths';
 import type { RedirectSignIn } from '@erxes/extension';
 import { ORPCError } from '@orpc/server';
 import { type CookieOptions, type Request, type Response, Router } from 'express';
@@ -43,13 +43,6 @@ const StartQuery = z.object({
 export const signInMethodsWork = () => !config.app.url.includes('{subdomain}');
 
 const redirectUriOf = (method: string) => `${config.app.url}${PATH}/${method}/callback`;
-
-/** A page of this erxes; anything else is home. */
-const ownPage = (next: string | undefined) => {
-  const url = next?.startsWith('/') ? URL.parse(next, config.app.url) : null;
-
-  return url?.origin === new URL(config.app.url).origin ? `${url.pathname}${url.search}` : '/';
-};
 
 const cookieOptions = (req: Request): CookieOptions => ({
   httpOnly: true,
@@ -110,7 +103,7 @@ const start = async (req: Request, res: Response) => {
   }
 
   const going = {
-    next: ownPage(query.next),
+    next: ownPage(query.next ?? '/') ?? '/',
     connect: query.connect ? (person?.accountId ?? null) : null,
   };
 

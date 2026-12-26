@@ -1,3 +1,4 @@
+import { SIGN_IN_START } from '@erxes/core-contract/workspacePaths';
 import { caller, db, requestOrgId, runAs, withOrg, withSystem } from '@erxes/core-db';
 import {
   completeTwoFactor,
@@ -32,6 +33,7 @@ import { membershipsOf } from '../personal/membership';
 import { finishWithFactor } from '../personal/secondFactor';
 import { registrationOpen } from '../personal/session';
 import { elsewhere, signInWithPassword } from '../personal/signIn';
+import { readHint } from '../signInServer/hints';
 import { finishSignIn, startMemberSession } from './memberSession';
 import { openOwnersAccount, signInOptions, signInWithMethod } from './signInOptions';
 
@@ -76,6 +78,7 @@ export const authRouter = {
     required: await withSystem('setup status', (tx) => setupRequired(tx)),
     multiOrg: config.auth.multiOrg,
     registration: registrationOpen(),
+    signInPage: config.signInServer.url ? SIGN_IN_START : null,
     signIn: signInOptions(),
   })),
   setup: unscoped.auth.setup.handler(async ({ input, context }) => {
@@ -112,6 +115,7 @@ export const authRouter = {
   signInProviders: unscoped.auth.signInProviders.handler(({ input, context }) =>
     listSignInProviders(input, httpOf(context).req.get('host')),
   ),
+  signInRequest: unscoped.auth.signInRequest.handler(({ input }) => readHint(input.hint)),
   workspace: unscoped.auth.workspace.handler(({ input, context }) =>
     findWorkspace(input, httpOf(context).req.get('host')),
   ),

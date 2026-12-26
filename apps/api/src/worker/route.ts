@@ -19,7 +19,8 @@ export const coreOfOrg = (orgId: string) => `${ORG}${orgId}`;
 /** The organisation a core serves; null for one that serves any. */
 export const orgOfCore = (name: string) => (name.startsWith(ORG) ? name.slice(ORG.length) : null);
 
-const publicCore = (key: string) => {
+/** One of the cores anyone's calls are shared among, always the same for a `key`. */
+export const publicCore = (key: string) => {
   let hash = 0;
 
   for (const char of key) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) % 1_000_003;

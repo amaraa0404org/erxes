@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "erxes-sign-in",
+  "main": "src/worker/signIn/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public", "fetch_redirect_error"],
+  "workers_dev": false,
+  "minify": true,
+  "define": { "process.env.NODE_ENV": "\"production\"" },
+  // The pages, built by apps/web. A page's headers are the Worker's to set.
+  "assets": {
+    "directory": "../web/dist-sign-in",
+    "binding": "ASSETS",
+    "run_worker_first": ["/*", "!/static/*", "!/favicon.svg"],
+  },
+  "routes": [{ "pattern": "id.amartuvshin.com", "custom_domain": true }],
+  "durable_objects": { "bindings": [{ "name": "SIGN_IN", "class_name": "SignIn" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SignIn"] }],
+  "send_email": [{ "name": "EMAIL" }],
+  // Postgres through the tunnel, as core's Worker, with a role of its own (`pnpm db:sign-in-role`).
+  "vpc_services": [{ "binding": "POSTGRES", "service_id": "01a2a767-77f4-7a21-8773-2a67f2d764d7" }],
+  "vars": {
+    "APP_URL": "https://id.amartuvshin.com",
+    // The erxes it signs in to, whose SIGN_IN_URL is this address.
+    "SIGN_IN_FOR": "https://erxes.amartuvshin.com",
+    "CORE_MULTI_ORG": "true",
+    "CORE_ACCOUNT_REGISTRATION": "true",
+    "EMAIL_DRIVER": "cloudflare",
+    "EMAIL_FROM": "erxes <no-reply@erxes.amartuvshin.com>",
+    "CORE_LOCATION": "apac-ne",
+  },
+  "observability": { "enabled": true },
+}

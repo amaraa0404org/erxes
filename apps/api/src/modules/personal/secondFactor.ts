@@ -16,6 +16,7 @@ import { auth } from './betterAuth';
 import { answered, refusalOf } from './betterAuthErrors';
 import { pendingSignIn, tokenIn } from './enter';
 import { type Person, personOf } from './session';
+import { takePlace } from './sessionFamily';
 import { assertNotLocked } from './signIn';
 
 interface Factor {
@@ -163,9 +164,10 @@ export const turnOnFactor = async (context: CoreContext, code: string) => {
     .get()
     .api.viewBackupCodes({ body: { userId: person.accountId } });
 
-  await withSystem('two-factor sign-in is on', (tx) =>
-    endOtherSessions(tx, person.accountId, { token }),
-  );
+  await withSystem('two-factor sign-in is on', async (tx) => {
+    await takePlace(tx, person, token);
+    await endOtherSessions(tx, person.accountId, { token });
+  });
   await recordPersonalEvent(person.accountId, 'account.two_factor_enabled');
   forwardCookies(httpOf(context).res, headers);
 

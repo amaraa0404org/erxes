@@ -1334,6 +1334,16 @@
         }
       }
     },
+    "signInRequest": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/auth/sign-in/request"
+        }
+      }
+    },
     "signInWithProvider": {
       "~orpc": {
         "errorMap": {},

@@ -4,7 +4,7 @@ import { paths } from '~/lib/paths';
 import { routerPathname } from '~/modules/workspaces/workspaces';
 
 /** Where the person was going: `?next=`, or the page they sign in on when it isn't sign-in's. */
-const destination = () =>
+export const destination = () =>
   nextPage() ??
   (routerPathname() === paths.signIn
     ? paths.home
@@ -36,7 +36,8 @@ export type SignInStep =
 type Answer = { personal: true } | { challenge: string } | { redirect: string };
 
 /** The challenge of a second step that another service's sign-in brought back after `#`. */
-const arrivedChallenge = () => new URLSearchParams(window.location.hash.slice(1)).get('challenge');
+export const arrivedChallenge = () =>
+  new URLSearchParams(window.location.hash.slice(1)).get('challenge');
 
 /** The steps of signing in or up as a person, from what they arrived with. */
 export const useSignInSteps = () => {

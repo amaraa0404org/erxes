@@ -24,3 +24,24 @@ export const orgBasePath = (orgId: string) => `/o/${encodeURIComponent(orgId)}`;
 
 /** The one page to sign in, sign up and get past a forgotten password; `?next=` is where to. */
 export const SIGN_IN_PATH = '/sign-in';
+
+/** Where people sign in at the server's own address (`setupStatus.signInPage`); core knows it. */
+export const SIGN_IN_START = '/core/v1/sign-in/erxes';
+
+/** Stands for this site: an address that resolves off it names another one. */
+const HERE = 'http://here.invalid';
+
+/**
+ * `address` when it is a page of this site, as the path to it; null for any other site, however
+ * it is spelled (`//elsewhere`, `/\elsewhere`).
+ */
+export const ownPage = (address: string) => {
+  const url = address.startsWith('/') ? URL.parse(address, HERE) : null;
+
+  return url?.origin === HERE && !url.pathname.startsWith('//')
+    ? `${url.pathname}${url.search}${url.hash}`
+    : null;
+};
+
+/** The language someone reads at a sign-in server of its own, on its way back to erxes. */
+export const LANGUAGE_COOKIE = 'erxes_lang';

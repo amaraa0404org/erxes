@@ -29,6 +29,13 @@ export const accountSessions = pgTable(
     token: text().notNull(),
     /** The sign-in method they came through; null for a password or an emailed code. */
     method: text(),
+    /** The site its cookie is for: `erxes`, the sign-in server (`id`) or another app; null: erxes. */
+    app: text(),
+    /**
+     * The session at the sign-in server this one came from. They are one browser: signing out of
+     * either ends both. No foreign key, so a parent that expired first leaves its sessions in place.
+     */
+    parentId: text(),
     ipAddress: text(),
     userAgent: text(),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
@@ -39,6 +46,7 @@ export const accountSessions = pgTable(
   (table) => [
     uniqueIndex('core_account_sessions_token_key').on(table.token),
     index('core_account_sessions_account_idx').on(table.accountId),
+    index('core_account_sessions_parent_idx').on(table.parentId),
     index('core_account_sessions_expires_idx').on(table.expiresAt),
     foreignKey({
       columns: [table.accountId],

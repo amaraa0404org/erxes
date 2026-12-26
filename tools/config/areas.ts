@@ -25,7 +25,7 @@ export const areas = [
       'packages/create-erxes/src/existing-plugins.ts',
       'packages/create-erxes/src/__tests__/**',
       'packages/db/drizzle.config.ts',
-      'apps/web/rsbuild.config.ts',
+      'apps/web/rsbuild{,.sign-in}.config.ts',
       '{tools,e2e}/**',
       'vite.config.ts',
     ],

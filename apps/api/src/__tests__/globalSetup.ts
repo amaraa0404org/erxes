@@ -2,12 +2,16 @@ import { closeDb, configureDb, runMigrations } from '@erxes/core-db';
 import { rm } from 'node:fs/promises';
 import { Client } from 'pg';
 import type { TestProject } from 'vite-plus/test/node';
+import { signInRoleSql } from '../modules/signInServer/signInRole';
 
 /**
  * The API under test acts as this role: no BYPASSRLS, data rights only, like
  * production's runtime role, so row level security is really exercised.
  */
 export const TEST_RUNTIME_ROLE = 'erxes_core_test_runtime';
+
+/** The sign-in server's own role (`pnpm db:sign-in-role`), as production makes it. */
+export const TEST_SIGN_IN_ROLE = 'erxes_core_test_sign_in';
 
 /** The Postgres server the API tests run on. Without it the run fails, it never skips. */
 export const testServerUrl = () => {
@@ -95,6 +99,7 @@ export const setup = async (project: TestProject) => {
     await runMigrations({});
     await closeDb();
     await admin(databaseUrl(url, template), `SELECT core_grant_runtime('${TEST_RUNTIME_ROLE}')`);
+    await admin(databaseUrl(url, template), signInRoleSql(TEST_SIGN_IN_ROLE, 'sign-in-pass'));
   }
 
   return async () => {

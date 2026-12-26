@@ -21,6 +21,12 @@ export type LoginMethod =
   | { kind: 'method'; id: string; label: string; loginLabel: string | null }
   | { kind: 'plugin'; id: string; label: string; loginLabel: null };
 
+/** A way in that has a page of its own. */
+export interface MethodLink {
+  label: string;
+  url: string;
+}
+
 const MethodButton = ({
   icon,
   onClick,
@@ -39,9 +45,11 @@ const MethodButton = ({
 /** Every way in besides email, a button each; nothing when the server has none. */
 export const MethodButtons = ({
   methods,
+  links = [],
   onLogin,
 }: {
   methods: SignInMethod[];
+  links?: MethodLink[];
   onLogin: (method: LoginMethod) => void;
 }) => {
   const { t } = useAuthWords();
@@ -59,6 +67,11 @@ export const MethodButtons = ({
               : onLogin({ kind: 'method', id, label, loginLabel })
           }
         >
+          {t('continue-with', 'Continue with {{label}}', { label })}
+        </MethodButton>
+      ))}
+      {links.map(({ label, url }) => (
+        <MethodButton key={url} onClick={() => window.location.assign(url)}>
           {t('continue-with', 'Continue with {{label}}', { label })}
         </MethodButton>
       ))}

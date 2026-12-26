@@ -19,15 +19,15 @@ import { emailOTP } from 'better-auth/plugins/email-otp';
 import { twoFactor } from 'better-auth/plugins/two-factor';
 import { z } from 'zod';
 import { config } from '~/config';
-import { SESSION_COOKIE } from '~/http/readCookies';
 import { requestInfo } from '~/http/requestContext';
-import { RENEW_AFTER_SECONDS } from '~/http/session';
+import { MAX_SESSION_SECONDS, RENEW_AFTER_SECONDS } from '~/http/session';
 import { deriveKey, hashPassword, hmacSha256, sha256, verifyPassword } from '~/lib/crypto';
 import { coreKey } from '~/lib/coreKey';
 import { logger } from '~/logger';
 import { newRecoveryCodes } from '../auth/twoFactor.service';
 import { deliverCode } from './codeEmail';
 import { accountCreated, newcomer } from './newAccounts';
+import { ownApp } from './sessionFamily';
 
 /**
  * Better Auth keeps people's accounts: their password, emailed codes, sessions and second factor.
@@ -103,6 +103,37 @@ const signInAs = {
         return ctx.json({ token: session.token, user: { id: user.id } });
       },
     ),
+    /**
+     * Goes on here with a session the person has at the sign-in server, or at erxes. Not under
+     * `/sign-in/`: they did their second step there.
+     */
+    carryOn: createAuthEndpoint(
+      '/carry-on',
+      {
+        method: 'POST',
+        body: z.object({
+          accountId: z.string(),
+          method: z.string().nullable(),
+          parentId: z.string().nullable(),
+          startedAt: z.date(),
+        }),
+      },
+      async (ctx) => {
+        const { accountId, startedAt: createdAt, ...from } = ctx.body;
+        const user = await ctx.context.internalAdapter.findUserById(accountId);
+
+        if (!user) throw ctx.error('UNAUTHORIZED');
+
+        const session = await ctx.context.internalAdapter.createSession(user.id, false, {
+          ...from,
+          createdAt,
+        });
+
+        await setSessionCookie(ctx, { session, user });
+
+        return ctx.json({ id: session.id, token: session.token });
+      },
+    ),
   },
 } satisfies BetterAuthPlugin;
 
@@ -128,6 +159,16 @@ const authenticator = () => {
   };
 };
 
+/** How long a session lasts from its last use. */
+export const sessionExpiry = () => new Date(Date.now() + config.auth.sessionHours * 3_600_000);
+
+/** What a new session starts with, besides whose it is. */
+const startOfSession = () => {
+  const { ip, userAgent } = requestInfo();
+
+  return { ipAddress: ip, userAgent, app: ownApp(), expiresAt: sessionExpiry() };
+};
+
 const text = { type: 'string', required: false, input: false } as const;
 
 export const auth = perHost(() =>
@@ -149,8 +190,9 @@ export const auth = perHost(() =>
     },
     session: {
       fields: { userId: 'accountId' },
-      additionalFields: { method: text },
-      expiresIn: config.auth.sessionHours * 3600,
+      additionalFields: { method: text, app: text, parentId: text },
+      // The sign-in server's cookie waits while people work in erxes, which keeps its session alive.
+      expiresIn: config.signInServer.home ? MAX_SESSION_SECONDS : config.auth.sessionHours * 3600,
       updateAge: RENEW_AFTER_SECONDS,
     },
     account: {
@@ -198,11 +240,7 @@ export const auth = perHost(() =>
       },
       session: {
         create: {
-          before: () => {
-            const { ip, userAgent } = requestInfo();
-
-            return Promise.resolve({ data: { ipAddress: ip, userAgent } });
-          },
+          before: () => Promise.resolve({ data: startOfSession() }),
         },
       },
     },
@@ -210,7 +248,7 @@ export const auth = perHost(() =>
       useSecureCookies: false,
       defaultCookieAttributes: { secure: config.app.url.startsWith('https:') },
       cookiePrefix: 'erxes',
-      cookies: { session_token: { name: SESSION_COOKIE } },
+      cookies: { session_token: { name: config.auth.accountCookie } },
       database: { generateId: () => newId() },
     },
   }),

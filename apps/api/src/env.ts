@@ -14,6 +14,7 @@ import {
   supportJwks,
   text,
 } from './envFields';
+import { signInEnv, signInProblems } from './envSignIn';
 import { onWorkers } from './lib/platform';
 
 /** Settings that may also come from a file named by `<NAME>_FILE` (Docker and Kubernetes secrets). */
@@ -87,16 +88,7 @@ const Env = z
     CORE_MULTI_ORG: flag,
     CORE_ACCOUNT_REGISTRATION: flag,
     CORE_WORKSPACES_PER_PERSON: positive(3),
-    // Other ways to sign in: Google, any OpenID Connect provider, and code of your own.
-    SIGN_IN_PASSWORD: flag,
-    GOOGLE_SIGN_IN_CLIENT_ID: text,
-    GOOGLE_SIGN_IN_CLIENT_SECRET: text,
-    OIDC_ISSUER: optional(z.url({ protocol: /^https$/, error: 'an https:// address' })),
-    OIDC_CLIENT_ID: text,
-    OIDC_CLIENT_SECRET: text,
-    OIDC_LABEL: text,
-    OIDC_TRUST_EMAIL: flag,
-    OIDC_DOMAINS: list,
+    ...signInEnv,
     ERXES_EXTENSIONS: list,
     DEFAULT_SUBDOMAIN: optional(z.string().toLowerCase()),
     FAILED_SIGN_IN_ALERT: positive(10),
@@ -257,18 +249,8 @@ const Env = z
       });
     }
 
-    if (!env.GOOGLE_SIGN_IN_CLIENT_ID !== !env.GOOGLE_SIGN_IN_CLIENT_SECRET) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'Set GOOGLE_SIGN_IN_CLIENT_ID and GOOGLE_SIGN_IN_CLIENT_SECRET together',
-      });
-    }
-
-    if (new Set([!env.OIDC_ISSUER, !env.OIDC_CLIENT_ID, !env.OIDC_CLIENT_SECRET]).size > 1) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'Set OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET together',
-      });
+    for (const message of signInProblems(env)) {
+      if (message) ctx.addIssue({ code: 'custom', message });
     }
   })
   .superRefine((env, ctx) => {

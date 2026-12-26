@@ -1,0 +1,105 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { createTestHarness, experimental_readRawConfig } from 'wrangler';
+import { config } from '~/config';
+import { testDatabaseUrl, useTestDatabase } from './db';
+import { TEST_SIGN_IN_ROLE } from './globalSetup';
+import { verifyEmail } from './people';
+import { PAT_ACME, useWorkspaces } from './workspaces.fixture';
+
+const api = resolve(import.meta.dirname, '../..');
+
+/** The sign-in server in Cloudflare's own runtime (workerd), on this file's database. */
+describe('the sign-in server on Cloudflare Workers', { timeout: 120_000 }, () => {
+  useTestDatabase();
+
+  const t = useWorkspaces();
+  const harness = createTestHarness();
+  const started = { base: '', pages: '' };
+
+  beforeAll(async () => {
+    const { vpc_services: _tunnel, ...raw } = experimental_readRawConfig({
+      config: resolve(api, 'wrangler.sign-in.jsonc'),
+    }).rawConfig;
+
+    const database = new URL(testDatabaseUrl());
+
+    database.username = TEST_SIGN_IN_ROLE;
+    database.password = 'sign-in-pass';
+    started.pages = await mkdtemp(join(tmpdir(), 'sign-in-pages-'));
+    await writeFile(join(started.pages, 'index.html'), '<title>the page</title>');
+
+    await harness.update({
+      root: api,
+      workers: [
+        {
+          config: {
+            ...raw,
+            main: resolve(import.meta.dirname, 'signInWorker.entry.ts'),
+            assets: { ...raw.assets, directory: started.pages },
+            vars: {
+              ...raw.vars,
+              DATA_URL: database.href,
+              CORE_JWT_SECRET: config.auth.jwtSecret,
+              CORE_SIGNING_KEY: config.auth.signingKey ?? '',
+              LOG_LEVEL: 'silent',
+            },
+          },
+        },
+      ],
+    });
+    started.base = (await harness.listen()).url.origin;
+  });
+
+  afterAll(async () => {
+    await harness.close();
+    await rm(started.pages, { recursive: true, force: true });
+  });
+
+  const typePassword = (password: string, address = '') =>
+    fetch(`${started.base}/core/v1/auth/sign-in`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': address },
+      body: JSON.stringify({ email: PAT_ACME.email, password }),
+    });
+
+  it('signs in with a password erxes keeps, and keeps the session', async () => {
+    await verifyEmail(t.server.browser().api, PAT_ACME.email, { newPassword: 'Pat-new-pass-1' });
+
+    const answer = await typePassword('Pat-new-pass-1');
+    const [cookie = ''] = answer.headers.getSetCookie();
+
+    expect(await answer.json()).toEqual({ personal: true });
+    expect(cookie).toMatch(
+      /^__Host-erxes_id=.*HttpOnly.*Secure|^__Host-erxes_id=.*Secure.*HttpOnly/i,
+    );
+
+    const me = await fetch(`${started.base}/core/v1/personal/me`, {
+      headers: { cookie: cookie.split(';')[0] ?? '' },
+    });
+
+    expect(await me.json()).toMatchObject({ email: PAT_ACME.email });
+  });
+
+  it('serves its page at every address of its own, in nobody’s frame', async () => {
+    const page = await fetch(`${started.base}/sign-in?next=%2Fauthorize`);
+
+    expect(await page.text()).toContain('the page');
+    expect(page.headers.get('x-frame-options')).toBe('DENY');
+    expect(page.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+    expect(page.headers.get('strict-transport-security')).toContain('max-age=');
+    expect((await fetch(`${started.base}/static/js/gone.js`)).status).toBe(404);
+  });
+
+  it('counts tries by the address Cloudflare names, whatever the caller says', async () => {
+    const statuses = await Promise.all(
+      Array.from({ length: 22 }, (_, index) =>
+        typePassword('Wrong-pass-1', `203.0.113.${index}`).then(({ status }) => status),
+      ),
+    );
+
+    expect(statuses.filter((status) => status === 429).length).toBeGreaterThanOrEqual(2);
+  });
+});

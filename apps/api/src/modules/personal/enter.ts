@@ -2,7 +2,7 @@ import { accounts, accountSessions, withAccount } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { forwardCookies, rememberWorkspaces } from '~/http/accountSession';
-import { SESSION_COOKIE } from '~/http/readCookies';
+import { config } from '~/config';
 import { signJwt, verifyJwt } from '~/lib/signing';
 import { httpOf, type CoreContext } from '~/orpc';
 import { recordPersonalEvent } from './activity';
@@ -45,16 +45,30 @@ const signedCookie = (headers: Headers, name: string) => {
 };
 
 /** The token of the session Better Auth's answer starts. */
-export const tokenIn = (headers: Headers) => signedCookie(headers, SESSION_COOKIE).value;
+export const tokenIn = (headers: Headers) => signedCookie(headers, config.auth.accountCookie).value;
 
-/** Signs a proved person in on this browser, with every workspace their email belongs to. */
+/** This browser is `accountId`'s now, with every workspace their email belongs to. */
+export const arrive = async (
+  context: CoreContext,
+  { headers, accountId, email }: { headers: Headers; accountId: string; email: string },
+) => {
+  const { req, res } = httpOf(context);
+
+  forwardCookies(res, headers);
+
+  // A sign-in server knows no workspaces: erxes does this when they get there.
+  if (config.signInServer.home) return;
+
+  await claimMembers(accountId, email);
+  await rememberWorkspaces(req, res, accountId);
+};
+
+/** Signs a proved person in on this browser. */
 const open = async (
   context: CoreContext,
   { headers, token, accountId }: { headers: Headers; token: string; accountId: string },
   arrival: Arrival,
 ) => {
-  const { req, res } = httpOf(context);
-
   const email = await withAccount(accountId, async (tx) => {
     await tx
       .update(accountSessions)
@@ -66,9 +80,7 @@ const open = async (
     return account?.email ?? '';
   });
 
-  await claimMembers(accountId, email);
-  forwardCookies(res, headers);
-  await rememberWorkspaces(req, res, accountId);
+  await arrive(context, { headers, accountId, email });
   await recordPersonalEvent(accountId, 'account.signed_in', { method: arrival.how });
 
   return { personal: true as const };

@@ -1,14 +1,13 @@
 import { db } from '@erxes/core-db';
 import { sql } from 'drizzle-orm';
 import express, { type Express } from 'express';
-import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Logger, SerializedRequest } from 'pino';
-import { pinoHttp } from 'pino-http';
+import type { Logger } from 'pino';
 import { logger } from '~/logger';
 import { apiReference } from '~/http/apiReference';
 import { authenticate } from '~/http/auth';
 import { createRateLimits } from '~/http/rateLimit';
 import { requestContext } from '~/http/requestContext';
+import { requestLogger } from '~/http/requestLogger';
 import { auditExportRouter } from '~/modules/audit/audit.http';
 import { downloadRouter, publicFilesRouter, signedFilesRouter } from '~/modules/files/files.http';
 import { streamRouter } from '~/modules/live/stream.http';
@@ -18,7 +17,6 @@ import { assistantAgent } from '~/modules/assistant/agent';
 import { publicArtifactsRouter } from '~/modules/assistant/artifacts.http';
 import { madeAgent } from '~/modules/agents/madeAgent';
 import { answerError, fail } from '~/http/errors';
-import { randomUUID } from '~/lib/crypto';
 import { isDraining } from '~/lib/lifecycle';
 import { publicJwks } from '~/lib/signing';
 import { mcpRoutes } from '~/modules/mcp/mcp.http';
@@ -33,6 +31,7 @@ import { oauthCallbackRouter } from '~/modules/integrations/oauth.http';
 import { mcpOAuthRouter } from '~/modules/mcpClient/oauth.http';
 import { personalAvatarRouter } from '~/modules/personal/avatar.http';
 import { signInMethodsRouter } from '~/modules/auth/signInMethods.http';
+import { signInServerRouter } from '~/modules/signInServer/signInServer.http';
 import { githubAppRouter } from '~/modules/integrations/githubApp.http';
 import { pluginPublicRouter } from '~/modules/plugins/pluginPublic.http';
 import { coreApi, openApiDocument } from '~/rpc';
@@ -40,8 +39,6 @@ import { extensionsRouter } from '~/extensions/extensions.http';
 import { standingGuard } from '~/modules/plans/plans.service';
 import { supportLogin } from '~/modules/supportAccess/supportLogin';
 import { legacyFilesRouter } from './modules/files/legacyFiles.http';
-
-const REQUEST_ID = /^[\w.:-]{8,100}$/;
 
 /** Where plugins, customers and portals' servers trade a secret or a token for a new token. */
 const TOKEN_PATHS = [
@@ -62,68 +59,6 @@ const CUSTOMER_CODE_PATHS = [
   '/core/v1/portal/me/logins',
   '/core/v1/portal/me/logins/confirm',
 ];
-
-/** The caller's `X-Request-Id` when it is a plain token, else a new one. Echoed on the response. */
-const requestId = (req: IncomingMessage, res: ServerResponse) => {
-  const incoming = req.headers['x-request-id'];
-  const id = typeof incoming === 'string' && REQUEST_ID.test(incoming) ? incoming : randomUUID();
-
-  res.setHeader('x-request-id', id);
-
-  return id;
-};
-
-/**
- * A signed file link, a published report's address or a webhook address is the permission
- * itself, so its token stays out of the logs.
- */
-const SIGNED_LINK =
-  /^(\/core\/v1\/(?:files\/signed\/|artifacts\/|automations\/hooks\/[^/?]+\/|integrations\/hooks\/[^/?]+\/|integrations\/apps\/[^/?]+\/hook\/[^/?]+\/))[^/?]+/;
-
-/**
- * One line per request when it ends, plus `req.log` for the route: a child
- * logger with `requestId`, and `orgId` and `actorId` once `authenticate`
- * resolved the caller. Load balancer probes are not logged.
- */
-const requestLogger = (log: Logger) =>
-  pinoHttp({
-    logger: log,
-    genReqId: requestId,
-    quietReqLogger: true,
-    quietResLogger: true,
-    customAttributeKeys: { reqId: 'requestId' },
-    autoLogging: {
-      ignore: (req) => req.url === '/health' || req.url === '/ready',
-    },
-    customLogLevel: (_req, res, error) => {
-      if (error || res.statusCode >= 500) return 'error';
-
-      return res.statusCode >= 400 ? 'warn' : 'info';
-    },
-    serializers: {
-      // oRPC's logging plugin binds a `req` too, with `url` as a URL. The path
-      // only: query strings can hold search terms and other personal data.
-      req: ({
-        method,
-        url,
-        headers,
-        remoteAddress,
-      }: Omit<SerializedRequest, 'url'> & { url: string | URL }) => ({
-        method,
-        url: (String(url).split('?')[0] ?? '').replace(SIGNED_LINK, '$1[Redacted]'),
-        headers,
-        remoteAddress,
-      }),
-    },
-    customSuccessObject: (req, _res, line: Record<string, unknown>) => ({
-      ...line,
-      req,
-    }),
-    customErrorObject: (req, _res, _error, line: Record<string, unknown>) => ({
-      ...line,
-      req,
-    }),
-  });
 
 /** The agents this server runs: the assistant, those admins make and plugins' own. */
 const registerAgents = () => {
@@ -191,8 +126,10 @@ export const createApp = (log: Logger = logger): Express => {
 
   app.use('/core/v1', appHooksRouter(limit.appHooks));
 
-  // Signing in with Google, or another method, on its own page and back.
-  app.use('/core/v1/sign-in', limit.signInMethod, signInMethodsRouter);
+  // Signing in at a server of its own, or with Google or another method on its page, and back.
+  app.use('/core/v1/sign-in', limit.signInMethod);
+  app.use(signInServerRouter);
+  app.use('/core/v1/sign-in', signInMethodsRouter);
 
   app.use('/core/v1', oauthCallbackRouter, githubAppRouter, mcpOAuthRouter);
 

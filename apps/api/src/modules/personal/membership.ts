@@ -8,8 +8,9 @@ import {
   withOrg,
   withSystem,
 } from '@erxes/core-db';
-import { and, asc, count, eq, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import type { Request } from 'express';
+import { z } from 'zod';
 import { config } from '~/config';
 import { extensions, signInMethod } from '~/extensions/extensions';
 import { memberOf } from '~/http/members';
@@ -35,8 +36,13 @@ const isTheirMember = and(
   eq(users.sessionVersion, accountMembers.sessionVersion),
 );
 
-/** The person's memberships that hold now, by workspace name; only `orgId`'s when given. */
-export const membershipsOf = (accountId: string, orgId?: string) => {
+/**
+ * The person's memberships that hold now, by workspace name; only `orgId`'s when given. A sign-in
+ * server knows none: erxes brings a member up to date when its person arrives there.
+ */
+export const membershipsOf = async (accountId: string, orgId?: string) => {
+  if (config.signInServer.home) return [];
+
   const read = (tx: Transaction) =>
     tx
       .select({
@@ -265,19 +271,38 @@ export const claimMembers = async (accountId: string, email: string, take = fals
   };
 };
 
-/** The active members with this email, everywhere: what a new account starts from. */
-export const membersWithEmail = (email: string) =>
-  withSystem('members with an email', (tx) =>
+const PersonInWorkspaces = z.object({ known: z.boolean(), full_name: z.string().nullable() });
+
+/** The same two answers for a sign-in server, whose role reads no members (`signInRole.ts`). */
+const askWorkspaces = async (email: string) => {
+  const { rows } = await withSystem('a person’s email in workspaces', (tx) =>
+    tx.execute(sql`select known, full_name from core_sign_in_person(${email})`),
+  );
+
+  return PersonInWorkspaces.parse(rows[0]);
+};
+
+/** The name the first workspace with this email knows them by: what a new account starts from. */
+export const nameInWorkspaces = async (email: string) => {
+  if (config.signInServer.home) return (await askWorkspaces(email)).full_name;
+
+  const [row] = await withSystem('a person’s name in workspaces', (tx) =>
     tx
-      .select({ orgId: users.orgId, id: users.id, fullName: users.fullName })
+      .select({ fullName: users.fullName })
       .from(users)
       .innerJoin(organizations, eq(organizations.id, users.orgId))
-      .where(and(sql`lower(${users.email}) = ${email}`, signsIn))
-      .orderBy(asc(users.createdAt)),
+      .where(and(sql`lower(${users.email}) = ${email}`, signsIn, isNotNull(users.fullName)))
+      .orderBy(asc(users.createdAt))
+      .limit(1),
   );
+
+  return row?.fullName ?? null;
+};
 
 /** Whether this email is an active or invited member anywhere: such a person may have an account. */
 export const isKnownEmail = async (email: string) => {
+  if (config.signInServer.home) return (await askWorkspaces(email)).known;
+
   const [row] = await withSystem('known email', (tx) =>
     tx
       .select({ id: users.id })

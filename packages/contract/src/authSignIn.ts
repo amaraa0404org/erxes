@@ -31,6 +31,21 @@ export const SignInMethod = z.object({
 
 export type SignInMethod = z.infer<typeof SignInMethod>;
 
+/** A sign-in provider of a workspace: the plugin that checks the login, and what its button says. */
+const SignInProvider = z.object({ plugin: z.string(), label: z.string() });
+
+/** What erxes tells its sign-in server about the way someone came. */
+export const SignInRequest = z.object({
+  /** They follow an invitation link: to which workspace, from whom, for which email. */
+  invitation: z
+    .object({ organization: z.string(), email: z.string(), inviter: z.string().nullable() })
+    .nullable(),
+  /** The workspace's own ways in, each with its page at erxes. */
+  providers: z.array(SignInProvider.extend({ url: z.string() })),
+});
+
+export type SignInRequest = z.infer<typeof SignInRequest>;
+
 const { EMAIL_REQUIRED, PLUGIN_UNREACHABLE, SIGN_IN_UNAVAILABLE } = ERRORS;
 
 /** Every way a member or a person signs in. */
@@ -89,7 +104,17 @@ export const signInContract = {
         "The organisation's sign-in providers, for the sign-in screen: plugins that check a member's login with another system (a company directory), each with the label to show. The organisation is the one `organizationId` (CORE_MULTI_ORG) or `subdomain` names; without CORE_MULTI_ORG, else the one the address or DEFAULT_SUBDOMAIN names; else a self-hosted server's only one; none when that names none",
     })
     .input(z.object({ subdomain: Subdomain, organizationId: OrganizationId }))
-    .output(z.object({ providers: z.array(z.object({ plugin: z.string(), label: z.string() })) })),
+    .output(z.object({ providers: z.array(SignInProvider) })),
+  signInRequest: base
+    .route({
+      method: 'GET',
+      path: '/auth/sign-in/request',
+      summary: 'What a sign-in is for',
+      description:
+        'At a sign-in server of its own: what erxes said about this sign-in under `hint`. Nothing for a hint it never gave, or an old one',
+    })
+    .input(z.object({ hint: z.string().max(200) }))
+    .output(SignInRequest),
   signInWithProvider: base
     .errors({ EMAIL_REQUIRED, PLUGIN_UNREACHABLE, SIGN_IN_UNAVAILABLE })
     .route({
