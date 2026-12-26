@@ -6,7 +6,7 @@ import { ErrorLine } from '~/modules/auth/components/AuthParts';
 import { AddWorkspace } from './add/AddWorkspace';
 import { openWorkspace } from './workspaces';
 
-/** Adding a workspace from anywhere in the app: "+" in the workspace rail and on Profile. */
+/** Adding a workspace from anywhere in the app: the workspace menu and Profile. */
 export const AddWorkspaceDialog = ({
   open,
   onOpenChange,

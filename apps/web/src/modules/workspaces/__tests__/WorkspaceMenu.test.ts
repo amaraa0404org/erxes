@@ -1,0 +1,138 @@
+// @vitest-environment happy-dom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import { i18nReady } from '~/i18n';
+import { WorkspaceMenu } from '../WorkspaceMenu';
+import { type WorkspaceState, WorkspacesContext } from '../workspaces';
+
+vi.mock(
+  '~/modules/auth/session',
+  async () => (await import('~/modules/onboarding/__tests__/sessionStub')).sessionModule,
+);
+
+const workspace = (orgId: string, name: string, role: string) => ({
+  orgId,
+  name,
+  role,
+  userId: `u-${orgId}`,
+  logoUrl: null,
+  signIn: null,
+});
+
+const ACME = workspace('o1', 'Acme', 'Owner');
+const NORTHWIND = workspace('northwind', 'Northwind', 'Member');
+
+const stateOf = (personal: boolean, ...organizations: (typeof ACME)[]): WorkspaceState => ({
+  personal,
+  homeOrgId: ACME.orgId,
+  organizations,
+  current: ACME,
+});
+
+let root: Root | undefined;
+
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+beforeAll(async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  await i18nReady;
+});
+
+afterEach(() => {
+  act(() => root?.unmount());
+  document.body.innerHTML = '';
+  vi.unstubAllGlobals();
+});
+
+/** The workspace's button in the bar; three things are unread in Northwind. */
+const render = async (state: WorkspaceState) => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((request: Request) =>
+      Promise.resolve(
+        Response.json({
+          count: request.headers.get('X-Erxes-Org') === NORTHWIND.orgId ? 3 : 0,
+          bySource: [],
+        }),
+      ),
+    ),
+  );
+
+  const container = document.createElement('div');
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () => {
+    root?.render(
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(
+          WorkspacesContext,
+          { value: state },
+          createElement(MemoryRouter, null, createElement(WorkspaceMenu)),
+        ),
+      ),
+    );
+  });
+  await settle();
+
+  return container.querySelector('button');
+};
+
+const items = () =>
+  [...document.querySelectorAll('[role="menuitem"]')].map((item) => ({
+    name: item.getAttribute('aria-label') ?? item.textContent,
+    href: item.getAttribute('href'),
+    current: item.getAttribute('aria-current') === 'true',
+  }));
+
+const open = async (button: HTMLButtonElement | null) => {
+  await act(async () => button?.click());
+  await vi.waitFor(async () => {
+    await settle();
+    expect(items().length).toBeGreaterThan(0);
+  });
+};
+
+describe('the workspace menu', () => {
+  it('starts with the person’s workspaces: a link each, this one marked, then adding one', async () => {
+    await open(await render(stateOf(true, ACME, NORTHWIND)));
+
+    expect(items().slice(0, 4)).toEqual([
+      { name: 'Acme, Owner', href: '/o/o1/', current: true },
+      { name: 'Northwind, Member, 3 unread', href: '/o/northwind/', current: false },
+      { name: 'Add a workspace', href: null, current: false },
+      { name: 'Home', href: '/', current: false },
+    ]);
+  });
+
+  it('says on its button that another workspace has something unread', async () => {
+    const button = await render(stateOf(true, ACME, NORTHWIND));
+
+    expect(button?.getAttribute('aria-label')).toBe(
+      'Acme, workspace menu, 3 unread in other workspaces',
+    );
+  });
+
+  it('lists the only workspace too, and nothing unread elsewhere', async () => {
+    const button = await render(stateOf(true, ACME));
+
+    expect(button?.getAttribute('aria-label')).toBe('Acme, workspace menu');
+    await open(button);
+    expect(items().map(({ name }) => name)).toEqual(
+      expect.arrayContaining(['Acme, Owner', 'Add a workspace', 'Leave workspace']),
+    );
+  });
+
+  it('has no workspaces to pick on a server with one and no accounts', async () => {
+    await open(await render(stateOf(false, ACME)));
+
+    expect(items()[0]?.name).toBe('Home');
+    expect(items().map(({ name }) => name)).not.toContain('Add a workspace');
+  });
+});
