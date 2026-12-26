@@ -2,12 +2,16 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { env } from 'cloudflare:workers';
 import { type Host, perHost, runInHost } from '@erxes/core-db/host';
 import { SETTLE_MS } from './deploys';
+import { publicCore } from './route';
 
 /** Between a core's deploy and its role in its name. */
 const SEPARATOR = '/';
 
 /** The longest a call waits to hear which deploys there are. */
 const ASK_MS = 500;
+
+/** The longest a call waits to hear how far the new core is. */
+const PREPARE_MS = 300;
 
 /** The core that asks: its whole name, and the deploy its code is of, whose cores it calls. */
 const own = perHost(() => ({ name: '', deploy: env.VERSION.timestamp }));
@@ -74,6 +78,28 @@ export const deployBefore = async (deploy: string) => {
   return found ?? null;
 };
 
+/** Starts a deploy's core, and answers how far it is: `starting` when it doesn't say so in time. */
+const prepare = (role: string, deploy: string) =>
+  Promise.race([
+    coreNamed(role, deploy)
+      .prepare()
+      .catch(() => 'other-code' as const),
+    sleep(PREPARE_MS, 'starting' as const),
+  ]);
+
+/** Whether a deploy answers people's calls: one of its public cores is ready. Starts that one. */
+export const answersCalls = async (deploy: string) => {
+  const role = publicCore('');
+  const state = await prepare(role, deploy);
+
+  if (state === 'other-code')
+    coreNamed(role, deploy)
+      .startAnew()
+      .catch(() => null);
+
+  return state === 'ready';
+};
+
 /**
  * The core to call for a role. Right after a deploy that is the one of the deploy before, until
  * the new one has started, on the new code, and its deploy runs: nobody waits for it, and what the
@@ -86,12 +112,7 @@ export const servingCore = async (role: string, deploy = own.get().deploy) => {
 
   if (ready.has(key) || isSettled(deploy)) return core();
 
-  const [state, before] = await Promise.all([
-    core()
-      .prepare()
-      .catch(() => 'other-code' as const),
-    deployBefore(deploy),
-  ]);
+  const [state, before] = await Promise.all([prepare(role, deploy), deployBefore(deploy)]);
 
   if (state === 'ready') ready.add(key);
 

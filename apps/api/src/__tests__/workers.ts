@@ -11,8 +11,11 @@ import { clientsOf, type useTwoOrgs } from './support';
 const api = resolve(import.meta.dirname, '../..');
 
 interface TestDeploy {
-  /** `lags`: Cloudflare still starts cores on the code of the deploy before. */
-  how?: 'lags' | 'broken';
+  /**
+   * `lags`: Cloudflare still starts cores on the code of the deploy before. `broken`: its cores
+   * can't start; `half-broken`: only the background one can. `silent`: they don't say how far they are.
+   */
+  how?: 'lags' | 'broken' | 'half-broken' | 'silent';
   /** How many milliseconds ago it was. */
   ago?: number;
 }

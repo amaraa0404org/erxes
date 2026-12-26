@@ -66,6 +66,7 @@ export const backgroundWork = (server: Server, newHost: () => Host) => {
     /** Takes no new jobs, and ends the ones it runs. */
     stop,
     works: () => works,
+    isStarting: () => shift !== null && !works,
     isOver: () => !shift && ending.size === 0,
   };
 };

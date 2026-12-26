@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { coreNamed, deploysCore, servingCore } from './cores';
+import { answersCalls, coreNamed, deploysCore, isSettled, servingCore } from './cores';
 import { BACKGROUND, coreFor } from './route';
 
 export { Core } from './core';
@@ -9,13 +9,16 @@ const SECRETS = { jwtSecret: env.CORE_JWT_SECRET, signingKey: env.CORE_SIGNING_K
 /**
  * `/core/health`: 503 once the deployed core has said nothing for three minutes. Few people would
  * notice at first, because the cores before it go on (`Core.fetch`). `running`: whether the version
- * that answers has taken over.
+ * that answers has taken over and answers people's calls. Once it has settled only the first is
+ * asked: whoever watches this address would keep a public core awake.
  */
 const health = async () => {
+  const deploy = env.VERSION.timestamp;
   const { running, isHeard } = await deploysCore().deploys();
+  const isRunning = running === deploy && (isSettled(deploy) || (await answersCalls(deploy)));
 
   return Response.json(
-    { running: running === env.VERSION.timestamp, version: env.VERSION.id },
+    { running: isRunning, version: env.VERSION.id },
     { status: isHeard ? 200 : 503, headers: { 'Cache-Control': 'no-store' } },
   );
 };

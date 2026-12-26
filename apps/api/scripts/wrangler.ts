@@ -39,7 +39,7 @@ export const liveVersion = (name: string) => {
   if (status !== 0) {
     if (`${stdout}${stderr}`.includes(NO_WORKER)) return null;
 
-    throw new Error(`Nothing was deployed: which ${name} is live can't be read.\n${stderr}`);
+    throw new Error(`Which version of ${name} is live can't be read.\n${stderr}`);
   }
 
   const { versions } = Deployment.parse(JSON.parse(stdout));

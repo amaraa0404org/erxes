@@ -295,6 +295,9 @@ export class Core extends DurableObject {
 
       let turn = await say();
 
+      // Whoever starts the work asks again once it has: until then cron's word stands.
+      if (turn === 'replaced' && work.isStarting()) return false;
+
       if (turn !== 'replaced' && !work.works() && (await work.start())) turn = await say();
 
       if (turn === 'replaced') work.stop();

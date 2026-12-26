@@ -125,8 +125,9 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
   that time both have connections to Postgres. A migration must suit the running code too: it is
   applied before the deploy.
 - **A core that can't start** undoes itself: `worker:deploy` waits until `/core/health` at web's address
-  says `running` for the new version. After two and a half minutes it puts core and `compute` back, says
-  why and fails. Until then the cores before answer the organisations they served already; one nobody
+  says `running` for the new version: its background core and one that serves people have started. After
+  two and a half minutes it puts core and `compute` back, says why and fails. When somebody else has
+  deployed since, it leaves theirs alone. Until then the cores before answer the organisations they served already; one nobody
   used gets errors. `--only-core` leaves `compute` as it is.
 - **Going back** later: `wrangler rollback <version>` in `apps/api`, whose `wrangler.jsonc` gives running
   cores their time. The older version does the jobs again within three minutes, and keeps them.

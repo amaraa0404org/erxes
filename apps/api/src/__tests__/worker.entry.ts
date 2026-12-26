@@ -3,7 +3,7 @@ import { connect } from 'cloudflare:sockets';
 import { env } from 'cloudflare:workers';
 import { coreNamed } from '~/worker/cores';
 import handler, { Core as DeployedCore } from '~/worker/index';
-import { coreOfOrg } from '~/worker/route';
+import { BACKGROUND, coreOfOrg } from '~/worker/route';
 
 /** The first deploy settled an hour ago. */
 const FIRST = new Date(Date.parse(env.VERSION.timestamp) - 60 * 60_000).toISOString();
@@ -11,8 +11,8 @@ const FIRST = new Date(Date.parse(env.VERSION.timestamp) - 60 * 60_000).toISOStr
 /** The deploy that runs, and the one whose code Cloudflare starts cores on. */
 const deploys = { runs: FIRST, starts: FIRST };
 
-/** The deploys whose cores can't start. */
-const broken = new Set<string>();
+/** What is wrong with a deploy's cores (`TestDeploy`). */
+const faults = new Map<string, string>();
 
 /** What the object that knows the deploys does when it is asked. */
 const deploysCore = { how: 'answers' };
@@ -43,9 +43,19 @@ export class Core extends DeployedCore {
   }
 
   protected override async load() {
-    if (broken.has(this.code)) throw new Error('a test broke this deploy');
+    const fault = faults.get(this.code);
+    const isBackground = this.ctx.id.name?.endsWith(BACKGROUND) ?? false;
+
+    if (fault === 'broken' || (fault === 'half-broken' && !isBackground))
+      throw new Error('a test broke this deploy');
 
     return super.load();
+  }
+
+  override async prepare() {
+    if (faults.get(this.code) === 'silent') await sleep(20_000);
+
+    return super.prepare();
   }
 
   override async deploys() {
@@ -77,16 +87,13 @@ const crash = async (orgId: string) => {
   return new Response('crashed');
 };
 
-/**
- * A deploy. `lags`: Cloudflare still starts cores on the code of the one before. `broken`: its
- * cores can't start.
- */
+/** A deploy, with what goes wrong in it (`TestDeploy`). */
 const deploy = (at: string, how: string | null) => {
   deploys.runs = at;
 
   if (how !== 'lags') deploys.starts = at;
 
-  if (how === 'broken') broken.add(at);
+  if (how) faults.set(at, how);
 
   return new Response('deployed');
 };

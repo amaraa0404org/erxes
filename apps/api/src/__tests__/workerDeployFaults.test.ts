@@ -52,6 +52,38 @@ describe('a deploy that goes wrong', { timeout: 120_000 }, () => {
     });
   });
 
+  it('doesn’t run while only its background core can start, and the cores before answer', async () => {
+    const { deploy: before } = await call();
+
+    await deploy({ how: 'half-broken' });
+    await cron();
+    // By then it has taken over the jobs.
+    await sleep(8000);
+
+    expect(await health()).toMatchObject({ running: false });
+    expect(await call()).toMatchObject({ status: 200, deploy: before });
+
+    await deploy();
+    await cron();
+    await vi.waitFor(async () => expect(await health()).toMatchObject({ running: true }), {
+      timeout: 30_000,
+      interval: 500,
+    });
+  });
+
+  it('lets no call wait for a new core that doesn’t say how far it is', async () => {
+    const { deploy: before } = await call();
+
+    await deploy({ how: 'silent' });
+
+    const answer = await call();
+
+    expect(answer).toMatchObject({ status: 200, deploy: before });
+    expect(answer.ms).toBeLessThan(5000);
+
+    await deploy();
+  });
+
   it.each(['fails', 'hangs'] as const)(
     'answers in time while what knows the deploys %s, right after a deploy that lags',
     async (how) => {

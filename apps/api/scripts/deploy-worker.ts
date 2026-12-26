@@ -4,7 +4,8 @@
  *
  * It ends well once the new core works (`/core/health`). One that doesn't in time goes back to the
  * version before, and so does `compute`: the command says why and fails. Until then the cores of the
- * version before answer. WORKER_EXTENSIONS names the module with this installation's extensions.
+ * version before answer. When somebody else has deployed since, it changes nothing any more.
+ * WORKER_EXTENSIONS names the module with this installation's extensions.
  */
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -163,8 +164,26 @@ const rollBack = (config: string, version: string) =>
     config,
     '--yes',
     '--message',
-    'the version after it could not start',
+    'the version after it did not work',
   ]);
+
+/** Deploys `compute` and core: both, or neither. */
+const deployBoth = (name: string, before: string | null) => {
+  if (values['only-core']) return { version: deployCore(), computeBefore: null };
+
+  const computeBefore = liveVersion(COMPUTE.name);
+
+  run('wrangler', ['deploy', '-c', COMPUTE.config]);
+
+  try {
+    return { version: deployCore(), computeBefore };
+  } catch (error) {
+    // Another core is live when somebody else deployed: `compute` is theirs then.
+    if (computeBefore && liveVersion(name) === before) rollBack(COMPUTE.config, computeBefore);
+
+    throw error;
+  }
+};
 
 const main = async () => {
   const { name, vars } = Config.parse(
@@ -172,14 +191,10 @@ const main = async () => {
   );
 
   const before = liveVersion(name);
-  const computeBefore = values['only-core'] ? null : liveVersion(COMPUTE.name);
-
-  if (!values['only-core']) run('wrangler', ['deploy', '-c', COMPUTE.config]);
-
   const failures = before ? listenForFailures(name) : null;
 
   try {
-    const version = deployCore();
+    const { version, computeBefore } = deployBoth(name, before);
 
     if (!before) {
       say(`Deployed for the first time. Once web is live, ask ${vars.APP_URL}/core/health.`);
@@ -196,6 +211,12 @@ const main = async () => {
     }
 
     const reasons = failures?.stop() ?? [];
+    const live = liveVersion(name);
+
+    if (live !== version)
+      throw new Error(
+        `${version} did not work, and ${live ?? 'nothing'} is live since: nothing was put back.`,
+      );
 
     rollBack(values.config, before);
 
