@@ -99,7 +99,7 @@ beforeAll(() => setUp(import('../programs/ProgramPage')), 30_000);
 
 afterEach(reset);
 
-describe('a loyalty programme’s form', { timeout: 20_000 }, () => {
+describe('a loyalty programme’s form', () => {
   it('says what to fix before a new programme saves, then sends it in minor units', async () => {
     serve();
     answers.set('GET /loyalty/programs', () => ({ data: [] }));

@@ -146,7 +146,7 @@ beforeAll(
 
 afterEach(reset);
 
-describe('the Points tab', { timeout: 20_000 }, () => {
+describe('the Points tab', () => {
   it('shows on a customer’s record, with their points in each programme', async () => {
     serve();
     answers.set(`GET /customers/${BAT_ID}`, () => BAT);

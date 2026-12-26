@@ -75,7 +75,7 @@ beforeAll(() => setUp(import('../programs/ProgramsPage')), 30_000);
 
 afterEach(reset);
 
-describe('Settings › Loyalty programmes', { timeout: 20_000 }, () => {
+describe('Settings › Loyalty programmes', () => {
   it('lists every programme, archived ones too, with what a point pays, expiry, tiers and plugins', async () => {
     serve();
     answers.set('GET /plugins', () => ({ data: [SALES] }));

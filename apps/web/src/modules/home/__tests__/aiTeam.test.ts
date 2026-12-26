@@ -124,7 +124,7 @@ beforeAll(async () => {
       ? Response.json({ code: 'FORBIDDEN', message: 'Not allowed' }, { status: 403 })
       : Response.json(ANSWERS[pathname]?.(searchParams) ?? { data: [] });
   });
-}, 30_000);
+});
 
 beforeEach(() => {
   Object.assign(member, { manages: true, chats: true, seesTeam: true });

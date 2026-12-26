@@ -121,38 +121,7 @@ describe('the daily loyalty job', { timeout: 300_000 }, () => {
     });
   });
 
-  it('goes through more balances than one batch takes', async () => {
-    const big = await programme(t.ids.org, { expiryMonths: 1 });
-
-    await expiredEarns(t.ids.org, big.id, 1_205, 10);
-
-    const ran = new Date();
-
-    await runDaily(ran);
-
-    // The next day's run finds nothing new for them, and leaves them as the first marked them.
-    await runDaily(new Date(ran.getTime() + DAY));
-    expect(
-      await countOf(
-        loyaltyBalances,
-        and(eq(loyaltyBalances.programId, big.id), eq(loyaltyBalances.dailyCheckedAt, ran)),
-      ),
-    ).toBe(1_205);
-
-    expect(
-      await countOf(
-        loyaltyEntries,
-        and(eq(loyaltyEntries.programId, big.id), eq(loyaltyEntries.kind, 'expire')),
-      ),
-    ).toBe(1_205);
-    expect(
-      await countOf(
-        loyaltyBalances,
-        and(eq(loyaltyBalances.programId, big.id), eq(loyaltyBalances.balance, 0)),
-      ),
-    ).toBe(1_205);
-  });
-
+  // Before the next test, whose 1,205 events this one would wait for.
   it('rechecks many owners’ tiers in a job when a programme’s thresholds change', async () => {
     const ladder = [
       { key: 'silver', name: 'Silver', minPoints: 5 },
@@ -184,5 +153,37 @@ describe('the daily loyalty job', { timeout: 300_000 }, () => {
     expect(await countOf(loyaltyBalances, silver)).toBe(0);
     await settle();
     expect(await countOf(loyaltyBalances, silver)).toBe(520);
+  });
+
+  it('goes through more balances than one batch takes', async () => {
+    const big = await programme(t.ids.org, { expiryMonths: 1 });
+
+    await expiredEarns(t.ids.org, big.id, 1_205, 10);
+
+    const ran = new Date();
+
+    await runDaily(ran);
+
+    // The next day's run finds nothing new for them, and leaves them as the first marked them.
+    await runDaily(new Date(ran.getTime() + DAY));
+    expect(
+      await countOf(
+        loyaltyBalances,
+        and(eq(loyaltyBalances.programId, big.id), eq(loyaltyBalances.dailyCheckedAt, ran)),
+      ),
+    ).toBe(1_205);
+
+    expect(
+      await countOf(
+        loyaltyEntries,
+        and(eq(loyaltyEntries.programId, big.id), eq(loyaltyEntries.kind, 'expire')),
+      ),
+    ).toBe(1_205);
+    expect(
+      await countOf(
+        loyaltyBalances,
+        and(eq(loyaltyBalances.programId, big.id), eq(loyaltyBalances.balance, 0)),
+      ),
+    ).toBe(1_205);
   });
 });

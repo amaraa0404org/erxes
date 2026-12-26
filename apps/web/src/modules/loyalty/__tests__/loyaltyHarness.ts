@@ -183,14 +183,14 @@ export const mount = async (path: string, text: string, routes: ReactNode) => {
     );
   });
   // Lazy parts (the number mask, the pickers) load on the first render.
-  await vi.waitFor(() => expect(document.body.textContent).toContain(text), { timeout: 5000 });
+  await vi.waitFor(() => expect(document.body.textContent).toContain(text));
 
   return container;
 };
 
 /** Waits until the page says `text`, anywhere: in a toast, a sheet or a field's message. */
 export const shows = (text: string) =>
-  vi.waitFor(() => expect(document.body.textContent).toContain(text), { timeout: 5000 });
+  vi.waitFor(() => expect(document.body.textContent).toContain(text));
 
 /** The button or link whose text or name is `name`, anywhere on the page or in a sheet. */
 export const control = (name: string, selector = 'button') =>
@@ -234,6 +234,4 @@ export const field = (label: string) => {
 
 /** Waits for the number boxes' mask, which loads on first use: a read-only box holds its place. */
 export const masked = () =>
-  vi.waitFor(() => expect(document.querySelector('input[readonly]')).toBeNull(), {
-    timeout: 5000,
-  });
+  vi.waitFor(() => expect(document.querySelector('input[readonly]')).toBeNull());

@@ -94,7 +94,7 @@ beforeAll(() => setUp(import('../points/PointsTab')), 30_000);
 
 afterEach(reset);
 
-describe('changing points on the Points tab', { timeout: 20_000 }, () => {
+describe('changing points on the Points tab', () => {
   it('gives points with a reason, once per sheet, and says what it did', async () => {
     serve();
     answers.set('POST /loyalty/adjust', () => ({

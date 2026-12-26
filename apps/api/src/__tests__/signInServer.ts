@@ -4,7 +4,6 @@ import { OpenAPILink } from '@orpc/openapi-client/fetch';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { type ChildProcess, fork } from 'node:child_process';
 import { once } from 'node:events';
-import { createServer } from 'node:net';
 import { resolve } from 'node:path';
 import { afterAll, beforeAll } from 'vite-plus/test';
 import { z } from 'zod';
@@ -26,20 +25,6 @@ export const lastOf = (way: string[]) => way.at(-1) ?? '';
 
 /** The code a site got back. */
 export const codeIn = (way: string[]) => new URL(lastOf(way)).searchParams.get('code') ?? '';
-
-const freePort = async () => {
-  const probe = createServer().listen(0, '127.0.0.1');
-
-  await once(probe, 'listening');
-
-  const address = probe.address();
-
-  probe.close();
-
-  if (address === null || typeof address === 'string') throw new Error('no free port');
-
-  return address.port;
-};
 
 const Emails = z.array(z.object({ to: z.string(), subject: z.string() }));
 
@@ -121,16 +106,12 @@ export const useSignInServer = (core: ReturnType<typeof useTestServer>) => {
   const keys = generateKeyPair('ES256', { extractable: true });
 
   beforeAll(async () => {
-    const port = await freePort();
     const { publicKey } = await keys;
     const { kty, crv, x, y } = await exportJWK(publicKey);
     const database = new URL(testDatabaseUrl());
 
-    // By name: passkeys belong to a host, and a bare address is none.
-    state.base = `http://localhost:${port}`;
     config.app.url = core.url('');
     config.auth.registration = true;
-    config.signInServer.url = state.base;
     database.username = TEST_SIGN_IN_ROLE;
     database.password = 'sign-in-pass';
 
@@ -139,10 +120,8 @@ export const useSignInServer = (core: ReturnType<typeof useTestServer>) => {
       cwd: resolve(import.meta.dirname, '../..'),
       env: {
         PATH: process.env.PATH,
-        PORT: String(port),
         LOG_LEVEL: 'silent',
         DATA_URL: database.href,
-        APP_URL: state.base,
         SIGN_IN_FOR: core.url(''),
         SIGN_IN_APPS: JSON.stringify({
           [SITE]: { callbacks: [SITE_CALLBACK], key: { kty, crv, x, y } },
@@ -154,12 +133,16 @@ export const useSignInServer = (core: ReturnType<typeof useTestServer>) => {
     });
 
     state.child = child;
-    await Promise.race([
+
+    const ready: unknown[] = await Promise.race([
       once(child, 'message'),
       once(child, 'exit').then(() => {
         throw new Error('the sign-in server did not start');
       }),
     ]);
+
+    state.base = z.string().parse(ready[0]);
+    config.signInServer.url = state.base;
   });
 
   afterAll(() => {

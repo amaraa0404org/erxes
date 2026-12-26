@@ -10,6 +10,7 @@ import { restrictedOverrides, restrictedRules } from './tools/config/restricted'
 import { coreRules } from './tools/config/core-rules';
 import { apiTestEnv } from './tools/test/api-env';
 import { noSkips } from './tools/test/no-skips';
+import { patient } from './tools/test/patience';
 
 // The type check is tsrs (TypeScript 7) running as oxlint's tsgolint.
 const tsrs = 'OXLINT_TSGOLINT_PATH=node_modules/.bin/tsrs-lint';
@@ -105,6 +106,7 @@ export default defineConfig({
         root: 'apps/api',
         resolve: { tsconfigPaths: true },
         test: {
+          ...patient,
           name: 'api',
           include: ['src/**/*.test.ts'],
           environment: 'node',
@@ -120,24 +122,40 @@ export default defineConfig({
       {
         root: 'apps/web',
         resolve: { tsconfigPaths: true },
-        test: { name: 'web', include: ['{src,worker}/**/*.test.ts'], environment: 'node' },
+        test: {
+          ...patient,
+          name: 'web',
+          include: ['{src,worker}/**/*.test.ts'],
+          environment: 'node',
+        },
       },
       {
         root: 'packages/ui',
         resolve: { tsconfigPaths: true },
-        test: { name: 'ui', include: ['src/**/*.test.{ts,tsx}'], environment: 'node' },
+        test: {
+          ...patient,
+          name: 'ui',
+          include: ['src/**/*.test.{ts,tsx}'],
+          environment: 'node',
+        },
       },
       {
         root: 'packages/lint',
-        test: { name: 'lint', include: ['src/**/*.test.ts'], environment: 'node' },
+        test: { ...patient, name: 'lint', include: ['src/**/*.test.ts'], environment: 'node' },
       },
       {
         root: 'packages/plugin-sdk',
-        test: { name: 'plugin-sdk', include: ['src/**/*.test.ts'], environment: 'node' },
+        test: {
+          ...patient,
+          name: 'plugin-sdk',
+          include: ['src/**/*.test.ts'],
+          environment: 'node',
+        },
       },
       {
         root: 'packages/create-erxes',
         test: {
+          ...patient,
           name: 'create-erxes',
           include: ['src/**/*.test.ts'],
           exclude: [...configDefaults.exclude, e2e],

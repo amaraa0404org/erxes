@@ -45,7 +45,7 @@ beforeAll(async () => {
       data: new URL(request.url).pathname === '/core/v1/chat/channels' ? server.channels : [],
     }),
   );
-}, 30_000);
+});
 
 beforeEach(() => {
   server.channels = [];

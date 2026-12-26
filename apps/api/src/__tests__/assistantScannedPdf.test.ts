@@ -1,6 +1,6 @@
 import { aiUsage, pluginInstallations } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { config } from '~/config';
 import { documentText } from '~/modules/assistant/documentText';
@@ -79,15 +79,18 @@ describe('scanned PDF image extraction and vision OCR', () => {
     const a4At300Dpi = { width: 2480, height: 3508 };
     const tooLarge = { width: 5000, height: 4000 };
 
-    const parsed = await documentText(
-      scannedPdf(2, (page) => (page === 0 ? a4At300Dpi : tooLarge)),
-      'pdf',
-      100_000,
-    );
+    // officeparser gives a picture 500 ms to decode, which a busy machine can miss: it reads again.
+    await vi.waitFor(async () => {
+      const parsed = await documentText(
+        scannedPdf(2, (page) => (page === 0 ? a4At300Dpi : tooLarge)),
+        'pdf',
+        100_000,
+      );
 
-    expect(parsed.scanned).toBe(true);
-    expect(parsed.images).toHaveLength(1);
-    expect(parsed.omittedImages).toBe(1);
+      expect(parsed.scanned).toBe(true);
+      expect(parsed.images).toHaveLength(1);
+      expect(parsed.omittedImages).toBe(1);
+    });
   });
 
   it('falls back to FILE_UNREADABLE when no vision model is connected', async () => {

@@ -51,7 +51,7 @@ beforeAll(async () => {
   });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   await import('../EbarimtForm');
-}, 30_000);
+});
 
 afterEach(() => {
   unmount();
@@ -85,7 +85,7 @@ const picked = () =>
     (name) => button(name)?.getAttribute('aria-pressed') === 'true',
   );
 
-describe('an eBarimt config’s points', { timeout: 20_000 }, () => {
+describe('an eBarimt config’s points', () => {
   it('says what each choice does to VAT, and saves the one picked', async () => {
     await form(CONFIG);
 

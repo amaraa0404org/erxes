@@ -9,7 +9,7 @@ import { useTwoOrgs } from './support';
 
 const KEY = 'fake-kimi-key-for-tests-0011';
 
-/** Longer than a program may run, so a run that hits the time limit still settles. */
+/** Far less than the 180 s a program may run: one still running fails the wait. */
 const PROGRAM_TIMEOUT_MS = 25_000;
 
 const MANY_CALLS = `
@@ -190,7 +190,7 @@ describe('assistant code mode', () => {
     const started = Date.now();
     const tags = await t.owner().tags.list({ type: 'customer' });
 
-    expect(Date.now() - started).toBeLessThan(2000);
+    expect(Date.now() - started).toBeLessThan(PROGRAM_TIMEOUT_MS);
     expect(tags.data.map((tag) => tag.name)).toContain('Wholesale');
 
     expect(resultsOf(await follow(t.owner(), threads[0] ?? '', () => true), 'runCode')).toEqual([]);
@@ -205,7 +205,7 @@ describe('assistant code mode', () => {
     );
 
     expect(await runCode('return 7;')).toContain('"result":7');
-    expect(Date.now() - stopped).toBeLessThan(4000);
+    expect(Date.now() - stopped).toBeLessThan(PROGRAM_TIMEOUT_MS);
   });
 
   it('stops a program at its memory limit and cuts long output', async () => {

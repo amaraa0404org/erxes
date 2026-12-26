@@ -71,7 +71,7 @@ beforeAll(async () => {
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   }));
-}, 30_000);
+});
 
 beforeEach(() => {
   Object.assign(server, {

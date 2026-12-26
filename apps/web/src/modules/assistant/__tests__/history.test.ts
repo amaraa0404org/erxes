@@ -162,8 +162,13 @@ beforeAll(async () => {
   vi.stubGlobal('fetch', answer);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   stackRows();
-  await Promise.all([import('../AssistantPage'), import('../Conversation'), import('~/i18n')]);
-}, 30_000);
+  await Promise.all([
+    import('../AssistantPage'),
+    import('../page/ChatArea'),
+    import('../Conversation'),
+    import('~/i18n'),
+  ]);
+});
 
 beforeEach(() => {
   server.failures = 0;
@@ -208,7 +213,7 @@ const openThread = async (text: string) => {
       ),
     );
   });
-  await vi.waitFor(() => expect(container.textContent).toContain(text), { timeout: 4000 });
+  await vi.waitFor(() => expect(container.textContent).toContain(text));
 
   return container;
 };

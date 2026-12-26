@@ -96,7 +96,7 @@ beforeAll(() => setUp(import('../StockTab')), 30_000);
 
 afterEach(resetStock);
 
-describe('Product › Stock tab', { timeout: 20_000 }, () => {
+describe('Product › Stock tab', () => {
   it('shows each place with stock: on hand, reserved, held, expired and what is left to sell', async () => {
     serveStock();
 

@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { beforeAll, describe, expect, it } from 'vite-plus/test';
+import { beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import { startWorkers, stopWorkers } from '~/modules/jobs/runner';
 import { createOrganization } from '~/modules/organizations/organizations.service';
 import { adminDb, useTestDatabase } from './db';
 import { settle } from './settle';
@@ -100,9 +101,17 @@ describe('automation subjects', { timeout: 300_000 }, () => {
       continuing: true,
     });
 
-    // Each page queues the next.
-    await settle(300_000);
+    // Each page queues the next. Every record's run is started by then; taking all their steps is
+    // minutes of work that shows nothing more.
+    await startWorkers();
 
-    expect(await runCount(automation.id)).toBe(10_050);
+    try {
+      await vi.waitFor(async () => expect(await runCount(automation.id)).toBe(10_050), {
+        timeout: 240_000,
+        interval: 250,
+      });
+    } finally {
+      await stopWorkers();
+    }
   });
 });

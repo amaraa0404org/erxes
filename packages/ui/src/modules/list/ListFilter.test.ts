@@ -99,7 +99,7 @@ const filterButton = (container: HTMLElement) =>
     if (!button) throw new Error('the filter bar has not loaded');
 
     return button;
-  }, 10_000);
+  });
 
 const Params = () => createElement('output', null, JSON.stringify(useListFilterParams()));
 

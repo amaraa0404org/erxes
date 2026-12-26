@@ -93,7 +93,7 @@ beforeAll(() => setUp(import('../LotsPage')), 30_000);
 
 afterEach(resetStock);
 
-describe('Products › Lots', { timeout: 20_000 }, () => {
+describe('Products › Lots', () => {
   it('lists each lot with its product, expiry, make day and what is in stock', async () => {
     serveLots();
 

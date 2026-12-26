@@ -287,7 +287,7 @@ export const mount = async (path: string, text: string, routes: ReactNode) => {
     );
   });
   // The page itself loads when its route first opens.
-  await vi.waitFor(() => expect(container.textContent).toContain(text), { timeout: 5000 });
+  await vi.waitFor(() => expect(container.textContent).toContain(text));
 
   return container;
 };

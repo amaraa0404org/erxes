@@ -45,7 +45,7 @@ describe('assistant chat (send and watch)', () => {
           title: 'Plan the spring sales campaign for',
         });
       },
-      { timeout: 5000, interval: 100 },
+      { interval: 100 },
     );
 
     expect(model.chats().at(-1)?.messages.at(-1)).toMatchObject({
