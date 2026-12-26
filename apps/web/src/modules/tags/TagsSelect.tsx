@@ -14,6 +14,7 @@ import {
   cn,
 } from 'erxes-ui';
 import { type ComponentProps, Fragment, type ReactNode, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { TagDot } from './TagDot';
 import { TAG_COLORS, useTagCreate, useTags } from './useTags';
 
@@ -68,6 +69,7 @@ const TagBadges = ({
   onRemove?: (id: string) => void;
   className?: string;
 }) => {
+  const { t } = useTranslation('common', { keyPrefix: 'tags' });
   const { byId, loading } = useTags(type);
 
   if (loading && ids.length > 0) return <Skeleton className="h-5 w-20" />;
@@ -86,7 +88,9 @@ const TagBadges = ({
             className={className}
             onClose={onRemove && (() => onRemove(id))}
           >
-            <TagInline tag={byId.get(id) ?? { name: 'Unknown tag', colorCode: null }} />
+            <TagInline
+              tag={byId.get(id) ?? { name: t('unknown', 'Unknown tag'), colorCode: null }}
+            />
           </Badge>{' '}
         </Fragment>
       ))}
@@ -109,12 +113,13 @@ const CreateTagItem = ({
   name: string;
   onCreated: (tag: Tag) => void;
 }) => {
+  const { t } = useTranslation('common', { keyPrefix: 'tags' });
   const create = useTagCreate();
   // A new tag's color, picked once when the list opens.
   const [color] = useState(() => TAG_COLORS[Math.floor(Math.random() * TAG_COLORS.length)]);
 
   return (
-    <Command.Group heading="Create tag">
+    <Command.Group heading={t('create', 'Create tag')}>
       <Command.Item
         value={`create:${name}`}
         disabled={create.isPending}
@@ -122,7 +127,7 @@ const CreateTagItem = ({
         className="justify-start"
       >
         <IconPlus className="size-4 shrink-0" />
-        <span className="shrink-0">Add {type} tag:</span>
+        <span className="shrink-0">{t('add', 'Add {{type}} tag:', { type })}</span>
         <span className="min-w-0 flex-1 truncate text-muted-foreground">&quot;{name}&quot;</span>
       </Command.Item>
     </Command.Group>
@@ -131,6 +136,7 @@ const CreateTagItem = ({
 
 /** Search, the picked tags as removable badges, every tag with a check, and "create". */
 const TagList = ({ type, value, onValueChange }: TagsSelectProps) => {
+  const { t } = useTranslation('common', { keyPrefix: 'tags' });
   const { tags, loading, error } = useTags(type);
 
   return (
@@ -143,7 +149,7 @@ const TagList = ({ type, value, onValueChange }: TagsSelectProps) => {
       onValueChange={onValueChange}
       loading={loading}
       error={error}
-      searchPlaceholder="Search tag..."
+      searchPlaceholder={t('search', 'Search tag...')}
       header={
         value.length > 0 && (
           <div className="flex w-full flex-wrap gap-x-2 gap-y-1 border-b p-1">
@@ -184,15 +190,16 @@ const TagsSelectButton = ({
   variant?: ComponentProps<typeof Button>['variant'];
   className?: string;
 }) => {
+  const { t } = useTranslation('common', { keyPrefix: 'tags' });
   const [picked, change] = useSelection(value, onValueChange);
 
   return (
     <Popover>
       <Popover.Trigger render={<Button variant={variant} className={cn('w-min', className)} />}>
         <IconTags className="size-4" />
-        Tag
+        {t('tag', 'Tag')}
       </Popover.Trigger>
-      <Combobox.Content aria-label="Tags" className="w-50" align="start">
+      <Combobox.Content aria-label={t('title', 'Tags')} className="w-50" align="start">
         <TagList type={type} value={picked} onValueChange={change} />
       </Combobox.Content>
     </Popover>
@@ -219,6 +226,7 @@ const TagsSelectInlineCell = ({
   label?: string;
   className?: string;
 }) => {
+  const { t } = useTranslation('common', { keyPrefix: 'tags' });
   const [picked, change] = useSelection(value, onValueChange);
 
   return (
@@ -235,7 +243,7 @@ const TagsSelectInlineCell = ({
           {picked.length > 0 && label && <span className="sr-only">{label}</span>}
         </span>
       </RecordTableInlineCell.Trigger>
-      <RecordTableInlineCell.Content aria-label="Tags">
+      <RecordTableInlineCell.Content aria-label={t('title', 'Tags')}>
         <TagList type={type} value={picked} onValueChange={change} />
       </RecordTableInlineCell.Content>
     </PopoverScoped>

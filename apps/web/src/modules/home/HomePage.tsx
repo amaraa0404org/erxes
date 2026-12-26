@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { HomeGreeting } from './components/HomeGreeting';
 import { DashboardToolbar } from './dashboard/components/DashboardToolbar';
 import { DashboardWidgetCatalog } from './dashboard/components/DashboardWidgetCatalog';
@@ -6,6 +7,7 @@ import { DashboardProvider, useDashboard } from './dashboard/context/DashboardPr
 
 /** Today: a greeting over the member's own tiles, their assistant and AI team first. */
 const HomeLayout = () => {
+  const { t } = useTranslation('common', { keyPrefix: 'home.dashboard' });
   const { isEditing } = useDashboard();
 
   return (
@@ -17,6 +19,7 @@ const HomeLayout = () => {
             <HomeGreeting />
             <DashboardToolbar />
           </div>
+          {isEditing && <p className="text-sm text-muted-foreground">{t('editing-hint')}</p>}
           <HomeDashboard />
         </div>
       </div>

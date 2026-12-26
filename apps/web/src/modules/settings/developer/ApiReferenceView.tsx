@@ -4,12 +4,14 @@ import {
   type PluginApiAudience,
 } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
-import type { createApiReference } from '@scalar/api-reference';
+import type { ApiReferenceConfiguration, createApiReference } from '@scalar/api-reference';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { QueryState } from '~/components/QueryState';
 import { useAppliedTheme } from '~/modules/app/ThemeEffect';
+import { loadReferenceWords, loadTranslatedDocument } from './referenceWords';
 
 /** Who a reference is for: the routes core's `/openapi/<audience>.json` lists. */
 export const API_AUDIENCES = ['member', 'portal'] as const;
@@ -60,14 +62,32 @@ const locate = (source: ReferenceSource) =>
 
 type ScalarConfig = Parameters<ReturnType<CreateApiReference>['updateConfiguration']>[0];
 
+/** What the reference shows: a document's address, or the document itself once translated. */
+type Shown = Partial<Pick<ApiReferenceConfiguration, 'url' | 'content' | 'localization'>>;
+
+/** The document and the viewer's words in `language`; English ones are the document's own. */
+const loadShown = async (source: ReferenceSource, language: string): Promise<Shown> => {
+  const { url } = locate(source);
+  const words = await loadReferenceWords(language);
+
+  if (!words) return { url };
+
+  const { localization } = words;
+
+  // A plugin's document is in the plugin's own words.
+  if ('plugin' in source) return { url, localization };
+
+  return { content: await loadTranslatedDocument(url, source.audience, words), localization };
+};
+
 /** A plugin reference fills in the member's session token, so "try it" calls as them. */
 const configFor = (
-  url: string,
+  shown: Shown,
   server: string | null,
   theme: 'light' | 'dark',
   token?: string,
 ): ScalarConfig => ({
-  url,
+  ...shown,
   servers: server ? [{ url: server }] : undefined,
   layout: 'modern',
   forceDarkModeState: theme,
@@ -109,9 +129,17 @@ const useSessionToken = (plugin: string | null) => {
   return session.data?.token;
 };
 
-const Reference = ({ create, source }: { create: CreateApiReference; source: ReferenceSource }) => {
+const Reference = ({
+  create,
+  source,
+  shown,
+}: {
+  create: CreateApiReference;
+  source: ReferenceSource;
+  shown: Shown;
+}) => {
   const theme = useAppliedTheme();
-  const { url, server } = locate(source);
+  const { server } = locate(source);
 
   // Only a member document signs in as the member; customers and portals bring their own.
   const token = useSessionToken(
@@ -124,7 +152,7 @@ const Reference = ({ create, source }: { create: CreateApiReference; source: Ref
   useEffect(() => {
     if (!container.current) return;
 
-    const reference = create(container.current, configFor(url, server, theme));
+    const reference = create(container.current, configFor(shown, server, theme));
 
     instance.current = reference;
 
@@ -132,25 +160,37 @@ const Reference = ({ create, source }: { create: CreateApiReference; source: Ref
       instance.current = null;
       reference.destroy();
     };
-  }, [create, url, server, theme]);
+  }, [create, shown, server, theme]);
 
   // A new token updates the open reference in place, keeping where the member is.
   useEffect(() => {
     if (!token) return;
 
-    instance.current?.updateConfiguration(configFor(url, server, theme, token));
-  }, [url, server, theme, token]);
+    instance.current?.updateConfiguration(configFor(shown, server, theme, token));
+  }, [shown, server, theme, token]);
 
   return <div ref={container} />;
 };
 
 /** One API reference, with Scalar's client to try calls. */
 export const ApiReferenceView = ({ source }: { source: ReferenceSource }) => {
+  const { i18n } = useTranslation();
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const scalar = useQuery({ queryKey: ['scalar'], queryFn: loadScalar, staleTime: Infinity });
+
+  const document = useQuery({
+    queryKey: ['api-reference', source, language],
+    queryFn: () => loadShown(source, language),
+    staleTime: Infinity,
+  });
 
   return (
     <QueryState query={scalar} className="py-12">
-      {(create) => <Reference create={create} source={source} />}
+      {(create) => (
+        <QueryState query={document} className="py-12">
+          {(shown) => <Reference create={create} source={source} shown={shown} />}
+        </QueryState>
+      )}
     </QueryState>
   );
 };

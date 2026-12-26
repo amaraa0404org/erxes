@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { DatePicker, Form, Input, Select, toIsoDay } from 'erxes-ui';
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
-import { useForm, useFormContext } from 'react-hook-form';
+import { useForm, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { FormSheet } from '~/components/FormSheet';
@@ -13,14 +13,19 @@ import { useSaveExchangeRate } from './useExchangeRates';
 
 type Translate = (key: string, defaultValue: string) => string;
 
-/** 3.x's form: a start date, both currencies and a rate above 0. */
+/** 3.x's form: a start date, two different currencies and a rate above 0. */
 const rateSchema = (t: Translate) =>
-  z.object({
-    date: z.string().min(1, t('date-required', 'Date is required')),
-    mainCurrency: z.string().min(1, t('main-currency-required', 'Main currency is required')),
-    rateCurrency: z.string().min(1, t('rate-currency-required', 'Rate currency is required')),
-    rate: z.number().positive(t('rate-positive', 'Rate must be greater than 0')),
-  });
+  z
+    .object({
+      date: z.string().min(1, t('date-required', 'Date is required')),
+      mainCurrency: z.string().min(1, t('main-currency-required', 'Main currency is required')),
+      rateCurrency: z.string().min(1, t('rate-currency-required', 'Rate currency is required')),
+      rate: z.number().positive(t('rate-positive', 'Rate must be greater than 0')),
+    })
+    .refine(({ mainCurrency, rateCurrency }) => mainCurrency !== rateCurrency, {
+      path: ['rateCurrency'],
+      message: t('same-currency', 'Choose a currency other than the main one'),
+    });
 
 type RateValues = z.infer<ReturnType<typeof rateSchema>>;
 
@@ -35,13 +40,14 @@ const CurrencyField = ({
   name,
   label,
   placeholder,
+  currencies,
 }: {
   name: 'mainCurrency' | 'rateCurrency';
   label: string;
   placeholder: string;
+  currencies: string[];
 }) => {
   const { control } = useFormContext<RateValues>();
-  const currencies = useCurrencies();
 
   return (
     <Form.Field
@@ -50,7 +56,11 @@ const CurrencyField = ({
       render={({ field }) => (
         <Form.Item>
           <Form.Label>{label}</Form.Label>
-          <Select value={field.value} onValueChange={(value) => field.onChange(value ?? '')}>
+          <Select
+            value={field.value}
+            disabled={!currencies.length}
+            onValueChange={(value) => field.onChange(value ?? '')}
+          >
             <Form.Control>
               <Select.Trigger>
                 <Select.Value placeholder={placeholder} />
@@ -71,10 +81,29 @@ const CurrencyField = ({
   );
 };
 
+/** A rate needs two currencies: says where the second one comes from. */
+const NoOtherCurrencies = () => {
+  const { t } = useTranslation('settings', { keyPrefix: 'exchange-rates' });
+
+  return (
+    <p className="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
+      {t('no-other-currencies', 'Add another currency or change the main one first.')}{' '}
+      <Link to={paths.settings.general} className="font-medium text-primary-text underline">
+        {t('open-general', 'Open General settings')}
+      </Link>
+    </p>
+  );
+};
+
 const RateFields = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'exchange-rates' });
   const currencies = useCurrencies();
   const { control } = useFormContext<RateValues>();
+
+  const [mainCurrency, rateCurrency] = useWatch({
+    control,
+    name: ['mainCurrency', 'rateCurrency'],
+  });
 
   return (
     <>
@@ -95,28 +124,20 @@ const RateFields = () => {
           </Form.Item>
         )}
       />
-      {/* A rate needs two currencies: say where the second one comes from. */}
-      {currencies.length < 2 && (
-        <p className="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
-          {t(
-            'no-other-currencies',
-            'Rates are between your main currency and another one. Add the currencies you trade in under Other currencies first.',
-          )}{' '}
-          <Link to={paths.settings.general} className="font-medium text-primary-text underline">
-            {t('open-general', 'Open General settings')}
-          </Link>
-        </p>
-      )}
+      {currencies.length < 2 && <NoOtherCurrencies />}
       <div className="grid grid-cols-2 gap-4">
         <CurrencyField
           name="mainCurrency"
           label={t('main-currency', 'Main Currency')}
           placeholder={t('choose-main-currency', 'Choose a main currency')}
+          currencies={currencies}
         />
         <CurrencyField
           name="rateCurrency"
           label={t('rate-currency', 'Rate Currency')}
           placeholder={t('choose-rate-currency', 'Choose a rate currency')}
+          // A currency's rate in itself is always 1, so the main one is not offered.
+          currencies={currencies.filter((currency) => currency !== mainCurrency)}
         />
       </div>
       <Form.Field
@@ -133,6 +154,14 @@ const RateFields = () => {
                 scale={8}
               />
             </Form.Control>
+            {rateCurrency && rateCurrency !== mainCurrency && (
+              <Form.Description>
+                {t('rate-help', 'How many {{mainCurrency}} 1 {{rateCurrency}} is worth', {
+                  mainCurrency,
+                  rateCurrency,
+                })}
+              </Form.Description>
+            )}
             <Form.Message />
           </Form.Item>
         )}

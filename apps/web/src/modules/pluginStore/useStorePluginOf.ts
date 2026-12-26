@@ -34,11 +34,43 @@ const useScopeLabel = () => {
   };
 };
 
+/** `Salon & Clinic` → `salon-clinic`. */
+const slugOf = (title: string) =>
+  title
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, '-')
+    .replaceAll(/^-|-$/g, '');
+
+/**
+ * What a plugin is for and how to start with it. The plugin's own translation of its description
+ * wins; `guide` in the marketplace words, by the plugin's name or its title, fills in for one
+ * that has none, and adds the first steps. A private plugin speaks for itself.
+ */
+const useDescription = () => {
+  const text = usePluginText();
+  const { t } = useTranslation('marketplace');
+
+  return ({ name, manifest, publisher }: Plugin) => {
+    const written = manifest?.description ?? '';
+    const own = written && text(name, written);
+
+    if (publisher !== null) return own;
+
+    const guide = (part: 'about' | 'start', fallback: string) =>
+      t([`guide.${name}.${part}`, `guide.${slugOf(manifest?.title ?? name)}.${part}`], fallback);
+
+    return [own === written ? guide('about', written) : own, guide('start', '')]
+      .filter(Boolean)
+      .join(' ');
+  };
+};
+
 /** Makes a plugin of this server ready to show: its words, icon, first page, access and plan. */
 export const useStorePluginOf = (plan: SubscriptionInfo, prices?: Map<string, PluginPrice>) => {
   const { plugins: loaded } = usePlugins();
   const text = usePluginText();
   const labelOf = useScopeLabel();
+  const descriptionOf = useDescription();
   const { t } = useTranslation('marketplace');
 
   return (plugin: Plugin): StorePlugin => {
@@ -50,7 +82,7 @@ export const useStorePluginOf = (plan: SubscriptionInfo, prices?: Map<string, Pl
     return {
       name,
       title: text(name, manifest?.title ?? name),
-      description: manifest?.description ? text(name, manifest.description) : '',
+      description: descriptionOf(plugin),
       version: manifest?.version ?? null,
       countries: manifest?.countries ?? [],
       installed,

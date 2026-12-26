@@ -1,4 +1,5 @@
 import type { ActionInfo, AutomationStep } from '@erxes/core-contract';
+import { say, wordOf } from './say';
 
 /** Where a list of steps lives: the top, or one arm (`then`, `case:1`, `path:0`, …) of a step. */
 export interface ListAddress {
@@ -25,17 +26,17 @@ export const armsOf = (step: AutomationStep): Arm[] => {
   switch (step.type) {
     case 'branch':
       return [
-        { key: 'then', label: 'Yes', steps: step.then },
-        { key: 'else', label: 'No', steps: step.else },
+        { key: 'then', label: say('arm-yes', 'Yes'), steps: step.then },
+        { key: 'else', label: say('arm-no', 'No'), steps: step.else },
       ];
     case 'switch':
       return [
         ...step.cases.map((item, index) => ({
           key: `case:${index}`,
-          label: item.label || `Case ${index + 1}`,
+          label: item.label || say('case', 'Case {{number}}', { number: index + 1 }),
           steps: item.steps,
         })),
-        { key: 'otherwise', label: 'Otherwise', steps: step.otherwise },
+        { key: 'otherwise', label: say('otherwise', 'Otherwise'), steps: step.otherwise },
       ];
     case 'split':
       return step.paths.map((path, index) => ({
@@ -47,10 +48,10 @@ export const armsOf = (step: AutomationStep): Arm[] => {
       return [
         ...step.paths.map((path, index) => ({
           key: `path:${index}`,
-          label: path.label || `Path ${index + 1}`,
+          label: path.label || say('path', 'Path {{number}}', { number: index + 1 }),
           steps: path.steps,
         })),
-        { key: 'otherwise', label: 'Otherwise', steps: step.otherwise },
+        { key: 'otherwise', label: say('otherwise', 'Otherwise'), steps: step.otherwise },
       ];
     default:
       return [];
@@ -222,6 +223,8 @@ export const STEP_TITLES: Record<StepType, string> = {
   ai: 'AI employee',
 };
 
+export const stepTitle = (type: StepType) => wordOf(`step-type.${type}`, STEP_TITLES[type]);
+
 /** A new action's starting inputs: an email goes to the record itself until told otherwise. */
 export const actionDefaults = (action: ActionInfo | undefined): Record<string, unknown> =>
   Object.fromEntries(
@@ -283,8 +286,8 @@ export const newStep = (
         question: '',
         state: '',
         paths: [
-          { label: 'Yes', steps: [] },
-          { label: 'No', steps: [] },
+          { label: say('arm-yes', 'Yes'), steps: [] },
+          { label: say('arm-no', 'No'), steps: [] },
         ],
         otherwise: [],
       };

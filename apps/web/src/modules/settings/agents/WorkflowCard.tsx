@@ -24,7 +24,7 @@ import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { inZone } from '~/lib/timeZones';
 import { aiStepOf } from '~/modules/automations/aiWorkflows';
-import type { describeTrigger } from '~/modules/automations/builder/flowText';
+import type { describeTrigger } from '~/modules/automations/builder/triggerText';
 import { TriggerIcon } from '~/modules/automations/TemplatePicker';
 import { useAutomationToggle } from '~/modules/automations/useAutomationToggle';
 

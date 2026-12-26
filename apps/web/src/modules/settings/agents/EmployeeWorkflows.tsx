@@ -10,7 +10,7 @@ import type { TeamAgent } from '~/modules/assistant/chatAgent';
 import { useCan, useSession } from '~/modules/auth/session';
 import { aiStepOf, useAiWorkflows } from '~/modules/automations/aiWorkflows';
 import { catalogQuery } from '~/modules/automations/automationQueries';
-import { describeTrigger } from '~/modules/automations/builder/flowText';
+import { describeTrigger } from '~/modules/automations/builder/triggerText';
 import { QuickStarts } from './QuickStarts';
 import { WorkflowCard } from './WorkflowCard';
 import { WorkflowSheet } from './WorkflowSheet';

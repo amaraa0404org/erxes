@@ -134,7 +134,7 @@ export const TagsSettingsPage = ({ type: fixedType }: { type?: FieldContentType 
       </PageSubHeader>
       <RecordTable.Provider
         key={`${type}-${manager}`}
-        columns={tagColumns(manager)}
+        columns={tagColumns(manager, t)}
         data={tags}
         className="m-3"
         tableId={`core_tags_${type}`}

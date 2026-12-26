@@ -1,3 +1,4 @@
+import { countOf, say, wordOf } from './say';
 import type { FieldInfo } from './useAutomationFields';
 
 const PLACEHOLDER = /\{\{\s*([^{}|]+?)\s*(\|[^{}]*)?\}\}/g;
@@ -8,11 +9,13 @@ const ADD_DAYS = /\|\s*add_days:\s*(-?\d+)/;
 const nowText = (filters = '') => {
   const days = Number(ADD_DAYS.exec(filters)?.[1] ?? 0);
 
-  if (days === 0) return "Today's date";
+  if (days === 0) return wordOf('today-date', "Today's date");
 
-  const count = Math.abs(days);
+  const length = countOf(Math.abs(days), 'day');
 
-  return `${count} ${count === 1 ? 'day' : 'days'} ${days > 0 ? 'after' : 'before'} it runs`;
+  return days > 0
+    ? say('after-run', '{{length}} after it runs', { length })
+    : say('before-run', '{{length}} before it runs', { length });
 };
 
 const labelOf = (path: string, fields: FieldInfo[]) =>

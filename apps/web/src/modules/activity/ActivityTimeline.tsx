@@ -58,16 +58,20 @@ const TimelineEmpty = () => {
   );
 };
 
-export const TimelineError = ({ error, onRetry }: { error: Error; onRetry?: () => void }) => (
-  <div role="alert" className="flex flex-col items-center gap-2 p-6 text-center text-sm">
-    <p className="text-destructive-text">{messageOf(error)}</p>
-    {onRetry && (
-      <Button variant="outline" size="sm" onClick={onRetry}>
-        Try again
-      </Button>
-    )}
-  </div>
-);
+export const TimelineError = ({ error, onRetry }: { error: Error; onRetry?: () => void }) => {
+  const { t } = useTranslation('common', { keyPrefix: 'activity' });
+
+  return (
+    <div role="alert" className="flex flex-col items-center gap-2 p-6 text-center text-sm">
+      <p className="text-destructive-text">{messageOf(error)}</p>
+      {onRetry && (
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          {t('try-again', 'Try again')}
+        </Button>
+      )}
+    </div>
+  );
+};
 
 /** Entries grouped by day, newest first. */
 const groupByDay = (activities: Activity[], label: (iso: string) => string) => {

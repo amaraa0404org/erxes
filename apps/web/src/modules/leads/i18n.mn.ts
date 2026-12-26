@@ -107,6 +107,8 @@ export const mn: typeof en = {
     'converted-one': 'Харилцагч боллоо',
     'converted-many': '{{count}} потенциал харилцагч харилцагч боллоо',
     'move-failed': 'Шилжүүлж чадсангүй',
+    'convert-failed': 'Хөрвүүлж чадсангүй',
+    'save-failed': 'Хадгалж чадсангүй',
   },
   board: {
     'add-here': 'Энд потенциал харилцагч нэмэх',

@@ -8,6 +8,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { useToast } from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { firstPageOnReturn } from '~/lib/cursorList';
 import { liveOptions } from '~/lib/live';
@@ -132,6 +133,7 @@ export const usePinnedNotes = (targetType: string, targetId: string) =>
   );
 
 export const useNoteActions = () => {
+  const { t } = useTranslation('common', { keyPrefix: 'activity' });
   const client = useQueryClient();
   const { toast } = useToast();
 
@@ -140,7 +142,7 @@ export const useNoteActions = () => {
     onError: (error: Error) =>
       toast({
         variant: 'destructive',
-        title: 'Could not save the note',
+        title: t('note-failed', 'Could not save the note'),
         description: messageOf(error),
       }),
   };
