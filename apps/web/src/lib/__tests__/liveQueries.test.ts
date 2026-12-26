@@ -10,36 +10,9 @@ import {
   useLiveUpdates,
   usePersonUpdates,
 } from '../live';
+import { FakeSocket } from './fakeSocket';
 
-class Stream {
-  static last: Stream | null = null;
-  static CLOSED = 2;
-  readyState = 1;
-  private listeners: Record<string, ((event: { type: string; data: string }) => void)[]> = {};
-
-  constructor() {
-    Stream.last = this;
-  }
-
-  addEventListener(type: string, listener: (event: { type: string; data: string }) => void) {
-    this.listeners[type] = [...(this.listeners[type] ?? []), listener];
-  }
-
-  send(type: string, data: unknown = {}) {
-    for (const listener of this.listeners[type] ?? [])
-      listener({ type, data: JSON.stringify(data) });
-  }
-
-  close() {
-    this.readyState = Stream.CLOSED;
-  }
-}
-
-const stream = () => {
-  if (!Stream.last) throw new Error('no stream opened');
-
-  return Stream.last;
-};
+const stream = () => FakeSocket.current();
 
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
@@ -71,7 +44,7 @@ describe('queries kept fresh by the live stream', () => {
   beforeEach(async () => {
     fetches.a = 0;
     fetches.b = 0;
-    vi.stubGlobal('EventSource', Stream);
+    vi.stubGlobal('WebSocket', FakeSocket);
     vi.stubGlobal('BroadcastChannel', undefined);
 
     const container = document.createElement('div');
@@ -84,7 +57,7 @@ describe('queries kept fresh by the live stream', () => {
       ),
     );
     await settle();
-    stream().send('hello', { mode: 'live' });
+    stream().hello();
     await settle();
   });
 
@@ -97,7 +70,7 @@ describe('queries kept fresh by the live stream', () => {
   it('refetches only the queries that show a changed topic', async () => {
     const before = { ...fetches };
 
-    stream().send('changed', { topics: ['automations.runs:a'] });
+    stream().tell({ event: 'changed', data: { topics: ['automations.runs:a'] } });
     await settle();
 
     expect(fetches).toEqual({ a: before.a + 1, b: before.b });
@@ -106,7 +79,7 @@ describe('queries kept fresh by the live stream', () => {
   it('refetches every live query after a resync', async () => {
     const before = { ...fetches };
 
-    stream().send('resync');
+    stream().tell({ event: 'resync' });
     await settle();
 
     expect(fetches).toEqual({ a: before.a + 1, b: before.b + 1 });
@@ -137,17 +110,17 @@ describe('queries kept fresh by the live stream', () => {
     );
     await settle();
     expect(stream()).not.toBe(ofWorkspace);
-    stream().send('hello', { mode: 'live' });
+    stream().hello();
     await settle();
 
     const before = { ...fetches, reads };
 
-    ofWorkspace.send('changed', { topics: ['invitations'] });
-    stream().send('changed', { topics: ['automations.runs:a'] });
+    ofWorkspace.tell({ event: 'changed', data: { topics: ['invitations'] } });
+    stream().tell({ event: 'changed', data: { topics: ['automations.runs:a'] } });
     await settle();
     expect({ ...fetches, reads }).toEqual(before);
 
-    stream().send('changed', { topics: ['invitations'] });
+    stream().tell({ event: 'changed', data: { topics: ['invitations'] } });
     await settle();
     expect(reads).toBe(before.reads + 1);
     act(() => own.unmount());
@@ -157,14 +130,17 @@ describe('queries kept fresh by the live stream', () => {
     const heard: unknown[] = [];
     const stop = pluginLive((message) => heard.push(message));
 
-    stream().send('changed', {
-      topics: [
-        'inbox',
-        'timeline:customer:c1',
-        'plugin:hr:leave.requests',
-        'plugin:hr:leave:1',
-        'plugin:sales:deals',
-      ],
+    stream().tell({
+      event: 'changed',
+      data: {
+        topics: [
+          'inbox',
+          'timeline:customer:c1',
+          'plugin:hr:leave.requests',
+          'plugin:hr:leave:1',
+          'plugin:sales:deals',
+        ],
+      },
     });
     await settle();
     stop();

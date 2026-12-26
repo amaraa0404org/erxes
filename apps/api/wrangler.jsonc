@@ -18,6 +18,7 @@
     "bindings": [
       { "name": "CORE", "class_name": "Core" },
       { "name": "RUNNER", "class_name": "Runner", "script_name": "erxes-compute" },
+      { "name": "LIVE", "class_name": "Live", "script_name": "erxes-live" },
     ],
     // How long the cores of the deploy before may go on with what they began (src/worker/core.ts):
     // longer than the longest job. Cloudflare's own limit is 5 minutes.

@@ -20,10 +20,12 @@ import { fetchLicense } from '~/modules/license/activation';
 import { liveHub } from '~/modules/live/hub';
 import { syncPluginSecrets } from '~/modules/plugins/plugins.service';
 import { argon2id } from './argon2';
+import { askServer } from './askServer';
 import { backgroundWork } from './backgroundWork';
 import { objectNamed, ownName, readName, servingCore } from './cores';
 import { EXTENSIONS } from '~/worker/extensions';
 import { followRelay, startRelay } from './liveRelay';
+import { type LiveRooms, liveRooms } from './liveRooms';
 import { coreOfOrg } from './route';
 import { pooled, postgres } from './tunnel';
 
@@ -127,7 +129,8 @@ const stopWork = async () => {
 
 /**
  * Starts the one core that works for every organisation, as `src/main.ts` does in Node. It listens
- * for live updates, which the relay sends to the others: they wait for it, so it answers at once.
+ * for live updates, which the relay sends to the others and `rooms` to browsers: they wait for it,
+ * so it answers at once.
  * `work` is the rest: it fetches jobs, which each organisation's core runs, keeps the schedules
  * and holds the Discord connections. `newHost` makes what each shift of it keeps its state in. A
  * pooler can't pass on the notices it listens for, so it connects to Postgres itself.
@@ -139,11 +142,16 @@ const startBackground = (newHost: () => Host) => {
 
   liveHub().start({ stream: postgres });
 
-  return { relay, work: backgroundWork(server, newHost) };
+  return {
+    relay,
+    rooms: liveRooms((request) => askServer(PORT, request)),
+    work: backgroundWork(server, newHost),
+  };
 };
 
 /** Ends what `startBackground` started, once its work is over and no core follows it. */
-const stopBackground = async () => {
+const stopBackground = async (rooms: LiveRooms) => {
+  rooms.stop();
   await liveHub().stop();
   await closeDb();
 };

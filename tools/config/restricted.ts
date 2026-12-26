@@ -281,9 +281,14 @@ export const restrictedOverrides = [
     rules: { 'no-restricted-imports': ['error', { paths: apiPaths }] },
   },
   {
-    // A live stream's heartbeat and member re-check belong to its connection and end with it; an
+    // A live stream's heartbeat and member re-check belong to its connection and end with it, and
+    // what keeps browsers' WebSockets to the background core that serves them; an
     // open agent storage's lease renewal belongs to this server and ends when the storage closes.
-    files: ['apps/api/src/modules/live/openEvents.ts', 'apps/api/src/modules/agents/storage.ts'],
+    files: [
+      'apps/api/src/modules/live/{openStream,listen}.ts',
+      'apps/api/src/worker/liveRooms.ts',
+      'apps/api/src/modules/agents/storage.ts',
+    ],
     rules: { 'no-restricted-globals': 'off' },
   },
   {

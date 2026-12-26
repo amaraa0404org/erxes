@@ -84,7 +84,7 @@ export default defineConfig({
     port: Number(WEB_PORT) || 3500,
     // X-Forwarded-Host tells the API the address the browser used, as nginx's Host does.
     proxy: {
-      '/core': { target: API_URL, xfwd: true },
+      '/core': { target: API_URL, xfwd: true, ws: true },
       // OAuth discovery for MCP clients, at the root as in production (deploy/nginx.conf.template).
       '/.well-known/oauth-': { target: API_URL, xfwd: true },
     },

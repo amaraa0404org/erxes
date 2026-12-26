@@ -6,7 +6,8 @@ import { sessionClaims } from '~/http/auth';
 import { fail } from '~/http/errors';
 import { membershipsOf } from '~/modules/personal/membership';
 import type { LiveSignal } from './hub';
-import { type Listening, openEvents } from './openEvents';
+import type { Listening } from './listen';
+import { openStream } from './openStream';
 
 /** The member the stream is for (an Express route: `ACCESS` doesn't check it). */
 const listenerOf = () => {
@@ -68,7 +69,7 @@ const endReason = async (req: Request, member: Member) => {
 };
 
 /**
- * `GET /core/v1/stream`: what changes in the organisation, for the signed-in member (`openEvents`).
+ * `GET /core/v1/stream`: what changes in the organisation, for the signed-in member (`openStream`).
  * Plugins' topics come from `core_live_signal` / `POST /plugins/live` as `plugin:<name>:<topic>`.
  *
  * When the cookie the stream opened with expires, the stream just closes: the
@@ -79,7 +80,7 @@ export const streamRouter = Router();
 streamRouter.get('/stream', (req, res) => {
   const member = listenerOf();
 
-  openEvents(req, res, {
+  openStream(req, res, {
     key: `${member.orgId}:${member.userId}`,
     onSignal: (signal, tell) => hear(member, signal, tell),
     endReason: () => endReason(req, member),

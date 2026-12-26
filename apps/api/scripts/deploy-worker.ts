@@ -1,9 +1,9 @@
 /**
- * Puts `compute` and core live on Cloudflare (`wrangler.jsonc`):
+ * Puts `compute`, `live` and core live on Cloudflare (`wrangler.jsonc`):
  *   pnpm --filter @erxes/api worker:deploy [--secrets-file <file>] [--only-core]
  *
  * It ends well once the new core works (`/core/health`). One that doesn't in time goes back to the
- * version before, and so does `compute`: the command says why and fails. Until then the cores of the
+ * version before, and so do the others: the command says why and fails. Until then the cores of the
  * version before answer. When somebody else has deployed since, it changes nothing any more.
  * WORKER_EXTENSIONS names the module with this installation's extensions.
  */
@@ -33,7 +33,11 @@ const LONGEST_MS = 150_000;
 
 const ASK_EVERY_MS = 2000;
 
-const COMPUTE = { name: 'erxes-compute', config: 'wrangler.compute.jsonc' };
+/** The Workers core is bound to. */
+const BESIDE = [
+  { name: 'erxes-compute', config: 'wrangler.compute.jsonc' },
+  { name: 'erxes-live', config: 'wrangler.live.jsonc' },
+];
 
 const Config = z.object({ name: z.string(), vars: z.object({ APP_URL: z.url() }) });
 
@@ -167,19 +171,24 @@ const rollBack = (config: string, version: string) =>
     'the version after it did not work',
   ]);
 
-/** Deploys `compute` and core: both, or neither. */
-const deployBoth = (name: string, before: string | null) => {
-  if (values['only-core']) return { version: deployCore(), computeBefore: null };
+/** Puts the Workers core is bound to back on the versions before. */
+const putBack = (beside: { config: string; before: string | null }[]) => {
+  for (const { config, before } of beside) if (before) rollBack(config, before);
+};
 
-  const computeBefore = liveVersion(COMPUTE.name);
+/** Deploys core and the Workers it is bound to: all, or none. */
+const deployAll = (name: string, before: string | null) => {
+  const beside = values['only-core']
+    ? []
+    : BESIDE.map((worker) => ({ ...worker, before: liveVersion(worker.name) }));
 
-  run('wrangler', ['deploy', '-c', COMPUTE.config]);
+  for (const { config } of beside) run('wrangler', ['deploy', '-c', config]);
 
   try {
-    return { version: deployCore(), computeBefore };
+    return { version: deployCore(), beside };
   } catch (error) {
-    // Another core is live when somebody else deployed: `compute` is theirs then.
-    if (computeBefore && liveVersion(name) === before) rollBack(COMPUTE.config, computeBefore);
+    // Another core is live when somebody else deployed: the others are theirs then.
+    if (liveVersion(name) === before) putBack(beside);
 
     throw error;
   }
@@ -194,7 +203,7 @@ const main = async () => {
   const failures = before ? listenForFailures(name) : null;
 
   try {
-    const { version, computeBefore } = deployBoth(name, before);
+    const { version, beside } = deployAll(name, before);
 
     if (!before) {
       say(`Deployed for the first time. Once web is live, ask ${vars.APP_URL}/core/health.`);
@@ -220,7 +229,7 @@ const main = async () => {
 
     rollBack(values.config, before);
 
-    if (computeBefore) rollBack(COMPUTE.config, computeBefore);
+    putBack(beside);
 
     throw new Error(
       [

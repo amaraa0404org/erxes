@@ -15,13 +15,16 @@ import {
 } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { orpc } from '@erxes/core-contract/client';
+import { isApiError, orpc } from '@erxes/core-contract/client';
 import { liveOptions } from '~/lib/live';
 import type { AssistantTab } from './assistantState';
 import { agentRefOf, useChatAgent } from './chatAgent';
 
 /** How soon to watch again after the server ends a watch: it went idle, or another server runs it. */
 const REWATCH_MS = 1500;
+
+/** How soon after a watch broke, or core couldn't be reached. */
+const REWATCH_BROKEN_MS = 5000;
 
 const HISTORY_PAGE = 100;
 
@@ -111,7 +114,13 @@ export const conversationOptions = (threadId: string | null, conversationId?: nu
         })
       : skipToken,
     meta: { live: [] },
-    refetchInterval: (query) => (query.state.status === 'error' ? false : REWATCH_MS),
+    refetchInterval: ({ state: { error } }) => {
+      if (!error) return REWATCH_MS;
+
+      return isApiError(error, 'NOT_FOUND') || isApiError(error, 'UNAUTHORIZED')
+        ? false
+        : REWATCH_BROKEN_MS;
+    },
     refetchIntervalInBackground: true,
   });
 

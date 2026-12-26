@@ -28,7 +28,9 @@ deploy/smoke.sh http://localhost:8080   # on an empty install only (it runs setu
   act as `erxes_core_system`, the BYPASSRLS role background jobs run as, and as
   `erxes_core_keyed`, the role an API key with row limits runs as.
 - Put TLS in front of the `ui` container (port 8080); it serves the UI and
-  forwards `/core` to the API, live updates included. It looks the API's address up
+  forwards `/core` to the API. Live updates are WebSockets (`/core/v1/stream`, `/core/v1/personal/stream`):
+  a proxy of yours must pass their upgrade on (nginx: `proxy_http_version 1.1`, the `Upgrade` and
+  `Connection` headers) and leave them open for a minute without data. Pages poll when it doesn't. It looks the API's address up
   every 10 s, so a recreated `api` container needs no `ui` restart. `CORE_API_URL` is
   scheme, host and port with no path; in Kubernetes the host is the full service name
   (`core-api.erxes.svc.cluster.local`), as nginx doesn't use resolv.conf's search domains.
@@ -101,7 +103,7 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
   Postgres (a request makes 10 to 30 calls to it, so distance is what makes it slow). Run `pnpm db:migrate` from a computer that
   reaches Postgres, then `pnpm --filter @erxes/api worker:deploy --secrets-file <file>`. The file
   holds `DATA_URL` (as `erxes_app`, any host name), `CORE_JWT_SECRET`, `CORE_ENCRYPTION_KEY`,
-  `CORE_SIGNING_KEY` and `CORE_PLUGIN_KEYS`. It deploys `compute` first. Finish the first-run setup
+  `CORE_SIGNING_KEY` and `CORE_PLUGIN_KEYS`. It deploys `compute` and `erxes-live` first. Finish the first-run setup
   before web gets a public address: until then anyone can.
 - **Web**: `wrangler r2 bucket create erxes-web-builds`, then
   `wrangler r2 bucket lifecycle add erxes-web-builds old-builds --expire-days 30`: tabs that stay open
@@ -126,9 +128,9 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
   applied before the deploy.
 - **A core that can't start** undoes itself: `worker:deploy` waits until `/core/health` at web's address
   says `running` for the new version: its background core and one that serves people have started. After
-  two and a half minutes it puts core and `compute` back, says why and fails. When somebody else has
+  two and a half minutes it puts core and the two beside it back, says why and fails. When somebody else has
   deployed since, it leaves theirs alone. Until then the cores before answer the organisations they served already; one nobody
-  used gets errors. `--only-core` leaves `compute` as it is.
+  used gets errors. `--only-core` leaves those two as they are.
 - **Going back** later: `wrangler rollback <version>` in `apps/api`, whose `wrangler.jsonc` gives running
   cores their time. The older version does the jobs again within three minutes, and keeps them.
   To a version without `/core/health`, add `--durable-objects-code-update-mode immediate`: it doesn't

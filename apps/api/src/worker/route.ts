@@ -44,7 +44,7 @@ const namedOrg = (request: Request) =>
   request.headers.get('x-erxes-org')?.trim() ||
   new URL(request.url).searchParams.get(ORG_QUERY)?.trim();
 
-interface Secrets {
+export interface Secrets {
   jwtSecret: string;
   signingKey: string;
 }

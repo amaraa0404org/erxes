@@ -16,6 +16,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vite-plus/test';
 import { i18nReady } from '~/i18n';
+import { FakeSocket } from '~/lib/__tests__/fakeSocket';
 import { type WorkspaceState, WorkspacesContext } from '~/modules/workspaces/workspaces';
 import { bellOpenState } from '../bellState';
 
@@ -218,37 +219,13 @@ export const mount = async (
   };
 };
 
-/** A live stream that says nothing until a test `signal`s, or reads again itself (`refresh`). */
-class SilentStream extends EventTarget {
-  static CLOSED = 2;
-  static open = new Set<SilentStream>();
-
-  readyState = 1;
-  readonly url: string;
-
-  constructor(url: string) {
-    super();
-    this.url = url;
-    SilentStream.open.add(this);
-  }
-
-  close() {
-    this.readyState = SilentStream.CLOSED;
-    SilentStream.open.delete(this);
-  }
-}
-
 /** The addresses of the streams the page has open. */
-export const openStreams = () => [...SilentStream.open].map(({ url }) => url);
+export const openStreams = () => FakeSocket.open().map(({ url }) => url);
 
 /** Says on every open stream that `topics` changed, as core does. */
 export const signal = async (...topics: StreamTopic[]) => {
-  const data = JSON.stringify({ topics });
-
   await act(async () =>
-    SilentStream.open.forEach((stream) =>
-      stream.dispatchEvent(new MessageEvent('changed', { data })),
-    ),
+    FakeSocket.open().forEach((socket) => socket.tell({ event: 'changed', data: { topics } })),
   );
   await settle();
 };
@@ -260,7 +237,7 @@ export const prepare = async () => {
       input instanceof Request ? input : new Request(new URL(input, 'http://localhost'), init),
     ),
   );
-  vi.stubGlobal('EventSource', SilentStream);
+  vi.stubGlobal('WebSocket', FakeSocket);
   vi.stubGlobal('BroadcastChannel', undefined);
   await i18nReady;
 };

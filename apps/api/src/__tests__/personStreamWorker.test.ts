@@ -25,7 +25,7 @@ describe('a person’s live updates on Cloudflare Workers', () => {
     const inboxes = () => heard(stream.events).filter((topic) => topic === 'inbox').length;
 
     try {
-      await stream.next('hello', (message) => message.data === '{"mode":"live"}');
+      await stream.next('hello', (message) => message.data.mode === 'live');
 
       const acme = worker.client({ user: t.ids.patAcme, org: t.ids.acme });
 

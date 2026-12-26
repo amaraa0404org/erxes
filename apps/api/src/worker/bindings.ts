@@ -1,5 +1,6 @@
 import type { EmailMessage } from 'cloudflare:email';
 import type { ComputeRunner } from '~/compute/bound';
+import type { LiveRoom } from '~/live/room';
 import type { FileBucket } from '~/modules/files/r2Storage';
 import type { Core } from './core';
 
@@ -24,6 +25,8 @@ export interface CoreEnv {
   CORE_LOCATION?: string;
   /** `src/compute/worker.ts`, in a Worker of its own. */
   RUNNER: { newUniqueId: () => WeakKey; get: (id: WeakKey) => ComputeRunner };
+  /** `src/live/worker.ts`, in a Worker of its own. */
+  LIVE: { getByName: (name: string, options?: { locationHint?: string }) => LiveRoom };
   /** Postgres itself. */
   POSTGRES: TunnelService;
   /** A transaction pooler in front of it, for the cores of organisations (deploy/README.md). */

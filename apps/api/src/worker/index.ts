@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { answersCalls, coreNamed, deploysCore, isSettled, servingCore } from './cores';
+import { isLive, openLive } from './liveSockets';
 import { BACKGROUND, coreFor } from './route';
 
 export { Core } from './core';
@@ -31,6 +32,8 @@ const health = async () => {
 export default {
   fetch: async (request: Request) => {
     if (new URL(request.url).pathname === '/core/health') return health();
+
+    if (isLive(request)) return openLive(request, SECRETS);
 
     const role = await coreFor(request, SECRETS);
     const core = await servingCore(role, env.VERSION.timestamp);

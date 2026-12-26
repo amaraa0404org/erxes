@@ -24,7 +24,8 @@ api() {
   docker run -d --name "$NAME-api-$1" --hostname "api-$1" --network "$NAME" \
     --ip "$SUBNET_PREFIX.1$1" --network-alias api --entrypoint sh "$IMAGE" -c '
       printf "%s\n" "server { listen 3400; location / { default_type text/plain;" \
-        "return 200 \"\$hostname \$request_uri xfp=\$http_x_forwarded_proto\\n\"; } }" \
+        "return 200 \"\$hostname \$request_uri xfp=\$http_x_forwarded_proto\\n" \
+        "upgrade=\$http_upgrade/\$http_connection\\n\"; } }" \
         > /etc/nginx/conf.d/default.conf
       exec nginx -g "daemon off;"' >/dev/null
 }
@@ -49,6 +50,12 @@ for path in /core/v1/stream /core/v1/personal/stream; do
 done
 curl -fsS "$BASE/.well-known/oauth-protected-resource/core/v1/mcp" |
   grep -q '^api-1 /.well-known/oauth-protected-resource/core/v1/mcp' || fail "MCP's OAuth discovery"
+
+echo "== a browser's WebSocket reaches the API as an upgrade, any other call as none"
+upgrade() { curl -fsS "$@" "$BASE/core/v1/stream" | grep -o 'upgrade=.*'; }
+[ "$(upgrade -H 'Connection: Upgrade' -H 'Upgrade: websocket')" = 'upgrade=websocket/upgrade' ] ||
+  fail "the WebSocket's upgrade: $(upgrade -H 'Connection: Upgrade' -H 'Upgrade: websocket')"
+[ "$(upgrade)" = 'upgrade=/' ] || fail "an upgrade nobody asked for: $(upgrade)"
 
 echo "== the API gets the scheme a TLS proxy in front says, so it builds https addresses"
 for path in /core/v1/setup /.well-known/oauth-authorization-server/core/v1; do

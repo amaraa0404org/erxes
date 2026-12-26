@@ -117,6 +117,10 @@ automation webhooks). Code that only one deployment needs is an extension (`src/
   began: calls, jobs, agents. So for a while two servers run one organisation, as in Node: what they
   must agree on is in Postgres, and one tells the other with a notice (`core_live`). A message for a
   conversation an agent still works in goes to the core that holds it (`submit`, `src/modules/agents/agentRun.ts`).
+- Browsers' WebSockets are held by `Live` (`src/live/`), a Worker of its own that knows nothing of core:
+  one object per organisation and one per person (`src/worker/liveRooms.ts`). It sleeps while its
+  sockets stay open. The background core lets each socket in and tells the room what changed; a room it
+  no longer speaks to closes its sockets, and browsers open new ones.
 - Several can share one process. State a module keeps goes in `perHost` (`@erxes/core-db`), one per
   core, never in a plain module variable; a constant or a cache of pure results may.
 - What only Workers have (the bucket, the compute runner) comes from `bindings()`

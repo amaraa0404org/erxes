@@ -175,7 +175,7 @@ describe('live updates for a person (/core/v1/personal/stream)', () => {
 
     await browser.api.auth.signOut({});
     await aMinuteLater();
-    expect(JSON.parse((await pat.next('bye')).data)).toEqual({ reason: 'session-ended' });
+    expect((await pat.next('bye')).data).toEqual({ reason: 'session-ended' });
     await pat.close();
   });
 });

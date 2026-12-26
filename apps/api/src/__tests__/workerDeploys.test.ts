@@ -207,7 +207,7 @@ describe('a deploy', { timeout: 120_000 }, () => {
     const after = await listen();
 
     try {
-      expect((await after.next('hello')).data).toBe('{"mode":"live"}');
+      expect((await after.next('hello')).data.mode).toBe('live');
 
       const second = await owner().customers.create({ firstName: 'Said after it' });
 

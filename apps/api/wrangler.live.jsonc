@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "erxes-live",
+  "main": "src/live/worker.ts",
+  "compatibility_date": "2026-12-01",
+  // No address and no binding: core is bound to it, and it to nothing.
+  "workers_dev": false,
+  "minify": true,
+  "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "Live" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Live"] }],
+  // Our own lines and uncaught errors, but not each request: its address can hold names and codes.
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": { "enabled": true, "invocation_logs": false },
+  },
+}

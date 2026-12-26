@@ -65,6 +65,7 @@ export const useWorkerd = (vars: Record<string, string> = {}) => {
       workers: [
         { config: coreWorker(started.model.url, vars) },
         { configPath: resolve(api, 'wrangler.compute.jsonc') },
+        { configPath: resolve(api, 'wrangler.live.jsonc') },
       ],
     });
     started.base = (await harness.listen()).url.origin;

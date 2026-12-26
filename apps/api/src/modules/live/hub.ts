@@ -6,6 +6,7 @@ import { Client } from 'pg';
 import { z } from 'zod';
 import { config } from '~/config';
 import { logger } from '~/logger';
+import { recentSignals } from './recent';
 
 const log = logger.child({ component: 'live' });
 
@@ -74,6 +75,8 @@ class LiveHub extends EventEmitter {
   connected = false;
   /** Newer servers take the calls: this one only finishes what it began. */
   isReplaced = false;
+  /** What the server that listens heard lately. */
+  readonly recent = recentSignals();
   private client: Client | null = null;
   private stopped = false;
   private attempt = 0;
@@ -93,8 +96,10 @@ class LiveHub extends EventEmitter {
   receive(payload: string) {
     const signal = parseSignal(payload);
 
-    if (signal) this.emit('signal', signal, payload);
-    else log.warn({ payload }, 'live updates: unreadable signal');
+    if (signal) {
+      this.recent.add(signal);
+      this.emit('signal', signal, payload);
+    } else log.warn({ payload }, 'live updates: unreadable signal');
   }
 
   /** Notifications may have been missed: every client refetches. */
@@ -129,6 +134,7 @@ class LiveHub extends EventEmitter {
       const reconnected = this.attempt > 0;
 
       this.attempt = 0;
+      this.recent.setListening(true);
       this.setConnected(true);
       log.info('live updates: listening');
 
@@ -142,6 +148,7 @@ class LiveHub extends EventEmitter {
 
   private lost(listen: ListenOptions) {
     this.client = null;
+    this.recent.setListening(false);
     this.setConnected(false);
 
     if (this.stopped) return;

@@ -90,7 +90,7 @@ describe('core on Cloudflare Workers', () => {
     );
 
     try {
-      expect((await stream.next('hello')).data).toBe('{"mode":"live"}');
+      expect((await stream.next('hello')).data.mode).toBe('live');
 
       const customer = await owner().customers.create({ firstName: 'Seen' });
 

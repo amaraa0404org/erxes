@@ -1,0 +1,77 @@
+import { LIVE_REOPEN } from '@erxes/core-contract';
+import { describe, expect, it, vi } from 'vite-plus/test';
+import { useTestDatabase } from './db';
+import { of, openStream } from './liveStream';
+import { useTwoOrgs } from './support';
+import { useWorkers } from './workers';
+
+/** Browsers' WebSockets on Workers: `Live` holds them, and the background core serves them. */
+describe('live updates on Cloudflare Workers', { timeout: 60_000 }, () => {
+  useTestDatabase();
+
+  const t = useTwoOrgs();
+  const { worker, owner, deploy, crash } = useWorkers(t);
+
+  const listen = async (since = 0, user = t.ids.member, org = t.ids.org) =>
+    openStream(
+      worker.url(`/core/v1/stream?since=${since}`),
+      worker.headers(await t.token(user, org)),
+    );
+
+  it('reach a browser whose organisation’s core stopped', async () => {
+    const stream = await listen();
+    const customer = await owner().customers.create({ firstName: 'Before' });
+
+    await stream.hears(`timeline:customer:${customer.id}`);
+    await crash(t.ids.org);
+    await t.owner().customers.update({ id: customer.id, firstName: 'After' });
+    await vi.waitFor(() => expect(of(stream.events, 'changed').length).toBeGreaterThan(1));
+    await stream.close();
+  });
+
+  it('come only from their own organisation, to whoever may listen', async () => {
+    const [mine, theirs] = await Promise.all([
+      listen(),
+      listen(0, t.ids.otherOwner, t.ids.otherOrg),
+    ]);
+
+    const nobody = await openStream(worker.url('/core/v1/stream'), {});
+    const customer = await owner().customers.create({ firstName: 'Mine' });
+
+    await mine.hears(`timeline:customer:${customer.id}`);
+    expect(theirs.events.map(({ event }) => event)).toEqual(['hello']);
+    expect(nobody.status).toBe(401);
+    await Promise.all([mine.close(), theirs.close()]);
+  });
+
+  it('go on after a deploy, and nothing is asked for again', async () => {
+    const before = await listen();
+    const { at } = (await before.next('hello')).data;
+
+    await deploy();
+
+    const said = await owner().customers.create({ firstName: 'During the deploy' });
+
+    await before.hears(`timeline:customer:${said.id}`);
+    expect(await before.ended).toBe(LIVE_REOPEN);
+
+    const after = await listen(Math.max(at, Date.now()));
+
+    expect((await after.next('hello')).data).toMatchObject({ mode: 'live', resync: false });
+    await after.close();
+  });
+
+  it('let a member open no more than ten at once, and another once one closed', async () => {
+    const open = await Promise.all(Array.from({ length: 10 }, () => listen()));
+
+    expect(open.map(({ status }) => status)).toEqual(Array.from({ length: 10 }, () => 101));
+    expect((await listen()).status).toBe(429);
+
+    await open[0]?.close();
+
+    const again = await listen();
+
+    expect(again.status).toBe(101);
+    await Promise.all([...open.slice(1), again].map((stream) => stream.close()));
+  });
+});

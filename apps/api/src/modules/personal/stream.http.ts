@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { sessionLives } from '~/http/accountSession';
 import { fail } from '~/http/errors';
 import { sha256 } from '~/lib/crypto';
-import { openEvents } from '~/modules/live/openEvents';
+import { openStream } from '~/modules/live/openStream';
 import { openNow } from './openNow';
 import type { Person } from './session';
 
@@ -14,7 +14,7 @@ const same = (a: Map<string, string>, b: Map<string, string>) =>
   a.size === b.size && [...a].every(([orgId, userId]) => b.get(orgId) === userId);
 
 /**
- * `GET /core/v1/personal/stream`: what changes for the signed-in person (`openEvents`): `inbox`
+ * `GET /core/v1/personal/stream`: what changes for the signed-in person (`openStream`): `inbox`
  * when their notifications do in any workspace they can open now, `invitations` when one to them
  * is made, changed, withdrawn or answered, and `workspaces` when those they can open do. A
  * workspace they lose goes silent at once, or within a minute when its own rules shut them out.
@@ -38,7 +38,7 @@ personStreamRouter.get('/personal/stream', async (req, res) => {
     return !same(before, members);
   };
 
-  openEvents(req, res, {
+  openStream(req, res, {
     key: `person:${person.accountId}`,
     onSignal: (signal, tell) => {
       if (signal.k === 'topic') {

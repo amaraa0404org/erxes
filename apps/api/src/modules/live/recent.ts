@@ -1,0 +1,59 @@
+import type { LiveSignal } from './hub';
+
+/** How far back signals are kept. */
+const KEPT_MS = 60_000;
+
+/** Most signals kept: a burst leaves less than a minute of them. */
+const KEPT_MAX = 10_000;
+
+/** Servers' clocks differ a little, and what changed a moment before may only be announced now. */
+const MARGIN_MS = 2000;
+
+/**
+ * The signals of the last minute, for a browser that says until when it knows everything: it hears
+ * what changed since, and needn't ask for everything again.
+ */
+export const recentSignals = () => {
+  let kept: { at: number; signal: LiveSignal }[] = [];
+  /** Since when none is missing; null while the server can't listen. */
+  let from: number | null = null;
+
+  const forget = () => {
+    const oldest = Date.now() - KEPT_MS;
+    const firstKept = kept.findIndex(({ at }) => at >= oldest);
+
+    // Seldom moved: only once as many are old as are kept.
+    if (firstKept < 0 || firstKept * 2 > kept.length) {
+      kept = firstKept < 0 ? [] : kept.slice(firstKept);
+      from = Math.max(from ?? 0, oldest);
+    }
+
+    if (kept.length > KEPT_MAX) {
+      kept = kept.slice(KEPT_MAX / 2);
+      // Others of the same moment may be gone.
+      from = (kept[0]?.at ?? Date.now()) + 1;
+    }
+  };
+
+  return {
+    /** From now on it hears every signal, or none any more. */
+    setListening: (isListening: boolean) => {
+      kept = [];
+      from = isListening ? Date.now() : null;
+    },
+    add: (signal: LiveSignal) => {
+      if (from === null) return;
+
+      kept.push({ at: Date.now(), signal });
+      forget();
+    },
+    /** What was heard since `mark`, a time by a server's clock; null when some may be missing. */
+    since: (mark: number) => {
+      const start = mark - MARGIN_MS;
+
+      if (from === null || start < from) return null;
+
+      return kept.flatMap(({ at, signal }) => (at >= start ? [signal] : []));
+    },
+  };
+};

@@ -1,53 +1,7 @@
+import { LIVE_PING, LIVE_PONG, LIVE_REOPEN } from '@erxes/core-contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { LiveClient, type LiveMessage, PERSON_STREAM, workspaceStream } from '../liveClient';
-
-/** EventSource stand-in: the test drives `emit`, `fail` and `close`. */
-class FakeEventSource {
-  static CONNECTING = 0;
-  static OPEN = 1;
-  static CLOSED = 2;
-  static all: FakeEventSource[] = [];
-  readyState = FakeEventSource.OPEN;
-  private handlers = new Map<string, ((event: { type: string; data: string }) => void)[]>();
-
-  constructor(readonly url: string) {
-    FakeEventSource.all.push(this);
-  }
-
-  addEventListener(name: string, handler: (event: { type: string; data: string }) => void) {
-    this.handlers.set(name, [...(this.handlers.get(name) ?? []), handler]);
-  }
-
-  emit(name: string, data: unknown = {}) {
-    this.handlers
-      .get(name)
-      ?.forEach((handler) => handler({ type: name, data: JSON.stringify(data) }));
-  }
-
-  /** A dropped connection the browser gave up on (HTTP error). */
-  fail() {
-    this.readyState = FakeEventSource.CLOSED;
-    this.emit('error');
-  }
-
-  close() {
-    this.readyState = FakeEventSource.CLOSED;
-  }
-
-  static open() {
-    return FakeEventSource.all.filter((source) => source.readyState !== FakeEventSource.CLOSED);
-  }
-
-  /** The one open stream. */
-  static current() {
-    const open = FakeEventSource.open();
-    const [source] = open;
-
-    if (!source || open.length > 1) throw new Error(`${open.length} streams are open, not 1`);
-
-    return source;
-  }
-}
+import { FakeSocket } from './fakeSocket';
 
 /** Web Locks stand-in: one holder per name, waiting requests in order, abortable. */
 const fakeLocks = () => {
@@ -93,12 +47,33 @@ const alone = workspaceStream(null);
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
 
+/** A tab that heard `hello` two seconds ago, on a clock the test moves. */
+const listening = async () => {
+  const client = new LiveClient(alone);
+  const seen: LiveMessage[] = [];
+
+  client.subscribe((message) => seen.push(message));
+  vi.useFakeTimers();
+  client.start();
+  await vi.advanceTimersByTimeAsync(0);
+  FakeSocket.current().hello();
+  vi.advanceTimersByTime(2000);
+
+  return { client, seen };
+};
+
+const since = () =>
+  Number(new URL(FakeSocket.current().url, 'https://erxes.test').searchParams.get('since'));
+
 describe('LiveClient (one stream per browser)', () => {
   beforeEach(() => {
-    FakeEventSource.all = [];
-    vi.stubGlobal('EventSource', FakeEventSource);
+    FakeSocket.all = [];
+    vi.stubGlobal('WebSocket', FakeSocket);
     vi.stubGlobal('navigator', { locks: fakeLocks() });
-    vi.stubGlobal('window', new EventTarget());
+    vi.stubGlobal(
+      'window',
+      Object.assign(new EventTarget(), { location: { href: 'https://erxes.test/inbox' } }),
+    );
   });
 
   afterEach(() => {
@@ -116,12 +91,12 @@ describe('LiveClient (one stream per browser)', () => {
     follower.subscribe((message) => seen.push(message));
     await tick();
 
-    expect(FakeEventSource.open()).toHaveLength(1);
+    expect(FakeSocket.open()).toHaveLength(1);
 
-    const source = FakeEventSource.current();
+    const source = FakeSocket.current();
 
-    source.emit('hello', { mode: 'live' });
-    source.emit('changed', { topics: ['timeline:customer:c1', 'assistant'] });
+    source.hello();
+    source.tell({ event: 'changed', data: { topics: ['timeline:customer:c1', 'assistant'] } });
     await tick();
 
     expect(leader.getMode()).toBe('live');
@@ -141,7 +116,7 @@ describe('LiveClient (one stream per browser)', () => {
 
     leader.start();
     await tick();
-    FakeEventSource.current().emit('hello', { mode: 'live' });
+    FakeSocket.current().hello();
     await tick();
 
     follower.subscribe((message) => seen.push(message));
@@ -165,16 +140,16 @@ describe('LiveClient (one stream per browser)', () => {
     tuul.subscribe((message) => seenByTuul.push(message));
     await tick();
 
-    const urls = FakeEventSource.open().map((source) => source.url);
+    const urls = FakeSocket.open().map((source) => source.url);
 
     expect(urls.toSorted()).toEqual([
       '/core/v1/stream?erxesOrg=org-a',
       '/core/v1/stream?erxesOrg=org-b',
     ]);
 
-    const northwindStream = FakeEventSource.open().find((source) => source.url.endsWith('org-a'));
+    const northwindStream = FakeSocket.open().find((source) => source.url.endsWith('org-a'));
 
-    northwindStream?.emit('changed', { topics: ['timeline:customer:c1'] });
+    northwindStream?.tell({ event: 'changed', data: { topics: ['timeline:customer:c1'] } });
     await tick();
 
     expect(seenByTuul).toEqual([]);
@@ -192,14 +167,14 @@ describe('LiveClient (one stream per browser)', () => {
     elsewhere.subscribe((message) => seen.push(message));
     await tick();
 
-    const open = FakeEventSource.open();
+    const open = FakeSocket.open();
 
     expect(open.map((source) => source.url).toSorted()).toEqual([
       '/core/v1/personal/stream',
       '/core/v1/stream?erxesOrg=org-a',
     ]);
 
-    for (const source of open) source.emit('changed', { topics: ['inbox'] });
+    for (const source of open) source.tell({ event: 'changed', data: { topics: ['inbox'] } });
     await tick();
 
     expect(seen).toEqual([{ event: 'changed', data: { topics: ['inbox'] } }]);
@@ -214,40 +189,112 @@ describe('LiveClient (one stream per browser)', () => {
     first.start();
     second.start();
     await tick();
-    expect(FakeEventSource.open()).toHaveLength(1);
+    expect(FakeSocket.open()).toHaveLength(1);
 
     first.stop();
     await tick();
 
-    expect(FakeEventSource.open()).toHaveLength(1);
-    expect(FakeEventSource.all).toHaveLength(2);
+    expect(FakeSocket.open()).toHaveLength(1);
+    expect(FakeSocket.all).toHaveLength(2);
 
     second.stop();
     await tick();
-    expect(FakeEventSource.open()).toHaveLength(0);
+    expect(FakeSocket.open()).toHaveLength(0);
   });
 
-  it('falls back to polling and reopens a stream the browser gave up on, with backoff', async () => {
+  it('opens a lost stream again after a second, and says until when it heard everything', async () => {
+    const { client, seen } = await listening();
+    const heard = Date.now();
+
+    FakeSocket.current().tell({ event: 'changed', data: { topics: ['assistant'] } });
+    vi.advanceTimersByTime(5000);
+    FakeSocket.current().end();
+    expect(FakeSocket.open()).toHaveLength(0);
+
+    vi.advanceTimersByTime(1600);
+    expect(since()).toBe(heard);
+
+    FakeSocket.current().hello(false);
+    expect(client.getMode()).toBe('live');
+    expect(seen.filter(({ event }) => event === 'resync')).toHaveLength(1);
+
+    client.stop();
+  });
+
+  it('heard everything until core closed the stream itself', async () => {
+    const { client } = await listening();
+
+    vi.advanceTimersByTime(5000);
+
+    const closed = Date.now();
+
+    FakeSocket.current().end(LIVE_REOPEN);
+    vi.advanceTimersByTime(1600);
+    expect(since()).toBe(closed);
+
+    client.stop();
+  });
+
+  it('tells the time of the last message by core’s clock', async () => {
     const client = new LiveClient(alone);
 
     client.start();
     await tick();
     vi.useFakeTimers();
 
-    const first = FakeEventSource.current();
+    const ahead = 90_000;
+    const heard = Date.now();
 
-    first.emit('hello', { mode: 'live' });
-    first.fail();
-
-    expect(client.getMode()).toBe('polling');
-    expect(FakeEventSource.open()).toHaveLength(0);
-
-    // 1 s ± jitter.
+    FakeSocket.current().tell({
+      event: 'hello',
+      data: { mode: 'live', at: heard + ahead, resync: true },
+    });
+    FakeSocket.current().end();
     vi.advanceTimersByTime(1600);
-    expect(FakeEventSource.open()).toHaveLength(1);
+    expect(since()).toBe(heard + ahead);
 
-    FakeEventSource.current().emit('hello', { mode: 'live' });
+    client.stop();
+  });
+
+  it('polls only when no stream is back within ten seconds', async () => {
+    const { client } = await listening();
+
+    FakeSocket.current().end();
+
+    for (let second = 0; second < 9; second += 1) {
+      vi.advanceTimersByTime(1000);
+      FakeSocket.open().forEach((socket) => socket.end());
+    }
+
     expect(client.getMode()).toBe('live');
+
+    vi.advanceTimersByTime(1000);
+    expect(client.getMode()).toBe('polling');
+
+    while (FakeSocket.open().length === 0) vi.advanceTimersByTime(1000);
+
+    FakeSocket.current().hello(false);
+    expect(client.getMode()).toBe('live');
+
+    client.stop();
+  });
+
+  it('keeps a stream that answers its pings, and opens another when one goes unanswered', async () => {
+    const { client } = await listening();
+    const first = FakeSocket.current();
+
+    vi.advanceTimersByTime(23_000);
+    expect(first.said).toEqual([LIVE_PING]);
+    first.tell(LIVE_PONG);
+    vi.advanceTimersByTime(24_000);
+    expect(FakeSocket.current()).toBe(first);
+
+    vi.advanceTimersByTime(1000);
+    expect(first.said).toHaveLength(2);
+    vi.advanceTimersByTime(10_000);
+    expect(FakeSocket.open()).toHaveLength(0);
+    vi.advanceTimersByTime(1600);
+    expect(FakeSocket.current()).not.toBe(first);
 
     client.stop();
   });
@@ -259,10 +306,10 @@ describe('LiveClient (one stream per browser)', () => {
     await tick();
     vi.useFakeTimers();
 
-    FakeEventSource.current().emit('bye', { reason: 'session-expired' });
+    FakeSocket.current().tell({ event: 'bye', data: { reason: 'session-expired' } });
     vi.advanceTimersByTime(60_000);
 
-    expect(FakeEventSource.open()).toHaveLength(0);
+    expect(FakeSocket.open()).toHaveLength(0);
     expect(client.getMode()).toBe('polling');
 
     client.stop();

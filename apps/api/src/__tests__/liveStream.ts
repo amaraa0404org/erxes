@@ -1,6 +1,7 @@
-import { EventSourceParserStream, type EventSourceMessage } from 'eventsource-parser/stream';
+import { StreamMessage } from '@erxes/core-contract';
+import { EventSourceParserStream } from 'eventsource-parser/stream';
 import { vi } from 'vite-plus/test';
-import { z } from 'zod';
+import { WebSocket } from 'ws';
 import { liveHub } from '~/modules/live/hub';
 import { testDatabaseUrl } from './db';
 
@@ -19,12 +20,8 @@ export const startLive = async () => {
   );
 };
 
-const Changed = z.object({ topics: z.array(z.string()) });
-
-const topicsOf = (message: EventSourceMessage) => Changed.parse(JSON.parse(message.data)).topics;
-
-export const heard = (events: EventSourceMessage[]) =>
-  events.filter((message) => message.event === 'changed').flatMap(topicsOf);
+export const heard = (events: StreamMessage[]): string[] =>
+  events.flatMap((message) => (message.event === 'changed' ? message.data.topics : []));
 
 /** Two minutes on the clock, and the stream's once-a-minute check runs. */
 export const aMinuteLater = () => {
@@ -33,43 +30,90 @@ export const aMinuteLater = () => {
   return vi.advanceTimersByTimeAsync(60_000);
 };
 
-export const of = (events: EventSourceMessage[], type: string) =>
-  events.filter((message) => message.event === type);
+type EventOf<T extends StreamMessage['event']> = Extract<StreamMessage, { event: T }>;
 
-/** Collects the Server-Sent Events of `GET url` until closed. */
+export const of = <T extends StreamMessage['event']>(events: StreamMessage[], type: T) =>
+  events.filter((message): message is EventOf<T> => message.event === type);
+
+const waits = (events: StreamMessage[]) => ({
+  events,
+  /** The first event of this type, once it comes. */
+  next: <T extends StreamMessage['event']>(
+    type: T,
+    match: (message: EventOf<T>) => boolean = () => true,
+  ) =>
+    vi.waitFor(() => {
+      const found = of(events, type).find(match);
+
+      if (!found) throw new Error(`no ${type} event yet`);
+
+      return found;
+    }),
+  hears: (topic: string) =>
+    vi.waitFor(() => {
+      if (!heard(events).includes(topic)) throw new Error(`${topic} has not changed yet`);
+    }),
+});
+
+/** Opens live updates as a browser does, over a WebSocket: 101 when core lets it in. */
 export const openStream = async (url: string, headers: Record<string, string>) => {
+  const socket = new WebSocket(url.replace('http', 'ws'), { headers });
+  const events: StreamMessage[] = [];
+  const ended = new Promise<number>((resolve) => socket.on('close', resolve));
+
+  socket.on('message', (data: Buffer) => {
+    events.push(StreamMessage.parse(JSON.parse(data.toString())));
+  });
+
+  const status = await new Promise<number>((resolve, reject) => {
+    socket.on('open', () => resolve(101));
+    socket.on('unexpected-response', (_request, response) => {
+      resolve(response.statusCode ?? 0);
+      socket.terminate();
+    });
+    socket.on('error', reject);
+  });
+
+  return {
+    status,
+    ...waits(events),
+    /** The code core closes it with. */
+    ended,
+    close: async () => {
+      socket.close();
+      await ended;
+    },
+  };
+};
+
+/** The same as Server-Sent Events, for apps that chat as a member. */
+export const openEvents = async (url: string, headers: Record<string, string>) => {
   const controller = new AbortController();
   const response = await fetch(url, { headers, signal: controller.signal });
-  const events: EventSourceMessage[] = [];
+  const events: StreamMessage[] = [];
 
   if (!response.body) throw new Error('the stream has no body');
 
   const reading = response.body
     .pipeThrough(new TextDecoderStream())
     .pipeThrough(new EventSourceParserStream())
-    .pipeTo(new WritableStream({ write: (message) => void events.push(message) }))
+    .pipeTo(
+      new WritableStream({
+        write: ({ event, data }) => {
+          const told: unknown = JSON.parse(data);
+
+          events.push(StreamMessage.parse({ event, data: told }));
+        },
+      }),
+    )
     .catch((error: unknown) => {
       if (!controller.signal.aborted) throw error;
     });
 
   return {
     status: response.status,
-    events,
-    /** Settles when the server ends the stream. */
-    ended: reading,
-    /** The first event of this type, once it comes. */
-    next: (type: string, match: (message: EventSourceMessage) => boolean = () => true) =>
-      vi.waitFor(() => {
-        const found = of(events, type).find(match);
-
-        if (!found) throw new Error(`no ${type} event yet`);
-
-        return found;
-      }),
-    hears: (topic: string) =>
-      vi.waitFor(() => {
-        if (!heard(events).includes(topic)) throw new Error(`${topic} has not changed yet`);
-      }),
+    type: response.headers.get('content-type'),
+    ...waits(events),
     close: async () => {
       controller.abort();
       await reading;
