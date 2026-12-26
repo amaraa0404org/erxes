@@ -22,7 +22,7 @@ import {
   PanelFormRow,
 } from 'erxes-ui';
 import { useState } from 'react';
-import { useForm, useFormContext, type UseFormReturn } from 'react-hook-form';
+import { useForm, useFormContext, useFormState, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import {
@@ -121,14 +121,15 @@ const TextRow = ({
   label: string;
   required?: boolean;
 }) => {
-  const { register, formState } = useFormContext<TCompanyForm>();
+  const { control, register } = useFormContext<TCompanyForm>();
+  const { errors } = useFormState({ control });
 
   return (
     <PanelFormRow
       icon={TEXT_FIELD_ICONS[name]}
       label={label}
       required={required}
-      error={formState.errors[name]?.message}
+      error={errors[name]?.message}
     >
       <Input
         {...register(name)}
@@ -144,7 +145,8 @@ const TextRow = ({
 /** Industries, business type and size. */
 const BusinessRows = () => {
   const { t } = useTranslation('contact', { keyPrefix: 'company' });
-  const { control, register, formState } = useFormContext<TCompanyForm>();
+  const { control, register } = useFormContext<TCompanyForm>();
+  const { errors } = useFormState({ control });
 
   return (
     <>
@@ -184,11 +186,7 @@ const BusinessRows = () => {
           )}
         />
       </PanelFormRow>
-      <PanelFormRow
-        icon={IconUsers}
-        label={t('field.size', 'Size')}
-        error={formState.errors.size?.message}
-      >
+      <PanelFormRow icon={IconUsers} label={t('field.size', 'Size')} error={errors.size?.message}>
         <Input
           {...register('size')}
           inputMode="numeric"

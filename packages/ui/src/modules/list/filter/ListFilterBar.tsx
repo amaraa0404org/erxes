@@ -1,4 +1,4 @@
-import { useAutoAnimate } from '@formkit/auto-animate/react';
+import { useAutoAnimate } from 'erxes-ui/hooks/use-auto-animate';
 import { IconFilter2, IconPlus } from '@tabler/icons-react';
 import { type ReactNode, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -58,7 +58,7 @@ const FilterButton = ({ count }: { count: number }) => {
 const FilterRow = ({ status }: { status: ReactNode }) => {
   const { t } = useTranslation('views', { keyPrefix: 'filter' });
   const { clear } = useListConditions();
-  const [chipsRef] = useAutoAnimate({ duration: 150 });
+  const chipsRef = useAutoAnimate(150);
   const rowRef = useRef<HTMLDivElement>(null);
 
   return (

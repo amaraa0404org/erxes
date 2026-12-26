@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { IconLetterCase, IconPackage, IconRuler } from '@tabler/icons-react';
-import { Button, fromAmountInput, Input, PanelFormRow, useToast } from 'erxes-ui';
+import { Button, fromAmountInput, useToast } from 'erxes-ui';
 import { useState } from 'react';
 import { useForm, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +14,7 @@ import { productFieldError } from './productErrors';
 import {
   CategoryRow,
   CodeRow,
+  NameRows,
   newProductSchema,
   PriceRow,
   StockTrackingRow,
@@ -103,7 +103,6 @@ export const ProductPanelNew = () => {
 
   const data = useCreateValues('core.product');
   const { save, saving, failed, existingId } = useProductSave(form, data);
-  const { errors } = form.formState;
 
   return (
     <NewContactForm
@@ -128,39 +127,7 @@ export const ProductPanelNew = () => {
           {t('form.open-existing', 'Open that product')}
         </Button>
       )}
-      <PanelFormRow
-        icon={IconPackage}
-        label={t('fields.name', 'Name')}
-        required
-        error={errors.name?.message}
-      >
-        <Input
-          {...form.register('name')}
-          placeholder={t('fields.name', 'Name')}
-          variant="bordered"
-          text="sm"
-        />
-      </PanelFormRow>
-      <PanelFormRow
-        icon={IconLetterCase}
-        label={t('fields.short-name', 'Short name')}
-        error={errors.shortName?.message}
-      >
-        <Input
-          {...form.register('shortName')}
-          placeholder={t('fields.short-name', 'Short name')}
-          variant="bordered"
-          text="sm"
-        />
-      </PanelFormRow>
-      <PanelFormRow
-        icon={IconRuler}
-        label={t('fields.unit', 'Unit')}
-        required
-        error={errors.unit?.message}
-      >
-        <Input {...form.register('unit')} maxLength={20} variant="bordered" text="sm" />
-      </PanelFormRow>
+      <NameRows />
       <PriceRow />
       <StockTrackingRow />
       <CreateValues asked={data.asked} draft={data.draft} disabled={saving} />
