@@ -123,6 +123,7 @@ export default defineConfig({
       {
         root: 'apps/web',
         resolve: { tsconfigPaths: true },
+        plugins: [compiled()],
         test: {
           ...patient,
           name: 'web',

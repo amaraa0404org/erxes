@@ -1,6 +1,6 @@
 import type { Broadcast } from '@erxes/core-contract';
 import { IconDeviceFloppy } from '@tabler/icons-react';
-import { Button, Input, ScrollArea, Separator, Spinner, useFormat } from 'erxes-ui';
+import { Button, Input, ScrollArea, Separator, Spinner, useRelativeTime } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EmailSetupBanner, useEmailUndeliverable } from '~/components/EmailSetupBanner';
@@ -46,7 +46,7 @@ const useBlocked = (broadcast: Broadcast, missingAudience: boolean, undeliverabl
 /** A draft or scheduled broadcast: audience and copy on the left, the preview on the right. */
 export const BroadcastEditor = ({ broadcast }: { broadcast: Broadcast }) => {
   const { t } = useTranslation('broadcasts');
-  const fmt = useFormat();
+  const saved = useRelativeTime(broadcast.updatedAt);
   const can = useCan();
   const editor = useBroadcastDraft(broadcast);
   const { draft } = editor;
@@ -64,7 +64,7 @@ export const BroadcastEditor = ({ broadcast }: { broadcast: Broadcast }) => {
         <span className="text-xs text-muted-foreground">
           {editor.dirty
             ? t('unsaved', 'Unsaved changes')
-            : t('saved-at', 'Saved {{when}}', { when: fmt.relative(broadcast.updatedAt) })}
+            : t('saved-at', 'Saved {{when}}', { when: saved })}
         </span>
         <DraftWithAssistant broadcast={broadcast} prepare={editor.ensureSaved} />
         <Button

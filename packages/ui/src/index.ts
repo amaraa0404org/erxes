@@ -152,6 +152,8 @@ export {
   useSortRoleDescription,
 } from './hooks/use-sort-accessibility';
 
+export { useRelativeTime } from './hooks/use-relative-time';
+
 export { toast, useToast } from './hooks/use-toast';
 
 export { useUpload } from './hooks/use-upload';

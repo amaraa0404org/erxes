@@ -51,7 +51,7 @@ export const LANGUAGES = [
   { code: 'mn', label: 'Монгол', dates: mn },
 ] as const;
 
-type DateInput = Date | string | number;
+export type DateInput = Date | string | number;
 
 /** ISO strings read as written: `2026-11-14` is that day here, not UTC midnight. */
 const toDate = (value: DateInput) => (typeof value === 'string' ? parseISO(value) : value);
@@ -73,7 +73,7 @@ export const formatter = (language: string) => {
     dateTime: (value: DateInput) => format(toDate(value), 'PPp', { locale }),
     /** A time of day: "2:30 PM", or "14:30" in a 24-hour language. */
     time: (value: DateInput) => format(toDate(value), 'p', { locale }),
-    /** How long ago or ahead: "5 minutes ago", "in 2 days", "less than a minute ago". */
+    /** How long ago or ahead: "5 minutes ago". On screen use `useRelativeTime`, which counts on. */
     relative: (value: DateInput, now: DateInput = Date.now()) => {
       const date = toDate(value);
       const base = toDate(now);

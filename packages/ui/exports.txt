@@ -369,6 +369,7 @@ value usePhoneFormatter
 value usePreviousHotkeyScope
 value useProductOptions
 value useRecordPanel
+value useRelativeTime
 value useScopedHotkeys
 value useSetHotkeyScope
 value useSexLabels

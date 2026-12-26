@@ -237,8 +237,7 @@ it('shows what changed between the start’s answer and the live stream', async 
   });
 
   Stream.last?.hello();
-  await settle();
 
-  expect(shown()).toBe('none Pat');
+  await shows('none Pat');
   expect(paths()).toEqual([START, '/core/v1/plan']);
 });

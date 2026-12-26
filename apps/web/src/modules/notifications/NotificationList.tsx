@@ -1,8 +1,10 @@
 import type { InboxWorkspace, PersonalNotification } from '@erxes/core-contract';
 import { messageOf } from '@erxes/core-contract/client';
 import { IconBell, IconBellCheck } from '@tabler/icons-react';
+import { isSameDay, isSameYear, subDays } from 'date-fns';
 import { Button, Empty, formatter, Spinner, useLoadOnScroll } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { useToday } from '~/lib/useMinuteClock';
 import type { Show } from './feed';
 import { NotificationRow } from './NotificationRow';
 import { useNotificationPages } from './useInbox';
@@ -27,22 +29,14 @@ export const InboxEmpty = ({ show }: { show: Show }) => {
 
 const useDayOf = () => {
   const { t, i18n } = useTranslation('common', { keyPrefix: 'notifications' });
+  const today = useToday();
 
   return (iso: string) => {
-    const date = new Date(iso);
-    const today = new Date();
-    const yesterday = new Date();
+    if (isSameDay(iso, today)) return t('today', 'Today');
 
-    yesterday.setDate(today.getDate() - 1);
+    if (isSameDay(iso, subDays(today, 1))) return t('yesterday', 'Yesterday');
 
-    if (date.toDateString() === today.toDateString()) return t('today', 'Today');
-
-    if (date.toDateString() === yesterday.toDateString()) return t('yesterday', 'Yesterday');
-
-    return formatter(i18n.language).date(
-      date,
-      date.getFullYear() === today.getFullYear() ? 'MMMM d' : 'PPP',
-    );
+    return formatter(i18n.language).date(iso, isSameYear(iso, today) ? 'MMMM d' : 'PPP');
   };
 };
 
