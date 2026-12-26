@@ -1,4 +1,4 @@
-import { useAutoAnimate } from '@formkit/auto-animate/react';
+import { useAutoAnimate } from 'erxes-ui/hooks/use-auto-animate';
 import { IconLayoutList } from '@tabler/icons-react';
 import { type ComponentType, createContext, type ReactNode, use, useState } from 'react';
 import { LoadingBoundary } from 'erxes-ui/utils/lazy-named';
@@ -123,7 +123,7 @@ export const ViewBar = <const T extends string = string>({
   /** The list's filter. */
   children?: ReactNode;
 }) => {
-  const [tabsRef] = useAutoAnimate({ duration: 150 });
+  const tabsRef = useAutoAnimate(150);
   const host = useListViews();
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
 

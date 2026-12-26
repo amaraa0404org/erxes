@@ -1,4 +1,4 @@
-import { useAutoAnimate } from '@formkit/auto-animate/react';
+import { useAutoAnimate } from 'erxes-ui/hooks/use-auto-animate';
 import { IconFilterOff } from '@tabler/icons-react';
 import { type ElementType, type ReactNode } from 'react';
 import { lazyNamed, LoadingBoundary } from 'erxes-ui/utils/lazy-named';
@@ -98,7 +98,7 @@ export const ListFilter = <const T extends string = string>({
   recordType,
   ...props
 }: TListFilterProps<T>) => {
-  const [barRef] = useAutoAnimate({ duration: 150 });
+  const barRef = useAutoAnimate(150);
   const host = useListViews();
   const status = props.status ?? (recordType && host && <host.Changes recordType={recordType} />);
 
