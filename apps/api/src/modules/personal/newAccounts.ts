@@ -1,12 +1,13 @@
 import { accounts, withAccount, withSystem } from '@erxes/core-db';
 import { sql } from 'drizzle-orm';
+import { config } from '~/config';
 import { extensions } from '~/extensions/extensions';
 import { fail } from '~/http/errors';
 import { inTurn } from '~/lib/inTurn';
 import { setupRequired } from '../setup/setup.service';
 import { splitFullName } from '../users/userProfile';
 import { recordAccountEvent } from './activity';
-import { isKnownEmail, membersWithEmail } from './membership';
+import { isKnownEmail, nameInWorkspaces } from './membership';
 import { registrationOpen } from './session';
 import { giveUsername } from './usernames';
 
@@ -15,7 +16,9 @@ import { giveUsername } from './usernames';
  * anyone while registration is open, else people some workspace has or invited.
  */
 const mayHaveAccount = async (email: string, method: string | null) => {
-  if (await withSystem('setup status', (tx) => setupRequired(tx))) return false;
+  // A sign-in server is there for an erxes that is set up already.
+  if (!config.signInServer.home && (await withSystem('setup status', (tx) => setupRequired(tx))))
+    return false;
 
   const decided = await inTurn(extensions(), (extension) =>
     extension.accounts?.mayCreate?.({ email, method }),
@@ -39,10 +42,6 @@ export const namesOf = (fullName: string | null) => {
 
   return { fullName, firstName, lastName };
 };
-
-/** The name a workspace knows this email by, for a person who hasn't said theirs. */
-export const nameInWorkspaces = async (email: string) =>
-  (await membersWithEmail(email)).find((member) => member.fullName)?.fullName ?? null;
 
 /** What an account made from a code alone starts with. 409 NOT_ENABLED when it may not be made. */
 export const newcomer = async (email: string) => {

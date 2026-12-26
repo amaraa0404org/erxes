@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { rootDb } from './client';
+import { rootDb, systemRole } from './client';
 import type { Transaction } from './types';
 import {
   type Caller,
@@ -66,6 +66,10 @@ export const withRowLimits = <T>(rows: RowLimits, fn: (tx: Transaction) => Promi
 /** The caller a new transaction keeps: the request's, or core's own outside a request. */
 const callerFor = (reason: string) => currentScope()?.caller ?? system(reason);
 
+/** Acts as the system role for the rest of the transaction (drizzle/0052_system_role.sql). */
+const becomeSystem = (tx: Transaction) =>
+  tx.execute(sql`set local role ${sql.identifier(systemRole())}`);
+
 /** A personal account's transaction never widens to an organisation or to system work. */
 const outOfAccount = (asked: string, accountId: string) =>
   new Error(`${asked} asked for inside the scope of account ${accountId}`);
@@ -124,7 +128,7 @@ export const withOrg = async <T>(
       await sp.execute(
         sql`select set_config('app.org_id', '', true)${rows ? sql`, ${NO_LIMIT_SETTINGS}` : sql``}`,
       );
-      await sp.execute(sql`set local role erxes_core_system`);
+      await becomeSystem(sp);
 
       return result;
     });
@@ -158,8 +162,8 @@ export const withSystem = async <T>(
   const who = callerFor(reason);
 
   return rootDb().transaction(async (tx) => {
-    // drizzle/0052_system_role.sql; core_grant_runtime lets the runtime role take it.
-    await tx.execute(sql`set local role erxes_core_system`);
+    // core_grant_runtime lets the runtime role take it.
+    await becomeSystem(tx);
 
     return scopeStorage.run({ caller: who, tx, orgId: null }, () => fn(tx));
   });
@@ -199,7 +203,7 @@ export const withAccount = async <T>(
       const result = await scopeStorage.run({ ...current, tx: sp, accountId }, () => fn(sp));
 
       await sp.execute(sql`select set_config('app.account_id', '', true)`);
-      await sp.execute(sql`set local role erxes_core_system`);
+      await becomeSystem(sp);
 
       return result;
     });

@@ -1,5 +1,6 @@
 import { IconExternalLink, IconMail } from '@tabler/icons-react';
 import { Button, buttonVariants } from 'erxes-ui';
+import type { ReactNode } from 'react';
 import { useAuthWords } from './useAuthWords';
 
 const MAILBOXES = [
@@ -13,6 +14,15 @@ const MAILBOXES = [
   { label: 'iCloud Mail', href: 'https://www.icloud.com/mail/', hosts: ['icloud.com', 'me.com'] },
 ];
 
+/** Whose address it is, and what can be done with it. */
+export const EmailRow = ({ email, children }: { email: string; children?: ReactNode }) => (
+  <div className="flex min-h-12 items-center gap-3 rounded-lg border bg-muted/40 py-1.5 pr-1.5 pl-3">
+    <IconMail aria-hidden className="size-4 shrink-0 text-primary-text" />
+    <span className="min-w-0 flex-1 truncate text-sm font-medium">{email}</span>
+    {children}
+  </div>
+);
+
 /** The address a code went to, and a way to open its mailbox or to type another one. */
 export const Mailbox = ({ email, onChange }: { email: string; onChange: () => void }) => {
   const { t } = useAuthWords();
@@ -21,13 +31,11 @@ export const Mailbox = ({ email, onChange }: { email: string; onChange: () => vo
 
   return (
     <div className="grid gap-2">
-      <div className="flex items-center gap-3 rounded-lg border bg-muted/40 py-1.5 pr-1.5 pl-3">
-        <IconMail aria-hidden className="size-4 shrink-0 text-primary-text" />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{email}</span>
+      <EmailRow email={email}>
         <Button variant="ghost" size="lg" onClick={onChange}>
           {t('change', 'Change')}
         </Button>
-      </div>
+      </EmailRow>
       {mailbox && (
         <a
           href={mailbox.href}

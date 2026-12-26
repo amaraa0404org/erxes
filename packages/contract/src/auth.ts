@@ -25,6 +25,8 @@ export const authContract = {
         registration: z.boolean(),
         /** One address serves every workspace, and people sign in as themselves. */
         multiOrg: z.boolean(),
+        /** People sign in at a server of its own: send the browser here, with `next` and `lang`. */
+        signInPage: z.string().nullable(),
         /** What the sign-in screen offers. */
         signIn: z.object({
           password: z.boolean(),

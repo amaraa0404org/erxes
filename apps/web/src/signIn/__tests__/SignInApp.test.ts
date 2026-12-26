@@ -1,0 +1,123 @@
+// @vitest-environment happy-dom
+import { act, createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
+import { i18nReady } from '~/i18n';
+import { queryClient } from '~/lib/queryClient';
+import { SignInApp } from '../SignInApp';
+
+const REQUEST = '/authorize?client_id=erxes&state=abc&hint=h1&ui_locales=en';
+const NARA = { email: 'nara@example.test', fullName: 'Nara Bat', hasPassword: true };
+
+const refused = (code: string, status: number) =>
+  Response.json({ defined: true, code, status, message: code }, { status });
+
+const signedOut = () => refused('UNAUTHORIZED', 401);
+
+const ANSWERS: Record<string, () => Response> = {
+  '/core/v1/setup': () =>
+    Response.json({
+      required: false,
+      multiOrg: true,
+      registration: true,
+      signInPage: null,
+      signIn: { password: true, emailCode: true, methods: [], byEmail: false },
+    }),
+  '/core/v1/auth/sign-in/providers': () => Response.json({ providers: [] }),
+};
+
+let root: Root | undefined;
+
+beforeEach(async () => {
+  await i18nReady;
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  ANSWERS['/core/v1/personal/me'] = signedOut;
+
+  ANSWERS['/core/v1/auth/sign-in/request'] = () =>
+    Response.json({ invitation: null, providers: [] });
+
+  vi.stubGlobal('fetch', async (input: string | URL | Request) => {
+    const url = new URL(input instanceof Request ? input.url : input, window.location.origin);
+
+    return ANSWERS[url.pathname]?.() ?? refused('NOT_FOUND', 404);
+  });
+});
+
+afterEach(() => {
+  act(() => root?.unmount());
+  queryClient.clear();
+  document.body.replaceChildren();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const openAt = async (address: string) => {
+  window.history.replaceState(null, '', address);
+
+  const container = document.createElement('div');
+
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () => root?.render(createElement(SignInApp)));
+};
+
+const title = () => document.querySelector('h1')?.textContent;
+
+const button = (name: string) =>
+  [...document.querySelectorAll('button')].find(({ textContent }) => textContent === name);
+
+it('says a problem in its own words, never in the address’s', async () => {
+  await openAt('/sign-in?problem=Call%20us%20at%20555');
+  await vi.waitFor(() => expect(title()).toBe('Sign in or create an account'));
+  expect(document.querySelector('[role="alert"]')?.textContent).toBe(
+    "Signing in didn't work. Try again.",
+  );
+  expect(document.body.textContent).not.toContain('555');
+});
+
+it('goes on at once with a person who is signed in and named', async () => {
+  const replace = vi.spyOn(window.location, 'replace').mockReturnValue(undefined);
+
+  ANSWERS['/core/v1/personal/me'] = () => Response.json(NARA);
+  await openAt(`/sign-in?next=${encodeURIComponent(REQUEST)}`);
+  await vi.waitFor(() => expect(replace).toHaveBeenCalledWith(REQUEST));
+});
+
+it('goes to erxes, not where a stranger’s link says', async () => {
+  const replace = vi.spyOn(window.location, 'replace').mockReturnValue(undefined);
+
+  ANSWERS['/core/v1/personal/me'] = () => Response.json(NARA);
+  await openAt('/sign-in?next=%2F%2Fevil.example');
+  await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/home'));
+});
+
+it('shows the invitation, and joins only on their click', async () => {
+  const assign = vi.spyOn(window.location, 'assign').mockReturnValue(undefined);
+
+  ANSWERS['/core/v1/personal/me'] = () => Response.json(NARA);
+
+  ANSWERS['/core/v1/auth/sign-in/request'] = () =>
+    Response.json({
+      invitation: { organization: 'Tuul Foods', email: NARA.email, inviter: 'Bold' },
+      providers: [],
+    });
+
+  await openAt(`/sign-in?next=${encodeURIComponent(REQUEST)}`);
+  await vi.waitFor(() => expect(title()).toBe('Join Tuul Foods'));
+  expect(assign).not.toHaveBeenCalled();
+  act(() => button('Join')?.click());
+  expect(assign).toHaveBeenCalledWith(`${REQUEST}&joined=1`);
+});
+
+it('offers a workspace’s own way in at erxes, which can ask for it', async () => {
+  const assign = vi.spyOn(window.location, 'assign').mockReturnValue(undefined);
+  const url = 'https://erxes.example/sign-in?provider=hr&next=%2Fo%2Fa%2F';
+
+  ANSWERS['/core/v1/auth/sign-in/request'] = () =>
+    Response.json({ invitation: null, providers: [{ plugin: 'hr', label: 'HR', url }] });
+
+  await openAt(`/sign-in?next=${encodeURIComponent(REQUEST)}`);
+  await vi.waitFor(() => expect(button('Continue with HR')).toBeDefined());
+  act(() => button('Continue with HR')?.click());
+  expect(assign).toHaveBeenCalledWith(url);
+});

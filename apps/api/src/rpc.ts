@@ -2,46 +2,15 @@ import * as contract from '@erxes/core-contract';
 import { coreContract, CORE_API_PREFIX } from '@erxes/core-contract';
 import { perHost } from '@erxes/core-db';
 import { type OpenAPI, OpenAPIGenerator } from '@orpc/openapi';
-import { CONTEXT_LOGGER_SYMBOL, LoggingHandlerPlugin } from '@orpc/experimental-pino';
-import { OpenAPIHandler } from '@orpc/openapi/node';
-import { onError, ORPCError, ValidationError } from '@orpc/server';
 import { ZodToJsonSchemaConverter } from '@orpc/zod/zod4';
 import type { RequestHandler } from 'express';
 import { z } from 'zod';
 import { coreRouter } from '~/router';
-import { invalidInput } from '~/http/errors';
+import { serveRouter } from '~/http/serveRouter';
 import { sha256 } from '~/lib/crypto';
-import { logger } from '~/logger';
-
-const handler = new OpenAPIHandler(coreRouter, {
-  plugins: [
-    // Procedures log through a child of `req.log` (see CoreContext), with the
-    // request's id as `rpc.id`. The plugin logs what procedures throw; 4xx at
-    // info (the hook in src/logger.ts).
-    new LoggingHandlerPlugin({
-      logger,
-      generateId: ({ context }) => (typeof context.req?.id === 'string' ? context.req.id : ''),
-    }),
-  ],
-  clientInterceptors: [
-    onError((error) => {
-      // Input that fails the contract: one stable code, with zod's issues.
-      if (error instanceof ORPCError && error.cause instanceof ValidationError) {
-        throw invalidInput(error.cause);
-      }
-    }),
-  ],
-});
 
 /** Serves `/core/v1/*` from the contract (oRPC's OpenAPI handler, plain REST + JSON). */
-export const coreApi: RequestHandler = async (req, res, next) => {
-  const { matched } = await handler.handle(req, res, {
-    prefix: CORE_API_PREFIX,
-    context: { req, res, [CONTEXT_LOGGER_SYMBOL]: req.log },
-  });
-
-  if (!matched) next();
-};
+export const coreApi = serveRouter(coreRouter);
 
 /**
  * The contract's named object schemas (`Customer`, `Invoice`, …) become

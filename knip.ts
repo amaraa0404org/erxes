@@ -21,21 +21,25 @@ const config: KnipConfig = {
     },
     // Entries from package.json (main, exports), rsbuild.config.ts and tsdown.config.ts count too.
     'apps/api': {
-      // knip reads wrangler.jsonc, but not wrangler.compute.jsonc or worker.test.ts's settings.
+      // knip reads wrangler.jsonc, but not wrangler.compute.jsonc, wrangler.sign-in.jsonc or worker.test.ts's settings.
       // `__tests__/extensions` are what an ERXES_EXTENSIONS setting names: core loads them by path.
       entry: [
         'scripts/*.ts',
         'src/**/*.test.ts',
         'src/__tests__/extensions/*.ts',
         'src/compute/worker.ts',
+        'src/signIn.ts',
+        'src/worker/signIn/index.ts',
         'src/__tests__/worker.entry.ts',
+        'src/__tests__/signInWorker.entry.ts',
+        'src/__tests__/signInServer.entry.ts',
       ],
       project: ['src/**/*.ts', 'scripts/**/*.ts'],
     },
     'apps/web': {
       // The opt-in perf scripts, run by hand with `pnpm perf` and `pnpm perf:seed`.
       entry: ['e2e/perf/*.ts'],
-      project: ['src/**/*.{ts,tsx,css}', 'e2e/**/*.ts', 'worker/**/*.ts'],
+      project: ['src/**/*.{ts,tsx,css}', 'e2e/**/*.ts', 'worker/**/*.ts', 'rsbuild.base.ts'],
     },
     'packages/contract': {
       project: ['src/**/*.ts'],

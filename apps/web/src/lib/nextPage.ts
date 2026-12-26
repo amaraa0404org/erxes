@@ -1,18 +1,6 @@
+import { ownPage } from '@erxes/core-contract/workspacePaths';
 import { createLoader, createParser } from 'nuqs';
 import { paths } from './paths';
-
-/** Stands for this site: an address that resolves off it names another one. */
-const HERE = 'http://here.invalid';
-
-/**
- * `address` when it is a page of this site, as the path to it; null for any other site, however
- * it is spelled (`//elsewhere`, `/\elsewhere`).
- */
-export const ownPage = (address: string) => {
-  const url = address.startsWith('/') ? URL.parse(address, HERE) : null;
-
-  return url?.origin === HERE ? `${url.pathname}${url.search}${url.hash}` : null;
-};
 
 /** `?next=`: the page of this site to go on to. Another site's address reads as none. */
 export const nextPageQuery = {

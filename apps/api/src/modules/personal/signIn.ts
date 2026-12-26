@@ -1,10 +1,11 @@
 import type { coreContract } from '@erxes/core-contract';
-import { accountEvents, withAccount } from '@erxes/core-db';
+import { accountEvents, perHost, withAccount } from '@erxes/core-db';
 import type { InferContractRouterInputs } from '@orpc/contract';
 import { and, eq, sql } from 'drizzle-orm';
 import { methodClaiming } from '~/extensions/extensions';
 import { fail } from '~/http/errors';
-import { isCurrentPasswordHash } from '~/lib/crypto';
+import { fixedWindow } from '~/http/rateLimit';
+import { isCurrentPasswordHash, sha256 } from '~/lib/crypto';
 import type { CoreContext } from '~/orpc';
 import { invalidCredentials } from '../auth/signInAccounts';
 import { lockedOut } from '../auth/twoFactor.service';
@@ -59,6 +60,13 @@ export const assertNotLocked = async (accountId: string) => {
   if ((recent?.failures ?? 0) >= 10) throw lockedOut();
 };
 
+const strangers = perHost(() => fixedWindow({ windowSeconds: 15 * 60, max: 10 }));
+
+/** An email with no account locks as one with an account does: the answer never tells which it is. */
+const countStranger = async (email: string) => {
+  if ((await strangers.get()(`password:${sha256(email)}`)) !== null) throw lockedOut();
+};
+
 /** Signs a person in with their account's password. */
 export const signInWithPassword = async (
   context: CoreContext,
@@ -67,7 +75,7 @@ export const signInWithPassword = async (
   const email = normalEmail(input.email);
   const known = await accountByEmail(email);
 
-  if (known) await assertNotLocked(known.id);
+  await (known ? assertNotLocked(known.id) : countStranger(email));
 
   const signedIn = await answered(
     auth.get().api.signInEmail({ body: { email, password: input.password }, returnHeaders: true }),

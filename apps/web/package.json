@@ -7,6 +7,8 @@
   "scripts": {
     "dev": "rsbuild dev",
     "build": "rsbuild build",
+    "dev:sign-in": "rsbuild dev -c rsbuild.sign-in.config.ts",
+    "build:sign-in": "rsbuild build -c rsbuild.sign-in.config.ts",
     "preview": "rsbuild preview",
     "worker:dev": "wrangler dev --port 3500",
     "worker:deploy": "rsbuild build && wrangler deploy",

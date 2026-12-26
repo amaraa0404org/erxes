@@ -23,6 +23,11 @@ export interface DbOptions {
    * Postgres, a session pooler): a transaction pooler would not keep it.
    */
   role?: string;
+  /**
+   * What `withSystem` acts as; `erxes_core_system` unless given. The sign-in server's own role
+   * (`pnpm db:sign-in-role`) reaches people's accounts and nothing else.
+   */
+  systemRole?: string;
   /** Makes each connection's socket, where Postgres isn't reached at the address in `url`. */
   stream?: () => Duplex;
   poolMax?: number;
@@ -45,6 +50,17 @@ export const configureDb = (next: DbOptions) => {
   options.set(next);
 };
 
+const DEFAULT_SYSTEM_ROLE = 'erxes_core_system';
+
+const checkedRole = (role: string) => {
+  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(role)) throw new Error(`invalid role name: ${role}`);
+
+  return role;
+};
+
+/** The role system work acts as, as an SQL identifier. */
+export const systemRole = () => checkedRole(options.get()?.systemRole ?? DEFAULT_SYSTEM_ROLE);
+
 const configured = () => {
   const current = options.get();
 
@@ -60,8 +76,6 @@ const configured = () => {
 export const connectionSettings = () => {
   const { url, role, stream, applicationName, ...tls } = configured();
 
-  if (role && !/^[a-z_][a-z0-9_]{0,62}$/.test(role)) throw new Error(`invalid role name: ${role}`);
-
   return {
     connectionString: url,
     application_name: applicationName ?? 'erxes-core',
@@ -69,7 +83,7 @@ export const connectionSettings = () => {
     ...(stream ? { stream } : {}),
     // Set when the connection starts: a role that can't be taken refuses the
     // connection instead of leaving it acting as the login (which may bypass RLS).
-    ...(role ? { options: `-c role=${role}` } : {}),
+    ...(role ? { options: `-c role=${checkedRole(role)}` } : {}),
   };
 };
 

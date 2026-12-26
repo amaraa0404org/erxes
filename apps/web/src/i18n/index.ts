@@ -4,6 +4,7 @@ import resourcesToBackend from 'i18next-resources-to-backend';
 import { getDefaultStore } from 'jotai';
 import { initReactI18next } from 'react-i18next';
 import { z } from 'zod';
+import { LANGUAGE_COOKIE } from '@erxes/core-contract/workspacePaths';
 import enAutomations from './locales/en/automations.json';
 import enCommon from './locales/en/common.json';
 import enContact from './locales/en/contact.json';
@@ -27,6 +28,24 @@ const LanguageCode = z.literal(LANGUAGES.map(({ code }) => code));
 /** The language picked in this browser, read before the first render. */
 const languageState = stored({ key: 'erxes:ui:language', schema: LanguageCode, initial: 'en' });
 const store = getDefaultStore();
+
+/** The language picked at a sign-in server of its own comes back once in a cookie. */
+const bringLanguage = () => {
+  const brought = LanguageCode.safeParse(
+    new RegExp(`(?:^|; )${LANGUAGE_COOKIE}=([\\w-]+)`).exec(document.cookie)?.[1],
+  );
+
+  if (!brought.success) return;
+
+  store.set(languageState, brought.data);
+  document.cookie = `${LANGUAGE_COOKIE}=; Path=/; Max-Age=0`;
+};
+
+/** Whether a code names one of the app's languages. */
+export const isLanguage = (code: string | null): code is z.infer<typeof LanguageCode> =>
+  LanguageCode.safeParse(code).success;
+
+bringLanguage();
 
 const i18n = createInstance();
 

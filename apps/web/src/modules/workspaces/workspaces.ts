@@ -1,10 +1,10 @@
 import { orgBasePath, orpc, scopeCoreAddress, workspaceOrgId } from '@erxes/core-contract/client';
-import { orgOfPath } from '@erxes/core-contract/workspacePaths';
+import { orgOfPath, ownPage } from '@erxes/core-contract/workspacePaths';
 import { useQuery } from '@tanstack/react-query';
 import { stored } from 'erxes-ui';
 import { createContext, useContext } from 'react';
 import { z } from 'zod';
-import { nextPage, ownPage } from '~/lib/nextPage';
+import { nextPage } from '~/lib/nextPage';
 import { paths } from '~/lib/paths';
 
 /** The session's organisations: `personal`, `homeOrgId` and `organizations`. */

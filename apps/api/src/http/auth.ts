@@ -4,6 +4,7 @@ import { decodeProtectedHeader } from 'jose';
 import { z } from 'zod';
 import { readCookies, SESSION_COOKIE } from '~/http/readCookies';
 import { publicPaths, recordKeyDenial } from '~/http/access';
+import { isCrossSiteWrite } from '~/http/crossSite';
 import { fail } from '~/http/errors';
 import type { KeyDecision } from '@erxes/core-contract';
 import { accessClaimsOf, renewSession, signInEndsAt } from '~/http/session';
@@ -59,26 +60,6 @@ const SIGNS_IN = /^\/(personal\/|auth\/sign-in|x\/)/;
 
 /** Signed file links: the link itself is the permission. */
 const isSignedFilePath = (path: string) => path.startsWith('/files/signed/');
-
-/**
- * A cookie-signed change must come from erxes' own pages: browsers send the
- * cookie on cross-site requests too. Bearer-token calls are not affected.
- */
-const isCrossSiteWrite = (req: Request) => {
-  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
-    return false;
-  }
-
-  const site = req.headers['sec-fetch-site'];
-
-  if (site) {
-    return site !== 'same-origin' && site !== 'none';
-  }
-
-  const origin = req.headers.origin;
-
-  return Boolean(origin) && origin !== `${req.protocol}://${req.get('host')}`;
-};
 
 interface Resolved {
   caller: Caller;

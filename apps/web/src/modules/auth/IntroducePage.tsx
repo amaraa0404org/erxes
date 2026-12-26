@@ -42,7 +42,8 @@ const useSuggestedUsername = (name: string) => {
 export const IntroducePage = ({ person }: { person: PersonalIdentity }) => {
   const { t } = useAuthWords();
   const client = useQueryClient();
-  const signOut = useSignOut();
+  // Here again as nobody, on the way to the same page.
+  const signOut = useSignOut(() => window.location.reload());
   const rule = usePasswordRule();
   const setPreview = useSetAtom(previewNamesState);
   const [fullName, setFullName] = useState('');

@@ -3,12 +3,13 @@ import { and, eq, gt } from 'drizzle-orm';
 import type { Request, Response } from 'express';
 import { config } from '~/config';
 import { sessionCookieOptions } from '~/http/cookies';
-import { readCookies, SESSION_COOKIE } from '~/http/readCookies';
+import { readCookies } from '~/http/readCookies';
 import { MAX_SESSION_SECONDS } from '~/http/session';
 import { WORKSPACES_COOKIE, WORKSPACES_TOKEN } from '~/http/workspacesCookie';
 import { signJwt } from '~/lib/signing';
 import { auth } from '~/modules/personal/betterAuth';
 import { membershipsOf } from '~/modules/personal/membership';
+import { endFamily, ownApp, renewParent } from '~/modules/personal/sessionFamily';
 
 /** The person a browser is signed in as, on a server many organisations share. */
 export interface Person {
@@ -18,6 +19,9 @@ export interface Person {
   method: string | null;
   /** The same through every renewal of the cookie. */
   sessionId: string;
+  /** The session at the sign-in server it came from; null when they signed in here. */
+  parentId: string | null;
+  startedAt: Date;
   /** When the sign-in ends, however much it is used: they sign in again after 30 days. */
   endsAt: Date;
 }
@@ -59,7 +63,8 @@ export const rememberWorkspaces = async (req: Request, res: Response, accountId:
 
 const readSession = async (req: Request, disableRefresh: boolean) => {
   // Most calls carry another kind of cookie or none: no need to ask.
-  if (!config.auth.multiOrg || !readCookies(req.headers.cookie)[SESSION_COOKIE]) return null;
+  if (!config.auth.multiOrg || !readCookies(req.headers.cookie)[config.auth.accountCookie])
+    return null;
 
   const { headers, response } = await auth.get().api.getSession({
     headers: sessionHeaders(req),
@@ -70,6 +75,10 @@ const readSession = async (req: Request, disableRefresh: boolean) => {
   if (!response) return null;
 
   const { session, user } = response;
+
+  // A session of another site is none here, whatever cookie it came in.
+  if ((session.app ?? null) !== ownApp()) return null;
+
   const endsAt = new Date(session.createdAt.getTime() + MAX_SESSION_SECONDS * 1000);
 
   if (endsAt.getTime() <= Date.now()) return null;
@@ -79,10 +88,12 @@ const readSession = async (req: Request, disableRefresh: boolean) => {
     email: user.email,
     method: session.method ?? null,
     sessionId: session.id,
+    parentId: session.parentId ?? null,
+    startedAt: session.createdAt,
     endsAt,
   };
 
-  return { person, headers };
+  return { person, headers, expiresAt: session.expiresAt };
 };
 
 /** The person an account cookie signs in, or null for any other cookie or an ended session. */
@@ -96,8 +107,15 @@ export const personAtWork = async (req: Request, res: Response) => {
   if (!read) return null;
 
   if (read.headers.getSetCookie().length) {
+    const { accountId, parentId } = read.person;
+
     forwardCookies(res, read.headers);
-    await rememberWorkspaces(req, res, read.person.accountId);
+
+    if (parentId) {
+      await withAccount(accountId, (tx) => renewParent(tx, parentId, read.expiresAt));
+    }
+
+    await rememberWorkspaces(req, res, accountId);
   }
 
   return read.person;
@@ -117,8 +135,14 @@ export const sessionLives = async ({ accountId, sessionId, endsAt }: Person) => 
   return rows.length > 0;
 };
 
-/** Signs this browser out of the person's account. */
+/** Signs this browser out of the person's account, here and at every site it signed in to. */
 export const endAccountSession = async (req: Request, res: Response) => {
+  const person = await personOfCookie(req);
+
+  if (person) {
+    await withAccount(person.accountId, (tx) => endFamily(tx, person.accountId, person.sessionId));
+  }
+
   const { headers } = await auth
     .get()
     .api.signOut({ headers: sessionHeaders(req), returnHeaders: true });

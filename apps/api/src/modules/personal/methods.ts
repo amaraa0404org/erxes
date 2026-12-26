@@ -12,7 +12,8 @@ import {
 } from './accounts';
 import { recordAccountEvent } from './activity';
 import { enterAs } from './enter';
-import { nameInWorkspaces, refuseUninvited } from './newAccounts';
+import { nameInWorkspaces } from './membership';
+import { refuseUninvited } from './newAccounts';
 import type { Person } from './session';
 
 /** The account a sign-in method's person already uses. */

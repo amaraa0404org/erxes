@@ -1,132 +1,30 @@
-import type { PersonalIdentity } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button, Spinner } from 'erxes-ui';
 import { parseAsString, useQueryState } from 'nuqs';
+import { FullScreenSpinner } from '~/components/FullScreen';
 import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { workspaceAddress } from '~/modules/workspaces/workspaces';
-import {
-  AuthHeading,
-  AuthShell,
-  BackToSignIn,
-  ErrorLine,
-  OrDivider,
-  SubmitButton,
-} from './components/AuthParts';
+import { AuthShell, BackToSignIn } from './components/AuthParts';
 import { AuthenticationLayout } from './components/AuthenticationLayout';
-import { useEmailCode } from './EmailStep';
 import { IntroducePage } from './IntroducePage';
-import { MethodButtons } from './MethodButtons';
+import { type Invitation, InvitationHeading, JoinAs, SignInToJoin } from './Invitation';
 import { NewPasswordForm, useEnterApp } from './NewPasswordForm';
-import { type SetupStatus, useSetupStatus, useSignOut } from './session';
-import { useSignInSteps } from './signInFlow';
-import { LaterSteps } from './SignInSteps';
+import { useSetupStatus } from './session';
+import { SignInElsewhere } from './SignInElsewhere';
 
-type Invitation = Awaited<ReturnType<typeof orpc.auth.invitation.call>>;
-
-const InvitationHeading = ({ organization, inviter, email }: Invitation) => {
-  const { t } = useAuthWords();
-
-  return (
-    <AuthHeading
-      title={t('invite-title', 'Join {{organization}}', { organization })}
-      subtitle={
-        inviter
-          ? t('invite-subtitle', '{{inviter}} invited {{email}}.', { inviter, email })
-          : t('invite-subtitle-plain', '{{email}} is invited.', { email })
-      }
-    />
-  );
-};
-
-/** Signed in already: one click joins, unless the invitation is for somebody else. */
-const JoinAs = ({
-  person,
-  invitation,
-  token,
-}: {
-  person: PersonalIdentity;
-  invitation: Invitation;
-  token: string;
-}) => {
-  const { t } = useAuthWords();
-
+/** Joins the workspace and opens it. */
+const useJoin = (token: string) => {
   const join = useMutation(
     orpc.personal.join.mutationOptions({
       onSuccess: ({ orgId }) => window.location.assign(workspaceAddress(orgId)),
     }),
   );
 
-  const signOut = useSignOut(() => window.location.reload());
-  const invited = person.email.toLowerCase() === invitation.email.toLowerCase();
-
-  return (
-    <AuthenticationLayout>
-      <InvitationHeading {...invitation} />
-      {invited ? (
-        <Button
-          size="xl"
-          pending={join.isPending || join.isSuccess}
-          onClick={() => join.mutate({ token })}
-        >
-          {t('invite-accept', 'Join')}
-        </Button>
-      ) : (
-        <p className="text-sm leading-relaxed">
-          {t(
-            'different-account',
-            'You are signed in as {{current}}. Continue as {{invited}} to join.',
-            { current: person.email, invited: invitation.email },
-          )}
-        </p>
-      )}
-      <Button
-        variant={invited ? 'outline' : 'default'}
-        size="xl"
-        pending={signOut.isPending}
-        onClick={() => signOut.mutate()}
-      >
-        {t('switch-account', 'Use another account')}
-      </Button>
-      <ErrorLine error={join.error} />
-    </AuthenticationLayout>
-  );
-};
-
-/** Signed out: prove the invited email, or bring it from another service, and come back here. */
-const SignInToJoin = ({ setup, invitation }: { setup: SetupStatus; invitation: Invitation }) => {
-  const { t } = useAuthWords();
-  const steps = useSignInSteps();
-  const code = useEmailCode(steps.toCode);
-  const redirects = setup.signIn.methods.filter(({ kind }) => kind === 'redirect');
-
-  return (
-    <AuthenticationLayout>
-      <LaterSteps steps={steps}>
-        <InvitationHeading {...invitation} />
-        <div className="grid gap-5">
-          {redirects.length > 0 && (
-            <>
-              <div className="grid gap-2.5">
-                <MethodButtons methods={redirects} onLogin={() => undefined} />
-              </div>
-              <OrDivider />
-            </>
-          )}
-          <form
-            className="grid gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              code.mutate({ email: invitation.email });
-            }}
-          >
-            <SubmitButton pending={code.isPending}>{t('continue', 'Continue')}</SubmitButton>
-          </form>
-          <ErrorLine error={code.error} />
-        </div>
-      </LaterSteps>
-    </AuthenticationLayout>
-  );
+  return {
+    pending: join.isPending || join.isSuccess,
+    error: join.error,
+    start: () => join.mutate({ token }),
+  };
 };
 
 /** One organisation's own members: choose a password and come in. */
@@ -156,16 +54,13 @@ export const AcceptInvitationPage = () => {
   const setup = useSetupStatus(true);
   const multiOrg = Boolean(setup.data?.multiOrg);
   const me = useQuery(orpc.personal.get.queryOptions({ retry: false, enabled: multiOrg }));
+  const join = useJoin(token);
   const info = useQuery(orpc.auth.invitation.queryOptions({ input: { token }, retry: false }));
 
   if (setup.isError) return <AuthShell title={setup.error.message} />;
 
   if (info.isPending || setup.isPending || (multiOrg && me.isPending)) {
-    return (
-      <div className="flex h-svh items-center justify-center">
-        <Spinner />
-      </div>
-    );
+    return <FullScreenSpinner />;
   }
 
   if (info.isError) {
@@ -184,7 +79,10 @@ export const AcceptInvitationPage = () => {
 
   if (me.data && !me.data.fullName) return <IntroducePage person={me.data} />;
 
-  if (me.data) return <JoinAs person={me.data} invitation={info.data} token={token} />;
+  if (me.data) return <JoinAs person={me.data} invitation={info.data} join={join} />;
+
+  // The server people sign in at shows the invitation too, and joins with their click there.
+  if (setup.data.signInPage) return <SignInElsewhere start={setup.data.signInPage} />;
 
   return multiOrg ? (
     <SignInToJoin setup={setup.data} invitation={info.data} />

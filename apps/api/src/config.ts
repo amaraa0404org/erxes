@@ -1,6 +1,8 @@
 import { env } from './env';
+import { SESSION_COOKIE } from './http/readCookies';
 import { onWorkers } from './lib/platform';
 import { ERXES_LICENSE_KEYS } from './modules/license/keys';
+import { SIGN_IN_SYSTEM_ROLE } from './modules/signInServer/signInRole';
 
 const isProduction = env.NODE_ENV === 'production';
 const dataUrl = env.DATA_URL ?? 'postgres://erxes:erxes_local_dev@127.0.0.1:5434/erxes';
@@ -62,6 +64,13 @@ const githubApp =
       }
     : null;
 
+/** The cookie a person's session is in: a sign-in server's own never leaves its exact address. */
+const accountCookie = () => {
+  if (!env.SIGN_IN_FOR) return SESSION_COOKIE;
+
+  return env.APP_URL.startsWith('https:') ? '__Host-erxes_id' : 'erxes_id';
+};
+
 /** SES's API for its domains: the region's own endpoint unless `endpoint` is set. */
 const sesApi: { endpoint?: string } = {};
 
@@ -98,6 +107,8 @@ export const config = {
     migrateOnStart: env.DATA_MIGRATE_ON_START ?? !isProduction,
     /** A role to `SET ROLE` to on each connection (session connections only). */
     role: env.DATA_ROLE,
+    /** A sign-in server reaches people's accounts only (`pnpm db:sign-in-role`). */
+    systemRole: env.SIGN_IN_FOR ? SIGN_IN_SYSTEM_ROLE : undefined,
     statementTimeoutMs: env.DATA_STATEMENT_TIMEOUT_MS,
   },
   live: {
@@ -129,6 +140,8 @@ export const config = {
     registration: env.CORE_ACCOUNT_REGISTRATION ?? false,
     /** How many workspaces one person may own, unless their account says another number. */
     workspacesPerPerson: env.CORE_WORKSPACES_PER_PERSON,
+    /** The cookie that keeps a person's session here. */
+    accountCookie: accountCookie(),
     /** The ways to sign in; `extensions/` adds more. */
     signIn: {
       password: env.SIGN_IN_PASSWORD ?? true,
@@ -170,6 +183,18 @@ export const config = {
     retiredSigningKeys: env.CORE_SIGNING_KEYS_RETIRED,
     encryptionKey: env.CORE_ENCRYPTION_KEY ?? 'erxes-core-local-development-encryption-key',
     retiredEncryptionKeys: (env.CORE_ENCRYPTION_KEYS_RETIRED ?? '').split(/[\s,]+/).filter(Boolean),
+  },
+  /**
+   * A server of its own where people sign in, for erxes and other sites
+   * (docs/personal-accounts.md). Neither address set: people sign in here, and nowhere else.
+   */
+  signInServer: {
+    /** On erxes: where people sign in. */
+    url: env.SIGN_IN_URL,
+    /** On that server itself: the erxes it signs in to. */
+    home: env.SIGN_IN_FOR,
+    /** On that server: the other sites it signs in to. */
+    apps: env.SIGN_IN_APPS,
   },
   app: {
     /**

@@ -51,6 +51,7 @@ export const AUTH_ACCESS = {
   'auth.signInAt': PUBLIC,
   'auth.signInWithMethod': PUBLIC,
   'auth.signInProviders': PUBLIC,
+  'auth.signInRequest': PUBLIC,
   'auth.workspace': PUBLIC,
   'auth.signInWithProvider': PUBLIC,
   'auth.signOut': PUBLIC,

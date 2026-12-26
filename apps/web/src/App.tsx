@@ -1,13 +1,14 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
 import { useQuery, QueryClientProvider } from '@tanstack/react-query';
-import { Button, Spinner, Toaster } from 'erxes-ui';
+import { Toaster } from 'erxes-ui';
 import { useQueryState } from 'nuqs';
 import { NuqsAdapter } from 'nuqs/adapters/react-router/v7';
-import { type ReactNode, Suspense, useEffect } from 'react';
+import { type ReactNode, Suspense } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { BrowserRouter, Navigate, useLocation } from 'react-router-dom';
 import { CrashBoundary } from '~/components/CrashBoundary';
-import { orpc, workspaceOrgId, isApiError, messageOf } from '@erxes/core-contract/client';
+import { FullScreenError, FullScreenSpinner, LoadPage } from '~/components/FullScreen';
+import { orpc, workspaceOrgId, isApiError } from '@erxes/core-contract/client';
 import { LANDING } from '~/lib/landing';
 import { paths } from '~/lib/paths';
 import { lazyNamed } from '~/lib/lazyNamed';
@@ -21,6 +22,7 @@ import {
   useSessionQuery,
   useSetupStatus,
 } from '~/modules/auth/session';
+import { arrivedChallenge } from '~/modules/auth/signInFlow';
 import { isAuthorizeRequest } from '~/modules/workspaces/authorizeRequest';
 import { WorkspaceGate } from '~/modules/workspaces/WorkspaceGate';
 import { routerBasename } from '~/modules/workspaces/workspaces';
@@ -35,6 +37,8 @@ loadAppRoutes().catch(() => undefined);
 
 const AppRoutes = lazyNamed(loadAppRoutes, 'AppRoutes');
 const SignInPage = lazyNamed(() => import('~/modules/auth/SignInPage'), 'SignInPage');
+
+const SignInHandover = lazyNamed(() => import('~/modules/auth/SignInElsewhere'), 'SignInHandover');
 
 const WorkspaceUnavailable = lazyNamed(
   () => import('~/modules/workspaces/WorkspaceUnavailable'),
@@ -96,28 +100,6 @@ const LINK_PAGES = new Set<string>([
   paths.confirmReplyTo,
 ]);
 
-const FullScreenSpinner = () => (
-  <div className="flex h-svh items-center justify-center">
-    <Spinner />
-  </div>
-);
-
-const FullScreenError = ({ error, onRetry }: { error: Error; onRetry: () => void }) => (
-  <div role="alert" className="flex h-svh flex-col items-center justify-center gap-3 text-sm">
-    <p className="text-destructive-text">{messageOf(error)}</p>
-    <Button variant="outline" onClick={onRetry}>
-      Try again
-    </Button>
-  </div>
-);
-
-/** Loads `href` in place of this page, outside the router. */
-const LoadPage = ({ href }: { href: string }) => {
-  useEffect(() => window.location.replace(href), [href]);
-
-  return <FullScreenSpinner />;
-};
-
 /** Signed out: create the first organisation on a new installation, else sign in on its one page. */
 const SignedOut = () => {
   const setup = useSetupStatus(true);
@@ -137,6 +119,10 @@ const SignedOut = () => {
 
   if (pathname !== paths.signIn)
     return <Navigate to={signInAddress(`${pathname}${search}`)} replace />;
+
+  // A second step that another service's sign-in brought back is finished here.
+  if (setup.data.signInPage && !arrivedChallenge())
+    return <SignInHandover start={setup.data.signInPage} />;
 
   return <SignInPage setup={setup.data} />;
 };

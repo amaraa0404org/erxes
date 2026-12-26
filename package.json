@@ -14,6 +14,7 @@
     "db:migrate": "pnpm --filter @erxes/api db:migrate",
     "db:grant": "pnpm --filter @erxes/api db:grant",
     "db:plugin-role": "pnpm --filter @erxes/api db:plugin-role",
+    "db:sign-in-role": "pnpm --filter @erxes/api db:sign-in-role",
     "bootstrap": "pnpm --filter @erxes/api bootstrap",
     "plugin:secret": "pnpm --filter @erxes/api plugin:secret",
     "broadcasts:markdown": "pnpm --filter @erxes/api broadcasts:markdown",

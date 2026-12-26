@@ -10,6 +10,7 @@ const SETUP = {
   required: false,
   multiOrg: true,
   registration: true,
+  signInPage: null,
   signIn: { password: true, emailCode: true, methods: [], byEmail: true },
 };
 
@@ -91,6 +92,23 @@ it('sends every signed-out page to the one sign-in page, which also signs up', a
     '/settings/profile?tab=photo',
   );
   expect(document.querySelector('h1')?.textContent).toBe('Sign in or create an account');
+});
+
+it('leaves for the sign-in server where people sign in at one of its own, page and all', async () => {
+  const replace = vi.spyOn(window.location, 'replace').mockReturnValue(undefined);
+
+  ANSWERS['/core/v1/setup'] = () =>
+    Response.json({ ...SETUP, signInPage: '/core/v1/sign-in/erxes' });
+  window.history.replaceState(null, '', '/settings/profile?tab=photo');
+  await openApp();
+  await vi.waitFor(() =>
+    expect(replace).toHaveBeenCalledWith(
+      '/core/v1/sign-in/erxes?next=%2Fsettings%2Fprofile%3Ftab%3Dphoto&lang=en',
+    ),
+  );
+
+  ANSWERS['/core/v1/setup'] = () => Response.json(SETUP);
+  replace.mockRestore();
 });
 
 it('gets past a forgotten password on the same page', async () => {

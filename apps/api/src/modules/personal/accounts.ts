@@ -8,11 +8,12 @@ import {
   type Transaction,
   withSystem,
 } from '@erxes/core-db';
-import { and, eq, like, ne, sql } from 'drizzle-orm';
+import { and, eq, like, ne, type SQL, sql } from 'drizzle-orm';
 import { fail, pgCode } from '~/http/errors';
 import { hashPassword } from '~/lib/crypto';
 import { auth } from './betterAuth';
 import { accountCreated, namesOf } from './newAccounts';
+import { familyId, familyOf } from './sessionFamily';
 
 export const normalEmail = (email: string) => email.trim().toLowerCase();
 
@@ -77,12 +78,15 @@ const storePassword = (tx: Transaction, accountId: string, passwordHash: string)
       set: { passwordHash, updatedAt: sql`now()` },
     });
 
-/** What stays signed in when the rest ends: this browser's session, or its pending second step. */
+/** What stays signed in when the rest ends: this browser's sessions, or its pending second step. */
 interface Kept {
   sessionId?: string;
   token?: string;
   challenge?: string;
 }
+
+/** Of another browser than the session `where` finds; of any, when it is gone. */
+const notIn = (where: SQL) => sql`${familyId} is distinct from ${familyOf(where)}`;
 
 /** Signs the person out everywhere else, sign-ins waiting for their second step included. */
 export const endOtherSessions = async (tx: Transaction, accountId: string, kept: Kept) => {
@@ -91,8 +95,8 @@ export const endOtherSessions = async (tx: Transaction, accountId: string, kept:
     .where(
       and(
         eq(accountSessions.accountId, accountId),
-        kept.sessionId ? ne(accountSessions.id, kept.sessionId) : undefined,
-        kept.token ? ne(accountSessions.token, kept.token) : undefined,
+        kept.sessionId ? notIn(sql`one.id = ${kept.sessionId}`) : undefined,
+        kept.token ? notIn(sql`one.token = ${kept.token}`) : undefined,
       ),
     );
   await tx

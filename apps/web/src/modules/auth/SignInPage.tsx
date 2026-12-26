@@ -5,8 +5,9 @@ import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { AuthHeading, OrDivider } from './components/AuthParts';
 import { AuthenticationLayout } from './components/AuthenticationLayout';
 import { EmailStep } from './EmailStep';
-import { type LoginMethod, LoginMethodForm, MethodButtons } from './MethodButtons';
+import { type LoginMethod, LoginMethodForm, MethodButtons, type MethodLink } from './MethodButtons';
 import { PasswordSignIn } from './PasswordSignIn';
+import { ProblemLine } from './ProblemLine';
 import { type SetupStatus, useSignInProviders } from './session';
 import { type SignInSteps, useSignInSteps } from './signInFlow';
 import { LaterSteps } from './SignInSteps';
@@ -15,34 +16,29 @@ import { LaterSteps } from './SignInSteps';
 const Problem = () => {
   const [problem] = useQueryState('problem');
 
-  return problem ? (
-    <p
-      role="alert"
-      className="rounded-lg border border-destructive/25 bg-destructive/5 p-3 text-sm text-destructive-text"
-    >
-      {problem}
-    </p>
-  ) : null;
+  return problem ? <ProblemLine>{problem}</ProblemLine> : null;
 };
 
 /** Google and the like over the email form, or either alone when the server has just one. */
 const Ways = ({
   signIn,
+  links,
   onLogin,
   children,
 }: {
   signIn: SetupStatus['signIn'];
+  links: MethodLink[];
   onLogin: (method: LoginMethod) => void;
   children: ReactNode;
 }) => {
   const providers = useSignInProviders();
-  const others = signIn.methods.length + (providers.data?.providers.length ?? 0) > 0;
+  const others = signIn.methods.length + links.length + (providers.data?.providers.length ?? 0) > 0;
 
   return (
     <div className="grid gap-5">
       {others && (
         <div className="grid gap-2.5">
-          <MethodButtons methods={signIn.methods} onLogin={onLogin} />
+          <MethodButtons methods={signIn.methods} links={links} onLogin={onLogin} />
         </div>
       )}
       {others && children && <OrDivider />}
@@ -85,7 +81,16 @@ const EmailWay = ({ setup, steps }: { setup: SetupStatus; steps: SignInSteps }) 
  * The one page to come in by: signing in, signing up where anyone may, and a forgotten password.
  * The server's ways in, then the steps they lead to.
  */
-export const SignInPage = ({ setup }: { setup: SetupStatus }) => {
+export const SignInPage = ({
+  setup,
+  problem = <Problem />,
+  links = [],
+}: {
+  setup: SetupStatus;
+  /** Why the person is here again, said in the page's own words. */
+  problem?: ReactNode;
+  links?: MethodLink[];
+}) => {
   const { t } = useAuthWords();
   const steps = useSignInSteps();
   const [login, setLogin] = useState<LoginMethod | null>(null);
@@ -102,8 +107,8 @@ export const SignInPage = ({ setup }: { setup: SetupStatus }) => {
     <AuthenticationLayout>
       <LaterSteps steps={steps}>
         <AuthHeading title={setup.registration ? t('account-or-new-title') : t('account-title')} />
-        <Problem />
-        <Ways signIn={setup.signIn} onLogin={setLogin}>
+        {problem}
+        <Ways signIn={setup.signIn} links={links} onLogin={setLogin}>
           {(setup.signIn.password || setup.signIn.emailCode) && (
             <EmailWay setup={setup} steps={steps} />
           )}

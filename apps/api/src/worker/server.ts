@@ -22,7 +22,7 @@ import { coreNamed } from './cores';
 import { EXTENSIONS } from '~/worker/extensions';
 import { followRelay, startRelay } from './liveRelay';
 import { coreOfOrg } from './route';
-import { TunnelSocket } from './tunnelSocket';
+import { postgres } from './tunnel';
 
 /** Where core's app listens inside the Worker: only `handleAsNodeRequest` reaches it. */
 const PORT = 3400;
@@ -49,12 +49,6 @@ const QUEUES = [...JOBS, ...extensionJobs()];
 
 // Once for every core this process holds: what the app keeps for one, it keeps per host.
 createApp().listen(PORT);
-
-const postgres = () => {
-  const { host } = new URL(config.data.url);
-
-  return new TunnelSocket(() => env.POSTGRES.connect(host));
-};
 
 const connect = () => {
   loadSigningKeys();

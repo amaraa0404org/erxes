@@ -46,6 +46,37 @@ Forgot the password: "Use a password", then "Forgot password?". A code to the sa
 or a code, and signs out the other devices. Two-factor sign-in, its recovery codes and the devices
 signed in, each with a way to sign it out, are in **Profile › Password & security**.
 
+## A sign-in server at its own address
+
+With many workspaces, people can sign in at an address of its own, such as `id.example.com`, for
+erxes and your other sites. `SIGN_IN_URL` on core turns it on, and unsetting it turns it off:
+accounts, passwords and everybody's sign-in stay as they are both ways.
+
+It is core's own sign-in in a Worker of its own (`apps/api/wrangler.sign-in.jsonc`), on the same
+database with a role that reaches people's accounts and no workspace. A signed-out person goes there
+and comes back to the page they wanted with a code, which works once, for a minute, in the browser
+that asked. An invitation goes along and is accepted with their click there. A plugin's own way in
+stays at erxes, one button away.
+
+A browser is one line in **Password & security** whatever it is signed in to, and signing out
+anywhere signs it out everywhere.
+
+Another site signs people in as OAuth's code flow with PKCE (S256) does. `SIGN_IN_APPS` names it,
+with its callback addresses and the public half of an ES256 key:
+
+1. Send the browser to `/authorize` with `client_id`, `redirect_uri`, `response_type=code`, `state`,
+   `code_challenge` and `code_challenge_method=S256`; `ui_locales` picks the language.
+2. `POST /apps/token` with `grant_type=authorization_code`, `code`, `redirect_uri` and
+   `code_verifier` answers `{ person: { id, email, fullName, username, picture }, session }`.
+3. `POST /apps/session` with `session` answers the person, or 401 once they signed out: ask every few
+   minutes. `POST /apps/session/end` signs them out.
+
+The calls are form-encoded and signed with the site's key: `client_id`, `client_assertion_type`
+(`urn:ietf:params:oauth:client-assertion-type:jwt-bearer`) and `client_assertion`, a JWT of a minute
+at most whose `iss` and `sub` are the site's name and `aud` the server's address.
+
+[Deploying](../deploy/README.md) has the steps.
+
 ## Usernames and finding people
 
 An account has one username, unique on the server whatever its case: 3 to 30 of `a-z`, `0-9`, `_`
