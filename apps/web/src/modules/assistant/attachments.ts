@@ -32,7 +32,8 @@ const BY_EXTENSION: Record<string, AssistantFileType> = {
   json: 'application/json',
 };
 
-const IMAGE_EDGE_MAX = 2048;
+/** The longest side Anthropic takes once a chat holds more than 20 images. */
+const IMAGE_EDGE_MAX = 2000;
 
 const MB = 1024 * 1024;
 

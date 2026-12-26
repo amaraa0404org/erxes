@@ -19,6 +19,7 @@ import { readContents, withUnreadPages } from './attachments';
 import type { ProviderKey } from './connectedProviders';
 import { pickedModelKey, withServedModel } from './connections.service';
 import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
+import { lightEntries, lightEvents } from './lightView';
 import { refuseModelChoice } from './locked';
 import { lockedEntries, lockedEvents } from './lockedView';
 import { modelOf, offers, runAuth, sanitizeProviderMessage } from './providers';
@@ -269,7 +270,7 @@ const followedIn = ({ id, conversationId }: Followed) =>
 export async function* watchThread(followed: Followed, signal: AbortSignal) {
   const { agent, scope, conversationId } = await followedIn(followed);
 
-  yield* lockedEvents(watchConversation(agent, scope, conversationId, signal));
+  yield* lockedEvents(lightEvents(watchConversation(agent, scope, conversationId, signal)));
 }
 
 export const threadEntries = async ({
@@ -281,7 +282,7 @@ export const threadEntries = async ({
   const { agent, scope, conversationId } = await followedIn({ id, conversationId: asked });
   const page = await readConversationEntries(agent, scope, conversationId, query, limit);
 
-  return { entries: lockedEntries(page.entries), more: page.more };
+  return { entries: lockedEntries(lightEntries(page.entries)), more: page.more };
 };
 
 /** Stops the thread's reply on whichever server writes it; what it wrote stays. */

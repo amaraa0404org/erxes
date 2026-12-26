@@ -3,6 +3,7 @@ import type { Message } from '@earendil-works/pi-ai';
 import type { ConversationView } from '@earendil-works/pi-durable';
 import { AssistantMessagePart, type AssistantSendRequest } from '@erxes/core-contract';
 import { z } from 'zod';
+import { PATIENCE_MS } from '../../../../tools/test/patience';
 import type { CoreClient } from './support';
 
 const Live = z.looseObject({
@@ -92,7 +93,7 @@ export const follow = async (
   api: CoreClient,
   threadId: string,
   done: (view: ConversationView) => boolean = settled,
-  timeoutMs = 8000,
+  timeoutMs = PATIENCE_MS,
 ) => {
   const events = await api.assistant.watch(
     { id: threadId },

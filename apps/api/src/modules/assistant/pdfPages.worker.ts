@@ -6,17 +6,19 @@ import { z } from 'zod';
 import { type Port, serveThread, type WorkerProgram } from '../../compute/port.ts';
 import { inOrder } from '../../lib/sequence.ts';
 
-const PdfPagesJob = z.object({
-  bytes: z.instanceof(Uint8Array),
-  /** Counted from 1. */
-  from: z.int().min(1),
-  to: z.int().min(1),
-});
+const Pages = z.array(z.int().min(1));
+
+/** Pages are counted from 1. */
+const PdfPagesJob = z.union([
+  /** Which of these pages, which have little or no text, have something else on them? */
+  z.object({ bytes: z.instanceof(Uint8Array), look: Pages }),
+  z.object({ bytes: z.instanceof(Uint8Array), draw: Pages }),
+]);
 
 export type PdfPagesJob = z.infer<typeof PdfPagesJob>;
 
 export type FromPdfPages =
-  | { type: 'opened'; pages: number }
+  | { type: 'pictured'; pages: number[] }
   /** A page as a JPEG, or null when nothing of it could be drawn. */
   | { type: 'page'; page: number; jpeg: Uint8Array | null }
   | { type: 'done' };
@@ -26,13 +28,17 @@ export interface DrawingCode {
   jpeg: WebAssembly.Module;
 }
 
-/** An A4 page at about 190 dpi: small print is readable, and a model reads no finer. */
-const PAGE_PIXELS = 3_500_000;
+/**
+ * The longest side Anthropic takes once a chat holds more than 20 images. An A4 page is then drawn at
+ * 170 dpi: small print is readable, and models read no finer.
+ */
+const PAGE_EDGE = 2000;
 
-/** The longest side the models take, for a page as long as a till receipt. */
-const PAGE_EDGE = 7900;
+/** Baseline, the kind of JPEG every reader takes: this quality alone may leave it. */
+const JPEG = { quality: 60, baseline: true, progressive: false };
 
-const JPEG_QUALITY = 75;
+/** Enough to tell an empty page. */
+const GLANCE_EDGE = 200;
 
 /** A picture that unpacks to more than this ends the drawing, not the server it runs on. */
 const PDFIUM_MAX_BYTES = 384 * 1024 * 1024;
@@ -96,28 +102,48 @@ const onPaper = (pixels: Uint8ClampedArray) => {
 
 type Pdf = Awaited<ReturnType<PDFiumLibrary['loadDocument']>>;
 
+type Page = ReturnType<Pdf['getPage']>;
+
+const render = async (page: Page, edge: number) => {
+  const { originalWidth, originalHeight } = page.getOriginalSize();
+
+  const { data, width, height } = await page.render({
+    scale: edge / Math.max(originalWidth, originalHeight),
+    transparent: true,
+  });
+
+  const pixels = new Uint8ClampedArray(data);
+
+  return { pixels, width, height, drawn: onPaper(pixels) };
+};
+
+/** Whether a page shows more than the text it has: a picture, a drawing, letters no one can copy. */
+const isPictured = async (pdf: Pdf, number: number) => {
+  const page = pdf.getPage(number - 1);
+
+  try {
+    if (page.getText().trim()) return [...page.objects()].some(({ type }) => type !== 'text');
+
+    return page.getObjectCount() > 0 || (await render(page, GLANCE_EDGE)).drawn;
+  } catch {
+    return true;
+  } finally {
+    page.close();
+  }
+};
+
 const drawPage = async (pdf: Pdf, number: number) => {
   const page = pdf.getPage(number - 1);
 
   try {
-    const { originalWidth, originalHeight } = page.getOriginalSize();
+    const { pixels, width, height, drawn } = await render(page, PAGE_EDGE);
 
-    const { data, width, height } = await page.render({
-      scale: Math.min(
-        Math.sqrt(PAGE_PIXELS / (originalWidth * originalHeight)),
-        PAGE_EDGE / Math.max(originalWidth, originalHeight),
-      ),
-      transparent: true,
-    });
-
-    const pixels = new Uint8ClampedArray(data);
-
-    // PDFium leaves out a picture it can't read, without a word. An empty page has nothing to draw.
-    if (!onPaper(pixels) && page.getObjectCount() > 0) return null;
+    // PDFium leaves out a picture it can't read, without a word.
+    if (!drawn) return null;
 
     const image = { data: pixels, width, height, colorSpace: 'srgb' as const };
 
-    return new Uint8Array(await encode(image, { quality: JPEG_QUALITY, progressive: false }));
+    return new Uint8Array(await encode(image, JPEG));
   } catch {
     return null;
   } finally {
@@ -126,31 +152,35 @@ const drawPage = async (pdf: Pdf, number: number) => {
 };
 
 const run = async ({ data, send }: Port, code?: DrawingCode) => {
-  const { bytes, from, to } = PdfPagesJob.parse(data);
+  const job = PdfPagesJob.parse(data);
   const tell = (message: FromPdfPages) => send(message);
   const { pdfium, jpeg } = code ?? (await drawingCode());
   const library = await PDFiumLibrary.init({ instantiateWasm: instantiate(pdfium, withinLimit) });
 
   await init({ instantiateWasm: instantiate(jpeg) });
 
-  const pdf = await library.loadDocument(bytes);
-  const pages = pdf.getPageCount();
-
-  tell({ type: 'opened', pages });
-
-  const last = Math.min(to, pages);
+  const pdf = await library.loadDocument(job.bytes);
 
   // One after another: a page takes up to 100 MB while it is drawn.
-  await inOrder(
-    Array.from({ length: Math.max(0, last - from + 1) }, (_, index) => from + index),
-    async (page) => tell({ type: 'page', page, jpeg: await drawPage(pdf, page) }),
-  );
+  if ('look' in job) {
+    const pages: number[] = [];
+
+    await inOrder(job.look, async (page) => {
+      if (await isPictured(pdf, page)) pages.push(page);
+    });
+    tell({ type: 'pictured', pages });
+  } else {
+    await inOrder(job.draw, async (page) =>
+      tell({ type: 'page', page, jpeg: await drawPage(pdf, page) }),
+    );
+  }
 
   tell({ type: 'done' });
 };
 
 /**
- * Draws a PDF's pages, each sent as soon as it is done, so what breaks later costs none of them.
+ * Finds a PDF's pages that need a picture, or draws them, each sent as soon as it is done, so what
+ * breaks later costs none of them.
  * Node reads the drawing code from its files; a Worker may compile none, and passes it compiled.
  */
 export const drawing =

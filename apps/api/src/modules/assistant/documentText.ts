@@ -16,7 +16,7 @@ const Result = z.discriminatedUnion('ok', [
     ok: z.literal(true),
     text: z.string(),
     truncated: z.boolean(),
-    scanned: z.boolean(),
+    bare: z.array(z.int().min(1)),
   }),
   z.object({ ok: z.literal(false), code: z.string() }),
 ]);
