@@ -40,6 +40,7 @@ describe('the app tab bar in Mongolian', () => {
         createElement(CoreTabAppTabs, {
           tabs: TABS,
           activeId: 'contacts',
+          onPoint: noop,
           onSelect: noop,
           onClose: noop,
           onCloseOthers: noop,

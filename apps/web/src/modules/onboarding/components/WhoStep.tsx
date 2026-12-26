@@ -4,7 +4,7 @@ import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { type OptionCard, OptionCards } from '~/components/OptionCards';
 import { useSession } from '~/modules/auth/session';
-import { usePlugins } from '~/modules/plugins/usePlugins';
+import { EVERY_PLUGIN, usePlugins } from '~/modules/plugins/usePlugins';
 import { useOnboardingFlow } from '../flow';
 import { ONBOARDING_NS } from '../i18n';
 import { answered, described, OTHER } from '../setup/basicsChoices';
@@ -43,7 +43,7 @@ export const WhoStep = ({
   const { organization } = useSession();
   const { who } = useOnboardingFlow();
   const options = useWhoOptions();
-  const { loading } = usePlugins();
+  const { loading } = usePlugins(EVERY_PLUGIN);
   const [stored, setPicked] = useAtom(onboardingWhoState(useOnboardingScope()));
   const save = useSaveAnswer(who.memory);
 

@@ -4,7 +4,7 @@ import { useSession } from '~/modules/auth/session';
 import { type NavApp, useNavApps } from '~/modules/navigation/apps';
 import { usePluginText } from '~/modules/plugins/pluginText';
 import type { LoadedPluginConfig } from '~/modules/plugins/types';
-import { usePlugins } from '~/modules/plugins/usePlugins';
+import { EVERY_PLUGIN, usePlugins } from '~/modules/plugins/usePlugins';
 
 export type PluginCardSlot = keyof LoadedPluginConfig['onboarding'];
 
@@ -18,7 +18,7 @@ const belongsTo = (remote: string) => (app: NavApp) =>
   app.id === `plugin:${remote}` || app.id.startsWith(`plugin:${remote}/`);
 
 export const usePluginCards = (slot: PluginCardSlot): PluginCard[] => {
-  const { plugins } = usePlugins();
+  const { plugins } = usePlugins(EVERY_PLUGIN);
   const { user, permissions } = useSession();
   const apps = useNavApps();
   const text = usePluginText();

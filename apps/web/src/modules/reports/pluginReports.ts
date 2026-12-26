@@ -23,6 +23,14 @@ export const reportsByPlugin = (reports: OpenableReport[]) => {
   return [...groups];
 };
 
+/** Whether the member may open a plugin's report, as its code says or, until that is there, its manifest. */
+export const opensPluginReport = (plugins: LoadedPlugin[], can: (action: string) => boolean) =>
+  plugins.some(({ config, outline }) =>
+    [...config.reports.map(({ permission }) => permission), ...(outline?.reports ?? [])].some(
+      (permission) => !permission || can(permission),
+    ),
+  );
+
 /** The plugins' reports the member may open: those with no permission, or one they hold. */
 export const pluginReportsOf = (
   plugins: LoadedPlugin[],

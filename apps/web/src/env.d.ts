@@ -7,6 +7,8 @@ interface ImportMetaEnv {
    * registry API in a later slice.
    */
   readonly PUBLIC_PLUGINS?: string;
+  /** Where the Tabler icons' files are, one each (`rsbuild.config.ts`). */
+  readonly PUBLIC_ICONS: string;
 }
 
 interface ImportMeta {

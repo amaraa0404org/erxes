@@ -22,7 +22,7 @@ import { NotFoundPage } from '~/modules/app/NotFoundPage';
 import { useCan } from '~/modules/auth/session';
 import { PluginBoundary } from '~/modules/plugins/PluginBoundary';
 import { pluginName, usePluginText } from '~/modules/plugins/pluginText';
-import { usePlugins } from '~/modules/plugins/usePlugins';
+import { usePlugins, WITH_REPORTS } from '~/modules/plugins/usePlugins';
 import { type OpenableReport, pluginReportsOf, reportsByPlugin } from './pluginReports';
 import {
   LeadOwners,
@@ -286,7 +286,7 @@ export const LeadsReportPage = ({ inContacts = false }: { inContacts?: boolean }
 export const ReportsRoutes = () => {
   const t = useLeadsT();
   const can = useCan();
-  const { plugins, loading } = usePlugins();
+  const { plugins, loading } = usePlugins(WITH_REPORTS);
   const core = can('contacts.view');
   const reports = pluginReportsOf(plugins, can);
   const first = core ? paths.reports.leads : reports[0]?.path;

@@ -5,7 +5,7 @@ import type { IRecordSidePanelTab } from '~/modules/side-panel/RecordSidePanel';
 import { useRelationTabOrder } from '~/modules/side-panel/relationTabOrder';
 import { PluginBoundary } from './PluginBoundary';
 import { usePluginText } from './pluginText';
-import { usePlugins } from './usePlugins';
+import { EVERY_PLUGIN, usePlugins } from './usePlugins';
 
 /** Where a relation tab shows when it names no hosts: a customer's and a company's panels. */
 const CONTACT_TYPES = ['core:customer', 'core:company'];
@@ -89,7 +89,7 @@ export const usePluginRelationTabs = ({
 };
 
 export const usePluginTabsOn = (contentType: string) => {
-  const { plugins } = usePlugins();
+  const { plugins } = usePlugins(EVERY_PLUGIN);
   const text = usePluginText();
 
   return plugins.flatMap(({ remote, config }) =>

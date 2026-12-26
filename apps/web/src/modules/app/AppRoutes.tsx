@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { PageSpinner } from '~/components/PageSpinner';
 import { i18n } from '~/i18n';
 import { lazyNamed } from '~/lib/lazyNamed';
@@ -25,10 +25,14 @@ const ProductsRoutes = lazyNamed(
   'ProductsRoutes',
 );
 
-const AutomationsRoutes = lazyNamed(
-  () => import('~/modules/automations/AutomationsRoutes'),
-  'AutomationsRoutes',
-);
+const AutomationsRoutes = lazyNamed(async () => {
+  const [routes] = await Promise.all([
+    import('~/modules/automations/AutomationsRoutes'),
+    i18n.loadNamespaces('automations'),
+  ]);
+
+  return routes;
+}, 'AutomationsRoutes');
 
 const BroadcastsRoutes = lazyNamed(
   () => import('~/modules/broadcasts/BroadcastsRoutes'),
@@ -44,9 +48,10 @@ const ObjectsRoutes = lazyNamed(
 
 const ConnectAppPage = lazyNamed(() => import('~/modules/auth/ConnectAppPage'), 'ConnectAppPage');
 
-// The settings pages' words load beside their code, so they never show untranslated.
+// The settings pages' words load beside their code, so they never show untranslated; some show an
+// automation's steps.
 const withSettingsWords = async <T,>(code: Promise<T>) => {
-  const [loaded] = await Promise.all([code, i18n.loadNamespaces('settings')]);
+  const [loaded] = await Promise.all([code, i18n.loadNamespaces(['settings', 'automations'])]);
 
   return loaded;
 };
@@ -102,9 +107,10 @@ const MainOnboardingPage = lazyNamed(
 
 const PluginPage = lazyNamed(() => import('~/modules/plugins/PluginPage'), 'PluginPage');
 
-/** Each plugin app's pages mount at its `/<path>/*` once the plugin's config has loaded. */
+/** Each plugin app's pages mount at its `/<path>/*`; only the open one's code loads. */
 const PluginRoutes = () => {
-  const { plugins, loading } = usePlugins();
+  const { pathname } = useLocation();
+  const { plugins, loading, remotes } = usePlugins({ at: pathname });
 
   return (
     <Routes>
@@ -116,7 +122,7 @@ const PluginRoutes = () => {
             <Route
               key={key}
               path={`${pluginBasePath(app.path)}/*`}
-              element={<PluginPage key={key} plugin={plugin} module={app.name} />}
+              element={<PluginPage key={key} plugin={plugin} remotes={remotes} module={app.name} />}
             />
           );
         }),

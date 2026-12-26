@@ -12,7 +12,7 @@ import {
   sameLayout,
 } from '../utils/dashboardLayout';
 import { useSession } from '~/modules/auth/session';
-import { usePlugins } from '~/modules/plugins/usePlugins';
+import { EVERY_PLUGIN, pluginsNamed, usePlugins } from '~/modules/plugins/usePlugins';
 import { DASHBOARD_WIDGETS, pluginDashboardWidget } from '../widgets/homeWidgets';
 
 type TDashboardContext = {
@@ -43,9 +43,16 @@ type TDashboardContext = {
 
 const DashboardContext = createContext<TDashboardContext | null>(null);
 
-/** Core's widgets the member may see, then those of the plugins they may use. */
-const useDashboardWidgets = () => {
-  const { plugins } = usePlugins();
+/**
+ * Core's widgets the member may see, then those of the plugins they may use. While the tiles only
+ * show, the plugins of `items` load; to choose from all of them, `choosing`, every one does.
+ */
+const useDashboardWidgets = (items: TDashboardItem[], choosing: boolean) => {
+  // A plugin's tile is of type `<plugin>:<name>`.
+  const { plugins } = usePlugins(
+    choosing ? EVERY_PLUGIN : pluginsNamed(items.map(({ type }) => type.split(':')[0])),
+  );
+
   const { permissions } = useSession();
 
   return useMemo(() => {
@@ -66,8 +73,8 @@ export const DashboardProvider = ({ children }: { children: ReactNode }) => {
   const { t } = useTranslation('common', { keyPrefix: 'home.dashboard' });
   const { confirm } = useConfirm();
   const layout = useDashboardLayout();
-  const widgets = useDashboardWidgets();
   const [draft, setDraft] = useState<TDashboardItem[] | null>(null);
+  const widgets = useDashboardWidgets(layout.items, draft !== null);
   const [draggingWidget, setDraggingWidget] = useState<TDashboardWidgetDefinition | null>(null);
 
   const isEditing = draft !== null;

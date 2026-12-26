@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { httpUrl } from './common';
+import { IconName } from './pluginUi';
 
 /**
  * A plugin's screens as pages shown in a closed frame, for one an extension keeps
@@ -12,8 +13,7 @@ export const PluginFrame = z.object({
       z.object({
         path: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/, 'a-z, 0-9 and -'),
         title: z.string().trim().min(1).max(80),
-        /** A Tabler icon's name: `notes`. */
-        icon: z.string().regex(/^[a-z][a-z0-9-]{0,59}$/, 'a-z, 0-9 and -'),
+        icon: IconName,
       }),
     )
     .min(1)

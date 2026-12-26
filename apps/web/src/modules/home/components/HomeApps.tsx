@@ -6,6 +6,7 @@ import { isPlainClick } from '~/lib/isPlainClick';
 import { type NavApp, useNavApps } from '~/modules/navigation/apps';
 import { useAppTabs } from '~/modules/navigation/useAppTabs';
 import { pluginApps } from '~/modules/plugins/pluginConfig';
+import { useLoadPluginAhead } from '~/modules/plugins/pluginPage';
 import { usePluginSettingsLinks } from '~/modules/plugins/pluginSettingsLinks';
 import { pluginName, usePluginText } from '~/modules/plugins/pluginText';
 import { usePlugins } from '~/modules/plugins/usePlugins';
@@ -57,6 +58,7 @@ export const HomeApps = ({
   const allApps = useNavApps();
   const { open } = useAppTabs(allApps);
   const pageless = usePagelessPluginTiles();
+  const loadAhead = useLoadPluginAhead();
 
   const tiles: Tile[] = [
     ...allApps.map((app) => ({ ...app, to: paths.app(app.path), app })),
@@ -84,6 +86,7 @@ export const HomeApps = ({
                 key={id}
                 className={`${TILE} transition-colors hover:border-border hover:bg-accent/60`}
                 to={to}
+                onPointerEnter={() => app && loadAhead(app.path)}
                 // A plain click resumes where the user left the app, as its top bar tab does.
                 onClick={(event) => {
                   if (app && isPlainClick(event)) {

@@ -9,6 +9,7 @@ import type {
   TRecordSection,
   TRelationTab,
 } from 'erxes-ui';
+import type { PluginOutline } from '@erxes/core-contract';
 import type { ComponentType } from 'react';
 import type { parseOnboarding } from './pluginOnboarding';
 
@@ -65,6 +66,8 @@ export interface LoadedPlugin {
    * it extends. Its apps sit with core's, or right after that plugin's.
    */
   extends?: string;
+  /** What its manifest tells about it, so its code can wait until somebody opens it. */
+  outline?: PluginOutline;
   /** Its screens run in a closed frame, and none of its code in erxes. */
   frame?: HostedScreens;
   /** Its manifest's title, for one without a `config` of its own. */

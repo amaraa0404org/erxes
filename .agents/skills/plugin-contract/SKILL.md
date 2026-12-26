@@ -188,6 +188,13 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      returns to it (`apps/web/src/modules/navigation/useAppTabs.ts`); a report there is a
      `ReportPageContainer`. On paper every page prints without web's top bar, side panels or
      assistant (`apps/web/src/modules/app/MainLayout.tsx`).
+     The manifest's `ui.outline` (`PluginOutline` in `packages/contract/src/pluginUi.ts`: icon, apps,
+     first settings page, its reports' permissions, `everyPage` for a `floatingWidget`) says the
+     same before the code is there: with it, web loads `./config` when the plugin, or a record or
+     page it adds to, is opened (`usePlugins` in `apps/web/src/modules/plugins/usePlugins.ts`), and
+     the console says where the two differ. Without it, or with `checkAccess`, which only the code
+     can answer, `./config` loads after the first page. A part of web that needs plugins' code asks
+     `usePlugins` for those plugins, never for all of them before a page.
      `settings` (`{ path, label, icon? }`, each `path` under `/<path>/`) are the
      plugin's own settings pages, drawn in its layout; core's settings sidebar links each plugin
      once, to its first page, else to its record type's Data model fields, in "Plugin settings"

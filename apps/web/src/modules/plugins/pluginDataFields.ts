@@ -1,6 +1,7 @@
 import { PluginRecordType } from '@erxes/core-contract';
 import type { TPanelRecordType, TRecordDataFields } from 'erxes-ui';
-import type { LoadedPlugin } from './types';
+import { paths } from '~/lib/paths';
+import type { LoadedPlugin, LoadedPluginConfig } from './types';
 
 /** A plugin record type with Data Extensions fields it keeps the values of. */
 export interface PluginDataFieldsType {
@@ -28,3 +29,17 @@ export const pluginDataFieldsTypes = (plugins: LoadedPlugin[]): PluginDataFields
   plugins.flatMap(({ config }) =>
     config.recordTypes.flatMap((recordType) => dataFieldsOf(config.name, recordType) ?? []),
   );
+
+/**
+ * Where a plugin's settings start: its first settings page, which it draws in its own layout, else
+ * the Data model fields of its first record type.
+ */
+export const pluginSettingsPath = (config: LoadedPluginConfig) => {
+  const [first] = config.settings;
+
+  if (first) return first.path;
+
+  const [fields] = config.recordTypes.flatMap((type) => dataFieldsOf(config.name, type) ?? []);
+
+  return fields && paths.settings.dataFieldsOf(fields.type);
+};

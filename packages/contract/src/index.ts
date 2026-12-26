@@ -166,6 +166,8 @@ export * from './pluginSignIn';
 
 export * from './plugins';
 
+export { PluginOutline } from './pluginUi';
+
 export * from './pluginAssistant';
 
 export * from './pluginRelations';

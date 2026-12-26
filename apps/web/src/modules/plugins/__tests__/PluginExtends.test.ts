@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
-import type { usePlugins as UsePlugins } from '../usePlugins';
+import type * as Plugins from '../usePlugins';
 
 // Each remote's config is named after it: `sales_ui` is `sales`.
 vi.mock('@module-federation/enhanced/runtime', () => ({
@@ -28,14 +28,15 @@ const installed = (name: string, extended?: string) => ({
 });
 
 let registry: ReturnType<typeof installed>[] = [];
-let usePlugins: typeof UsePlugins;
+let usePlugins: typeof Plugins.usePlugins;
+let EVERY_PLUGIN: typeof Plugins.EVERY_PLUGIN;
 let root: Root | undefined;
 
 beforeAll(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.stubGlobal('fetch', async () => Response.json({ data: registry }));
 
-  ({ usePlugins } = await import('../usePlugins'));
+  ({ usePlugins, EVERY_PLUGIN } = await import('../usePlugins'));
 });
 
 afterEach(() => {
@@ -45,7 +46,7 @@ afterEach(() => {
 
 /** The loaded plugins in their order, each with what it extends. */
 const Probe = () => {
-  const { plugins, loading } = usePlugins();
+  const { plugins, loading } = usePlugins(EVERY_PLUGIN);
 
   return createElement(
     'p',

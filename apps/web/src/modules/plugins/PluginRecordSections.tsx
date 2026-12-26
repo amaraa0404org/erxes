@@ -16,7 +16,7 @@ import {
 } from 'react';
 import { PluginBoundary } from './PluginBoundary';
 import { usePluginText } from './pluginText';
-import { usePlugins } from './usePlugins';
+import { EVERY_PLUGIN, usePlugins } from './usePlugins';
 
 /**
  * Hides the section around `body` while the plugin draws nothing in it (a customer who isn't a
@@ -113,7 +113,7 @@ const PluginRecordSection = ({
  * companies.
  */
 export const EveryRecordSections = ({ contentType, contentId }: RecordRef) => {
-  const { plugins } = usePlugins();
+  const { plugins } = usePlugins(EVERY_PLUGIN);
 
   return plugins.flatMap(({ remote, config }) =>
     config.recordExtensions.flatMap(({ name, hosts, title, icon, Detail }) =>
@@ -146,7 +146,7 @@ export const PluginRecordSections = ({
   contentType: TContactContentType;
   contentId: string;
 }) => {
-  const { plugins } = usePlugins();
+  const { plugins } = usePlugins(EVERY_PLUGIN);
 
   return [
     ...plugins.flatMap(({ remote, config }) =>

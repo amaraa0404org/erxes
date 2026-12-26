@@ -12,14 +12,14 @@ import { ErrorBoundary } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
 import { PluginSection, type PluginSectionFrame } from './PluginRecordSections';
 import { usePluginText } from './pluginText';
-import { usePlugins } from './usePlugins';
+import { EVERY_PLUGIN, usePlugins } from './usePlugins';
 
 /**
  * The extensions of `contentType` from the plugins the member may use, each with its plugin;
  * with `everyRecord`, also those for every record.
  */
 const useExtensions = (contentType: string, everyRecord: boolean) => {
-  const { plugins } = usePlugins();
+  const { plugins } = usePlugins(EVERY_PLUGIN);
 
   return plugins.flatMap(({ remote, config }) =>
     config.recordExtensions
