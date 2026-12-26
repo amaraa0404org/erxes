@@ -1,10 +1,10 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { env } from 'cloudflare:workers';
+import { env, waitUntil } from 'cloudflare:workers';
 import { type Host, perHost, runInHost } from '@erxes/core-db/host';
 import { SETTLE_MS } from './deploys';
 
-/** Between a core's deploy and its role in its name. */
-const SEPARATOR = '/';
+/** Between the parts of a core's name. */
+export const SEPARATOR = '/';
 
 /** The longest a call waits to hear which deploys there are. */
 const ASK_MS = 500;
@@ -23,22 +23,37 @@ export const hostOf = (name: string, deploy: string): Host => {
 
 export const ownName = () => own.get().name;
 
-/** What a core's name says: the deploy it is of and its role (`coreFor`). */
+/**
+ * What a core's name says: the deploy it is of, its role (`coreFor`), and whether it is a spare
+ * (`findNearest`).
+ */
 export const readName = (name = '') => {
-  const at = name.indexOf(SEPARATOR);
+  const [first = '', role, spare] = name.split(SEPARATOR);
 
-  return at < 0
-    ? { deploy: null, role: name }
-    : { deploy: name.slice(0, at), role: name.slice(at + SEPARATOR.length) };
+  return role === undefined
+    ? { deploy: null, role: first, isSpare: false }
+    : { deploy: first, role, isSpare: spare !== undefined };
 };
 
-/** Cloudflare starts an object near its first caller unless told where: near Postgres. */
+/** Cloudflare starts an object near its first caller unless told a region: that of Postgres. */
 export const objectNamed = (name: string) =>
   env.CORE.getByName(name, env.CORE_LOCATION ? { locationHint: env.CORE_LOCATION } : {});
 
+/** The object that knows which one has this role in a deploy (`Core.place`): itself or a spare. */
+const homeOf = (role: string, deploy: string) => `${deploy}${SEPARATOR}${role}`;
+
+/** What the homes said: that never changes. */
+const places = new Map<string, string>();
+
 /** The core with this role (`coreFor`) of a deploy: every deploy has its own. */
-export const coreNamed = (role: string, deploy = own.get().deploy) =>
-  objectNamed(`${deploy}${SEPARATOR}${role}`);
+export const coreNamed = async (role: string, deploy = own.get().deploy) => {
+  const home = homeOf(role, deploy);
+  const place = places.get(home) ?? (await objectNamed(home).place());
+
+  places.set(home, place);
+
+  return objectNamed(place);
+};
 
 /** The object that knows which deploy runs (`announce`). */
 export const deploysCore = () => objectNamed('deploys');
@@ -82,13 +97,13 @@ export const deployBefore = async (deploy: string) => {
 export const servingCore = async (role: string, deploy = own.get().deploy) => {
   // Asked for each time: one whose core stopped since fails every call.
   const core = () => coreNamed(role, deploy);
-  const key = `${deploy}${SEPARATOR}${role}`;
+  const key = homeOf(role, deploy);
 
   if (ready.has(key) || isSettled(deploy)) return core();
 
   const [state, before] = await Promise.all([
     core()
-      .prepare()
+      .then((called) => called.prepare())
       .catch(() => 'other-code' as const),
     deployBefore(deploy),
   ]);
@@ -101,7 +116,7 @@ export const servingCore = async (role: string, deploy = own.get().deploy) => {
   if (!before) {
     if (state === 'other-code')
       await core()
-        .expectCall()
+        .then((called) => called.expectCall())
         .catch(() => null);
 
     return core();
@@ -113,7 +128,7 @@ export const servingCore = async (role: string, deploy = own.get().deploy) => {
   if (
     state === 'starting' &&
     !(await old()
-      .isUp()
+      .then((called) => called.isUp())
       .catch(() => false))
   )
     return core();
@@ -121,8 +136,23 @@ export const servingCore = async (role: string, deploy = own.get().deploy) => {
   // No call goes to the new one now, so it may stop.
   if (state === 'other-code')
     core()
-      .startAnew()
+      .then((called) => called.startAnew())
       .catch(() => null);
 
   return old();
+};
+
+/**
+ * `servingCore` for a request. When nobody said yet where that core is, the request doesn't wait
+ * to hear it: its home passes it on.
+ */
+export const answeringCore = async (role: string, deploy: string) => {
+  const home = homeOf(role, deploy);
+  const serving = servingCore(role, deploy);
+
+  if (places.has(home) || !isSettled(deploy)) return serving;
+
+  waitUntil(serving.catch(() => null));
+
+  return objectNamed(home);
 };

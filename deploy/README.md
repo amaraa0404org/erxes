@@ -97,8 +97,13 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
 - **Email**: `wrangler email sending enable <domain>`, then in `apps/api/wrangler.jsonc` a
   `send_email` binding named `EMAIL`, `EMAIL_DRIVER=cloudflare` and an `EMAIL_FROM` on that domain.
   Workers can't reach Cloudflare's own SMTP server; another provider's `EMAIL_SMTP_URL` works.
-- **Core**: set `APP_URL` in `apps/api/wrangler.jsonc`, and `CORE_LOCATION` to the region nearest to
-  Postgres (a request makes 10 to 30 calls to it, so distance is what makes it slow). Run `pnpm db:migrate` from a computer that
+- **Core**: set `APP_URL` in `apps/api/wrangler.jsonc`, and where Postgres is: `placement` to the
+  [cloud region](https://developers.cloudflare.com/workers/configuration/placement/) nearest to it and
+  `CORE_LOCATION` to the
+  [part of the world](https://developers.cloudflare.com/durable-objects/reference/data-location/).
+  Cloudflare picks each core's city by chance, so core measures and keeps the nearest of nine: a
+  request makes 10 to 30 calls to Postgres. Each core logs its distance when it starts (`core ready`,
+  `postgresMs`). Run `pnpm db:migrate` from a computer that
   reaches Postgres, then `pnpm --filter @erxes/api worker:deploy --secrets-file <file>`. The file
   holds `DATA_URL` (as `erxes_app`, any host name), `CORE_JWT_SECRET`, `CORE_ENCRYPTION_KEY`,
   `CORE_SIGNING_KEY` and `CORE_PLUGIN_KEYS`. It deploys `compute` first. Finish the first-run setup
@@ -132,6 +137,7 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
   cores their time. The older version does the jobs again within three minutes, and keeps them.
   To a version without `/core/health`, add `--durable-objects-code-update-mode immediate`: it doesn't
   know about deploys, and the newer background core would go on beside it.
+  To one without `Front` (`apps/api/src/worker/index.ts`), put web back first: it calls core through that.
 - **Watch `/core/health`**: it answers 503 once the live core has said nothing for three minutes.
 
 ## Updating

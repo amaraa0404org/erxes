@@ -20,8 +20,10 @@ export interface TunnelService {
 /** What wrangler.jsonc binds to core's Worker. */
 export interface CoreEnv {
   CORE: { getByName: (name: string, options?: { locationHint?: string }) => Core };
-  /** Where cores start, e.g. `apac`: the region nearest to Postgres. */
+  /** The region a core's first object starts in, e.g. `apac`: that of Postgres. */
   CORE_LOCATION?: string;
+  /** This Worker itself, run in the city of `placement` (`askNearest`). */
+  NEAR_POSTGRES: { fetch: (request: Request) => Promise<Response> };
   /** `src/compute/worker.ts`, in a Worker of its own. */
   RUNNER: { newUniqueId: () => WeakKey; get: (id: WeakKey) => ComputeRunner };
   /** Postgres itself. */

@@ -33,6 +33,10 @@
     { "binding": "POSTGRES", "service_id": "01a2a767-77f4-7a21-8773-2a67f2d764d7" },
     { "binding": "POOLER", "service_id": "01a2b331-4eae-7dd1-8f80-bf7dc4a46fe7" },
   ],
+  // The cloud region nearest to Postgres, and this Worker itself, which runs there when it is called
+  // through this binding: that is how it finds the city for its cores (src/worker/nearest.ts).
+  "placement": { "region": "aws:ap-northeast-1" },
+  "services": [{ "binding": "NEAR_POSTGRES", "service": "erxes-core" }],
   // Which deploy this is: each has its own cores (src/worker/cores.ts).
   "version_metadata": { "binding": "VERSION" },
   "triggers": { "crons": ["* * * * *"] },
@@ -47,7 +51,7 @@
     // Anyone may sign up and make a workspace (docs/personal-accounts.md).
     "CORE_MULTI_ORG": "true",
     "CORE_ACCOUNT_REGISTRATION": "true",
-    // Where core runs: the region nearest to Postgres (Durable Objects' location hints).
+    // The same region by its Durable Objects name (their location hints).
     "CORE_LOCATION": "apac-ne",
   },
   // Our own lines and uncaught errors, but not each request: its address can hold names and codes.
