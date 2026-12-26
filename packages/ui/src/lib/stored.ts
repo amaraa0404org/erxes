@@ -1,12 +1,15 @@
 import { atomFamily } from 'jotai-family';
-import { atomWithStorage, createJSONStorage } from 'jotai/utils';
+import { getDefaultStore } from 'jotai';
+import { atomWithStorage, createJSONStorage, RESET } from 'jotai/utils';
 import type { z } from 'zod';
 import { workspaceStorageKey } from 'erxes-ui/utils/workspace';
 
 /*
  * Everything the browser keeps goes through here: one atom per key, named
- * `erxes:<area>:<name>`, read through a zod schema. On a page under `/o/<orgId>/` the key is
- * the organisation's own (`workspaceStorageKey`), except `erxes:ui:` and `erxes:account:` ones.
+ * `erxes:<area>:<name>` (a plugin's `<plugin>:<name>`), read through a zod schema. On a page
+ * under `/o/<orgId>/` the key is the organisation's own (`workspaceStorageKey`), except
+ * `erxes:ui:` and `erxes:account:` ones. What is there belongs to who is signed in and goes when
+ * they sign out, whoever wrote it and by whatever name; only a `view` stays, and `erxes:ui:`.
  * A value that is missing, malformed or from an older shape reads as `initial`, from storage and
  * from other tabs alike. Blocked storage (a sandboxed frame) or full storage keeps the value for
  * this page only.
@@ -18,6 +21,11 @@ interface StoredOptions<T> {
   initial: NoInfer<T>;
   /** sessionStorage: kept for this tab until it closes. */
   session?: boolean;
+  /**
+   * How somebody likes their screen (a width, a table's columns, folded groups), and nothing
+   * about their work: it stays in the browser when they sign out.
+   */
+  view?: boolean;
 }
 
 /** Reading the storage itself throws where it is blocked; then nothing is kept. */
@@ -31,10 +39,23 @@ const browserStorage = (session?: boolean) => () => {
   }
 };
 
+/** A view says so in its key, so signing out knows it in every organisation, loaded or not. */
+const VIEW = /^erxes:(?:ui:|(?:o:[^:]+:)?view:)/;
+
+const viewKey = (key: string) => `erxes:view:${key.replace(/^erxes:/, '')}`;
+
+/** Empties the values this page holds that are no view, by the storage they are kept in. */
+const emptyOwn = { local: new Set<() => void>(), session: new Set<() => void>() };
+
+/** Set once who used this page signed out: the page still shows, and keeps nothing any more. */
+let ended = false;
+
 /** An atom kept in browser storage under `key`. */
-export const stored = <T>({ key, schema, initial, session }: StoredOptions<T>) => {
+export const stored = <T>({ key, schema, initial, session, view }: StoredOptions<T>) => {
   const json = createJSONStorage<T>(browserStorage(session));
   const subscribe = json.subscribe;
+  const name = view ? viewKey(key) : key;
+  const stays = VIEW.test(name);
 
   const valid = (value: unknown) => {
     const parsed = schema.safeParse(value);
@@ -43,33 +64,46 @@ export const stored = <T>({ key, schema, initial, session }: StoredOptions<T>) =
   };
 
   // The key is placed when it's read, after web has set the page's organisation.
-  return atomWithStorage(
-    key,
+  const kept = atomWithStorage(
+    name,
     initial,
     {
-      getItem: (name) => valid(json.getItem(workspaceStorageKey(name), initial)),
-      setItem: (name, value) => {
+      getItem: (at) => valid(json.getItem(workspaceStorageKey(at), initial)),
+      setItem: (at, value) => {
+        if (ended && !stays) return;
+
         try {
-          json.setItem(workspaceStorageKey(name), value);
+          json.setItem(workspaceStorageKey(at), value);
         } catch {
           // Full storage: the value lasts for this page.
         }
       },
-      removeItem: (name) => json.removeItem(workspaceStorageKey(name)),
+      removeItem: (at) => json.removeItem(workspaceStorageKey(at)),
       subscribe:
         subscribe &&
-        ((name, callback) =>
-          subscribe(workspaceStorageKey(name), (value) => callback(valid(value)), initial)),
+        ((at, callback) =>
+          subscribe(workspaceStorageKey(at), (value) => callback(valid(value)), initial)),
     },
     { getOnInit: true },
   );
+
+  if (!stays) {
+    emptyOwn[session ? 'session' : 'local'].add(() => getDefaultStore().set(kept, RESET));
+  }
+
+  return kept;
 };
 
-/** Drops the keys that match from what the browser keeps, for good and for this tab. */
-const forgetKeys = (matches: (key: string) => boolean) => {
-  for (const session of [false, true]) {
+/** What the browser keeps for good, and for this tab. */
+const KEPT = ['local', 'session'] as const;
+
+type Kept = (typeof KEPT)[number];
+
+/** Drops the keys that match from what the browser keeps. */
+const forgetKeys = (matches: (key: string) => boolean, from: readonly Kept[] = KEPT) => {
+  for (const kind of from) {
     try {
-      const storage = session ? window.sessionStorage : window.localStorage;
+      const storage = window[`${kind}Storage`];
       const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index));
 
       keys
@@ -88,11 +122,63 @@ const forgetKeys = (matches: (key: string) => boolean) => {
 export const forgetWorkspaceStorage = (orgId: string) =>
   forgetKeys((key) => key.startsWith(`erxes:o:${orgId}:`));
 
-/** Drops one value (`erxes:<area>:<name>`) in every organisation. */
-export const forgetStored = (key: string) => {
-  const name = key.slice('erxes:'.length);
+/** Drops all that is no view, in every organisation and by whatever name it was written. */
+const forgetOwn = (from: readonly Kept[]) => {
+  for (const kind of from) emptyOwn[kind].forEach((empty) => empty());
 
-  forgetKeys((kept) => kept === key || /^erxes:o:[^:]+:(.*)$/.exec(kept)?.[1] === name);
+  forgetKeys((key) => !VIEW.test(key), from);
+};
+
+/**
+ * Leaves only the views (`view`) in the browser, for a sign-out. The page still shows until the
+ * next one loads, and keeps nothing any more.
+ */
+export const forgetPerson = () => {
+  forgetOwn(KEPT);
+  ended = true;
+};
+
+/** Whose values a storage holds: the ids of their members, one per organisation. */
+const MEMBERS = 'erxes:account:members';
+
+const includesAny = (kept: string | null, members: readonly string[]) =>
+  (kept?.split(',') ?? []).some((member) => members.includes(member));
+
+/**
+ * Leaves what the browser keeps only to whose it is. `members` are the signed-in person's, one
+ * per organisation; when none of them was here last, all that is no view goes.
+ */
+export const keepOnlyFor = (members: readonly string[]) => {
+  ended = false;
+
+  for (const kind of KEPT) {
+    try {
+      const storage = window[`${kind}Storage`];
+
+      if (!includesAny(storage.getItem(MEMBERS), members)) forgetOwn([kind]);
+
+      storage.setItem(MEMBERS, members.join(','));
+    } catch {
+      // Blocked storage keeps nothing of anybody's.
+    }
+  }
+};
+
+/**
+ * Forgets here too once another tab signs these `members` out. Or somebody else in: that tab
+ * can't reach what this one keeps for itself. Returns what stops it.
+ */
+export const endWithPerson = (members: readonly string[]) => {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== MEMBERS || includesAny(event.newValue, members)) return;
+
+    forgetOwn(['session']);
+    ended = true;
+  };
+
+  window.addEventListener('storage', onStorage);
+
+  return () => window.removeEventListener('storage', onStorage);
 };
 
 /** One stored atom per id (a table, a user, a list), under `<key>:<id>`. */

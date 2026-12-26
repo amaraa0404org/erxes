@@ -349,8 +349,9 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `type CurrencyCode` An ISO 4217 code `CURRENCY_CODES` lists (`'MNT'`, `'USD'`).
 - `displayNum(value, p)` A number with separators and exactly `p` decimals (2 by default).
 - `type DraftExtensionsProps { contentType, defaults, contacts, onSave }` What the host component of a draft's extensions is given.
+- `endWithPerson(members)` Forgets here too once another tab signs these `members` out.
 - `fixNum(value, p)` A number, or "1,234.5" text, rounded to `p` decimals (4 by default).
-- `forgetStored(key)` Drops one value (`erxes:<area>:<name>`) in every organisation.
+- `forgetPerson()` Leaves only the views (`view`) in the browser, for a sign-out.
 - `forgetWorkspaceStorage(orgId)` Drops what the browser keeps for one organisation.
 - `formatAmount(amount, kind)` An amount to read: 2 decimals, or with `short` "1.2k", "3m", "4b".
 - `formatMoney(amount, currency, language)` An amount as people read it in `language`: 150000 MNT → "MNT 1,500.00".
@@ -360,6 +361,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `isCurrencyCode(code)` Whether `code` is a currency `CURRENCY_CODES` lists; narrows its type.
 - `isUndefinedOrNull(value)` True for `null` and `undefined`, and narrows the value's type.
 - `jsonOf(schema)` A zod schema for a JSON string that decodes to `schema`.
+- `keepOnlyFor(members)` Leaves what the browser keeps only to whose it is.
 - `LANGUAGES` The UI's languages, each with its own name and date-fns locale.
 - `lazyNamed(load, name)` A component that loads as it first renders.
 - `<LoadingBoundary fallback>` A placeholder for parts and queries that load.
@@ -381,7 +383,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `setRecordCardExtensions` Registers how other plugins' lines on a record's card draw.
 - `setRecordExtensions` Registers how other plugins' record sections draw.
 - `SexCode` A person's sex as an ISO/IEC 5218 code.
-- `stored({ key, schema, initial, session })` An atom kept in browser storage under `key`.
+- `stored({ key, schema, initial, session, view })` An atom kept in browser storage under `key`.
 - `storedFamily({ key })` One stored atom per id (a table, a user, a list), under `<key>:<id>`.
 - `textOf(value)` A stored value of any JSON shape as text, for showing or editing it.
 - `ThemeOption` The UI theme a member picks: `light`, `dark` or `system`.

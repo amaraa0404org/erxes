@@ -13,6 +13,7 @@ import { DashboardItem, type TDashboardItem } from '../types/dashboardTypes';
 /** The layout is kept in this browser, per user: core has no API to save it. */
 const dashboardLayoutState = storedFamily({
   key: 'erxes:home:dashboard:v2',
+  view: true,
   schema: z.array(DashboardItem).max(DASHBOARD_MAX_ITEMS).nullable(),
   initial: null,
 });

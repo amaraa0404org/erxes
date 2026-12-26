@@ -48,7 +48,7 @@ const signIn = async () => {
   // Sign-in stays on `/`, so wait for its form to go.
   await page.getByLabel('Email').waitFor({ state: 'detached' });
   await page.evaluate(() =>
-    localStorage.setItem('erxes:list-display:leads', JSON.stringify('table')),
+    localStorage.setItem('erxes:view:list-display:leads', JSON.stringify('table')),
   );
 
   const state = await context.storageState();

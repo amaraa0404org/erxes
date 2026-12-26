@@ -48,13 +48,10 @@ export const scopeCoreAddress = (address: string) => {
 const ACCOUNT_KEY = /^erxes:(ui|account):/;
 
 /**
- * A browser storage key for this page: `erxes:<area>:<name>` becomes
- * `erxes:o:<orgId>:<area>:<name>`, so drafts, tabs and assistant state stay with their
- * organisation and two tabs in two organisations never share them. `erxes:ui:` and
- * `erxes:account:` keys stay shared.
+ * A browser storage key for this page: `erxes:<area>:<name>`, or a plugin's `<plugin>:<name>`,
+ * becomes `erxes:o:<orgId>:…`, so drafts, tabs and assistant state stay with their organisation
+ * and two tabs in two organisations never share them. `erxes:ui:` and `erxes:account:` keys stay
+ * shared.
  */
-export const workspaceStorageKey = (key: string) => {
-  if (!orgId || ACCOUNT_KEY.test(key) || !key.startsWith('erxes:')) return key;
-
-  return `erxes:o:${orgId}:${key.slice('erxes:'.length)}`;
-};
+export const workspaceStorageKey = (key: string) =>
+  !orgId || ACCOUNT_KEY.test(key) ? key : `erxes:o:${orgId}:${key.replace(/^erxes:/, '')}`;

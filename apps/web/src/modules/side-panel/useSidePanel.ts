@@ -29,6 +29,7 @@ import {
 // The width the user dragged the panel to, kept across reloads.
 export const sidePanelWidthState = stored({
   key: 'erxes:side-panel:width',
+  view: true,
   schema: z.number().min(SIDE_PANEL_WIDTH.min).max(SIDE_PANEL_WIDTH.max),
   initial: SIDE_PANEL_WIDTH.default,
 });
@@ -41,6 +42,7 @@ export const RecordOpenMode = z.enum(RECORD_OPEN_MODES);
 // The member's choice, kept across reloads like the theme.
 export const recordOpenModeState = stored({
   key: 'erxes:side-panel:open-mode',
+  view: true,
   schema: RecordOpenMode,
   initial: 'panel',
 });

@@ -74,7 +74,7 @@ test('a member who opens records full screen gets the page of the record they cl
   const second = await api.companies.create({ primaryName: `Full Page Two ${suffix}` });
 
   await page.addInitScript(() =>
-    localStorage.setItem('erxes:side-panel:open-mode', JSON.stringify('page')),
+    localStorage.setItem('erxes:view:side-panel:open-mode', JSON.stringify('page')),
   );
 
   const openFromList = (name: string) =>

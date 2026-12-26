@@ -12,7 +12,12 @@ import { LIST_PATHS } from '~/lib/paths';
 import { viewHref } from './viewLinks';
 
 /** Whether a list's saved views are folded in the sidebar, per browser; folded until opened. */
-const foldedState = storedFamily({ key: 'erxes:views:folded', schema: z.boolean(), initial: true });
+const foldedState = storedFamily({
+  key: 'erxes:views:folded',
+  view: true,
+  schema: z.boolean(),
+  initial: true,
+});
 
 /**
  * A list's saved views, nested under it in an app's sidebar (shown whenever there are any). A

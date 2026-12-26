@@ -19,6 +19,7 @@ const CANVAS = { min: 25, max: 70, normal: 42, expanded: 68 };
 
 const canvasSizeState = stored({
   key: 'erxes:assistant:canvas-size',
+  view: true,
   schema: z.number().min(CANVAS.min).max(CANVAS.max),
   initial: CANVAS.normal,
 });

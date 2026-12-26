@@ -132,7 +132,7 @@ export const contactsSearchAndPanel = async (page: Page) => {
 
 export const board = async (page: Page) => {
   await page.evaluate(() =>
-    localStorage.setItem('erxes:list-display:leads', JSON.stringify('board')),
+    localStorage.setItem('erxes:view:list-display:leads', JSON.stringify('board')),
   );
   await page.goto(`/contacts/leads`);
   await page.locator('[aria-roledescription="movable card"]').first().waitFor();
@@ -169,7 +169,7 @@ export const board = async (page: Page) => {
   });
 
   await page.evaluate(() =>
-    localStorage.setItem('erxes:list-display:leads', JSON.stringify('table')),
+    localStorage.setItem('erxes:view:list-display:leads', JSON.stringify('table')),
   );
 
   // The first moves activate the drag; the rest are steady state.

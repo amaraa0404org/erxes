@@ -32,9 +32,9 @@ export const WorkspacesContext = createContext<WorkspaceState | null>(null);
 /** The session's organisations, or null when core didn't answer (the app then works as one). */
 export const useWorkspaces = () => useContext(WorkspacesContext);
 
-/** The organisation picked last, offered first after sign-in. A preference, never access. */
+/** The organisation picked last, offered first after the next sign-in too. Never access. */
 export const lastWorkspaceState = stored<string | null>({
-  key: 'erxes:account:last-workspace',
+  key: 'erxes:ui:last-workspace',
   schema: z.string().nullable(),
   initial: null,
 });

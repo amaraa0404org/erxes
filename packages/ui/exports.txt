@@ -288,8 +288,9 @@ value customerTitle
 value daysOfPeriod
 value displayNum
 value editorText
+value endWithPerson
 value fixNum
-value forgetStored
+value forgetPerson
 value forgetWorkspaceStorage
 value formatAmount
 value formatMoney
@@ -303,6 +304,7 @@ value isCurrencyCode
 value isRule
 value isUndefinedOrNull
 value jsonOf
+value keepOnlyFor
 value lastDays
 value lazyNamed
 value listFilterQuery

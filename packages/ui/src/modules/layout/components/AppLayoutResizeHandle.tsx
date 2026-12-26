@@ -11,6 +11,7 @@ const APP_LAYOUT_KEYBOARD_STEP = 16;
 /** Whether each app layout's sidebar is open, per layout id. */
 export const appLayoutOpenState = storedFamily({
   key: 'erxes:layout:open',
+  view: true,
   schema: z.boolean(),
   initial: true,
 });
@@ -18,6 +19,7 @@ export const appLayoutOpenState = storedFamily({
 /** Each app layout's dragged sidebar width; null is the default width. */
 export const appLayoutWidthState = storedFamily({
   key: 'erxes:layout:width',
+  view: true,
   schema: z.number().min(APP_LAYOUT_MIN_WIDTH).max(APP_LAYOUT_MAX_WIDTH).nullable(),
   initial: null,
 });

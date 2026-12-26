@@ -19,6 +19,7 @@ type TablePrefs = z.infer<typeof tablePrefsSchema>;
 
 const tablePrefsState = storedFamily({
   key: 'erxes:table:prefs',
+  view: true,
   schema: tablePrefsSchema,
   initial: {},
 });

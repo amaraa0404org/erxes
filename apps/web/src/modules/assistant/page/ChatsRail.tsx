@@ -22,6 +22,7 @@ import { ChatBrowser } from './ChatBrowser';
 
 const railCollapsedState = stored({
   key: 'erxes:assistant:rail-collapsed',
+  view: true,
   schema: z.boolean(),
   initial: false,
 });

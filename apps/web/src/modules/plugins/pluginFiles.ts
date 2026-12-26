@@ -1,5 +1,5 @@
 import { getDefaultStore } from 'jotai';
-import { forgetStored, stored } from 'erxes-ui';
+import { stored } from 'erxes-ui';
 import { useEffect } from 'react';
 import { z } from 'zod';
 import { ranScripts } from '~/lib/federation';
@@ -11,10 +11,8 @@ const NOTED_AFTER = 3000;
 /** More would hold up erxes's own scripts; a page loads about 15. */
 const MOST = 40;
 
-const KEY = `erxes:${PLUGIN_FILES}`;
-
 const keptFiles = stored<Record<string, PluginFiles>>({
-  key: KEY,
+  key: `erxes:${PLUGIN_FILES}`,
   schema: z.record(z.string(), z.object({ folder: z.url(), files: z.array(z.string()) })),
   initial: {},
 });
@@ -53,6 +51,3 @@ export const useDropPluginFiles = (path: string) => {
     );
   }, [path]);
 };
-
-/** Drops every workspace's list, for who signs in here next. */
-export const forgetPluginFiles = () => forgetStored(KEY);

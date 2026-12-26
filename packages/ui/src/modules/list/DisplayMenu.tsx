@@ -46,6 +46,7 @@ const keyOf = <K extends string>(display: TListDisplay | TListDisplayOption<K>) 
 /** Null until the member picks one. */
 const listDisplayFamily = storedFamily<string | null>({
   key: 'erxes:list-display',
+  view: true,
   schema: z.string().nullable(),
   initial: null,
 });

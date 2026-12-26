@@ -43,6 +43,7 @@ export const assistantTuckedState = atom(false);
 
 export const assistantWidthState = stored({
   key: 'erxes:assistant:width',
+  view: true,
   schema: z.number(),
   initial: ASSISTANT_WIDTH.default,
 });

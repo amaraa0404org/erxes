@@ -12,6 +12,7 @@ import { createSelection, type Selection } from './selection';
 /** The groups folded away, per list, kept in this browser. */
 export const collapsedGroups = storedFamily({
   key: 'erxes:record-list:collapsed',
+  view: true,
   schema: z.array(z.string().max(200)).max(500),
   initial: [],
 });
