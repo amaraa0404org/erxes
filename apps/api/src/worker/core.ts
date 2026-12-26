@@ -1,4 +1,5 @@
 import { DurableObject, env } from 'cloudflare:workers';
+import { withoutValues } from '@erxes/plugin-sdk/logger';
 import { type Host, runInHost } from '@erxes/core-db/host';
 import type { Conversation } from '~/modules/agents/recovery';
 import type { RunningJob } from '~/modules/jobs/jobs';
@@ -67,7 +68,14 @@ export class Core extends DurableObject {
 
   /** Runs `fn` in this core, started first. */
   private run<T>(fn: (started: Started) => T | Promise<T>) {
-    return runInHost(this.host, async () => fn(await this.start()));
+    return runInHost(this.host, async () => {
+      try {
+        return await fn(await this.start());
+      } catch (error) {
+        // Cloudflare stores what a call throws.
+        throw withoutValues(error);
+      }
+    });
   }
 
   /** Runs `fn` in a core that follows live updates, and ticks while it has work. */
