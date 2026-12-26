@@ -9,9 +9,9 @@ import { useNotificationToasts } from './useNotificationToasts';
 /**
  * Keeps the person's notifications live and tells them what comes, from every workspace and in
  * all of them: as a desktop popup, a toast, or both. Mounted once, in a workspace's layout and
- * in Profile's.
+ * in Profile's, which load it after the page. Draws nothing.
  */
-export const useNotificationAlerts = () => {
+export const NotificationAlerts = () => {
   const { data } = useInbox();
   const known = useRef<Known | null>(null);
   const popUp = useDesktopPopups();
@@ -34,4 +34,6 @@ export const useNotificationAlerts = () => {
     for (const arrival of next.arrivals)
       if (!('notification' in arrival) || !unreadAgain.has(arrival.notification.id)) tell(arrival);
   }, [data]);
+
+  return null;
 };

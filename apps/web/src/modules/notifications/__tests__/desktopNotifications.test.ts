@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { i18n } from '~/i18n';
 import { useSeenReply } from '~/modules/assistant/useSeenReply';
 import { chatOpenState, chatViewState } from '~/modules/chat/chatState';
-import { useNotificationAlerts } from '../useNotificationAlerts';
+import { NotificationAlerts } from '../NotificationAlerts';
 import { core, inboxOf, invitationTo, mount, notification, prepare, reset } from './inboxHarness';
 
 const popups: { title: string; body?: string }[] = [];
@@ -25,9 +25,8 @@ class FakePopup extends EventTarget {
 
 const Alerts = () => {
   useSeenReply('focused', 12);
-  useNotificationAlerts();
 
-  return null;
+  return createElement(NotificationAlerts);
 };
 
 const start = (options: { personal: boolean }) => mount(createElement(Alerts), options);

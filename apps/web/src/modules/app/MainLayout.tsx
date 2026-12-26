@@ -11,7 +11,6 @@ import { BranchLine } from '~/modules/branch/BranchSlot';
 import { AssistantHost } from '~/modules/assistant/AssistantHost';
 import { pickingState } from '~/modules/assistant/pickerSession';
 import { ChatHost } from '~/modules/chat/ChatHost';
-import { useNotificationAlerts } from '~/modules/notifications/useNotificationAlerts';
 import { usePluginTranslations } from '~/modules/plugins/pluginText';
 import { CoreTab } from '~/modules/navigation/CoreTab';
 import { LicenseBanner } from '~/modules/license/LicenseBanner';
@@ -34,6 +33,11 @@ const PluginFloatingWidgets = lazyNamed(
 const ReturnTrip = lazyNamed(
   () => import('~/modules/navigation/returnTrip').then((trip) => ({ ReturnTrip: trip.ReturnTrip })),
   'ReturnTrip',
+);
+
+const NotificationAlerts = lazyNamed(
+  () => import('~/modules/notifications/NotificationAlerts'),
+  'NotificationAlerts',
 );
 
 const PickerBar = lazyNamed(() => import('~/modules/assistant/PickerBar'), 'PickerBar');
@@ -101,8 +105,6 @@ const PageArea = () => (
 export const MainLayout = () => {
   // Inbox and timelines update as changes happen (one stream per browser).
   useLiveUpdates();
-  // The person's notifications from every workspace: live, as popups and as toasts.
-  useNotificationAlerts();
   useSettingsReturn();
   // Plugins' words from their manifests, in the member's language.
   usePluginTranslations();
@@ -132,6 +134,7 @@ export const MainLayout = () => {
       <PageArea />
       <Suspense fallback={null}>
         <ReturnTrip />
+        <NotificationAlerts />
       </Suspense>
       <PickerHost />
     </FramedShell>
