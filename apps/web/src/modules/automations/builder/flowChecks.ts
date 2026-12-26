@@ -9,6 +9,7 @@ import { hasEmailContent, isEmailDocument } from '~/modules/email/emailDocument'
 import type { StartingEvent } from './BuilderContext';
 import { armsOf } from './flowModel';
 import { DECISION_PROVIDERS } from './flowText';
+import { say } from './say';
 import type { FieldInfo } from './useAutomationFields';
 
 export const isEmpty = (value: unknown) =>
@@ -23,7 +24,8 @@ export const emptyRequired = (input: Record<string, unknown>, action: ActionInfo
   (action?.fields ?? []).filter((field) => field.required && isEmpty(input[field.key]));
 
 /** What an empty required input says, under the input and on the canvas card. */
-export const fillIn = (field: ActionField) => `Fill in ${field.label.toLowerCase()}`;
+export const fillIn = (field: ActionField) =>
+  say('fix.fill-in', 'Fill in {{field}}', { field: field.label.toLowerCase() });
 
 const NEEDS = {
   customer: 'a customer',
@@ -37,18 +39,52 @@ const missingAction = (type: string, known: ActionInfo[]) => {
   const elsewhere = known.find((item) => item.type === type);
 
   if (elsewhere && type === REPLY_ACTION)
-    return `“${elsewhere.label}” works only when a webhook starts the automation`;
+    return say(
+      'fix.reply-only-webhook',
+      '“{{action}}” works only when a webhook starts the automation',
+      { action: elsewhere.label },
+    );
 
   if (elsewhere?.subject)
-    return `“${elsewhere.label}” needs ${NEEDS[elsewhere.subject]}, and this trigger is not about one`;
+    return say(
+      `fix.needs.${elsewhere.subject}`,
+      `“{{action}}” needs ${NEEDS[elsewhere.subject]}, and this trigger is not about one`,
+      { action: elsewhere.label },
+    );
 
-  return 'This action is not available (its plugin may be uninstalled)';
+  return say('fix.not-available', 'This action is not available (its plugin may be uninstalled)');
 };
 
 type FlowContext = {
   actions: ActionInfo[];
   known: ActionInfo[];
   offered: (provider: string) => boolean;
+};
+
+const decideProblems = (
+  step: Extract<AutomationStep, { type: 'decide' }>,
+  offered: FlowContext['offered'],
+) => {
+  const problems: string[] = [];
+
+  if (!offered(step.provider))
+    problems.push(
+      say('fix.self-hosted', '{{name}} comes with self-hosted erxes', {
+        name: DECISION_PROVIDERS[step.provider],
+      }),
+    );
+
+  if (!step.question.trim()) problems.push(say('fix.ask-question', 'Ask the model a question'));
+
+  if (step.paths.some((path) => !path.label.trim()))
+    problems.push(say('fix.name-paths', 'Name every path'));
+
+  const labels = step.paths.map((path) => path.label.trim().toLowerCase()).filter(Boolean);
+
+  if (new Set(['otherwise', ...labels]).size !== labels.length + 1)
+    problems.push(say('fix.own-names', 'Give each path its own name, other than “otherwise”'));
+
+  return problems;
 };
 
 /** What keeps a step from working, before the server says so. */
@@ -63,33 +99,17 @@ const stepProblems = (step: AutomationStep, { actions, known, offered }: FlowCon
     }
 
     case 'branch':
-      return step.conditions.rules.length ? [] : ['Add a condition'];
+      return step.conditions.rules.length ? [] : [say('fix.add-condition', 'Add a condition')];
     case 'switch':
       return step.cases.some((item) => !item.conditions.rules.length)
-        ? ['Every case needs a condition']
+        ? [say('fix.case-condition', 'Every case needs a condition')]
         : [];
     case 'delay':
-      return step.until === '' ? ['Choose the date to wait until'] : [];
+      return step.until === '' ? [say('fix.wait-date', 'Choose the date to wait until')] : [];
     case 'ai':
-      return step.agentId ? [] : ['Choose an AI employee'];
-    case 'decide': {
-      const problems: string[] = [];
-
-      if (!offered(step.provider))
-        problems.push(`${DECISION_PROVIDERS[step.provider]} comes with self-hosted erxes`);
-
-      if (!step.question.trim()) problems.push('Ask the model a question');
-
-      if (step.paths.some((path) => !path.label.trim())) problems.push('Name every path');
-
-      const labels = step.paths.map((path) => path.label.trim().toLowerCase()).filter(Boolean);
-
-      if (new Set(['otherwise', ...labels]).size !== labels.length + 1)
-        problems.push('Give each path its own name, other than “otherwise”');
-
-      return problems;
-    }
-
+      return step.agentId ? [] : [say('fix.choose-ai', 'Choose an AI employee')];
+    case 'decide':
+      return decideProblems(step, offered);
     default:
       return [];
   }
@@ -154,6 +174,14 @@ const withLearned = (declared: DataField[], learned: DataField[] = []) => {
   return [...declared, ...learned.filter((output) => !listed.has(output.key))];
 };
 
+/** What a decision step puts out: its key, name and type. */
+const DECIDED = [
+  ['path', 'Path', 'text'],
+  ['choice', 'Choice', 'text'],
+  ['confidence', 'Confidence', 'number'],
+  ['model', 'Model', 'text'],
+] as const;
+
 const outputsOfStep = (step: AutomationStep, context: OutputContext): FieldInfo[] => {
   if (step.type === 'action') {
     const action = context.actions.find((item) => item.type === step.action);
@@ -185,7 +213,7 @@ const outputsOfStep = (step: AutomationStep, context: OutputContext): FieldInfo[
     return [
       {
         path: `steps.${step.id}.output.matched`,
-        label: `${label} within the wait`,
+        label: say('within-wait', '{{label}} within the wait', { label }),
         type: 'boolean',
       },
       ...(event?.fields ?? []).map((field) => ({
@@ -201,14 +229,13 @@ const outputsOfStep = (step: AutomationStep, context: OutputContext): FieldInfo[
   }
 
   if (step.type === 'decide') {
-    const title = step.label || 'Decision model';
+    const title = step.label || say('decision-model', 'Decision model');
 
-    return [
-      { path: `steps.${step.id}.output.path`, label: `${title}: Path`, type: 'text' },
-      { path: `steps.${step.id}.output.choice`, label: `${title}: Choice`, type: 'text' },
-      { path: `steps.${step.id}.output.confidence`, label: `${title}: Confidence`, type: 'number' },
-      { path: `steps.${step.id}.output.model`, label: `${title}: Model`, type: 'text' },
-    ];
+    return DECIDED.map(([key, english, type]) => ({
+      path: `steps.${step.id}.output.${key}`,
+      label: say(`decided-${key}`, `{{title}}: ${english}`, { title }),
+      type,
+    }));
   }
 
   return [];

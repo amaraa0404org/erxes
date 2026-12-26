@@ -79,7 +79,7 @@ describe('role names in Mongolian', () => {
 
     expect([...container.querySelectorAll('li')].map((item) => item.textContent)).toEqual([
       'Эзэмшигч: Плагин, аудитын бүртгэлийн хадгалалтын хугацаа зэрэг бүх зүйл',
-      'Админ: Зөвхөн эзэмшигчийн үйлдлээс бусад бүх зүйл',
+      'Админ: Эзэмшигчийн үйлдлээс бусад бүх зүйлийг удирдана',
       'Sales rep: Харилцагч, шошготой ажиллана',
       'Support: null',
       'Админ',

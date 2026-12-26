@@ -32,13 +32,13 @@ export const KeyKindCell = ({ kind, type }: Pick<ApiKey, 'kind' | 'type'>) => {
 
   const badge =
     kind === 'management' ? (
-      <Badge variant="info">{t('kind.management', 'Management')}</Badge>
+      <Badge variant="info">{t('key-kind.management', 'Management')}</Badge>
     ) : kind === 'regular' ? (
       <Badge variant="secondary">
-        {type === 'oauth' ? t('kind.data', 'Data') : t('kind.regular', 'Regular')}
+        {type === 'oauth' ? t('key-kind.data', 'Data') : t('key-kind.regular', 'Regular')}
       </Badge>
     ) : (
-      <Badge variant="warning">{t('kind.member', 'Old key')}</Badge>
+      <Badge variant="warning">{t('key-kind.member', 'Old key')}</Badge>
     );
 
   return <RecordTableInlineCell>{badge}</RecordTableInlineCell>;

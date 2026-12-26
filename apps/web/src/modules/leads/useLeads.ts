@@ -83,7 +83,7 @@ export const useConvertLeads = () => {
       onError: (error) =>
         toast({
           variant: 'destructive',
-          title: 'Could not convert',
+          title: t('actions.convert-failed'),
           description: messageOf(error),
         }),
     }),
@@ -93,11 +93,16 @@ export const useConvertLeads = () => {
 export const useLeadStageMutations = () => {
   const refresh = useRefreshLeads();
   const { toast } = useToast();
+  const { t } = useTranslation(LEADS_NS);
 
   const handlers = {
     onSettled: refresh,
     onError: (error: Error) =>
-      toast({ variant: 'destructive', title: 'Could not save', description: messageOf(error) }),
+      toast({
+        variant: 'destructive',
+        title: t('actions.save-failed'),
+        description: messageOf(error),
+      }),
   };
 
   return {

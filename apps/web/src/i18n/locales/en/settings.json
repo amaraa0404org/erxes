@@ -1894,7 +1894,7 @@
     "visit-link": "Open link"
   },
   "exchange-rates": {
-    "no-other-currencies": "Rates are between your main currency and another one. Add the currencies you trade in under Other currencies first.",
+    "no-other-currencies": "Add another currency or change the main one first.",
     "open-general": "Open General settings",
     "add-exchange-rate": "Add Exchange Rate",
     "edit-exchange-rate": "Edit Exchange Rate",

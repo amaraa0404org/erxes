@@ -1,4 +1,4 @@
-import { IconChevronRight, IconSearch } from '@tabler/icons-react';
+import { IconCheck, IconChevronRight, IconSearch } from '@tabler/icons-react';
 import { Button, cn, Collapsible, Empty, InputGroup } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useDashboard } from '../context/DashboardProvider';
@@ -37,7 +37,10 @@ const CatalogCard = ({
     >
       <DashboardWidgetPreview preview={widget.preview} icon={widget.icon} />
       <span className="min-w-0 space-y-0.5">
-        <span className="line-clamp-1 text-xs font-medium">{label}</span>
+        <span className="flex items-center gap-1 text-xs font-medium">
+          {isPlaced && <IconCheck className="size-3.5 shrink-0" aria-hidden />}
+          <span className="line-clamp-1">{label}</span>
+        </span>
         <span className="line-clamp-2 text-2xs leading-tight text-muted-foreground">
           {isPlaced ? t('already-placed') : description}
         </span>

@@ -61,6 +61,9 @@ const TierLadder = ({ limits }: { limits: EmailLimits }) => {
 
   return (
     <OverviewSection title={t('ladder', 'Daily limit')}>
+      <p className="text-sm text-muted-foreground">
+        {t('ladder-why', 'The limit grows by itself as you send, so your email stays out of spam.')}
+      </p>
       <ol className="grid grid-cols-5 gap-2">
         {limits.tiers.map((limit, index) => (
           <li

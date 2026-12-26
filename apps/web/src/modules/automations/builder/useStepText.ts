@@ -10,7 +10,8 @@ import { tagsQuery } from '~/modules/tags/useTags';
 import { automationsQuery } from '../automationQueries';
 import { BuilderContext } from './BuilderContext';
 import { useRecordChoices } from './ConditionsEditor';
-import { describeStep, describeTrigger, triggerConditions } from './flowText';
+import { describeStep } from './flowText';
+import { describeTrigger, triggerConditions } from './triggerText';
 import { type FieldInfo, useAutomationFields } from './useAutomationFields';
 import { useStepData } from './useStepData';
 

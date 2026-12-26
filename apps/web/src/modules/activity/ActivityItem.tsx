@@ -105,6 +105,7 @@ const PluginMeta = ({
   actor: string;
   label?: string;
 }) => {
+  const { t } = useTranslation('common', { keyPrefix: 'activity' });
   const pluginTitle = usePluginTitle();
   const text = usePluginText();
 
@@ -112,7 +113,9 @@ const PluginMeta = ({
     <>
       {activity.actorType === 'user' && (
         <span className="inline-flex items-center gap-1">
-          {activity.actorKind === 'bot' && <IconRobot className="size-3" aria-label="Bot" />}
+          {activity.actorKind === 'bot' && (
+            <IconRobot className="size-3" aria-label={t('bot', 'Bot')} />
+          )}
           {actor}
         </span>
       )}

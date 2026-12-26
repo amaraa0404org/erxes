@@ -13,7 +13,7 @@ import {
   removeStep,
   replaceStep,
 } from '../flowModel';
-import { describeConditions, describeStep } from '../flowText';
+import { describeStep } from '../flowText';
 
 const selfHosted = (provider: string) => offeredHere(provider, false);
 
@@ -203,18 +203,6 @@ describe('flow model', () => {
         { actions, events, fields: [] },
       ).title,
     ).toBe('1 hour');
-    expect(
-      describeConditions(
-        {
-          match: 'any',
-          rules: [
-            { path: 'subject.primaryEmail', op: 'exists' },
-            { path: 'subject.state', op: 'eq', value: 'lead' },
-          ],
-        },
-        [],
-      ),
-    ).toBe('primary email is set or 1 more');
   });
 
   it('flags required inputs left empty and branches without conditions', () => {

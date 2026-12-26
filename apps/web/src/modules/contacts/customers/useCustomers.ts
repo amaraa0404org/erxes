@@ -1,6 +1,7 @@
 import type { CustomerState, CustomerWithValues, DataExtensionValues } from '@erxes/core-contract';
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useListFilterParams, useToast } from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import {
   type CursorCache,
@@ -54,6 +55,7 @@ export const useCustomer = (id: string | null) => {
 };
 
 export const useCustomerEdit = () => {
+  const { t } = useTranslation('contact', { keyPrefix: 'toast' });
   const client = useQueryClient();
   const { toast } = useToast();
 
@@ -71,7 +73,7 @@ export const useCustomerEdit = () => {
       onError: (error) =>
         toast({
           variant: 'destructive',
-          title: 'Could not save the customer',
+          title: t('save-customer-failed', 'Could not save the customer'),
           description: messageOf(error),
         }),
     }),
@@ -102,6 +104,7 @@ export const useCustomerCreate = () => {
 };
 
 export const useCustomersRemove = () => {
+  const { t } = useTranslation('contact', { keyPrefix: 'toast' });
   const client = useQueryClient();
   const { toast } = useToast();
 
@@ -112,16 +115,25 @@ export const useCustomersRemove = () => {
         void client.invalidateQueries({ queryKey: orpc.customers.list.key() });
         toast({
           variant: 'success',
-          title: removed === 1 ? 'Customer deleted' : `${removed} customers deleted`,
+          title: t(
+            'customers-deleted',
+            removed === 1 ? 'Customer deleted' : '{{count}} customers deleted',
+            { count: removed },
+          ),
         });
       },
       onError: (error) =>
-        toast({ variant: 'destructive', title: 'Could not delete', description: messageOf(error) }),
+        toast({
+          variant: 'destructive',
+          title: t('delete-failed', 'Could not delete'),
+          description: messageOf(error),
+        }),
     }),
   );
 };
 
 export const useCustomersTag = () => {
+  const { t } = useTranslation('contact', { keyPrefix: 'toast' });
   const client = useQueryClient();
   const { toast } = useToast();
 
@@ -129,12 +141,17 @@ export const useCustomersTag = () => {
     orpc.customers.tag.mutationOptions({
       onSuccess: () => client.invalidateQueries({ queryKey: orpc.customers.key() }),
       onError: (error) =>
-        toast({ variant: 'destructive', title: 'Could not tag', description: messageOf(error) }),
+        toast({
+          variant: 'destructive',
+          title: t('tag-failed', 'Could not tag'),
+          description: messageOf(error),
+        }),
     }),
   );
 };
 
 export const useCustomersMerge = () => {
+  const { t } = useTranslation('contact', { keyPrefix: 'toast' });
   const client = useQueryClient();
   const { toast } = useToast();
 
@@ -148,10 +165,14 @@ export const useCustomersMerge = () => {
         );
         patchCachedRecord(client, orpc.customers.list.key(), customer);
         void client.invalidateQueries({ queryKey: orpc.customers.key() });
-        toast({ variant: 'success', title: 'Customers merged' });
+        toast({ variant: 'success', title: t('customers-merged', 'Customers merged') });
       },
       onError: (error) =>
-        toast({ variant: 'destructive', title: 'Could not merge', description: messageOf(error) }),
+        toast({
+          variant: 'destructive',
+          title: t('merge-failed', 'Could not merge'),
+          description: messageOf(error),
+        }),
     }),
   );
 };

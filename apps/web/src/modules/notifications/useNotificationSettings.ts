@@ -1,6 +1,7 @@
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
 import { usePersonalSave } from '~/modules/personal/personalSave';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { refreshNotifications, useInbox } from './useInbox';
@@ -8,6 +9,7 @@ import { refreshNotifications, useInbox } from './useInbox';
 const settingsQuery = orpc.notifications.settings.queryOptions({ staleTime: 60_000 });
 
 const useSaveSettings = () => {
+  const { t } = useTranslation('common', { keyPrefix: 'notifications' });
   const client = useQueryClient();
   const { toast } = useToast();
 
@@ -20,7 +22,7 @@ const useSaveSettings = () => {
       onError: (error) =>
         toast({
           variant: 'destructive',
-          title: 'Could not save notification settings',
+          title: t('settings-failed', 'Could not save notification settings'),
           description: messageOf(error),
         }),
     }),

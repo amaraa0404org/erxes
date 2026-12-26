@@ -112,7 +112,7 @@ const Repeats = ({ trigger, onChange, disabled }: Props) => {
       disabled={disabled}
       options={REPEATS.map((repeat) => ({
         value: repeat.key,
-        label: t(`repeat.${repeat.key}`, repeat.label),
+        label: t(`repeat-${repeat.every}`, repeat.label, { count: repeat.interval ?? 1 }),
       }))}
       onChange={(key) => {
         const repeat = REPEATS.find((item) => item.key === key);

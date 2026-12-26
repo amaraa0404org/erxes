@@ -61,15 +61,15 @@
       "pronoun": "Хүйс",
       "picture": "Зураг",
       "create": "Харилцагч үүсгэх",
-      "create-lead": "Боломжит харилцагч үүсгэх"
+      "create-lead": "Потенциал харилцагч үүсгэх"
     },
     "detail": {
-      "add-tags": "Таг нэмэх",
+      "add-tags": "Шошго нэмэх",
       "add-phone": "Утас нэмэх",
       "edit-phone": "Утас засах",
       "add-company": "Компани нэмэх",
       "owner": "Хариуцагч",
-      "tags": "Тагууд",
+      "tags": "Шошгууд",
       "code": "Код",
       "phones": "Утаснууд",
       "emails": "И-мэйлүүд",
@@ -82,7 +82,7 @@
     "name": "Нэр",
     "emails": "И-мэйлүүд",
     "phones": "Утаснууд",
-    "tags": "Тагууд",
+    "tags": "Шошгууд",
     "sex": "Хүйс",
     "owner": "Хариуцагч",
     "session-count": "Сессийн тоо",
@@ -117,7 +117,7 @@
     "name": "Нэр",
     "emails": "И-мэйлүүд",
     "phones": "Утаснууд",
-    "tags": "Тагууд",
+    "tags": "Шошгууд",
     "plan": "Төлөвлөгөө",
     "owner": "Хариуцагч",
     "field": {
@@ -225,5 +225,19 @@
       "title": "Потенциал байгууллага алга",
       "description": "Худалдан авч магадгүй байгууллагууд."
     }
+  },
+  "description": "Тайлбар",
+  "toast": {
+    "save-customer-failed": "Харилцагчийг хадгалж чадсангүй",
+    "save-company-failed": "Байгууллагыг хадгалж чадсангүй",
+    "delete-failed": "Устгаж чадсангүй",
+    "tag-failed": "Шошго нэмж чадсангүй",
+    "merge-failed": "Нэгтгэж чадсангүй",
+    "customers-merged": "Харилцагчдыг нэгтгэлээ",
+    "companies-merged": "Байгууллагуудыг нэгтгэлээ",
+    "customers-deleted_one": "Харилцагчийг устгалаа",
+    "customers-deleted_other": "{{count}} харилцагчийг устгалаа",
+    "companies-deleted_one": "Байгууллагыг устгалаа",
+    "companies-deleted_other": "{{count}} байгууллагыг устгалаа"
   }
 }

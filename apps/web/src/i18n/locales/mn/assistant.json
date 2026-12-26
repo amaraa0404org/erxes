@@ -138,7 +138,7 @@
     "top-companies": "Хамгийн сүүлд нэмэгдсэн таван байгууллагыг харуул",
     "tag": "Харилцагчдад ямар шошго ашигладаг вэ?",
     "team": "Манай багт хэн хэн байдаг вэ?",
-    "routine": "Даваа гараг бүр 9:00 цагт шинэ lead-үүдийг нэгтгэ",
+    "routine": "Даваа гараг бүр 9:00 цагт шинэ сонирхогчдыг нэгтгэ",
     "customer-summary": "Энэ харилцагчийг товчил",
     "customer-tags": "Энэ харилцагч ямар шошготой вэ?",
     "company-summary": "Энэ байгууллагыг товчил",
@@ -178,7 +178,8 @@
     "medium": "Дунд",
     "high": "Өндөр",
     "xhigh": "Маш өндөр",
-    "max": "Дээд"
+    "max": "Дээд",
+    "title": "Бодох түвшин"
   },
   "new-chat": "Шинэ ярилцлага",
   "close-tab": "Табыг хаах (ярилцлага түүхэнд үлдэнэ)",
@@ -223,7 +224,13 @@
     "plan": "Төлөвлөгөө",
     "product-placeholder": "Бүтээгдэхүүн сонгох…",
     "step-of": "{{steps}}-ийн {{step}}-р алхам",
-    "tag-placeholder": "Шошго сонгох…"
+    "tag-placeholder": "Шошго сонгох…",
+    "drop": "Файлаа энд чирж тавина уу",
+    "drop-hint": "CSV, Excel эсвэл PDF · дарж сонгож болно",
+    "attach-below": "Файлаа доор хавсаргаад товчийг дарна уу.",
+    "other-placeholder": "Өөрөө бичих",
+    "other-send": "Илгээх",
+    "other": "Бусад"
   },
   "steps_one": "{{count}} алхам",
   "steps_other": "{{count}} алхам",
@@ -421,8 +428,8 @@
     "add-header": "Толгой нэмэх",
     "remove-header": "Толгой хасах",
     "callback-url": "Буцах хаяг",
-    "client-id": "Client ID",
-    "client-secret": "Client secret",
+    "client-id": "Клиент ID",
+    "client-secret": "Клиентийн нууц түлхүүр",
     "tools_one": "{{count}} хэрэгсэл",
     "tools_other": "{{count}} хэрэгсэл",
     "synced_one": "{{count}} хэрэгсэл",
@@ -573,5 +580,12 @@
     "automate-explain": "Манай автоматжуулалтууд юу хийдгийг тайлбарла"
   },
   "memory-and-skills": "Санах ой ба ур чадвар",
-  "expand": "Хуудсаар нээх"
+  "expand": "Хуудсаар нээх",
+  "close-chat": "{{title}}: хаах",
+  "worked": "{{duration}} ажиллалаа",
+  "duration": {
+    "seconds": "{{seconds}} сек",
+    "minutes": "{{minutes}} мин {{seconds}} сек",
+    "whole-minutes": "{{minutes}} мин"
+  }
 }

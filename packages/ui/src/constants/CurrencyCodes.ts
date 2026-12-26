@@ -158,3 +158,14 @@ export const CURRENCY_CODES = {
   ZMW: { label: 'Zambian kwacha', icon: 'IconCoins' },
   ZWG: { label: 'Zimbabwe Gold', icon: 'IconCoins' },
 } as const satisfies Record<string, { label: string; icon: string }>;
+
+/** A currency's name in `language`: ours in English, the browser's in others. */
+export const currencyName = (code: keyof typeof CURRENCY_CODES, language = 'en'): string => {
+  const { label } = CURRENCY_CODES[code];
+
+  if (language.startsWith('en')) return label;
+
+  const name = new Intl.DisplayNames([language, 'en'], { type: 'currency' }).of(code);
+
+  return name && name !== code ? name.charAt(0).toUpperCase() + name.slice(1) : label;
+};

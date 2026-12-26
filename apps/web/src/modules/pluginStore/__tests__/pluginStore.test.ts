@@ -50,6 +50,42 @@ describe('the plugins of a server', { timeout: 20_000 }, () => {
     expect(button('Uninstall')).toBeDefined();
   });
 
+  it('says how to start with a plugin, and leaves a private one to its own words', async () => {
+    state.plugins = [
+      plugin('sales', 'Sales'),
+      plugin('shipping', 'Cargo'),
+      plugin('tms', 'Rides', { publisher: 'dev' }),
+    ];
+    await open();
+
+    expect(text()).toContain('Sales for teams Start by creating a pipeline');
+    expect(text()).toContain('Cargo for teams Start by registering a shipment');
+    expect(text()).toContain('Rides for teams');
+    expect(text()).not.toContain('Start by creating a tour');
+  });
+
+  it("reads in the member's language, the plugin's own translation first", async () => {
+    const { i18n } = await import('~/i18n');
+
+    state.plugins = [
+      plugin('sales', 'Sales'),
+      plugin('cargo', 'Cargo', {
+        manifest: { translations: { mn: { 'Cargo for teams': 'Ачаа тээвэр' } } },
+      }),
+    ];
+    i18n.addResourceBundle('mn', 'cargo', { 'Cargo for teams': 'Ачаа тээвэр' });
+    await i18n.changeLanguage('mn');
+
+    try {
+      await open();
+      expect(text()).toContain('Хэлцэл, борлуулалтын шат дамжлага');
+      expect(text()).not.toContain('Sales for teams');
+      expect(text()).toContain('Ачаа тээвэр Эхлэхдээ');
+    } finally {
+      await i18n.changeLanguage('en');
+    }
+  });
+
   it('names the sites a plugin sends data to, and installs with the access it showed', async () => {
     state.plugins = [
       plugin('visits', 'Visits', { publisher: 'dev', requestedSites: ['api.example.com'] }),

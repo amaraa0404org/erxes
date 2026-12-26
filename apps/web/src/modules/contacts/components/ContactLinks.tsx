@@ -28,6 +28,7 @@ const RoleEditor = ({
   value: string | null;
   onSave: (role: string | null) => void;
 }) => {
+  const { t } = useTranslation('common', { keyPrefix: 'side-panel' });
   const [role, setRole] = useState(value ?? '');
   const input = useRef<HTMLInputElement>(null);
 
@@ -46,13 +47,13 @@ const RoleEditor = ({
         ref={input}
         value={role}
         onChange={(event) => setRole(event.target.value)}
-        placeholder="CEO, Buyer, Accountant…"
-        aria-label="Role"
+        placeholder={t('link-role-example', 'CEO, Buyer, Accountant…')}
+        aria-label={t('link-role', 'Role')}
         className="h-8"
         maxLength={100}
       />
       <Button type="submit" size="sm">
-        Save
+        {t('link-role-save', 'Save')}
       </Button>
     </form>
   );

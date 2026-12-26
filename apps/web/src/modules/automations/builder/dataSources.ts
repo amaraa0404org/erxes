@@ -2,7 +2,7 @@ import type { AutomationStep } from '@erxes/core-contract';
 import { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BuilderContext } from './BuilderContext';
-import { findStep, STEP_TITLES } from './flowModel';
+import { findStep, stepTitle } from './flowModel';
 import { type StepData, useStepData } from './useStepData';
 
 export type DataItem = { path: string; label: string; type: string; parent?: string };
@@ -44,7 +44,7 @@ const useEarlierSteps = (fields: StepData[]): DataSource[] => {
         ? knownActions.find((item) => item.type === found.action)
         : undefined;
 
-    const label = found?.label || action?.label || (found ? STEP_TITLES[found.type] : id);
+    const label = found?.label || action?.label || (found ? stepTitle(found.type) : id);
 
     const items = fields
       .filter((field) => stepIdOf(field.path) === id)

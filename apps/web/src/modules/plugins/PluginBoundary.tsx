@@ -2,6 +2,7 @@ import { IconPlugConnectedX, IconRefresh } from '@tabler/icons-react';
 import { Button } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { ErrorBoundary, useErrorBoundary } from 'react-error-boundary';
+import { useTranslation } from 'react-i18next';
 import { messageOf } from '@erxes/core-contract/client';
 import { useStaleBuildReload } from '~/lib/staleBuild';
 
@@ -10,13 +11,13 @@ const PluginFailure = ({
   title,
   message,
   onRetry,
-  retryLabel = 'Try again',
+  retryLabel,
   compact = false,
 }: {
   title: string;
   message: string;
   onRetry?: () => void;
-  retryLabel?: string;
+  retryLabel: string;
   compact?: boolean;
 }) => (
   <div
@@ -60,28 +61,36 @@ export const PluginError = ({
   onRetry: () => void;
   compact?: boolean;
 }) => {
+  const { t } = useTranslation('common', { keyPrefix: 'plugin-error' });
   const stale = useStaleBuildReload(error);
 
   return stale ? (
     <PluginFailure
-      title={`${name} was updated`}
-      message="Reload to load the new version."
+      title={t('updated', { name, defaultValue: `${name} was updated` })}
+      message={t('reload-hint', 'Reload to load the new version.')}
       onRetry={() => window.location.reload()}
-      retryLabel="Reload"
+      retryLabel={t('reload', 'Reload')}
       compact={compact}
     />
   ) : (
-    <PluginFailure title={title} message={messageOf(error)} onRetry={onRetry} compact={compact} />
+    <PluginFailure
+      title={title}
+      message={messageOf(error)}
+      onRetry={onRetry}
+      retryLabel={t('retry', 'Try again')}
+      compact={compact}
+    />
   );
 };
 
 const PluginCrash = ({ name, compact }: { name: string; compact: boolean }) => {
+  const { t } = useTranslation('common', { keyPrefix: 'plugin-error' });
   const { error, resetBoundary } = useErrorBoundary();
 
   return (
     <PluginError
       name={name}
-      title={`${name} stopped working`}
+      title={t('crashed', { name, defaultValue: `${name} stopped working` })}
       error={error}
       onRetry={resetBoundary}
       compact={compact}

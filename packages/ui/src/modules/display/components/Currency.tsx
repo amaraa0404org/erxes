@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { CurrencyCode } from 'erxes-ui/constants/currencyCode';
-import { CURRENCY_CODES } from 'erxes-ui/constants/CurrencyCodes';
+import { CURRENCY_CODES, currencyName } from 'erxes-ui/constants/CurrencyCodes';
 import { formatAmount } from 'erxes-ui/lib/format';
 import { cn } from 'erxes-ui/lib/utils';
 import { IconComponent } from 'erxes-ui/modules/icons/components/IconComponent';
@@ -18,6 +19,7 @@ export const CurrencyDisplay = ({
   code?: CurrencyCode;
   variant?: 'icon' | 'label' | 'code';
 }) => {
+  const { i18n } = useTranslation('ui');
   const currency = code ? CURRENCY_CODES[code] : undefined;
 
   if (variant === 'icon' && currency)
@@ -28,7 +30,7 @@ export const CurrencyDisplay = ({
   return (
     <div className={cn('flex items-center gap-2', className)} {...props}>
       {currency && <IconComponent name={currency.icon} className="size-4" />}
-      <span className="mr-auto">{currency?.label}</span>
+      <span className="mr-auto">{code && currencyName(code, i18n.language)}</span>
     </div>
   );
 };

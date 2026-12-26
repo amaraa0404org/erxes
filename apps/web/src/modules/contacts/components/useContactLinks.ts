@@ -1,6 +1,7 @@
 import type { ContactLink } from '@erxes/core-contract';
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 
 export type ContactSide = 'core:customer' | 'core:company';
@@ -60,6 +61,7 @@ const useLinkRows = (side: ContactSide, id: string) => {
 
 /** A contact's links to the other kind: a person's companies or a company's people, current first. */
 export const useContactLinks = (side: ContactSide, id: string) => {
+  const { t } = useTranslation('common', { keyPrefix: 'side-panel' });
   const client = useQueryClient();
   const { toast } = useToast();
   const query = useLinkRows(side, id);
@@ -73,7 +75,7 @@ export const useContactLinks = (side: ContactSide, id: string) => {
     onError: (error: Error) =>
       toast({
         variant: 'destructive',
-        title: 'Could not update the link',
+        title: t('link-failed', 'Could not update the link'),
         description: messageOf(error),
       }),
   };
