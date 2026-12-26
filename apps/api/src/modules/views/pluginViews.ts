@@ -10,12 +10,12 @@ import { customerListWhere } from '~/modules/customers/customerList';
  * The team's shared views of a list, for a plugin (`views:read`): the ones a plugin may use as
  * segments. A member's own views stay theirs.
  */
-export const listSharedViews = async (client: Db, recordType: ViewListType) => ({
+export const listSharedViews = async (client: Db, recordType?: ViewListType) => ({
   data: await wholeList((limit) =>
     client
       .select({ ...getTableColumns(views), editable: sql<boolean>`false` })
       .from(views)
-      .where(and(eq(views.recordType, recordType), eq(views.shared, true)))
+      .where(and(recordType && eq(views.recordType, recordType), eq(views.shared, true)))
       .orderBy(asc(sql`lower(${views.name})`))
       .limit(limit),
   ),

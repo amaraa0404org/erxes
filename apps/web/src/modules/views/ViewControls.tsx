@@ -96,7 +96,7 @@ export const ViewDialog = ({
 export const ViewChanges = ({ recordType }: { recordType: ViewListType }) => {
   const { t } = useTranslation('views');
   const { current, changed, query } = useViewState(recordType);
-  const { create, update } = useViewMutations(recordType);
+  const { create, update } = useViewMutations();
   const [open, setOpen] = useState(false);
 
   if (!changed) return null;

@@ -45,6 +45,7 @@ const STARTS_WITH = [
   orpc.extensions.slots,
   orpc.favorites.list,
   orpc.supportAccess.settings,
+  orpc.views.list,
 ];
 
 // What the page starts with (`beginWithStart`) isn't asked for again as the parts that show it appear.

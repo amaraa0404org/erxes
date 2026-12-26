@@ -128,9 +128,9 @@ export const viewsContract = {
       path: '/views',
       summary: 'List saved views',
       description:
-        "Views of a list (core's, or a plugin's `<plugin>:<record>`): the member's own and the team's shared ones. A plugin (`views:read`) gets the shared ones",
+        "Views of a list (core's, or a plugin's `<plugin>:<record>`), or of every list the caller may see: the member's own and the team's shared ones. A plugin (`views:read`) gets the shared ones",
     })
-    .input(z.object({ recordType: ViewListType }))
+    .input(z.object({ recordType: ViewListType.optional() }))
     .output(listOf(View)),
   create: base
     .route({

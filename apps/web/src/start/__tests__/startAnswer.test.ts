@@ -12,6 +12,7 @@ import { useLicense } from '~/modules/license/useLicense';
 import { usePlan } from '~/modules/plan/usePlan';
 import { useWorkspacesQuery } from '~/modules/workspaces/workspaces';
 import { askForStart } from '../askForStart';
+import { useViews } from '~/modules/views/useViews';
 import { beginWithStart, takeStartSession } from '../startAnswer';
 
 const START = '/core/v1/start';
@@ -28,6 +29,7 @@ const core = {
   slots: { plugins: [] },
   favorites: { data: [] },
   supportAccess: { until: null },
+  views: { data: [] },
 };
 
 const ALONE: Record<string, keyof typeof core> = {
@@ -40,6 +42,7 @@ const ALONE: Record<string, keyof typeof core> = {
   '/core/v1/extensions/slots': 'slots',
   '/core/v1/favorites': 'favorites',
   '/core/v1/settings/support-access': 'supportAccess',
+  '/core/v1/views': 'views',
 };
 
 const asked: { path: string; init?: RequestInit }[] = [];
@@ -86,6 +89,8 @@ const Parts = () => {
   usePlan();
   useQuery(orpc.favorites.list.queryOptions());
   useQuery(orpc.supportAccess.settings.queryOptions());
+  useViews('customer');
+  useViews('tms:booking');
 
   const person = useQuery(orpc.personal.get.queryOptions());
   const plugins = useQuery(orpc.plugins.list.queryOptions());
@@ -129,6 +134,13 @@ const open = async (address: string) => {
 };
 
 const shown = () => document.body.textContent;
+
+const shows = (text: string) =>
+  vi.waitFor(async () => {
+    await settle();
+    expect(shown()).toBe(text);
+  });
+
 const paths = () => asked.map(({ path }) => path);
 
 beforeAll(() => {
@@ -153,7 +165,7 @@ afterEach(() => {
 it('asks once for everything a workspace’s page starts with', async () => {
   await open('/o/acme/tms/bookings?tab=1');
 
-  expect(shown()).toBe('contacts.view Pat tms');
+  await shows('contacts.view Pat tms');
   expect(asked).toEqual([
     {
       path: START,
@@ -180,7 +192,7 @@ it.each(['/', '/sign-in', '/o', '/o/', '/o/a%2Fb/tms', '/tms'])(
     await open(address);
 
     expect(paths()).not.toContain(START);
-    expect(shown()).toBe('contacts.view Pat tms');
+    await shows('contacts.view Pat tms');
   },
 );
 
@@ -188,7 +200,7 @@ it('shows sign-in on the one answer', async () => {
   startAnswers = refusal(401, 'UNAUTHORIZED');
   await open('/o/acme/tms');
 
-  expect(shown()).toBe('signed out');
+  await shows('signed out');
   expect(paths()).toEqual([START]);
 });
 
@@ -201,7 +213,7 @@ it.each([
   startAnswers = failing;
   await open('/o/acme/tms');
 
-  expect(shown()).toBe('contacts.view Pat tms');
+  await shows('contacts.view Pat tms');
   expect(paths().toSorted()).toEqual([START, ...Object.keys(ALONE)].toSorted());
 });
 
