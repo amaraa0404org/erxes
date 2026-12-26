@@ -7,6 +7,7 @@ import {
   type SubmitHandler,
   useFormContext,
   type UseFormReturn,
+  useFormState,
 } from 'react-hook-form';
 import { AvatarEditor } from '~/components/AvatarEditor';
 import { DESCRIPTION_MAX } from '@erxes/core-contract';
@@ -139,8 +140,9 @@ export type ContactDescription = ReturnType<typeof useContactDescription>;
 
 /** The description editor under a new contact's rows, with its error. */
 export const ContactDescriptionRow = ({ label, scope }: { label: string; scope: string }) => {
-  const { control, formState } = useFormContext<ContactFormFields>();
-  const error = formState.errors.description?.message;
+  const { control } = useFormContext<ContactFormFields>();
+  const { errors } = useFormState({ control });
+  const error = errors.description?.message;
 
   return (
     <div className="flex flex-col gap-1.5 pt-2">

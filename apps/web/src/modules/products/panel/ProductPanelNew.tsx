@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { IconLetterCase, IconPackage, IconRuler } from '@tabler/icons-react';
 import { Button, fromAmountInput, Input, PanelFormRow, useToast } from 'erxes-ui';
 import { useState } from 'react';
-import { useForm, type UseFormReturn } from 'react-hook-form';
+import { useForm, type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { messageOf } from '@erxes/core-contract/client';
 import { useSession } from '~/modules/auth/session';
@@ -103,7 +103,7 @@ export const ProductPanelNew = () => {
 
   const data = useCreateValues('core.product');
   const { save, saving, existingId } = useProductSave(form, data);
-  const { errors } = form.formState;
+  const { errors } = useFormState({ control: form.control });
 
   return (
     <NewContactForm
