@@ -2,17 +2,17 @@ import { deflateSync } from 'node:zlib';
 
 const TINY = { width: 2, height: 2 };
 
-/** One page's picture: a flat colour of its own, compressed as a scanner's lossless output is. */
+/** One page's picture: a flat grey of its own, compressed as a scanner's lossless output is. */
 const picture = (page: number, { width, height }: { width: number; height: number }) => {
-  const raw = Buffer.alloc(width * height * 3, 255);
+  const raw = Buffer.alloc(width * height, 255);
 
-  raw[1] = page * 20;
+  raw[0] = page * 20;
 
   const pixels = deflateSync(raw);
 
   return Buffer.concat([
     Buffer.from(
-      `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${pixels.length} >>\nstream\n`,
+      `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${pixels.length} >>\nstream\n`,
     ),
     pixels,
     Buffer.from('\nendstream'),
