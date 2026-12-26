@@ -13,7 +13,7 @@ import { isImage, sizeLabel, typeLabel } from './attachments';
 import { FileThumb } from './ComposerAttachments';
 
 const CARD =
-  'flex h-12 max-w-56 min-w-0 items-center gap-2 rounded-lg border bg-background p-1.5 pr-3 text-xs hover:bg-accent';
+  'flex h-12 min-w-0 items-center gap-2 rounded-lg border bg-background p-1.5 pr-3 text-xs hover:bg-accent';
 
 export const attachmentsOf = (parts: AssistantMessagePart[]) => ({
   files: parts.flatMap((part) =>
@@ -45,7 +45,8 @@ const FileCard = ({ file }: { file: AssistantAttachment }) => (
       href={fileDownloadUrl(file.id)}
       target="_blank"
       rel="noreferrer"
-      className={CARD}
+      // Wide enough for the page numbers: they are what the member needs.
+      className={cn(CARD, file.unreadPages ? 'max-w-80' : 'max-w-56')}
       title={file.name}
     >
       {isImage(file.contentType) ? (
@@ -80,7 +81,7 @@ const SelectionCard = ({ selection }: { selection: AssistantSelection }) => {
         href={fileDownloadUrl(selection.snapshot)}
         target="_blank"
         rel="noreferrer"
-        className={CARD}
+        className={cn(CARD, 'max-w-56')}
         title={selection.title}
       >
         <img
