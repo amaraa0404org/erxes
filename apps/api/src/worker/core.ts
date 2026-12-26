@@ -24,6 +24,9 @@ import type { Server } from './server';
 /** How often a core with work goes on: Cloudflare stops one nothing has called for a while. */
 const TICK_MS = 30_000;
 
+/** How long after its last tick a core that still has work counts as replaced: one may be missed. */
+const REPLACED_MS = 2.5 * TICK_MS;
+
 /** How long nothing may call a core before it stops. */
 const QUIET_MS = 1000;
 
@@ -56,6 +59,8 @@ export class Core extends DurableObject {
   private relay: string | null = null;
   /** The calls waiting for the next alarm to follow live updates. */
   private asked: PromiseWithResolvers<void> | null = null;
+  /** Ends the streams of a core that ticks no more (`awaitTick`). */
+  private noTick: NodeJS.Timeout | undefined;
   /** How many calls it answers now. */
   private calls = 0;
   private stopping: NodeJS.Timeout | undefined;
@@ -186,8 +191,21 @@ export class Core extends DurableObject {
     return promise;
   }
 
+  /**
+   * Cloudflare may start another copy of a core, after a deploy or on another machine, and leave
+   * this one running while it has something open. Alarms, calls and live updates reach only the
+   * new one: without its next tick this one ends its streams, which browsers open there, or, as
+   * the background core, its work.
+   */
+  private awaitTick(end: () => void) {
+    clearTimeout(this.noTick);
+    this.noTick = setTimeout(end, REPLACED_MS);
+  }
+
   /** Only the alarm calls it. */
   private async listen(server: Server) {
+    this.awaitTick(() => runInHost(this.host, () => server.liveHub().setReplaced(true)));
+
     try {
       this.relay = await server.followRelay(this.name.role, this.relay);
       await this.ctx.storage.setAlarm(Date.now() + TICK_MS);
@@ -268,7 +286,10 @@ export class Core extends DurableObject {
 
     await this.run(async ({ server }) => {
       if (this.asked || server.isBusy()) await this.listen(server);
-      else this.relay = null;
+      else {
+        this.relay = null;
+        clearTimeout(this.noTick);
+      }
     });
   }
 
@@ -278,17 +299,53 @@ export class Core extends DurableObject {
     else this.stopOnceQuiet();
   }
 
+  /** Ends what the background core does. Its next tick, if one comes, starts all of it anew. */
+  private async endBackground({ server, background }: Started) {
+    const { host } = this;
+
+    this.started = null;
+    this.host = this.newHost();
+    await runInHost(host, async () => {
+      background?.work.stop();
+      await server.stopBackground();
+    });
+  }
+
+  /** A replaced copy hears nothing of a new deploy: without a tick it ends its work by itself. */
+  private async endIfReplaced() {
+    const started = await this.started?.catch(() => null);
+
+    if (!started) return;
+
+    this.awaitTick(() => {
+      this.endBackground(started).catch((error: unknown) => {
+        started.server.log.error({ err: error }, 'a replaced background core could not end');
+      });
+    });
+  }
+
   /**
    * The background core's tick. It works while its deploy runs. After that it ends its jobs, sends
    * the cores of its deploy live updates for as long as they ask, and then stops.
    */
   private async work(byCron: boolean) {
+    // However long the work takes to start: it counts from the end of the tick.
+    clearTimeout(this.noTick);
     await this.ctx.storage.setAlarm(Date.now() + TICK_MS);
 
-    const isOver = await this.run(async ({ server, background }) => {
-      if (!background) return false;
+    try {
+      if (await this.workOn(byCron)) await this.ctx.storage.deleteAlarm();
+    } finally {
+      await this.endIfReplaced();
+    }
+  }
 
-      const { relay, work } = background;
+  /** Answers whether all of it is over. */
+  private workOn(byCron: boolean) {
+    return this.run(async (started) => {
+      if (!started.background) return false;
+
+      const { relay, work } = started.background;
 
       const say = () =>
         deploysCore().announce({ deploy: this.deploy, byCron, works: work.works() });
@@ -306,16 +363,10 @@ export class Core extends DurableObject {
 
       if (turn !== 'replaced' || relay.isFollowed() || !work.isOver()) return false;
 
-      await server.stopBackground();
+      await this.endBackground(started);
 
       return true;
     });
-
-    if (!isOver) return;
-
-    this.started = null;
-    this.host = this.newHost();
-    await this.ctx.storage.deleteAlarm();
   }
 
   /** Notes which deploy runs (`announce`): only the one named `deploys` is asked. */

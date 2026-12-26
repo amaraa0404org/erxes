@@ -3,7 +3,7 @@ import { connect } from 'cloudflare:sockets';
 import { env } from 'cloudflare:workers';
 import { coreNamed } from '~/worker/cores';
 import handler, { Core as DeployedCore } from '~/worker/index';
-import { BACKGROUND, coreOfOrg } from '~/worker/route';
+import { BACKGROUND } from '~/worker/route';
 
 /** The first deploy settled an hour ago. */
 const FIRST = new Date(Date.parse(env.VERSION.timestamp) - 60 * 60_000).toISOString();
@@ -35,6 +35,8 @@ Object.assign(env, {
 
 export class Core extends DeployedCore {
   private readonly code = deploys.starts;
+  /** Cloudflare started another copy: this one gets no alarms. */
+  private isReplaced = false;
 
   constructor(...args: ConstructorParameters<typeof DeployedCore>) {
     isStarting = true;
@@ -70,8 +72,20 @@ export class Core extends DeployedCore {
     return super.deploys();
   }
 
+  override async alarm() {
+    if (!this.isReplaced) await super.alarm();
+  }
+
+  override async wake() {
+    if (!this.isReplaced) await super.wake();
+  }
+
   override async fetch(request: Request) {
-    if (new URL(request.url).pathname === '/__crash') this.ctx.abort('a test crashed it');
+    const { pathname } = new URL(request.url);
+
+    if (pathname === '/__crash') this.ctx.abort('a test crashed it');
+
+    if (pathname === '/__replace') this.isReplaced = true;
 
     const answer = await super.fetch(request);
     // The core that answered first names its deploy, also when another one passes the answer on.
@@ -83,12 +97,13 @@ export class Core extends DeployedCore {
   }
 }
 
-const crash = async (orgId: string) => {
-  await coreNamed(coreOfOrg(orgId), deploys.runs)
-    .fetch(new Request('https://core/__crash'))
+/** Has a core do what the test asks of it. */
+const tellCore = async (path: string, asked: URLSearchParams) => {
+  await coreNamed(asked.get('core') ?? '', deploys.runs)
+    .fetch(new Request(`https://core${path}`))
     .catch(() => undefined);
 
-  return new Response('crashed');
+  return new Response('told');
 };
 
 /** A deploy, with what goes wrong in it (`TestDeploy`). */
@@ -103,7 +118,8 @@ const deploy = (at: string, how: string | null) => {
 };
 
 const TESTS: Record<string, (asked: URLSearchParams) => Response | Promise<Response>> = {
-  '/__crash': (asked) => crash(asked.get('org') ?? ''),
+  '/__crash': (asked) => tellCore('/__crash', asked),
+  '/__replace': (asked) => tellCore('/__replace', asked),
   '/__deploy': (asked) => deploy(asked.get('at') ?? '', asked.get('how')),
   '/__deploys-core': (asked) => {
     deploysCore.how = asked.get('how') ?? '';
