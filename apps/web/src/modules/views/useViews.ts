@@ -58,11 +58,14 @@ export const useListQuery = () => {
   };
 };
 
-/** Saved views of a list; one cache entry per record type. */
-const viewsQuery = (recordType: ViewListType) =>
-  orpc.views.list.queryOptions({ input: { recordType }, staleTime: 30_000 });
+/** The saved views of every list: the page starts with them (`beginWithStart`). */
+const viewsQuery = orpc.views.list.queryOptions({ input: {} });
 
-export const useViews = (recordType: ViewListType) => useQuery(viewsQuery(recordType));
+export const useViews = (recordType: ViewListType) =>
+  useQuery({
+    ...viewsQuery,
+    select: ({ data }) => data.filter((view) => view.recordType === recordType),
+  });
 
 export const useFilterFields = (recordType: ViewRecordType) => {
   const { currency } = useSession().organization;
@@ -91,7 +94,7 @@ const sameFilter = (saved: View['filter'], shown: View['filter']) => {
 /** Whether the list shows something other than the selected view (or anything, without one). */
 export const useViewState = (recordType: ViewListType) => {
   const viewsList = useViews(recordType);
-  const views = viewsList.data?.data ?? [];
+  const views = viewsList.data ?? [];
   const query = useListQuery();
   const current = views.find((view) => view.id === query.viewId) ?? null;
   const filtered = query.advanced !== null || Boolean(query.search);
@@ -113,11 +116,11 @@ export const useViewState = (recordType: ViewListType) => {
   };
 };
 
-export const useViewMutations = (recordType: ViewListType) => {
+export const useViewMutations = () => {
   const client = useQueryClient();
   const { toast } = useToast();
   const { t } = useTranslation('views');
-  const { queryKey } = viewsQuery(recordType);
+  const { queryKey } = viewsQuery;
 
   // The sidebar changes at once; the refetch confirms it.
   const patch = (change: (list: View[]) => View[]) => {

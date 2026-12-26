@@ -51,6 +51,7 @@ export const beginWithStart = (client: QueryClient) => {
     client.setQueryData(orpc.extensions.slots.queryKey(), parts.slots);
     client.setQueryData(orpc.favorites.list.queryKey(), parts.favorites);
     client.setQueryData(orpc.supportAccess.settings.queryKey(), parts.supportAccess);
+    client.setQueryData(orpc.views.list.queryKey({ input: {} }), parts.views);
 
     if (asked.page && parts.pluginSession) sessions.set(asked.page, parts.pluginSession);
 

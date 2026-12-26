@@ -6,7 +6,7 @@ import type {
   ViewRecordType,
 } from '@erxes/core-contract';
 import { broadcasts, caller, type Db, newId, views } from '@erxes/core-db';
-import { and, asc, count, eq, getTableColumns, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, getTableColumns, inArray, notInArray, or, sql } from 'drizzle-orm';
 import { wholeList } from '~/lib/keyset';
 import { callerCan } from '~/http/access';
 import { fail, notAllowed, notFound } from '~/http/errors';
@@ -62,22 +62,34 @@ const withEditable = () => {
   };
 };
 
+/** The views of one list, or of every list the member may see. */
+const ofLists = (recordType: ViewListType | undefined) => {
+  if (recordType) {
+    assertSees(recordType);
+
+    return eq(views.recordType, recordType);
+  }
+
+  const unseen = VIEW_RECORD_TYPES.filter((type) => {
+    const { see } = CORE_PERMISSIONS[type];
+
+    return see !== null && !callerCan(see);
+  });
+
+  return notInArray(views.recordType, unseen);
+};
+
 /** The member's own views and the team's shared ones, shared first, then by name; a plugin's: the shared ones. */
-export const listViews = async (client: Db, recordType: ViewListType) => {
+export const listViews = async (client: Db, recordType?: ViewListType) => {
   if (caller().type === 'plugin') return listSharedViews(client, recordType);
 
-  assertSees(recordType);
+  const ofTheirs = ofLists(recordType);
 
   const rows = await wholeList((limit) =>
     client
       .select(withEditable())
       .from(views)
-      .where(
-        and(
-          eq(views.recordType, recordType),
-          or(eq(views.shared, true), eq(views.createdBy, caller('user').userId)),
-        ),
-      )
+      .where(and(ofTheirs, or(eq(views.shared, true), eq(views.createdBy, caller('user').userId))))
       .orderBy(sql`${views.shared} desc`, asc(sql`lower(${views.name})`))
       .limit(limit),
   );

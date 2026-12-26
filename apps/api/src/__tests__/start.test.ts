@@ -45,6 +45,7 @@ describe('what a page starts with', () => {
       license: await own.license.status(),
       slots: await own.extensions.slots(),
       favorites: await own.favorites.list(),
+      views: await own.views.list({}),
     });
 
     // Pat owns Acme and is a plain member of Globex, who may not see this.
@@ -145,6 +146,7 @@ describe('what a page starts with', () => {
       license: await acme.license.status(),
       slots: await acme.extensions.slots(),
       favorites: await acme.favorites.list(),
+      views: await acme.views.list({}),
       supportAccess: await acme.supportAccess.settings(),
     });
 
