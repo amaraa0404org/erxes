@@ -1,15 +1,5 @@
 import { IconCode, IconPencil, IconPlug, IconSearch } from '@tabler/icons-react';
-import {
-  AppBreadcrumb,
-  Badge,
-  badgeVariants,
-  ChoiceboxGroup,
-  IconTip,
-  PageContainer,
-  PageHeader,
-  ScrollArea,
-  ToggleGroup,
-} from 'erxes-ui';
+import { Badge, badgeVariants, ChoiceboxGroup, IconTip, ScrollArea, ToggleGroup } from 'erxes-ui';
 import { parseAsStringLiteral, useQueryState } from 'nuqs';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -219,7 +209,6 @@ const Tools = () => {
 };
 
 export const McpPage = () => {
-  const { t } = useTranslation('settings', { keyPrefix: 'mcp' });
   const can = useCan();
   const url = `${window.location.origin}/core/v1/mcp`;
 
@@ -241,24 +230,15 @@ export const McpPage = () => {
   const steps = useSteps(client, mode, url, apiKey).filter((step) => makesKeys || !step.makesKey);
 
   return (
-    <PageContainer>
-      <PageHeader>
-        <PageHeader.Start>
-          <AppBreadcrumb
-            items={[{ label: t('title', 'MCP server'), to: paths.settings.mcp, icon: IconPlug }]}
-          />
-        </PageHeader.Start>
-      </PageHeader>
-      <ScrollArea className="flex-1">
-        <div className="mx-auto flex max-w-4xl flex-col gap-4 p-6">
-          <ClientTiles client={client} onChange={(next) => void setClient(next)} />
-          <section className="flex flex-col gap-5 rounded-lg border bg-background p-5">
-            <ModeSwitch mode={mode} keys={keys} onChange={(next) => void setMode(next)} />
-            <Steps steps={steps} apiKey={apiKey} onKey={setApiKey} />
-          </section>
-          <Tools />
-        </div>
-      </ScrollArea>
-    </PageContainer>
+    <ScrollArea className="flex-1">
+      <div className="mx-auto flex max-w-4xl flex-col gap-4 p-6">
+        <ClientTiles client={client} onChange={(next) => void setClient(next)} />
+        <section className="flex flex-col gap-5 rounded-lg border bg-background p-5">
+          <ModeSwitch mode={mode} keys={keys} onChange={(next) => void setMode(next)} />
+          <Steps steps={steps} apiKey={apiKey} onKey={setApiKey} />
+        </section>
+        <Tools />
+      </div>
+    </ScrollArea>
   );
 };

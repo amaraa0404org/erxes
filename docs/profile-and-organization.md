@@ -32,14 +32,14 @@ before choosing a workspace. The workspace menu offers a settings shortcut for e
 organization. Both destinations name whose settings you are editing. Opening a workspace
 in another tab leaves the first tab alone.
 
-| Area           | Profile                                                                                   | Organization                                                                                                                   |
-| -------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Identity       | Name, avatar, sign-in and recovery, MFA, sessions, linked memberships and invitations     | Membership, work address, job title, department, role, access policy, directory and SSO requirements                           |
-| Preferences    | Language, theme, layout, record opening, notification delivery and per-workspace mutes    | Shared defaults, required notices and organization email                                                                       |
-| Integrations   | Your connected accounts, personal API credentials, OAuth grants and connectors            | Shared service accounts, organization OAuth apps, webhooks, app installations, event subscriptions and service credentials     |
-| AI             | Personal assistant, chats, appearance, model, personal memory, skills and connected tools | AI employees, their instructions, memory, skills, models, allowed tools, automation, usage and budgets                         |
-| Administration | Your organizations and the role you hold in each                                          | General, members, roles, structure, files, exchange rates, plan and billing, support, recycle bin, payments, loyalty and audit |
-| Extensions     | Personal tool preferences and grants                                                      | Data model, plugins and their settings, portals, API access, MCP server and event delivery                                     |
+| Area           | Profile                                                                                   | Organization                                                                                                                               |
+| -------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Identity       | Name, avatar, sign-in and recovery, MFA, sessions, linked memberships and invitations     | Membership, work address, job title, department, role, access policy, directory and SSO requirements                                       |
+| Preferences    | Language, theme, layout, record opening, notification delivery and per-workspace mutes    | Shared defaults, required notices and organization email                                                                                   |
+| Integrations   | Your connected accounts, personal API credentials, OAuth grants and connectors            | Shared service accounts, organization OAuth apps, webhooks, app installations, event subscriptions and service credentials                 |
+| AI             | Personal assistant, chats, appearance, model, personal memory, skills and connected tools | AI employees, their instructions, memory, skills, models, allowed tools, automation, usage and budgets                                     |
+| Administration | Your organizations and the role you hold in each                                          | General with files and support; Team with roles, structure and chat; Payments with exchange rates and loyalty; billing; audit; recycle bin |
+| Extensions     | Personal tool preferences and grants                                                      | Data model, plugins and their settings, portals, API access, MCP server and event delivery                                                 |
 
 ## What the top bar does
 

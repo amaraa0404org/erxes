@@ -2,7 +2,7 @@
 import { act, createElement } from 'react';
 import { Outlet } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
-import { renderSettingsRoutes, setUpSettings, unmount } from './settingsHarness';
+import { renderSettings, setUpSettings, unmount } from './settingsHarness';
 
 vi.mock('~/modules/auth/session', () => ({
   useCan: () => () => true,
@@ -128,10 +128,7 @@ const button = (container: Element, text: string) =>
 
 describe('my assistant memory', () => {
   it('starts from an example, lists it as manual, and shows the off strip when turned off', async () => {
-    const container = await renderSettingsRoutes(
-      '/settings/assistant-memory',
-      'Nothing remembered yet',
-    );
+    const container = await renderSettings('/settings/assistant-memory', 'Nothing remembered yet');
 
     await act(async () => button(container, 'Reply in Mongolian')?.click());
 
@@ -160,14 +157,8 @@ const fill = async (field: HTMLInputElement | HTMLTextAreaElement | null, value:
 };
 
 const newSkillDialog = async () => {
-  const container = await renderSettingsRoutes('/settings/assistant-memory', 'Skills');
+  const container = await renderSettings('/settings/assistant-skills', 'Workspace skills');
 
-  const tab = [...container.querySelectorAll<HTMLElement>('[role="tab"]')].find(
-    (candidate) => candidate.textContent === 'Skills',
-  );
-
-  await act(async () => tab?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
-  await vi.waitFor(() => expect(container.textContent).toContain('Workspace skills'));
   expect(container.textContent).not.toContain('create-report');
 
   await act(async () => button(container, 'New skill')?.click());
@@ -234,13 +225,7 @@ describe('my assistant skills', () => {
   it('keeps an existing skill name that is already valid when saving an edit', async () => {
     state.skillsSent = [];
 
-    const container = await renderSettingsRoutes('/settings/assistant-memory', 'Skills');
-
-    const tab = [...container.querySelectorAll<HTMLElement>('[role="tab"]')].find(
-      (candidate) => candidate.textContent === 'Skills',
-    );
-
-    await act(async () => tab?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    const container = await renderSettings('/settings/assistant-skills', 'Workspace skills');
 
     const edit = await vi.waitFor(() => {
       const found = container.querySelector<HTMLButtonElement>('button[aria-label="Edit"]');

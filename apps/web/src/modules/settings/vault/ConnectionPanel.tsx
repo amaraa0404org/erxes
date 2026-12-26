@@ -1,5 +1,5 @@
 import type { VaultConnection } from '@erxes/core-contract';
-import { IconLock, IconPlugConnected } from '@tabler/icons-react';
+import { IconLock } from '@tabler/icons-react';
 import {
   Badge,
   Button,
@@ -18,6 +18,7 @@ import type { IRecordViewProps } from '~/modules/side-panel/recordView';
 import { SidePanelEmpty, SidePanelFailed } from '~/modules/side-panel/SidePanelEmpty';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import type { Integration } from '../integrations/catalog';
+import { useSettingsCrumbs } from '../components/settingsMenu';
 import { useIntegrationText } from '../integrations/IntegrationStatusBadge';
 import { ConnectionEdit, useConnectionChanges } from './ConnectionEdit';
 import { isOAuthIntegration, SignInAgain, signedInAccount } from './SignInForm';
@@ -102,7 +103,7 @@ const ConnectionView = ({
   integration: Integration;
   connection: VaultConnection;
 }) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'vault' });
+  const crumbs = useSettingsCrumbs('integrations');
   const expanded = usePanelExpanded();
   const panel = useRecordPanel();
 
@@ -113,11 +114,7 @@ const ConnectionView = ({
           breadcrumb={
             <AppBreadcrumb
               items={[
-                {
-                  label: t('integrations', 'Integrations'),
-                  to: paths.settings.integrations,
-                  icon: IconPlugConnected,
-                },
+                ...crumbs,
                 { label: connection.name, to: paths.settings.integrationConnection(connection.id) },
               ]}
             />

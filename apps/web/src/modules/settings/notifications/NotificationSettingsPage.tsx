@@ -1,11 +1,9 @@
-import { paths } from '~/lib/paths';
 import {
   CORE_NOTIFICATION_GROUPS,
   type NotificationDelivery,
   type NotificationSettings,
 } from '@erxes/core-contract';
-import { IconBellCog } from '@tabler/icons-react';
-import { PageContainer, PageHeader, ScrollArea, Spinner, AppBreadcrumb } from 'erxes-ui';
+import { ScrollArea, Spinner } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { messageOf } from '@erxes/core-contract/client';
 import { NotificationChannels } from '~/modules/notifications/NotificationChannels';
@@ -121,34 +119,11 @@ const SettingsBody = () => {
  * in erxes only, or not at all. Security is always on.
  */
 export const NotificationSettingsPage = () => {
-  const { t } = useTranslation('common', { keyPrefix: 'notifications.settings' });
-
   return (
-    <PageContainer>
-      <PageHeader>
-        <PageHeader.Start>
-          <AppBreadcrumb
-            items={[
-              {
-                label: t('title', 'Notifications'),
-                to: paths.settings.notifications,
-                icon: IconBellCog,
-              },
-            ]}
-          />
-        </PageHeader.Start>
-      </PageHeader>
-      <ScrollArea className="flex-1">
-        <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-6">
-          <p className="text-sm text-muted-foreground">
-            {t(
-              'description',
-              'Choose how and about what you hear. These settings are yours; teammates choose their own.',
-            )}
-          </p>
-          <SettingsBody />
-        </div>
-      </ScrollArea>
-    </PageContainer>
+    <ScrollArea className="flex-1">
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-6">
+        <SettingsBody />
+      </div>
+    </ScrollArea>
   );
 };

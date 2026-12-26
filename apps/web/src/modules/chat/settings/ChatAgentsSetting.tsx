@@ -31,12 +31,6 @@ export const ChatAgentsSetting = ({
           <h2 className="text-base font-semibold">
             <label htmlFor={id}>{t('ai-employees-answer', 'Every AI employee answers')}</label>
           </h2>
-          <p className="text-sm text-muted-foreground">
-            {t(
-              'ai-employees-answer-hint',
-              'When mentioned in a channel, and in their direct conversations. Turn off to pick which ones.',
-            )}
-          </p>
         </div>
         <Switch
           id={id}

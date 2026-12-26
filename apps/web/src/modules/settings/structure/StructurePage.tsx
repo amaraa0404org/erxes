@@ -1,26 +1,18 @@
 import type { Unit } from '@erxes/core-contract';
 import { UnitKind } from '@erxes/core-contract/values';
-import { IconHierarchy2, IconPlus } from '@tabler/icons-react';
-import {
-  Button,
-  PageContainer,
-  PageHeader,
-  PageSubHeader,
-  ScrollArea,
-  ToggleGroup,
-  AppBreadcrumb,
-} from 'erxes-ui';
+import { IconPlus } from '@tabler/icons-react';
+import { Button, ScrollArea, ToggleGroup } from 'erxes-ui';
 import { useQueryState } from 'nuqs';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
-import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
 import { EmptyKind, NoMatch, TreeSkeleton, TreeTools } from './StructureTools';
 import { UnitSheet } from './UnitSheet';
 import { UnitTree } from './UnitTree';
 import { UnitTypes } from './UnitTypes';
 import { childCounts, useUnits, useUnitTypes, visibleRows } from './useUnits';
+import { SettingsActions } from '../components/SettingsPage';
 
 /** Branches or departments, from `?kind=`; branches when it names neither. */
 const useKindParam = (): [UnitKind, (kind: UnitKind) => void] => {
@@ -168,7 +160,9 @@ const KindSwitch = ({ kind, onChange }: { kind: UnitKind; onChange: (kind: UnitK
         <ToggleGroup.Item key={one} value={one}>
           {labels[one]}
           {counts[one] !== undefined && (
-            <span className="text-muted-foreground tabular-nums">{counts[one]}</span>
+            <span className="hidden text-muted-foreground tabular-nums sm:inline">
+              {counts[one]}
+            </span>
           )}
         </ToggleGroup.Item>
       ))}
@@ -177,11 +171,10 @@ const KindSwitch = ({ kind, onChange }: { kind: UnitKind; onChange: (kind: UnitK
 };
 
 /**
- * Settings › Structure: the organisation's branches (where people work) and departments (what
+ * Settings › Team › Structure: the organisation's branches (where people work) and departments (what
  * they do), shared by every plugin.
  */
 export const StructurePage = () => {
-  const { t } = useTranslation('settings', { keyPrefix: 'structure' });
   const canChange = useCan()('structure.manage');
   const [kind, setKind] = useKindParam();
   const words = useWords(kind);
@@ -197,37 +190,16 @@ export const StructurePage = () => {
   };
 
   return (
-    <PageContainer>
-      <PageHeader>
-        <PageHeader.Start>
-          <AppBreadcrumb
-            items={[
-              {
-                label: t('title', 'Structure'),
-                to: paths.settings.structure,
-                icon: IconHierarchy2,
-              },
-            ]}
-          />
-        </PageHeader.Start>
-        {canChange && (
-          <PageHeader.End>
-            <Button onClick={() => openSheet(null, null)}>
-              <IconPlus />
-              {words.add}
-            </Button>
-          </PageHeader.End>
-        )}
-      </PageHeader>
-      <PageSubHeader className="items-center">
+    <>
+      <SettingsActions>
         <KindSwitch kind={kind} onChange={setKind} />
-        <span className="hidden text-sm text-muted-foreground md:block">
-          {t(
-            'page-hint',
-            'Shared by every plugin. Supervisors see the records of the units they lead.',
-          )}
-        </span>
-      </PageSubHeader>
+        {canChange && (
+          <Button onClick={() => openSheet(null, null)}>
+            <IconPlus />
+            {words.add}
+          </Button>
+        )}
+      </SettingsActions>
       <ScrollArea className="flex-1">
         <KindPanel key={kind} kind={kind} canChange={canChange} onOpen={openSheet} />
       </ScrollArea>
@@ -243,6 +215,6 @@ export const StructurePage = () => {
           onOpenChange={setOpen}
         />
       )}
-    </PageContainer>
+    </>
   );
 };

@@ -1,4 +1,4 @@
-import { IconUsers } from '@tabler/icons-react';
+import { IconUsersGroup } from '@tabler/icons-react';
 import { Breadcrumb, buttonVariants } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 
 export const MemberPanelBreadcrumb = ({ title }: { title: ReactNode }) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'team-member' });
+  const { t } = useTranslation('common', { keyPrefix: 'settings-menu' });
 
   return (
     // Room for the app sidebar's expand button while the sidebar is collapsed.
@@ -15,8 +15,8 @@ export const MemberPanelBreadcrumb = ({ title }: { title: ReactNode }) => {
         <Breadcrumb.List className="min-w-0 flex-nowrap">
           <Breadcrumb.Item className="shrink-0">
             <Link to={paths.settings.teamMembers} className={buttonVariants({ variant: 'ghost' })}>
-              <IconUsers />
-              {t('team-members', 'Team members')}
+              <IconUsersGroup />
+              {t('team', 'Team')}
             </Link>
           </Breadcrumb.Item>
           <Breadcrumb.Separator />

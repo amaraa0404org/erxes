@@ -1,8 +1,7 @@
-import { paths } from '~/lib/paths';
 import type { FileSettings } from '@erxes/core-contract';
 import { IconCloudUpload, IconServer } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { PageContainer, PageHeader, ScrollArea, AppBreadcrumb } from 'erxes-ui';
+import { ScrollArea } from 'erxes-ui';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
@@ -79,42 +78,27 @@ export const FileUploadSettingsPage = () => {
   const canEdit = useCan()('settings.manage');
 
   return (
-    <PageContainer>
-      <PageHeader>
-        <PageHeader.Start>
-          <AppBreadcrumb
-            items={[
-              {
-                label: t('title', 'File upload'),
-                to: paths.settings.fileUpload,
-                icon: IconCloudUpload,
-              },
-            ]}
-          />
-        </PageHeader.Start>
-      </PageHeader>
-      <ScrollArea className="flex-1">
-        <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-6">
-          <QueryState query={settings} className="py-12">
-            {(data) => (
-              <>
-                {!canEdit && (
-                  <p className="rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground">
-                    {t('read-only', 'Only owners and admins can change these settings.')}
-                  </p>
-                )}
-                <LimitsForm settings={data} canEdit={canEdit} />
-                {data.bucketAllowed ? (
-                  <BucketForm settings={data} canEdit={canEdit} />
-                ) : (
-                  <StorageInfo settings={data} />
-                )}
-                <TryUpload />
-              </>
-            )}
-          </QueryState>
-        </div>
-      </ScrollArea>
-    </PageContainer>
+    <ScrollArea className="flex-1">
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-6">
+        <QueryState query={settings} className="py-12">
+          {(data) => (
+            <>
+              {!canEdit && (
+                <p className="rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground">
+                  {t('read-only', 'Only owners and admins can change these settings.')}
+                </p>
+              )}
+              <LimitsForm settings={data} canEdit={canEdit} />
+              {data.bucketAllowed ? (
+                <BucketForm settings={data} canEdit={canEdit} />
+              ) : (
+                <StorageInfo settings={data} />
+              )}
+              <TryUpload />
+            </>
+          )}
+        </QueryState>
+      </div>
+    </ScrollArea>
   );
 };

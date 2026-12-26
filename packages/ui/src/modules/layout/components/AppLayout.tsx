@@ -94,11 +94,11 @@ const APP_LAYOUT_PAGE_ENTER: Keyframe[] = [{ opacity: 0.4 }, { opacity: 1 }];
 /** Groups nested routes by application and page for page-entry animations. */
 const getPageKey = (pathname: string) => pathname.split('/').filter(Boolean).slice(0, 2).join('/');
 
-/** The page pane: replays a short enter on route change, never the sidebar. */
-const AppLayoutPage = ({ children }: { children: ReactNode }) => {
+/** The page pane: replays a short enter when `page` changes, never the sidebar. */
+const AppLayoutPage = ({ page: named, children }: { page?: string; children: ReactNode }) => {
   const { pathname } = useLocation();
   const pageRef = useRef<HTMLDivElement>(null);
-  const pageKey = getPageKey(pathname);
+  const pageKey = named ?? getPageKey(pathname);
   const previousKey = useRef(pageKey);
 
   useLayoutEffect(() => {
@@ -261,12 +261,14 @@ const AppLayoutBody = ({
   sidebar,
   footer,
   title,
+  page,
 }: {
   id: string;
   children: ReactNode;
   sidebar: ReactNode;
   footer?: ReactNode;
   title?: ReactNode;
+  page?: string;
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
   const { isMobile, toggleSidebar } = Sidebar.useSidebar();
@@ -304,7 +306,7 @@ const AppLayoutBody = ({
             onClick={isMobile ? toggleSidebar : () => setOpen(true)}
           />
         )}
-        <AppLayoutPage>{children}</AppLayoutPage>
+        <AppLayoutPage page={page}>{children}</AppLayoutPage>
       </div>
     </div>
   );
@@ -313,23 +315,26 @@ const AppLayoutBody = ({
 /**
  * An app's full-height layout under core's top bar, with its own sidebar.
  * The app, a plugin or core module, owns its sidebar and pages. `id` keys the persisted
- * open/width state, so use the plugin or module name.
+ * open/width state, so use the plugin or module name. Opening another page fades it in; `page`
+ * names the open one where several addresses are one page, as with `PageTabs`.
  */
 export const AppLayout = ({
   id,
   sidebar,
   footer,
   title,
+  page,
   children,
 }: {
   id: string;
   sidebar: ReactNode;
   footer?: ReactNode;
   title?: ReactNode;
+  page?: string;
   children: ReactNode;
 }) => (
   <Sidebar.Provider className="min-h-0 flex-1" sidebarKeyboardShortcut={false}>
-    <AppLayoutBody id={id} sidebar={sidebar} footer={footer} title={title}>
+    <AppLayoutBody id={id} sidebar={sidebar} footer={footer} title={title} page={page}>
       {children}
     </AppLayoutBody>
   </Sidebar.Provider>

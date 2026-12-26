@@ -3,12 +3,9 @@ import { messageOf, orpc } from '@erxes/core-contract/client';
 import { IconCertificate, IconRefresh } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  AppBreadcrumb,
   Badge,
   Button,
   Empty,
-  PageContainer,
-  PageHeader,
   RelativeDateDisplay,
   ScrollArea,
   Spinner,
@@ -186,33 +183,21 @@ const License = ({ status }: { status: LicenseStatus }) => {
 
 /** Settings › License (self-hosted): the server's erxes license, where it comes from, what it covers. */
 export const LicensePage = () => {
-  const { t } = useTranslation('workspace', { keyPrefix: 'license' });
   const { data, isLoading, error } = useLicense();
 
   return (
-    <PageContainer>
-      <PageHeader>
-        <PageHeader.Start>
-          <AppBreadcrumb
-            items={[
-              { label: t('title', 'License'), to: paths.settings.license, icon: IconCertificate },
-            ]}
-          />
-        </PageHeader.Start>
-      </PageHeader>
-      <ScrollArea className="flex-1">
-        <div className="mx-auto max-w-4xl space-y-6 p-6">
-          {error ? (
-            <p className="py-12 text-center text-sm text-destructive-text">{messageOf(error)}</p>
-          ) : isLoading || !data ? (
-            <Spinner area="lg" />
-          ) : data.byPlan ? (
-            <Navigate to={paths.marketplace.root} replace />
-          ) : (
-            <License status={data} />
-          )}
-        </div>
-      </ScrollArea>
-    </PageContainer>
+    <ScrollArea className="flex-1">
+      <div className="mx-auto max-w-4xl space-y-6 p-6">
+        {error ? (
+          <p className="py-12 text-center text-sm text-destructive-text">{messageOf(error)}</p>
+        ) : isLoading || !data ? (
+          <Spinner area="lg" />
+        ) : data.byPlan ? (
+          <Navigate to={paths.marketplace.root} replace />
+        ) : (
+          <License status={data} />
+        )}
+      </div>
+    </ScrollArea>
   );
 };

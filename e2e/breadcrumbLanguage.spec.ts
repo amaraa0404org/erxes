@@ -3,7 +3,7 @@ import { expect, test } from './fixtures';
 // Each page's breadcrumb, as the settings menu names it, in Mongolian.
 const PAGES = [
   ['/settings/profile', 'Профайл'],
-  ['/settings/webhooks', 'Вэбхүүк'],
+  ['/settings/webhooks', 'Хөгжүүлэгч'],
   ['/settings/audit-log', 'Аудитын бүртгэл'],
 ] as const;
 

@@ -5,8 +5,8 @@ import {
   links,
   listing,
   QPAY_SHOP,
+  pageTab,
   renderSettings,
-  renderSettingsRoutes,
   resetSettings,
   setUpSettings,
   unmount,
@@ -140,15 +140,13 @@ describe('the integrations page', () => {
   it('opens on Connected when something is set up, and Browse lists the whole catalog', async () => {
     const container = await renderSettings('/settings/integrations', 'LINE');
 
-    expect(tab(container, 'Connected')?.getAttribute('aria-selected')).toBe('true');
-    expect(tab(container, 'Connected')?.textContent).toBe('Connected1');
-    expect(tab(container, 'Browse')?.textContent).toBe('Browse4');
+    expect(pageTab(container, 'Connected')?.getAttribute('aria-current')).toBe('page');
     expect(pageLinks(container)).toEqual([
       [expect.stringContaining('LINE'), '/settings/integrations/chat.line'],
     ]);
     expect(container.textContent).not.toContain('Messenger');
 
-    await click(tab(container, 'Browse'));
+    await click(pageTab(container, 'Browse'));
     await vi.waitFor(() => expect(container.textContent).toContain('Messenger'));
     await vi.waitFor(() => expect(window.location.search).toBe('?tab=browse'));
     expect(pageLinks(container)).toHaveLength(4);
@@ -159,10 +157,9 @@ describe('the integrations page', () => {
 
     const container = await renderSettings('/settings/integrations', 'Messenger');
 
-    expect(tab(container, 'Browse')?.getAttribute('aria-selected')).toBe('true');
-    expect(tab(container, 'Connected')?.textContent).toBe('Connected0');
+    expect(pageTab(container, 'Browse')?.getAttribute('aria-current')).toBe('page');
 
-    await click(tab(container, 'Connected'));
+    await click(pageTab(container, 'Connected'));
     await vi.waitFor(() => expect(container.textContent).toContain('Nothing is connected yet.'));
     expect(pageLinks(container)).toEqual([]);
 
@@ -190,7 +187,7 @@ describe('a connection’s own page', () => {
   it('opens at its address under Integrations, and leads back to the Integrations page', async () => {
     listing.qpay = true;
 
-    const container = await renderSettingsRoutes(SHOP_PAGE, 'Stored encrypted. Never shown.');
+    const container = await renderSettings(SHOP_PAGE, 'Stored encrypted. Never shown.');
 
     expect(links(container)).toEqual(
       expect.arrayContaining([
@@ -203,7 +200,7 @@ describe('a connection’s own page', () => {
     await click(labelled(container, 'Open in side panel'));
     await vi.waitFor(() => expect(window.location.pathname).toBe('/settings/integrations'));
     await vi.waitFor(() =>
-      expect(tab(container, 'Connected')?.getAttribute('aria-selected')).toBe('true'),
+      expect(pageTab(container, 'Connected')?.getAttribute('aria-current')).toBe('page'),
     );
     await vi.waitFor(() =>
       expect(sidePanel(container)?.textContent).toContain('Stored encrypted. Never shown.'),
@@ -214,7 +211,7 @@ describe('a connection’s own page', () => {
   it('opens from the Connected tab beside the list, and its full view is its own address', async () => {
     listing.qpay = true;
 
-    const container = await renderSettingsRoutes('/settings/integrations', 'Main shop');
+    const container = await renderSettings('/settings/integrations', 'Main shop');
 
     await click(
       [...container.querySelectorAll('button')].find((button) =>

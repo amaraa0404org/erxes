@@ -2,23 +2,13 @@ import type { DataExtensionPlugin } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { IconAlertTriangle, IconColumns, IconPlug } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import {
-  Badge,
-  Button,
-  buttonVariants,
-  Empty,
-  IconComponent,
-  PageContainer,
-  ScrollArea,
-  Spinner,
-} from 'erxes-ui';
+import { Badge, Button, buttonVariants, Empty, IconComponent, ScrollArea, Spinner } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
 import { useRefreshDataModel } from '../dataQueries';
 import { useDataErrorToast } from '../useDataErrors';
-import { DataModelHeader } from './DataModelHeader';
 
 type PluginObject = DataExtensionPlugin['objects'][number];
 
@@ -113,48 +103,37 @@ export const PluginsPage = () => {
   const plugins = useQuery(orpc.dataPlugins.list.queryOptions());
 
   return (
-    <PageContainer>
-      <DataModelHeader
-        crumbs={[{ label: t('title', 'Connected plugins'), to: paths.settings.dataPlugins }]}
-      />
-      <ScrollArea className="flex-1">
-        <div className="mx-auto flex max-w-4xl flex-col gap-3 p-6">
-          <p className="text-sm text-muted-foreground">
-            {t(
-              'intro',
-              'An installed plugin is connected: members add fields to its records and use its own fields in formulas and rollups. Disconnecting needs its fields archived first.',
-            )}
-          </p>
-          <QueryState
-            query={plugins}
-            isEmpty={({ data }) => !data.length}
-            empty={
-              <Empty>
-                <Empty.Header>
-                  <Empty.Media variant="icon">
-                    <IconPlug />
-                  </Empty.Media>
-                  <Empty.Title>{t('empty', 'No plugins to connect')}</Empty.Title>
-                  <Empty.Description>
-                    {t(
-                      'empty-description',
-                      'No installed plugin declares record types that take fields.',
-                    )}
-                  </Empty.Description>
-                </Empty.Header>
-              </Empty>
-            }
-          >
-            {({ data }) => (
-              <ul className="flex flex-col gap-3">
-                {data.map((plugin) => (
-                  <PluginCard key={plugin.plugin} plugin={plugin} />
-                ))}
-              </ul>
-            )}
-          </QueryState>
-        </div>
-      </ScrollArea>
-    </PageContainer>
+    <ScrollArea className="flex-1">
+      <div className="mx-auto flex max-w-4xl flex-col gap-3 p-6">
+        <QueryState
+          query={plugins}
+          isEmpty={({ data }) => !data.length}
+          empty={
+            <Empty>
+              <Empty.Header>
+                <Empty.Media variant="icon">
+                  <IconPlug />
+                </Empty.Media>
+                <Empty.Title>{t('empty', 'No plugins to connect')}</Empty.Title>
+                <Empty.Description>
+                  {t(
+                    'empty-description',
+                    'No installed plugin declares record types that take fields.',
+                  )}
+                </Empty.Description>
+              </Empty.Header>
+            </Empty>
+          }
+        >
+          {({ data }) => (
+            <ul className="flex flex-col gap-3">
+              {data.map((plugin) => (
+                <PluginCard key={plugin.plugin} plugin={plugin} />
+              ))}
+            </ul>
+          )}
+        </QueryState>
+      </div>
+    </ScrollArea>
   );
 };

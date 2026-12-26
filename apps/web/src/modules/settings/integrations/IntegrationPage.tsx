@@ -1,10 +1,10 @@
 import { Spinner } from 'erxes-ui';
 import { type ReactNode, Suspense } from 'react';
 import { useQueryState } from 'nuqs';
-import { Navigate, useParams } from 'react-router-dom';
+import { Navigate, useLocation, useParams } from 'react-router-dom';
 import { PageSpinner } from '~/components/PageSpinner';
 import { paths } from '~/lib/paths';
-import { type Integration, joinedTab, useIntegrations } from './catalog';
+import { type Integration, integrationPath, joinedTab, useIntegrations } from './catalog';
 import { useMayOpenIntegrations } from './useMayOpenIntegrations';
 import { ConnectionsIntegration } from './ConnectionsIntegration';
 import { BanksIntegration } from './banks/BanksIntegration';
@@ -47,6 +47,7 @@ const JoinedRedirect = ({
 
 const KeyedPage = ({ slug }: { slug: string | undefined }) => {
   const { integrations, loading } = useIntegrations();
+  const location = useLocation();
   const integration = integrations.find((item) => item.slug === slug);
 
   if (!integration) {
@@ -58,6 +59,14 @@ const KeyedPage = ({ slug }: { slug: string | undefined }) => {
 
     return loading ? <PageSpinner /> : <Navigate to={paths.settings.integrations} replace />;
   }
+
+  const { pathname } = location;
+  const path = integrationPath(integration);
+
+  // A gateway opened at its Integrations address, or a service at a gateway's: with its query,
+  // which a sign-in elsewhere comes back with.
+  if (pathname !== path)
+    return <Navigate to={{ pathname: path, search: location.search }} replace />;
 
   if (integration.plugin) {
     return <PluginIntegration integration={integration} plugin={integration.plugin} />;
@@ -89,7 +98,7 @@ const KeyedPage = ({ slug }: { slug: string | undefined }) => {
 };
 
 /**
- * Settings › Integrations › one: a plugin's tabs, the page an integration has of its own, or
+ * Settings › Integrations › one, or Payments › one for a gateway: a plugin's tabs, the page an integration has of its own, or
  * its connections. An unknown one, or one the member may not open, goes to the catalog.
  */
 export const IntegrationPage = () => {

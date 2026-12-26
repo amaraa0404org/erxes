@@ -91,7 +91,7 @@
   "no-phone": "{{count}} have no phone",
   "no-phone_one": "{{count}} has no phone",
   "opened": "Opened",
-  "pacing-halted": "Sending halted by the bounce rate: {{count}} copies wait. An admin must resume it in Settings › Workspace email.",
+  "pacing-halted": "Sending halted by the bounce rate: {{count}} copies wait. An admin must resume it in Settings › Email.",
   "pacing-limit": "Sending is paced: {{count}} held until {{when}}",
   "pause": "Pause",
   "phones": "Phone numbers",

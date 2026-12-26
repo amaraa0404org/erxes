@@ -12,7 +12,7 @@ import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
 import { ConnectionList } from '../vault/ConnectionList';
 import { connectionsOf, useConnections } from '../vault/useVault';
-import { type Integration, useIntegrations } from './catalog';
+import { type Integration, integrationPath, useIntegrations } from './catalog';
 import { IntegrationStatusBadge, useIntegrationText } from './IntegrationStatusBadge';
 
 const HOLDER_PAGES: Record<VaultHolding['holder'], string> = {
@@ -63,7 +63,7 @@ const SetUpRow = ({ integration }: { integration: Integration }) => {
 
   return (
     <li>
-      <Link to={paths.settings.integration(integration.slug)} className={ROW}>
+      <Link to={integrationPath(integration)} className={ROW}>
         <integration.icon className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 font-medium">{name}</span>
         <IntegrationStatusBadge status={integration.status} />

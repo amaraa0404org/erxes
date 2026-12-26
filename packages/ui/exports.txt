@@ -37,6 +37,7 @@ type MemberQueries
 type MultiSelectOption
 type NextPage
 type NumberDigits
+type PageTab
 type PersonOption
 type PluginLiveMessage
 type PluginRuntime
@@ -196,6 +197,7 @@ value OtpInput
 value PageContainer
 value PageHeader
 value PageSubHeader
+value PageTabs
 value PanelDescriptionEditor
 value PanelDescriptionField
 value PanelExpansionContext

@@ -223,12 +223,6 @@ export const RecycleBinPage = () => {
       </PageHeader>
       <ScrollArea className="flex-1">
         <div className="mx-auto max-w-4xl p-6">
-          <p className="mb-4 text-sm text-muted-foreground">
-            {t(
-              'intro',
-              'Deleted customers and companies stay here for 30 days. Restoring brings back their tags, company links and timeline.',
-            )}
-          </p>
           <QueryState
             query={trash}
             className="py-12"

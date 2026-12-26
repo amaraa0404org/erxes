@@ -123,6 +123,7 @@ const PERSONAL_PAGES = new Map<string, string>([
   [paths.settings.appearance, paths.personal.preferences],
   [paths.settings.assistantLook, paths.personal.assistant],
   [paths.settings.assistantMemory, paths.personal.notes],
+  [paths.settings.assistantSkills, paths.personal.notes],
 ]);
 
 const personalPageOf = ({ pathname, search }: { pathname: string; search: string }) =>

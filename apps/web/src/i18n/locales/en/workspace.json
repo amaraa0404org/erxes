@@ -134,7 +134,6 @@
     }
   },
   "license": {
-    "title": "License",
     "banner-off_one": "{{plugins}} needs an erxes license for this server.",
     "banner-off_other": "{{plugins}} need an erxes license for this server.",
     "banner-read-only_one": "The erxes license has ended: {{plugins}} only reads until {{date}}, then stops.",
@@ -209,7 +208,6 @@
     }
   },
   "support": {
-    "title": "Support access",
     "failed": "Couldn't save",
     "switch": "Let erxes support in",
     "switch-description": "erxes staff open your workspace from erxes.io when you ask them for help, to set it up or fix it. They act as an owner for 4 hours and can change anything except this setting. You get an email each time.",

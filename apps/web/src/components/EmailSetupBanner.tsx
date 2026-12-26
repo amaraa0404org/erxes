@@ -48,7 +48,7 @@ export const EmailAlert = ({
         <p>{description}</p>
         {settingsLink && (
           <DetourLink className="font-medium underline" to={paths.settings.email}>
-            {t('link', 'Settings › Workspace email')}
+            {t('link', 'Settings › Email')}
           </DetourLink>
         )}
       </div>

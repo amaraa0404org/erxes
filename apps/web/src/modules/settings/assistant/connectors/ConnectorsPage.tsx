@@ -1,14 +1,6 @@
 import type { McpServer } from '@erxes/core-contract/mcpServers';
 import { IconAlertTriangle, IconCircleCheck, IconPlug, IconPlus, IconX } from '@tabler/icons-react';
-import {
-  Alert,
-  AppBreadcrumb,
-  Button,
-  Empty,
-  PageContainer,
-  PageHeader,
-  ScrollArea,
-} from 'erxes-ui';
+import { Alert, Button, Empty, ScrollArea } from 'erxes-ui';
 import { useQueryStates, parseAsString } from 'nuqs';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +12,7 @@ import { useCan } from '~/modules/auth/session';
 import { ConnectorRow } from './ConnectorRow';
 import { AddConnectorSheet, EditConnectorSheet } from './ConnectorSheet';
 import { useConnectors } from './useConnectors';
+import { SettingsActions } from '~/modules/settings/components/SettingsPage';
 
 const NoConnectors = ({ onAdd }: { onAdd: () => void }) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
@@ -103,26 +96,13 @@ export const ConnectorsPage = () => {
     return <Navigate to={paths.settings.root} replace />;
 
   return (
-    <PageContainer>
-      <PageHeader>
-        <PageHeader.Start>
-          <AppBreadcrumb
-            items={[
-              {
-                label: t('title', 'Connectors'),
-                to: paths.settings.assistantConnectors,
-                icon: IconPlug,
-              },
-            ]}
-          />
-        </PageHeader.Start>
-        <PageHeader.End>
-          <Button onClick={() => setAdding(true)}>
-            <IconPlus />
-            {t('add', 'Add connector')}
-          </Button>
-        </PageHeader.End>
-      </PageHeader>
+    <>
+      <SettingsActions>
+        <Button onClick={() => setAdding(true)}>
+          <IconPlus />
+          {t('add', 'Add connector')}
+        </Button>
+      </SettingsActions>
       <ScrollArea className="flex-1">
         <div className="mx-auto flex max-w-4xl flex-col gap-3 p-6">
           <QueryState
@@ -149,6 +129,6 @@ export const ConnectorsPage = () => {
       </ScrollArea>
       <AddConnectorSheet open={adding} onOpenChange={setAdding} />
       {editing && <EditConnectorSheet server={editing} onClose={() => setEditing(null)} />}
-    </PageContainer>
+    </>
   );
 };

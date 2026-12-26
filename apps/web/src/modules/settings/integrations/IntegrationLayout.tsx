@@ -1,12 +1,11 @@
-import { IconPlugConnected } from '@tabler/icons-react';
 import { PageContainer, PageHeader, ScrollArea, Tabs, AppBreadcrumb } from 'erxes-ui';
 import { parseAsString, useQueryState } from 'nuqs';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { paths } from '~/lib/paths';
 import { countryNames } from '~/lib/region';
 import { usePluginText } from '~/modules/plugins/pluginText';
-import type { Integration } from './catalog';
+import { useSettingsCrumbs } from '../components/settingsMenu';
+import { type Integration, integrationPath } from './catalog';
 import {
   IntegrationMark,
   IntegrationStatusBadge,
@@ -25,6 +24,10 @@ export const useIntegrationTab = (first: string) => {
 
   return [tab, (next: string) => void setTab(next)] as const;
 };
+
+/** Where it is listed: Payments for a gateway, Integrations for the others. */
+const useIntegrationCrumbs = ({ category }: Pick<Integration, 'category'>) =>
+  useSettingsCrumbs(category === 'payments' ? 'payments' : 'integrations');
 
 /** Its mark, name, state, summary and where it works, with its main action. */
 const IntegrationHeader = ({
@@ -109,24 +112,15 @@ export const IntegrationLayout = ({
   tab: string;
   onTab: (tab: string) => void;
 }) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'integrations' });
   const { name } = useIntegrationText()(integration);
+  const crumbs = useIntegrationCrumbs(integration);
   const current = tabs.find((item) => item.value === tab) ?? tabs[0];
 
   return (
     <PageContainer>
       <PageHeader>
         <PageHeader.Start>
-          <AppBreadcrumb
-            items={[
-              {
-                label: t('title', 'Integrations'),
-                to: paths.settings.integrations,
-                icon: IconPlugConnected,
-              },
-              { label: name, to: paths.settings.integration(integration.slug) },
-            ]}
-          />
+          <AppBreadcrumb items={[...crumbs, { label: name, to: integrationPath(integration) }]} />
         </PageHeader.Start>
       </PageHeader>
       <ScrollArea className="flex-1" fitWidth>

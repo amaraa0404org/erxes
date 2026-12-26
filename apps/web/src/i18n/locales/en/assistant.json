@@ -378,7 +378,6 @@
   "copied": "Copied",
   "copy-failed": "Could not copy",
   "connectors": {
-    "title": "Connectors",
     "add": "Add connector",
     "edit": "Edit connector",
     "empty": "No connectors yet",
@@ -451,10 +450,10 @@
     "code-mode-label": "Calculate over many records",
     "code-mode-help": "Writes a short read-only program to total and compare records. Off by default.",
     "code-mode-on": "Calculating over many records is on",
-    "code-mode-off": "Calculating over many records is off"
+    "code-mode-off": "Calculating over many records is off",
+    "ai-providers": "AI providers"
   },
   "appearance": {
-    "title": "Assistant look",
     "edit": "Change its look",
     "preview": "Preview",
     "body": "Shape",

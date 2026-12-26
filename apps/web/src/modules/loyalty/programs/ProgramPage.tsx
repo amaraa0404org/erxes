@@ -1,6 +1,6 @@
 import type { LoyaltyProgram } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
-import { IconArchive, IconAward, IconAwardOff, IconInfoCircle } from '@tabler/icons-react';
+import { IconArchive, IconAwardOff, IconInfoCircle } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import {
   Alert,
@@ -14,6 +14,7 @@ import {
 import { Navigate, useParams } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
+import { useSettingsCrumbs } from '~/modules/settings/components/settingsMenu';
 import { DangerSection } from '~/modules/settings/integrations/DangerSection';
 import { useLoyaltyT } from '../i18n';
 import { LoyaltyEmpty } from '../LoyaltyEmpty';
@@ -93,7 +94,7 @@ const ProgramBody = ({ program, manage }: { program?: LoyaltyProgram; manage: bo
 };
 
 /**
- * Settings › Loyalty programmes › one programme (`/settings/loyalty-programs/:id`), or a new one
+ * Settings › Payments › Loyalty programmes › one programme (`/settings/loyalty-programs/:id`), or a new one
  * (`…/new`): its settings in one form, and archiving it.
  */
 export const ProgramPage = () => {
@@ -101,6 +102,7 @@ export const ProgramPage = () => {
   const { id } = useParams();
   const { view, manage } = useLoyaltyAccess();
   const programs = usePrograms();
+  const crumbs = useSettingsCrumbs('payments');
 
   if (!view || (!id && !manage)) return <Navigate to={paths.settings.loyaltyPrograms} replace />;
 
@@ -112,7 +114,8 @@ export const ProgramPage = () => {
         <PageHeader.Start>
           <AppBreadcrumb
             items={[
-              { label: t('programs.title'), to: paths.settings.loyaltyPrograms, icon: IconAward },
+              ...crumbs,
+              { label: t('programs.title'), to: paths.settings.loyaltyPrograms },
               {
                 label: found?.name ?? (id ? '…' : t('program.new')),
                 to: id ? paths.settings.loyaltyProgramOf(id) : paths.settings.loyaltyProgramNew,

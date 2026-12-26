@@ -1,7 +1,5 @@
 import { type PluginApiAudience } from '@erxes/core-contract';
 import { messageOf } from '@erxes/core-contract/client';
-import { IconSourceCode } from '@tabler/icons-react';
-import { PageContainer, PageHeader, AppBreadcrumb } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { paths } from '~/lib/paths';
@@ -14,6 +12,7 @@ import {
   type ReferenceSource,
 } from './ApiReferenceView';
 import { usePluginReferences } from './pluginReferences';
+import { SettingsActions } from '../components/SettingsPage';
 
 const isAudience = (value: string): value is ApiAudience =>
   API_AUDIENCES.some((audience) => audience === value);
@@ -79,37 +78,24 @@ export const ApiReferencePage = () => {
   if (!source && !plugins.isPending) return <NotFoundPage />;
 
   return (
-    <PageContainer>
-      <PageHeader>
-        <PageHeader.Start>
-          <AppBreadcrumb
-            items={[
-              {
-                label: t('title', 'API reference'),
-                to: paths.settings.apiReference,
-                icon: IconSourceCode,
-              },
-            ]}
-          />
-        </PageHeader.Start>
-        <PageHeader.End>
-          {plugins.error && (
-            <span className="text-xs text-destructive-text">
-              {t('plugins-failed', "Plugins' APIs could not load: {{message}}", {
-                message: messageOf(plugins.error),
-              })}
-            </span>
-          )}
-          <ApiReferencePicker
-            value={key}
-            groups={groups}
-            onChange={(choice) => void navigate(choice.to)}
-          />
-        </PageHeader.End>
-      </PageHeader>
+    <>
+      <SettingsActions>
+        {plugins.error && (
+          <span className="text-xs text-destructive-text">
+            {t('plugins-failed', "Plugins' APIs could not load: {{message}}", {
+              message: messageOf(plugins.error),
+            })}
+          </span>
+        )}
+        <ApiReferencePicker
+          value={key}
+          groups={groups}
+          onChange={(choice) => void navigate(choice.to)}
+        />
+      </SettingsActions>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {source && <ApiReferenceView key={key} source={source} />}
       </div>
-    </PageContainer>
+    </>
   );
 };

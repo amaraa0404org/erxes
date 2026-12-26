@@ -6,10 +6,6 @@ import { createRoot, type Root } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { expect, vi } from 'vite-plus/test';
-import type { IntegrationPage as KeyPage } from '../integrations/IntegrationPage';
-import type { IntegrationsSettingsPage as Catalog } from '../integrations/IntegrationsSettingsPage';
-import type { PaymentsSettingsPage as Payments } from '../payments/PaymentsSettingsPage';
-import type { SettingsLayout as Layout } from '../SettingsLayout';
 
 const Icon = () => null;
 
@@ -211,13 +207,11 @@ const QPAY = listed({
 });
 
 let root: Root | undefined;
-let SettingsLayout: typeof Layout;
-let IntegrationsSettingsPage: typeof Catalog;
-let IntegrationPage: typeof KeyPage;
-let PaymentsSettingsPage: typeof Payments;
 
 export const setUpSettings = async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  // Leaving a page before its enter ends cancels it, which happy-dom reports as an error.
+  vi.spyOn(Animation.prototype, 'cancel').mockImplementation(() => undefined);
   vi.stubEnv(
     'PUBLIC_PLUGINS',
     ['pms_ui', 'tms_ui', 'blog_ui', 'chat_ui']
@@ -232,7 +226,9 @@ export const setUpSettings = async () => {
       return Response.json({ data: listing.qpay ? [QPAY_SHOP] : [] });
     }
 
-    if (pathname === '/core/v1/secrets/holdings') return Response.json({ data: [] });
+    if (['/core/v1/secrets/holdings', '/core/v1/ebarimt/configs'].includes(pathname)) {
+      return Response.json({ data: [] });
+    }
 
     if (pathname !== '/core/v1/integrations') throw new Error('offline');
 
@@ -245,10 +241,6 @@ export const setUpSettings = async () => {
     });
   });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  ({ SettingsLayout } = await import('../SettingsLayout'));
-  ({ IntegrationsSettingsPage } = await import('../integrations/IntegrationsSettingsPage'));
-  ({ IntegrationPage } = await import('../integrations/IntegrationPage'));
-  ({ PaymentsSettingsPage } = await import('../payments/PaymentsSettingsPage'));
 };
 
 /** Back to a member who manages integrations but not payments, and a list core answers at once. */
@@ -290,38 +282,14 @@ export const mount = async (path: string, text: string, routes: ReactNode) => {
       ),
     );
   });
-  await vi.waitFor(() => expect(container.textContent).toContain(text));
+  // The page itself loads when its route first opens.
+  await vi.waitFor(() => expect(container.textContent).toContain(text), { timeout: 5000 });
 
   return container;
 };
 
-/** Core's settings at `path`, once `text` shows. */
-export const renderSettings = async (path = '/settings/general', text = 'Tms') =>
-  mount(
-    path,
-    text,
-    createElement(
-      Routes,
-      null,
-      createElement(
-        Route,
-        { path: '/settings', element: createElement(SettingsLayout) },
-        createElement(Route, { path: 'general', element: createElement('p', null, 'General') }),
-        createElement(Route, {
-          path: 'integrations',
-          element: createElement(IntegrationsSettingsPage),
-        }),
-        createElement(Route, {
-          path: 'integrations/:key',
-          element: createElement(IntegrationPage),
-        }),
-        createElement(Route, { path: 'payments', element: createElement(PaymentsSettingsPage) }),
-      ),
-    ),
-  );
-
 /** Web's own settings routes at `path`, core's side panel beside them, once `text` shows. */
-export const renderSettingsRoutes = async (path: string, text: string) => {
+export const renderSettings = async (path = '/settings/general', text = 'Tms') => {
   const { SettingsRoutes } = await import('../SettingsRoutes');
   const { PanelRecordOpener } = await import('~/modules/side-panel/PanelRecordOpener');
   const { SidePanelLayout } = await import('~/modules/side-panel/SidePanelLayout');
@@ -338,6 +306,15 @@ export const renderSettingsRoutes = async (path: string, text: string) => {
     createElement(SidePanelLayout, { key: 'panel' }),
   ]);
 };
+
+/** The strip of tabs under the page's name. */
+export const pageTabs = (container: Element) => [
+  ...container.querySelectorAll('nav[aria-label]:not([data-slot="breadcrumb"]) a'),
+];
+
+/** The tab called `name` in the strip under the page's name. */
+export const pageTab = (container: Element, name: string) =>
+  pageTabs(container).find((link) => link.textContent === name);
 
 export const links = (container: Element) =>
   [...container.querySelectorAll('a')].map((link) => [link.textContent, link.getAttribute('href')]);

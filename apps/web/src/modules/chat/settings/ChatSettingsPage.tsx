@@ -1,11 +1,9 @@
 import type { ChatSettings } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
-import { IconMessages } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AppBreadcrumb, PageContainer, PageHeader, ScrollArea, Select, useToast } from 'erxes-ui';
+import { ScrollArea, Select, useToast } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
-import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
 import { useChatSettings } from '../useChat';
 import { ChatAgentsSetting } from './ChatAgentsSetting';
@@ -55,12 +53,6 @@ const Retention = ({
     <section className="flex flex-col gap-3 rounded-lg border bg-background p-5">
       <div className="space-y-1">
         <h2 className="text-base font-semibold">{t('message-history', 'Message history')}</h2>
-        <p className="text-sm text-muted-foreground">
-          {t(
-            'message-history-hint',
-            'Older messages are deleted for good, threads once their last reply is that old.',
-          )}
-        </p>
       </div>
       <Select
         value={value}
@@ -105,27 +97,17 @@ const Sections = ({ settings }: { settings: ChatSettings }) => {
   );
 };
 
-/** Settings › Chat: the apps chat is connected to, the AI employees that answer, message history. */
+/** Settings › Team › Chat: the apps chat is connected to, the AI employees that answer, message history. */
 export const ChatSettingsPage = () => {
-  const { t } = useTranslation('chat');
   const settings = useChatSettings();
 
   return (
-    <PageContainer>
-      <PageHeader>
-        <PageHeader.Start>
-          <AppBreadcrumb
-            items={[{ label: t('chat', 'Chat'), to: paths.settings.chat, icon: IconMessages }]}
-          />
-        </PageHeader.Start>
-      </PageHeader>
-      <ScrollArea className="flex-1">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
-          <QueryState query={settings} className="py-12">
-            {(data) => <Sections settings={data} />}
-          </QueryState>
-        </div>
-      </ScrollArea>
-    </PageContainer>
+    <ScrollArea className="flex-1">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
+        <QueryState query={settings} className="py-12">
+          {(data) => <Sections settings={data} />}
+        </QueryState>
+      </div>
+    </ScrollArea>
   );
 };
