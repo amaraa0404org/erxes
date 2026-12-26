@@ -12,16 +12,23 @@ export interface StorePlugin {
   /** Made for these countries (ISO 3166); none: everywhere. */
   countries: string[];
   installed: boolean;
-  /** Its newer version asks for more than was approved. */
+  /** Its newer version asks for more scopes or sites than were approved. */
   needsApproval: boolean;
   /** Why it is off, or that it is stopped everywhere. */
   problem: string | null;
   /** Its first page, once it is installed and has one. */
   opens: string | null;
-  /** Kept by an extension, for these people only: no plan sells it. */
+  /** Kept by an extension: no plan sells it. */
   isPrivate: boolean;
+  /**
+   * In no list: it is here because the address names it (`?plugin=`) or it is installed. Show it
+   * by itself, never among others where it isn't installed.
+   */
+  isByLink: boolean;
   /** Sites its server sends data to. */
   sites: string[];
+  /** Of `sites`, those its newer version adds, which nobody approved yet. */
+  newSites: string[];
   /** What it may do here. New: nobody approved it yet. */
   access: { scope: string; label: string; isNew: boolean }[];
   /** Its line in the workspace's plan; null where it has none. */

@@ -41,10 +41,14 @@ export const pluginAnswers = () => ({
       status: 'active',
       statusReason: null,
       grantedScopes: [],
+      grantedSites: [],
       installedAt: '2026-11-01T00:00:00.000Z',
     },
     requestedScopes: [],
+    requestedSites: [],
     needsApproval: false,
+    stopped: false,
+    byLink: false,
   })),
 });
 

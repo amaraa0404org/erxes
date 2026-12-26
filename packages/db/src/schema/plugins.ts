@@ -228,7 +228,13 @@ export const plugins = pgTable(
     publisher: text(),
     audience: text({ enum: PLUGIN_AUDIENCES }).default('all').notNull(),
     status: text({ enum: PLUGIN_STATUSES }).default('active').notNull(),
+    /** One its extension keeps for more than its listed people: the version released to them. */
     manifest: jsonb().$type<StoredPluginManifest>(),
+    /**
+     * The version (`core_plugin_versions`) its listed workspaces run while everybody else runs
+     * `manifest`. Null: nothing is released, or it is the server's own, so `manifest` is everybody's.
+     */
+    latest: text(),
     secretHash: text(),
     previousSecretHash: text(),
     previousSecretExpiresAt: timestamptz(),
@@ -242,8 +248,33 @@ export const plugins = pgTable(
 );
 
 /**
- * Who may see and install a plugin whose audience is `listed`: this person, in this workspace.
- * Once it is installed there, every member uses it.
+ * The versions of a plugin an extension keeps that a workspace may run: the newest, the released
+ * one, and older ones while a workspace that hasn't said yes to more still runs them.
+ */
+export const pluginVersions = pgTable(
+  'plugin_versions',
+  {
+    plugin: text().notNull(),
+    /** Its manifest's. */
+    version: text().notNull(),
+    manifest: jsonb().$type<StoredPluginManifest>().notNull(),
+    /** When it went to more than the listed workspaces; null: it never did. */
+    releasedAt: timestamptz(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.plugin, table.version], name: 'core_plugin_versions_pkey' }),
+    foreignKey({
+      columns: [table.plugin],
+      foreignColumns: [plugins.name],
+      name: 'core_plugin_versions_plugin_fkey',
+    }).onDelete('cascade'),
+  ],
+);
+
+/**
+ * Who sees and installs a plugin before everybody may, and runs its newest version or one kept for
+ * them: this person, in this workspace. Once it is installed there, every member uses it.
  */
 export const pluginAudience = pgTable(
   'plugin_audience',
@@ -251,6 +282,8 @@ export const pluginAudience = pgTable(
     orgId: orgIdColumn(),
     plugin: text().notNull(),
     accountId: text().notNull(),
+    /** The version this workspace runs (`core_plugin_versions`); null: the newest. */
+    version: text(),
     createdAt: createdAt(),
   },
   (table) => [
@@ -289,6 +322,13 @@ export const pluginInstallations = pgTable(
     /** Why it is off (`Suspended: 600 deletions in 5 minutes`), for the owner. */
     statusReason: text(),
     grantedScopes: text()
+      .array()
+      .default(sql`'{}'::text[]`)
+      .notNull(),
+    /** The version it runs (`core_plugin_versions`); null: whatever its `core_plugins.manifest` says. */
+    version: text(),
+    /** The sites its server may call from here, for one an extension keeps. */
+    grantedSites: text()
       .array()
       .default(sql`'{}'::text[]`)
       .notNull(),

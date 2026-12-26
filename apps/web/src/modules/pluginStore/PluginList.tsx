@@ -6,13 +6,17 @@ import { Link } from 'react-router-dom';
 
 /** What the plugin may do. Open for someone else's before it is installed, and for new access. */
 const Access = ({ item }: { item: StorePlugin }) => {
-  const { access, sites, isPrivate, installed } = item;
+  const { access, sites, newSites, isPrivate, installed } = item;
   const { t } = useTranslation('marketplace');
 
   if (!access.length && !sites.length) return null;
 
   return (
-    <Collapsible defaultOpen={(isPrivate && !installed) || access.some(({ isNew }) => isNew)}>
+    <Collapsible
+      defaultOpen={
+        (isPrivate && !installed) || newSites.length > 0 || access.some(({ isNew }) => isNew)
+      }
+    >
       <Collapsible.Trigger>
         <span className="flex items-center gap-2 text-sm font-medium">
           <Collapsible.TriggerIcon className="size-3" />
@@ -28,7 +32,10 @@ const Access = ({ item }: { item: StorePlugin }) => {
             </li>
           ))}
           {sites.map((site) => (
-            <li key={site}>{t('sends-to', { site })}</li>
+            <li key={site} className={newSites.includes(site) ? 'text-warning-text' : ''}>
+              {t('sends-to', { site })}
+              {newSites.includes(site) && ` ${t('new-scope')}`}
+            </li>
           ))}
         </ul>
       </Collapsible.Panel>

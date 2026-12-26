@@ -4,6 +4,7 @@ import type { Store } from '@erxes/extension';
 import { IconBuildingStore } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { AppBreadcrumb, PageContainer, PageHeader, ScrollArea } from 'erxes-ui';
+import { useQueryState } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
@@ -68,11 +69,25 @@ const Plugins = (loaded: Loaded) => {
   );
 };
 
+/** This server's plugins, and the one the address names when it is found only by its link. */
+const usePluginList = () => {
+  const [named] = useQueryState('plugin');
+  const name = named ?? '';
+  const list = useQuery(orpc.plugins.list.queryOptions());
+  const isMissing = Boolean(name) && list.data?.data.some((item) => item.name === name) === false;
+
+  const linked = useQuery(
+    orpc.plugins.get.queryOptions({ input: { name }, enabled: isMissing, retry: false }),
+  );
+
+  return { list, linked: isMissing && linked.data ? [linked.data] : [] };
+};
+
 /** `/marketplace`: this server's plugins. */
 export const PluginStorePage = () => {
   const { t } = useTranslation('marketplace');
   const plan = usePlan();
-  const list = useQuery(orpc.plugins.list.queryOptions());
+  const { list, linked } = usePluginList();
   const slots = useExtensionSlots();
 
   return (
@@ -91,7 +106,9 @@ export const PluginStorePage = () => {
               <QueryState query={plan} className="py-12">
                 {(info) => (
                   <QueryState query={list} className="py-12">
-                    {({ data }) => <Plugins list={data} plan={info} slots={modules} />}
+                    {({ data }) => (
+                      <Plugins list={[...data, ...linked]} plan={info} slots={modules} />
+                    )}
                   </QueryState>
                 )}
               </QueryState>

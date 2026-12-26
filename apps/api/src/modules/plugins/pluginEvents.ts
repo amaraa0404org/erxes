@@ -5,6 +5,7 @@ import {
   loyaltyPrograms,
   plugins,
   pluginInstallations,
+  pluginVersions,
   withOrg,
 } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
@@ -13,6 +14,7 @@ import { isAddressed } from '~/modules/events/addressed';
 import type { EventConsumer } from '~/modules/events/consumers';
 import { defineJob } from '~/modules/jobs/jobs';
 import { matchesPattern } from '~/modules/webhooks/webhooks.service';
+import { itsVersion } from './installedVersion';
 import { activeInstallation, deliverToPlugin, manifestParts } from './pluginDelivery';
 
 type EventRow = typeof events.$inferSelect;
@@ -106,7 +108,7 @@ const loadDelivery = (orgId: string, plugin: string, eventId: string) =>
 
     if (!pluginMaySee(plugin, target.scopes, event, await namedBy(tx, event))) return null;
 
-    return { event, url };
+    return { event, url, run: target.run };
   });
 
 /**
@@ -128,7 +130,7 @@ export const pluginEventJob = defineJob({
 
     if (!delivery) return;
 
-    const { event, url } = delivery;
+    const { event, url, run } = delivery;
 
     const body = JSON.stringify({
       id: event.id,
@@ -146,6 +148,7 @@ export const pluginEventJob = defineJob({
       kind: 'event',
       id: event.id,
       body,
+      run,
       typ: CORE_EVENT_TYP,
       headers: { 'User-Agent': 'erxes-events/1', 'Erxes-Event-Id': event.id },
     });
@@ -167,6 +170,7 @@ export const pluginEventsConsumer: EventConsumer = {
       })
       .from(pluginInstallations)
       .innerJoin(plugins, eq(plugins.name, pluginInstallations.plugin))
+      .leftJoin(pluginVersions, itsVersion)
       .where(and(eq(pluginInstallations.status, 'active'), eq(plugins.status, 'active')));
 
     const named = await namedBy(tx, event);

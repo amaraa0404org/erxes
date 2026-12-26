@@ -1,8 +1,9 @@
-import { type Caller, db, pluginInstallations, plugins, withOrg } from '@erxes/core-db';
+import { type Caller, db, type Db, pluginInstallations, plugins, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import type { Request } from 'express';
 import { fail } from '~/http/errors';
 import { verifyJwt } from '~/lib/signing';
+import { manifestOf } from '~/modules/plugins/installedVersion';
 import { requestedScopes } from '~/modules/plugins/requestedScopes';
 import { PLUGIN_TOKEN, PluginClaims } from './pluginToken';
 
@@ -10,18 +11,12 @@ import { PLUGIN_TOKEN, PluginClaims } from './pluginToken';
  * Scopes the owner granted after the token was issued that the plugin still asks for. Read
  * only when the installation grants more than the token carries, so most requests skip it.
  */
-const grantedSince = async (plugin: string, granted: string[], carried: Set<string>) => {
+const grantedSince = async (tx: Db, plugin: string, granted: string[], carried: Set<string>) => {
   const newer = granted.filter((scope) => !carried.has(scope));
 
   if (newer.length === 0) return [];
 
-  const [row] = await db()
-    .select({ manifest: plugins.manifest })
-    .from(plugins)
-    .where(eq(plugins.name, plugin))
-    .limit(1);
-
-  const requested = new Set(row ? requestedScopes(row) : []);
+  const requested = new Set(requestedScopes({ manifest: await manifestOf(tx, plugin) }));
 
   return newer.filter((scope) => requested.has(scope));
 };
@@ -60,22 +55,26 @@ export const resolvePlugin = async (
     return { caller: { type: 'plugin', plugin: claims.sub, scopes: [] }, orgId: null };
   }
 
-  const [installation] = await withOrg(org, (tx) =>
-    tx
+  const scopes = await withOrg(org, async (tx) => {
+    const [installation] = await tx
       .select({
         status: pluginInstallations.status,
         grantedScopes: pluginInstallations.grantedScopes,
       })
       .from(pluginInstallations)
       .where(eq(pluginInstallations.plugin, claims.sub))
-      .limit(1),
-  );
+      .limit(1);
 
-  if (installation?.status !== 'active') throw fail('UNAUTHORIZED', 'Sign in to continue');
+    if (installation?.status !== 'active') throw fail('UNAUTHORIZED', 'Sign in to continue');
 
-  const granted = new Set(installation.grantedScopes);
-  const carried = (claims.scope ?? '').split(' ').filter((scope) => granted.has(scope));
-  const since = await grantedSince(claims.sub, installation.grantedScopes, new Set(carried));
+    const granted = new Set(installation.grantedScopes);
+    const carried = (claims.scope ?? '').split(' ').filter((scope) => granted.has(scope));
+
+    return [
+      ...carried,
+      ...(await grantedSince(tx, claims.sub, installation.grantedScopes, new Set(carried))),
+    ];
+  });
 
   req.log.setBindings({ orgId: org, actorId: claims.sub });
 
@@ -83,7 +82,7 @@ export const resolvePlugin = async (
     caller: {
       type: 'plugin',
       plugin: claims.sub,
-      scopes: [...carried, ...since],
+      scopes,
       ...(plugin.publisher ? { managed: true as const } : {}),
     },
     orgId: org,

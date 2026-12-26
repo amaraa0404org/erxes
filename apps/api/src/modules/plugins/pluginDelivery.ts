@@ -1,8 +1,9 @@
-import { type Db, pluginInstallations, plugins } from '@erxes/core-db';
+import { type Db, pluginInstallations, plugins, pluginVersions } from '@erxes/core-db';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { sha256 } from '~/lib/crypto';
 import { postOutbound } from '~/lib/outbound';
 import { signJwt } from '~/lib/signing';
+import { installedManifest, itsVersion, type PluginRun, pluginRun } from './installedVersion';
 
 /** Installations of the plugin (or of any), joined to it, where both are active. */
 export const installedWhere = (plugin?: string) =>
@@ -15,26 +16,37 @@ export const installedWhere = (plugin?: string) =>
 type Manifest = NonNullable<typeof plugins.$inferSelect.manifest>;
 
 /**
- * Some of a plugin's manifest. Whole ones carry translations and event schemas, up to 100 KB each:
+ * Some of an installation's manifest, where `itsVersion` is joined. Whole ones carry translations and event schemas, up to 100 KB each:
  * too much to read for every event and job.
  */
 export const manifestParts = <Part extends keyof Manifest>(...parts: Part[]) =>
   sql<Pick<Manifest, Part> | null>`(select jsonb_object_agg(part.key, part.value)
-    from jsonb_each(${plugins.manifest}) as part where ${inArray(sql`part.key`, parts)})`;
+    from jsonb_each(${installedManifest}) as part where ${inArray(sql`part.key`, parts)})`;
 
 /** The plugin's installation in the scope's organisation, when both are active. */
 export const activeInstallation = async (tx: Db, plugin: string) => {
   const [row] = await tx
     .select({
+      publisher: plugins.publisher,
       scopes: pluginInstallations.grantedScopes,
-      manifest: manifestParts('api', 'agents', 'jobs', 'permissions', 'publicPaths'),
+      grantedSites: pluginInstallations.grantedSites,
+      manifest: manifestParts(
+        'version',
+        'network',
+        'api',
+        'agents',
+        'jobs',
+        'permissions',
+        'publicPaths',
+      ),
     })
     .from(pluginInstallations)
     .innerJoin(plugins, eq(plugins.name, pluginInstallations.plugin))
+    .leftJoin(pluginVersions, itsVersion)
     .where(installedWhere(plugin))
     .limit(1);
 
-  return row;
+  return row && { scopes: row.scopes, manifest: row.manifest, run: pluginRun(row) };
 };
 
 interface Delivery {
@@ -48,6 +60,8 @@ interface Delivery {
   kind: 'event' | 'job' | 'access' | 'transfer' | 'agent';
   id: string;
   body: string;
+  /** Which version answers, for a plugin an extension keeps (`activeInstallation`). */
+  run?: PluginRun | null;
   typ: string;
   headers: Record<string, string>;
   timeoutMs?: number;
@@ -72,7 +86,12 @@ export class PluginAnswered extends Error {
  */
 export const deliverToPlugin = async (delivery: Delivery) => {
   const token = await signJwt(
-    { org: delivery.orgId, [delivery.kind]: delivery.id, sha: sha256(delivery.body, 'base64url') },
+    {
+      org: delivery.orgId,
+      [delivery.kind]: delivery.id,
+      sha: sha256(delivery.body, 'base64url'),
+      ...delivery.run,
+    },
     {
       typ: delivery.typ,
       audience: delivery.plugin,

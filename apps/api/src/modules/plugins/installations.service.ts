@@ -1,4 +1,3 @@
-import { connectionUseScope, PLUGIN_SCOPES, pluginReadScope } from '@erxes/core-contract';
 import {
   type Caller,
   caller,
@@ -6,6 +5,7 @@ import {
   db,
   pluginInstallations,
   plugins,
+  pluginVersions,
   requestOrgId,
   users,
 } from '@erxes/core-db';
@@ -25,26 +25,30 @@ import { assertPluginInPlan, entitlementsOf } from '~/modules/plans/entitlements
 import { textArray } from '@erxes/plugin-sdk/filter';
 import { visiblePlugins } from './pluginAudience';
 import { installedPlugin } from './installedPlugin';
+import {
+  installedManifest,
+  isNewestHere,
+  itsVersion,
+  newestVersion,
+  offeredManifest,
+  pluginRun,
+} from './installedVersion';
 import { installJobs, queueInstallJobs } from './pluginJobs';
-import { requestedScopes } from './requestedScopes';
+import { requestedScopes, scopesIn, sitesIn } from './requestedScopes';
 
 /** Plugin UI tokens: a member's session for one plugin's API. */
 const PLUGIN_SESSION_TTL_SECONDS = 5 * 60;
 const PLUGIN_SESSION_TYP = 'erxes-plugin-session+jwt';
 
-/** `requestedScopes()` in SQL. */
-const requested = sql<string[]>`case when ${plugins.manifest} ? 'scopes'
-  then array(select jsonb_array_elements_text(${plugins.manifest} -> 'scopes'))
-    || array(select ${pluginReadScope('')} || permission
-      from jsonb_array_elements(coalesce(${plugins.manifest} -> 'pluginReads', '[]')) as entry,
-        jsonb_array_elements_text(entry -> 'permissions') as permission)
-    || array(select ${connectionUseScope('')} || (entry ->> 'integration')
-      from jsonb_array_elements(coalesce(${plugins.manifest} -> 'connections', '[]')) as entry)
-  else ${textArray([...PLUGIN_SCOPES])} end`;
+const isInstalled = sql`coalesce(${pluginInstallations.status} = 'active', false)`;
+
+/** What it asks for in the version offered here: a newer one than runs, when that asks for more. */
+const requested = scopesIn(offeredManifest);
+const requestedSites = sitesIn(offeredManifest);
 
 /** One its extension stopped, where it is installed: its frame says so, rather than the menu losing it. */
 const stopped = sql<boolean>`${plugins.status} <> 'active' and ${plugins.publisher} is not null
-  and coalesce(${pluginInstallations.status} = 'active', false)`;
+  and ${isInstalled}`;
 
 /** Plugins with this organisation's installation, as members see them. */
 const selectPlugins = (client: Db, where?: SQL) =>
@@ -52,20 +56,29 @@ const selectPlugins = (client: Db, where?: SQL) =>
     .select({
       name: plugins.name,
       publisher: plugins.publisher,
-      manifest: plugins.manifest,
+      /** The one that runs here; before it does, the one that would. */
+      manifest: sql<
+        typeof plugins.$inferSelect.manifest
+      >`case when ${isInstalled} then ${installedManifest} else ${offeredManifest} end`,
       installation: {
         status: pluginInstallations.status,
         statusReason: pluginInstallations.statusReason,
         grantedScopes: pluginInstallations.grantedScopes,
+        grantedSites: pluginInstallations.grantedSites,
         installedAt: pluginInstallations.installedAt,
       },
       requestedScopes: requested,
-      needsApproval: sql<boolean>`coalesce(${plugins.status} = 'active' and ${pluginInstallations.status} = 'active'
-        and not ${requested} <@ ${pluginInstallations.grantedScopes}, false)`,
+      requestedSites,
+      needsApproval: sql<boolean>`${plugins.status} = 'active' and ${isInstalled}
+        and not coalesce(${requested} <@ ${pluginInstallations.grantedScopes}
+          and (${plugins.publisher} is null or ${requestedSites} <@ ${pluginInstallations.grantedSites}), true)`,
       stopped,
+      byLink: sql<boolean>`${plugins.audience} = 'link'`,
     })
     .from(plugins)
     .leftJoin(pluginInstallations, eq(pluginInstallations.plugin, plugins.name))
+    .leftJoin(pluginVersions, itsVersion)
+    .leftJoin(newestVersion, isNewestHere(client))
     .where(where);
 
 const shownPlugin = async (client: Db, name: string) =>
@@ -79,45 +92,69 @@ export const listPlugins = async () => ({
   ),
 });
 
-/** A plugin the caller may know of; `where` says in which state. */
-const pluginOrThrow = async (client: Db, name: string, where: SQL | undefined) => {
-  const [found] = await client
-    .select({ plugin: plugins })
-    .from(plugins)
-    .leftJoin(pluginInstallations, eq(pluginInstallations.plugin, plugins.name))
-    .where(and(eq(plugins.name, name), where, visiblePlugins(client)))
-    .limit(1);
+const notFound = () => fail('PLUGIN_NOT_FOUND', 'No such plugin');
 
-  const row = found?.plugin;
+/** One plugin, for whoever has its link too. */
+export const getPlugin = async (name: string) => {
+  const [plugin] = await selectPlugins(
+    db(),
+    and(
+      eq(plugins.name, name),
+      or(eq(plugins.status, 'active'), stopped),
+      visiblePlugins(db(), { byName: true }),
+    ),
+  ).limit(1);
 
-  if (!row) throw fail('PLUGIN_NOT_FOUND', 'No such plugin');
+  if (!plugin) throw notFound();
 
-  return row;
+  return plugin;
 };
 
+/** A plugin the caller may know of, with the manifest offered here; `where` says in which state. */
+const pluginOrThrow = async (client: Db, name: string, where: SQL | undefined) => {
+  const [found] = await client
+    .select({ plugin: plugins, manifest: offeredManifest })
+    .from(plugins)
+    .leftJoin(pluginInstallations, eq(pluginInstallations.plugin, plugins.name))
+    .leftJoin(newestVersion, isNewestHere(client))
+    .where(and(eq(plugins.name, name), where, visiblePlugins(client, { byName: true })))
+    .limit(1);
+
+  if (!found) throw notFound();
+
+  return { ...found.plugin, manifest: found.manifest };
+};
+
+/** What an install or approval was shown. */
+interface Seen {
+  scopes?: string[];
+  sites?: string[];
+}
+
 /**
- * The scopes an install grants: those the plugin asks for, and of these only the ones the person
- * saw (`seen`), so a version that arrives in between gets nothing they didn't say yes to. A plugin
- * of somebody else's needs a person who saw them, not a key or an agent.
+ * The version, scopes and sites an install grants: what the plugin asks for, and of that only
+ * what the person saw, so a version that arrives in between gets nothing they didn't say yes to. A
+ * plugin of somebody else's needs a person who saw them, not a key or an agent.
  */
-const scopesToGrant = (row: typeof plugins.$inferSelect, seen: string[] | undefined) => {
+const toGrant = (row: typeof plugins.$inferSelect, seen: Seen) => {
   const scopes = requestedScopes(row);
 
-  if (row.publisher && !(seen && fromBrowser(caller('user')))) {
+  if (row.publisher && !(seen.scopes && fromBrowser(caller('user')))) {
     throw fail('NOT_ALLOWED', 'Install this plugin on the Marketplace');
   }
 
-  return seen ? scopes.filter((scope) => seen.includes(scope)) : scopes;
+  return {
+    grantedScopes: seen.scopes ? scopes.filter((scope) => seen.scopes?.includes(scope)) : scopes,
+    // Core tells the sites only to a plugin an extension keeps, which runs in one version here.
+    ...(row.publisher && {
+      version: row.manifest?.version ?? null,
+      grantedSites: (row.manifest?.network ?? []).filter((site) => seen.sites?.includes(site)),
+    }),
+  };
 };
 
-/** Installs a plugin, or grants the scopes a newer version asks for. */
-export const installPlugin = async ({
-  name,
-  scopes: seen,
-}: {
-  name: string;
-  scopes?: string[];
-}) => {
+/** Installs a plugin, or gives it the version, scopes and sites it waits for. */
+export const installPlugin = async ({ name, ...seen }: Seen & { name: string }) => {
   const { userId } = caller('user');
   const tx = db();
 
@@ -125,7 +162,7 @@ export const installPlugin = async ({
 
   await assertPluginInPlan(requestOrgId(), row);
 
-  const scopes = scopesToGrant(row, seen);
+  const granted = toGrant(row, seen);
 
   const [before] = await tx
     .select()
@@ -138,7 +175,7 @@ export const installPlugin = async ({
       .insert(pluginInstallations)
       .values({
         plugin: name,
-        grantedScopes: scopes,
+        ...granted,
         installedBy: userId,
       })
       .onConflictDoUpdate({
@@ -146,7 +183,7 @@ export const installPlugin = async ({
         set: {
           status: 'active',
           statusReason: null,
-          grantedScopes: scopes,
+          ...granted,
           installedBy: userId,
           updatedAt: sql`now()`,
           installedAt: before?.status === 'active' ? before.installedAt : sql`now()`,
@@ -172,7 +209,12 @@ export const installPlugin = async ({
     targetType: 'plugin',
     targetId: name,
     targetLabel: row.manifest?.title ?? name,
-    changes: { scopes: [before?.status === 'active' ? before.grantedScopes : [], scopes] },
+    changes: {
+      scopes: [before?.status === 'active' ? before.grantedScopes : [], granted.grantedScopes],
+      ...(granted.grantedSites && {
+        sites: [before?.status === 'active' ? before.grantedSites : [], granted.grantedSites],
+      }),
+    },
   });
 
   return shownPlugin(tx, name);
@@ -283,6 +325,7 @@ export const pluginSession = async (name: string) => {
       ...planClaimsOf(plan, name),
       access,
       support: me.support === true,
+      ...pluginRun(plugin),
       ...(me.onBehalfOf && me.apiKeyId ? { agentKey: me.apiKeyId } : {}),
     },
     {

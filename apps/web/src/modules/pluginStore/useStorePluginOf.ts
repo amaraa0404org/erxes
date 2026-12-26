@@ -42,7 +42,7 @@ export const useStorePluginOf = (plan: SubscriptionInfo, prices?: Map<string, Pl
   const { t } = useTranslation('marketplace');
 
   return (plugin: Plugin): StorePlugin => {
-    const { name, manifest, installation, requestedScopes } = plugin;
+    const { name, manifest, installation, requestedScopes, requestedSites } = plugin;
     const installed = installation?.status === 'active';
     const config = loaded.find((item) => item.plugin === name)?.config;
     const [app] = config ? pluginApps(config) : [];
@@ -56,7 +56,12 @@ export const useStorePluginOf = (plan: SubscriptionInfo, prices?: Map<string, Pl
       installed,
       needsApproval: plugin.needsApproval,
       isPrivate: plugin.publisher !== null,
-      sites: manifest?.network ?? [],
+      isByLink: plugin.byLink,
+      sites: requestedSites,
+      newSites:
+        installed && plugin.publisher
+          ? requestedSites.filter((site) => !installation.grantedSites.includes(site))
+          : [],
       problem: plugin.stopped ? t('stopped') : (installation?.statusReason ?? null),
       plan: plan.plugins.find((item) => item.code === name) ?? null,
       price: prices?.get(name) ?? null,

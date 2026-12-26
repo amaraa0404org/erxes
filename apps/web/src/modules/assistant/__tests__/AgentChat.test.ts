@@ -52,10 +52,14 @@ const SHOP = {
     status: 'active',
     statusReason: null,
     grantedScopes: ['agents:run'],
+    grantedSites: [],
     installedAt: '2026-11-01T00:00:00.000Z',
   },
   requestedScopes: ['agents:run'],
+  requestedSites: [],
   needsApproval: false,
+  stopped: false,
+  byLink: false,
 };
 
 /** The installed plugins core lists; a test may take the shop out. */

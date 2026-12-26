@@ -337,8 +337,11 @@ export const ORGANIZATION_STATUSES = ['active', 'suspended', 'inactive'] as cons
 export const PLUGIN_TIERS = ['free', 'starter', 'plus', 'pro'] as const;
 export const PLUGIN_STATUSES = ['active', 'disabled'] as const;
 
-/** Who may see and install a plugin: every workspace, or the people and workspaces listed for it. */
-export const PLUGIN_AUDIENCES = ['all', 'listed'] as const;
+/**
+ * Who may see and install a plugin: every workspace; whoever has its link (`link`: in no list,
+ * found by its name); or the people and workspaces listed for it.
+ */
+export const PLUGIN_AUDIENCES = ['all', 'link', 'listed'] as const;
 
 /**
  * What a plugin may do in core, granted per organisation when it is

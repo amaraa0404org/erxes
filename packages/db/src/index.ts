@@ -134,6 +134,7 @@ export {
   pluginAudience,
   pluginInstallations,
   pluginIntegrationStates,
+  pluginVersions,
   productBarcodes,
   productCategories,
   productInventories,

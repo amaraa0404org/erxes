@@ -17,11 +17,12 @@ const visitingMember = () => {
 };
 
 /**
- * The plugins the caller may know of in this organisation: those for everyone, and listed ones
- * where they are installed, or before that for the person the listing names. Joined to
- * `pluginInstallations`. A plugin left out answers as one that doesn't exist.
+ * The plugins the caller may know of in this organisation: those for everyone, any that is
+ * installed here, and listed ones for the person the listing names; with `byName`, also one that
+ * is found only by its link. Joined to `pluginInstallations`. A plugin left out answers as one that
+ * doesn't exist.
  */
-export const visiblePlugins = (client: Db) => {
+export const visiblePlugins = (client: Db, { byName = false } = {}) => {
   const userId = visitingMember();
 
   const theirs = userId
@@ -41,16 +42,13 @@ export const visiblePlugins = (client: Db) => {
 
   return or(
     eq(plugins.audience, 'all'),
+    byName ? eq(plugins.audience, 'link') : undefined,
+    eq(pluginInstallations.status, 'active'),
     exists(
       client
         .select({ one: sql`1` })
         .from(pluginAudience)
-        .where(
-          and(
-            eq(pluginAudience.plugin, plugins.name),
-            or(eq(pluginInstallations.status, 'active'), theirs),
-          ),
-        ),
+        .where(and(eq(pluginAudience.plugin, plugins.name), theirs)),
     ),
   );
 };

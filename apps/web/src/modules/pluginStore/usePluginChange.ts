@@ -8,6 +8,7 @@ interface Change {
   name: string;
   /** What the page says it may do: nothing it asks for later comes along. */
   scopes: string[];
+  sites: string[];
   title: string;
   install: boolean;
 }
@@ -20,8 +21,10 @@ export const usePluginChange = (plugins: StorePlugin[]) => {
   const client = useQueryClient();
 
   const change = useMutation({
-    mutationFn: ({ name, scopes, install }: Change) =>
-      install ? orpc.plugins.install.call({ name, scopes }) : orpc.plugins.uninstall.call({ name }),
+    mutationFn: ({ name, scopes, sites, install }: Change) =>
+      install
+        ? orpc.plugins.install.call({ name, scopes, sites })
+        : orpc.plugins.uninstall.call({ name }),
     onSuccess: async (next, { title, install }) => {
       // What the member may do comes with the plugin, whose pages show by it: before they can open it.
       await client.invalidateQueries({ queryKey: orpc.auth.me.key() });
@@ -38,6 +41,7 @@ export const usePluginChange = (plugins: StorePlugin[]) => {
       // The app launcher loads plugin UIs from the installed list; the plan says what is installed.
       await Promise.all([
         client.invalidateQueries({ queryKey: orpc.plugins.list.key() }),
+        client.invalidateQueries({ queryKey: orpc.plugins.get.key() }),
         client.invalidateQueries({ queryKey: orpc.saas.key() }),
       ]);
     },
@@ -52,6 +56,7 @@ export const usePluginChange = (plugins: StorePlugin[]) => {
       name,
       title: plugin?.title ?? name,
       scopes: plugin?.access.map(({ scope }) => scope) ?? [],
+      sites: plugin?.sites ?? [],
     };
   };
 

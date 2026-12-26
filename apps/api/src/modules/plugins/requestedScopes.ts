@@ -1,5 +1,7 @@
 import { PLUGIN_SCOPES, connectionUseScope, pluginReadScope } from '@erxes/core-contract';
 import type { plugins } from '@erxes/core-db';
+import { textArray } from '@erxes/plugin-sdk/filter';
+import { type SQL, sql } from 'drizzle-orm';
 
 /**
  * Scopes a plugin asks for: its manifest's, with each read of another plugin's API as
@@ -16,3 +18,17 @@ export const requestedScopes = (row: Pick<typeof plugins.$inferSelect, 'manifest
         ...(row.manifest.connections ?? []).map((use) => connectionUseScope(use.integration)),
       ]
     : [...PLUGIN_SCOPES];
+
+/** `requestedScopes()` of a manifest in SQL. */
+export const scopesIn = (manifest: SQL) => sql<string[]>`case when ${manifest} ? 'scopes'
+  then array(select jsonb_array_elements_text(${manifest} -> 'scopes'))
+    || array(select ${pluginReadScope('')} || permission
+      from jsonb_array_elements(coalesce(${manifest} -> 'pluginReads', '[]')) as entry,
+        jsonb_array_elements_text(entry -> 'permissions') as permission)
+    || array(select ${connectionUseScope('')} || (entry ->> 'integration')
+      from jsonb_array_elements(coalesce(${manifest} -> 'connections', '[]')) as entry)
+  else ${textArray([...PLUGIN_SCOPES])} end`;
+
+/** The sites a manifest names, in SQL. */
+export const sitesIn = (manifest: SQL) =>
+  sql<string[]>`array(select jsonb_array_elements_text(coalesce(${manifest} -> 'network', '[]')))`;

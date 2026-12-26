@@ -4498,6 +4498,16 @@
         }
       }
     },
+    "get": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/plugins/{name}"
+        }
+      }
+    },
     "install": {
       "~orpc": {
         "errorMap": {},

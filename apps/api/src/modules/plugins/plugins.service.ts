@@ -23,6 +23,7 @@ import { signJwt } from '~/lib/signing';
 import { syncPluginDataFields } from '~/modules/dataExtensions/pluginFieldSync';
 import { licenseWarnings } from '~/modules/license/license';
 import { grantDefaultPermissions } from '~/modules/roles/defaultGrants';
+import { manifestOf } from './installedVersion';
 import { checkManifest } from './manifestChecks';
 import { manifestWarnings } from './manifestWarnings';
 import { installJobs, queueInstallJobs, schedulePluginJobs } from './pluginJobs';
@@ -257,21 +258,21 @@ const invalidClient = () => fail('INVALID_CLIENT', 'Unknown plugin or wrong clie
 
 /** The scopes the organisation granted that the plugin still asks for (it must be installed there). */
 const grantedScopes = async (row: PluginRow, org: string) => {
-  const installation = await withOrg(org, async (tx) => {
+  const { installation, manifest } = await withOrg(org, async (tx) => {
     const [found] = await tx
       .update(pluginInstallations)
       .set({ lastTokenAt: sql`now()` })
       .where(eq(pluginInstallations.plugin, row.name))
       .returning();
 
-    return found;
+    return { installation: found, manifest: await manifestOf(tx, row.name) };
   });
 
   if (installation?.status !== 'active') {
     throw fail('NOT_INSTALLED', `${row.name} is not installed in this organisation`);
   }
 
-  const requested = new Set(requestedScopes(row));
+  const requested = new Set(requestedScopes({ manifest }));
 
   return installation.grantedScopes.filter((scope) => requested.has(scope));
 };
@@ -331,7 +332,7 @@ export const issuePluginToken = async (input: {
 };
 
 /** Writes the plugin's new version, and brings what it has everywhere in line with it. */
-export const storeManifest = async (
+const storeManifest = async (
   tx: Db,
   plugin: string,
   before: StoredPluginManifest | null | undefined,
