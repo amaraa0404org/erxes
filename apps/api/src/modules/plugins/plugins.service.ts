@@ -26,7 +26,7 @@ import { grantDefaultPermissions } from '~/modules/roles/defaultGrants';
 import { manifestOf } from './installedVersion';
 import { checkManifest } from './manifestChecks';
 import { manifestWarnings } from './manifestWarnings';
-import { accessHere } from './pluginAccess';
+import { accessHere, paysHere } from './pluginAccess';
 import { installJobs, queueInstallJobs, schedulePluginJobs } from './pluginJobs';
 import { requestedScopes } from './requestedScopes';
 
@@ -259,10 +259,10 @@ const invalidClient = () => fail('INVALID_CLIENT', 'Unknown plugin or wrong clie
 
 /**
  * The scopes the organisation granted that the plugin still asks for (it must be installed there), and
- * what one that needs access may do.
+ * what one that needs access may do, and whether it is paid for.
  */
 const grantedHere = async (row: PluginRow, org: string) => {
-  const { installation, manifest, standing } = await withOrg(org, async (tx) => {
+  const { installation, manifest, standing, pays } = await withOrg(org, async (tx) => {
     const [found] = await tx
       .update(pluginInstallations)
       .set({ lastTokenAt: sql`now()` })
@@ -270,7 +270,7 @@ const grantedHere = async (row: PluginRow, org: string) => {
       .returning();
 
     const [here] = await tx
-      .select({ standing: accessHere(tx) })
+      .select({ standing: accessHere(tx), pays: paysHere(tx) })
       .from(plugins)
       .where(and(eq(plugins.name, row.name), eq(plugins.needsAccess, true)));
 
@@ -286,6 +286,7 @@ const grantedHere = async (row: PluginRow, org: string) => {
   return {
     scope: installation.grantedScopes.filter((scope) => requested.has(scope)).join(' '),
     standing,
+    ...(pays && { pays }),
   };
 };
 

@@ -58,6 +58,14 @@ describe('a plugin that workspaces need access to', { timeout: 60_000 }, () => {
   const give = (access: 'full' | 'warning' | 'read_only' | 'off', orgId = t.ids.initech) =>
     kept.setAccess(KEEPER, 'visits', [{ orgId, access }]);
 
+  const answerFor = (org: string) =>
+    t.server.client().plugins.token({
+      grant_type: 'client_credentials',
+      client_id: 'visits',
+      client_secret: SECRET,
+      org,
+    });
+
   it('stays for good where it ran before', async () => {
     const { accountId } = await developer();
     const initech = await sam();
@@ -111,17 +119,9 @@ describe('a plugin that workspaces need access to', { timeout: 60_000 }, () => {
 
     const plugin = await tokenFor(t.ids.initech);
 
-    const token = () =>
-      t.server.client().plugins.token({
-        grant_type: 'client_credentials',
-        client_id: 'visits',
-        client_secret: SECRET,
-        org: t.ids.initech,
-      });
-
-    expect(await token()).toMatchObject({ standing: 'warning' });
+    expect(await answerFor(t.ids.initech)).toMatchObject({ standing: 'warning' });
     await give('read_only');
-    expect(await token()).toMatchObject({ standing: 'read_only' });
+    expect(await answerFor(t.ids.initech)).toMatchObject({ standing: 'read_only' });
     expect(await accessIn(initech)).toBe('read_only');
     await expect(plugin.customers.list({ limit: 1 })).resolves.toMatchObject({ data: [] });
     await expect(plugin.customers.create({ firstName: 'Late' })).rejects.toMatchObject({
@@ -181,6 +181,57 @@ describe('a plugin that workspaces need access to', { timeout: 60_000 }, () => {
     await give('full');
     await install(initech);
     expect(await count()).toMatchObject({ installs: 1, active: 1 });
+  });
+
+  it('tells its server alone who pays: not its own people, nor who had it before', async () => {
+    const { acme, accountId } = await developer();
+    const initech = await sam();
+    const globex = await ownerOf('boss@globex.mn', t.ids.globex);
+
+    const paysIn = async (org: string) => {
+      const { standing, pays } = await answerFor(org);
+
+      return [standing, pays];
+    };
+
+    await put(accountId, forEverybody());
+    await install(globex);
+    expect(await paysIn(t.ids.globex)).toEqual([undefined, undefined]);
+
+    await kept.limitAccess(KEEPER, 'visits');
+    await install(acme);
+    await give('full');
+    await install(initech);
+    expect(await paysIn(t.ids.initech)).toEqual(['full', true]);
+    expect(await paysIn(t.ids.globex)).toEqual(['full', undefined]);
+    expect(await paysIn(t.ids.acme)).toEqual(['full', undefined]);
+
+    // Its extension's word changes nothing for those two.
+    await give('full', t.ids.globex);
+    await give('full', t.ids.acme);
+    expect(await paysIn(t.ids.globex)).toEqual(['full', undefined]);
+    expect(await paysIn(t.ids.acme)).toEqual(['full', undefined]);
+
+    // A member's browser holds the first, and the plugin's code may come to hold the second.
+    const { token } = await initech.plugins.session({ name: 'visits' });
+    const { access_token } = await answerFor(t.ids.initech);
+
+    expect(decodeJwt(token)).toMatchObject({ standing: 'full' });
+    expect(decodeJwt(token)).not.toHaveProperty('pays');
+    expect(decodeJwt(access_token)).not.toHaveProperty('pays');
+
+    await give('warning');
+    expect(await paysIn(t.ids.initech)).toEqual(['warning', true]);
+    await give('read_only');
+    expect(await paysIn(t.ids.initech)).toEqual(['read_only', undefined]);
+    await give('full');
+    expect(await paysIn(t.ids.initech)).toEqual(['full', true]);
+
+    // Free again, and then not: whoever has it by then keeps it.
+    await kept.openAccess(KEEPER, 'visits');
+    expect(await paysIn(t.ids.initech)).toEqual([undefined, undefined]);
+    await kept.limitAccess(KEEPER, 'visits');
+    expect(await paysIn(t.ids.initech)).toEqual(['full', undefined]);
   });
 
   it('is everybody’s again once it needs no access', async () => {
