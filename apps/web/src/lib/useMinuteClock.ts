@@ -1,3 +1,4 @@
+import { startOfToday } from 'date-fns';
 import { useSyncExternalStore } from 'react';
 
 let now = Date.now();
@@ -30,3 +31,6 @@ const subscribe = (listener: () => void) => {
 
 /** The current time in ms, moving on once a minute, for "4 days ago" style labels. */
 export const useMinuteClock = () => useSyncExternalStore(subscribe, () => now);
+
+/** The start of today here in ms, moving on at midnight, for "Today" and "Yesterday". */
+export const useToday = () => useSyncExternalStore(subscribe, () => startOfToday().getTime());

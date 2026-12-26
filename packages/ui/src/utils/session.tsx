@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, use, useSyncExternalStore } from 'react';
 import { todayIn } from '../lib/format';
 import type { Member } from '../modules/pickers/members';
+import { eachMinute } from './each-minute';
 
 /**
  * The signed-in member, their organisation and what they may do, as core's `auth.me` answers.
@@ -37,13 +38,6 @@ export const HostSessionProvider = ({
  * 3.x's `currentUserState` is its `user`, `currentOrganizationState` its `organization`.
  */
 export const useHostSession = () => use(SessionContext);
-
-/** A new day may start while a page is open. */
-const eachMinute = (changed: () => void) => {
-  const timer = setInterval(changed, 60_000);
-
-  return () => clearInterval(timer);
-};
 
 /** Today (`yyyy-MM-dd`) in the organisation's time zone, wherever the member is; outside erxes, here. */
 export const useWorkspaceToday = () => {

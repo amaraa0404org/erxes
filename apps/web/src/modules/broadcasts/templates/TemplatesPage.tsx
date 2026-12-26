@@ -12,7 +12,7 @@ import {
   Popover,
   ScrollArea,
   Spinner,
-  useFormat,
+  useRelativeTime,
 } from 'erxes-ui';
 import { useDeferredValue, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,7 +27,7 @@ import { flattenPages, LoadMore, SearchBar } from '../BroadcastBits';
 /** A template in the list: its name opens it; those who manage broadcasts can delete it. */
 const TemplateRow = ({ row, canManage }: { row: EmailTemplateItem; canManage: boolean }) => {
   const { t } = useTranslation('broadcasts', { keyPrefix: 'templates' });
-  const fmt = useFormat();
+  const changed = useRelativeTime(row.updatedAt);
   const { remove, pending } = useRemoveTemplate();
 
   return (
@@ -36,7 +36,7 @@ const TemplateRow = ({ row, canManage }: { row: EmailTemplateItem; canManage: bo
       <Link to={paths.broadcasts.template(row.id)} className="min-w-0 flex-1 hover:underline">
         <span className="block truncate font-medium">{row.name}</span>
         <span className="block truncate text-xs text-muted-foreground">
-          {t('changed', 'Changed {{when}}', { when: fmt.relative(row.updatedAt) })}
+          {t('changed', 'Changed {{when}}', { when: changed })}
         </span>
       </Link>
       {canManage && (

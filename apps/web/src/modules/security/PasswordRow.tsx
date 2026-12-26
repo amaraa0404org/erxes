@@ -1,7 +1,7 @@
 import type { AccountSecurity } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { IconKey } from '@tabler/icons-react';
-import { Badge, Button, RelativeDateDisplay, useFormat, useToast } from 'erxes-ui';
+import { Badge, Button, RelativeDateDisplay, useRelativeTime, useToast } from 'erxes-ui';
 import { useState } from 'react';
 import { SubmitButton } from '~/modules/auth/components/AuthParts';
 import { NewPasswordField } from '~/modules/auth/NewPasswordField';
@@ -53,7 +53,7 @@ const PasswordForm = ({ email, onSaved }: { email: string | null; onSaved: () =>
 
 const PasswordState = ({ password }: Pick<AccountSecurity, 'password'>) => {
   const { t } = useSecurityWords();
-  const fmt = useFormat();
+  const changed = useRelativeTime(password.changedAt);
 
   if (!password.set) return <Badge variant="muted">{t('not-set')}</Badge>;
 
@@ -61,7 +61,7 @@ const PasswordState = ({ password }: Pick<AccountSecurity, 'password'>) => {
 
   return (
     <RelativeDateDisplay value={password.changedAt} className="whitespace-normal" render={<span />}>
-      {t('changed', { when: fmt.relative(password.changedAt) })}
+      {t('changed', { when: changed })}
     </RelativeDateDisplay>
   );
 };

@@ -2,7 +2,7 @@ import type { ChatBridge } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { IconPlugConnected } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Button, useFormat } from 'erxes-ui';
+import { Badge, Button, useRelativeTime } from 'erxes-ui';
 import { useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -31,9 +31,8 @@ const useOpenChannel = () => {
 
 const Row = ({ bridge, onOpen }: { bridge: ChatBridge; onOpen: () => void }) => {
   const { t } = useTranslation('chat');
-  const format = useFormat();
   const { icon: Icon, name } = PROVIDERS[bridge.provider];
-  const last = bridge.lastDeliveredAt ?? bridge.lastReceivedAt;
+  const last = useRelativeTime(bridge.lastDeliveredAt ?? bridge.lastReceivedAt);
   const problem = bridge.status === 'failing' ? bridge.lastError : bridge.inboundError;
 
   return (
@@ -52,8 +51,7 @@ const Row = ({ bridge, onOpen }: { bridge: ChatBridge; onOpen: () => void }) => 
         </button>
         <span className="truncate text-xs text-muted-foreground">
           {name} · {bridge.connectionName}
-          {last &&
-            ` · ${t('last-activity', 'Last message {{when}}', { when: format.relative(last) })}`}
+          {last && ` · ${t('last-activity', 'Last message {{when}}', { when: last })}`}
         </span>
         {problem && <span className="truncate text-xs text-destructive-text">{problem}</span>}
       </div>

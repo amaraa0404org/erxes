@@ -1,10 +1,11 @@
 import type { AssistantThread } from '@erxes/core-contract';
 import { IconDots, IconHistory, IconMessages, IconSearch } from '@tabler/icons-react';
-import { isToday } from 'date-fns';
+import { isSameDay } from 'date-fns';
 import { Button, cn, ContextMenu, DropdownMenu, Empty, useFormat } from 'erxes-ui';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { useToday } from '~/lib/useMinuteClock';
 import { AgentTile } from '../AgentParts';
 import { agentRefOf, useChatAgent } from '../chatAgent';
 import {
@@ -29,13 +30,14 @@ import { RenameInput } from './RenameInput';
 /** When a chat was last active: the time, after the day unless today. Its row's menu covers it. */
 const ChatTime = ({ at }: { at: string }) => {
   const { time, date } = useFormat();
+  const today = useToday();
 
   return (
     <time
       dateTime={at}
       className="shrink-0 text-2xs text-muted-foreground tabular-nums transition-opacity group-focus-within/row:opacity-0 group-hover/row:opacity-0 group-has-data-popup-open/row:opacity-0"
     >
-      {isToday(new Date(at)) ? time(at) : date(at, 'MMM d, p')}
+      {isSameDay(at, today) ? time(at) : date(at, 'MMM d, p')}
     </time>
   );
 };
@@ -182,6 +184,7 @@ export const ChatList = ({
   const { t } = useTranslation('assistant');
   const query = useThreadPages(search, filter);
   const headings = usePeriodHeadings();
+  const today = useToday();
   const actions = useThreadActions(onDeleted);
   const threads = query.data?.pages.flatMap((page) => page.data) ?? [];
 
@@ -196,7 +199,7 @@ export const ChatList = ({
     : PERIODS.map((period) => ({
         key: period,
         heading: headings[period],
-        threads: threads.filter((thread) => periodOf(thread) === period),
+        threads: threads.filter((thread) => periodOf(thread, today) === period),
       }));
 
   return (

@@ -1,12 +1,13 @@
 import type { AssistantThread, AssistantThreadsQuery, CursorQuery } from '@erxes/core-contract';
 import { IconHistory, IconMessage, IconPin } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { isToday, isYesterday, subDays } from 'date-fns';
+import { isSameDay, subDays } from 'date-fns';
 import { Button, Command, Spinner, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { orpc } from '@erxes/core-contract/client';
 import { forwardPaging } from '~/lib/cursorList';
 import { liveOptions } from '~/lib/live';
+import { useToday } from '~/lib/useMinuteClock';
 import { AgentTile, PluginBadge } from './AgentParts';
 import { agentRefOf, useChatAgent } from './chatAgent';
 import { threadTitle } from './useThread';
@@ -29,16 +30,16 @@ export const usePeriodHeadings = (): Record<Period, string> => {
   };
 };
 
-export const periodOf = (thread: AssistantThread): Period => {
+export const periodOf = (thread: AssistantThread, today: number): Period => {
   const updated = new Date(thread.updatedAt);
 
   if (thread.pinned) return 'pinned';
 
-  if (isToday(updated)) return 'today';
+  if (isSameDay(updated, today)) return 'today';
 
-  if (isYesterday(updated)) return 'yesterday';
+  if (isSameDay(updated, subDays(today, 1))) return 'yesterday';
 
-  return updated > subDays(new Date(), 7) ? 'week' : 'older';
+  return updated > subDays(today, 7) ? 'week' : 'older';
 };
 
 /** Whose conversations: one AI employee's (`actsAs`), the assistant's own, or the employees'. */
@@ -104,6 +105,7 @@ const HistoryList = ({ onOpen }: { onOpen: (id: string) => void }) => {
   const query = useThreadPages('', PERSONAL);
   const threads = query.data?.pages.flatMap((page) => page.data) ?? [];
   const headings = usePeriodHeadings();
+  const today = useToday();
 
   if (query.isPending) return <Spinner size="sm" className="my-6" />;
 
@@ -117,7 +119,7 @@ const HistoryList = ({ onOpen }: { onOpen: (id: string) => void }) => {
           : t('no-history', 'No conversations yet.')}
       </Command.Empty>
       {PERIODS.map((period) => {
-        const group = threads.filter((thread) => periodOf(thread) === period);
+        const group = threads.filter((thread) => periodOf(thread, today) === period);
 
         return group.length ? (
           <Command.Group key={period} heading={headings[period]}>

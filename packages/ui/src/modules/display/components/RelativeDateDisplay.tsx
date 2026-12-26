@@ -1,4 +1,5 @@
 import { Tooltip } from 'erxes-ui/components/tooltip';
+import { useRelativeTime } from 'erxes-ui/hooks/use-relative-time';
 import { useFormat } from 'erxes-ui/lib/format';
 import { isUndefinedOrNull } from 'erxes-ui/utils/IsUndefinedOrNull';
 import React from 'react';
@@ -22,11 +23,7 @@ const RelativeDateDisplayTooltip = ({
   );
 };
 
-const RelativeDateDisplayValue = ({ value }: { value: string }) => {
-  const fmt = useFormat();
-
-  return isUndefinedOrNull(value) ? null : fmt.relative(value);
-};
+const RelativeDateDisplayValue = ({ value }: { value: string }) => useRelativeTime(value);
 
 /**
  * A date as how long ago it was, with the date and time on hover.

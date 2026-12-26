@@ -10,7 +10,7 @@ import {
   PageHeader,
   ScrollArea,
   Spinner,
-  useFormat,
+  useRelativeTime,
 } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -23,7 +23,7 @@ import { MessageEditor } from '../MessageEditor';
 /** A template's name and message, saved on demand; those who manage broadcasts change it. */
 const TemplateEditor = ({ template }: { template: EmailTemplate }) => {
   const { t } = useTranslation('broadcasts');
-  const fmt = useFormat();
+  const saved = useRelativeTime(template.updatedAt);
   const navigate = useNavigate();
   const canManage = useCan()('broadcasts.manage');
   const editor = useTemplateDraft(template);
@@ -49,7 +49,7 @@ const TemplateEditor = ({ template }: { template: EmailTemplate }) => {
           <span className="text-xs text-muted-foreground">
             {editor.dirty
               ? t('unsaved', 'Unsaved changes')
-              : t('saved-at', 'Saved {{when}}', { when: fmt.relative(template.updatedAt) })}
+              : t('saved-at', 'Saved {{when}}', { when: saved })}
           </span>
           {canManage && (
             <>

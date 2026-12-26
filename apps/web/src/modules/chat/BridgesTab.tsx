@@ -2,7 +2,15 @@ import type { ChatBridge, ChatChannel } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { IconDots, IconPlugConnected, IconPlus } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Badge, Button, DropdownMenu, Spinner, useConfirm, useFormat, useToast } from 'erxes-ui';
+import {
+  Badge,
+  Button,
+  DropdownMenu,
+  Spinner,
+  useConfirm,
+  useRelativeTime,
+  useToast,
+} from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CopyField } from '~/components/CopyField';
@@ -104,9 +112,8 @@ const Inbound = ({ bridge }: { bridge: ChatBridge }) => {
 
 const BridgeRow = ({ bridge }: { bridge: ChatBridge }) => {
   const { t } = useTranslation('chat');
-  const format = useFormat();
   const { icon: Icon, name } = PROVIDERS[bridge.provider];
-  const last = bridge.lastDeliveredAt ?? bridge.lastReceivedAt;
+  const last = useRelativeTime(bridge.lastDeliveredAt ?? bridge.lastReceivedAt);
 
   const directions = {
     both: t('direction-both', 'Both ways'),
@@ -139,7 +146,7 @@ const BridgeRow = ({ bridge }: { bridge: ChatBridge }) => {
       <Inbound bridge={bridge} />
       {last && (
         <span className="text-xs text-muted-foreground">
-          {t('last-activity', 'Last message {{when}}', { when: format.relative(last) })}
+          {t('last-activity', 'Last message {{when}}', { when: last })}
         </span>
       )}
     </li>

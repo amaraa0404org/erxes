@@ -399,6 +399,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `usePageHotkey(keys, action, { when, useKey })` A page shortcut, skipped while typing or while a dialog or menu is open.
 - `usePhoneFormatter()` `formatPhoneNumber` for a component, re-rendered once the library loads.
 - `usePreviousHotkeyScope()` Sets a hotkey scope and remembers the old one to go back to.
+- `useRelativeTime(value)` How long ago or ahead ("5 minutes ago"), counting on while on screen.
 - `useScopedHotkeys(keys, callback, scope, dependencies, options)` Runs `callback` on `keys` while the hotkey `scope` is enabled.
 - `useSetHotkeyScope()` Switches the hotkey scope, so the `useScopedHotkeys` of that scope run.
 - `useSexLabels()` Each sex code's label in the UI's language.

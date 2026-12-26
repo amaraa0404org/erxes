@@ -1,9 +1,10 @@
 import type { ChatChannel, ChatMessage } from '@erxes/core-contract';
 import { messageOf } from '@erxes/core-contract/client';
 import { Button, Spinner, useFormat } from 'erxes-ui';
-import { isSameDay, isToday, isYesterday } from 'date-fns';
+import { isSameDay, subDays } from 'date-fns';
 import { Fragment, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useToday } from '~/lib/useMinuteClock';
 import { ChannelIntro } from './ChannelIntro';
 import { MessageItem } from './MessageItem';
 import { useMemberMap } from './Reactions';
@@ -32,11 +33,12 @@ const followsOn = (previous: ChatMessage | undefined, message: ChatMessage) =>
 const DayDivider = ({ at }: { at: string }) => {
   const { t } = useTranslation('chat');
   const format = useFormat();
+  const today = useToday();
   const date = new Date(at);
   let label = format.date(date, 'EEEE, MMMM d');
 
-  if (isToday(date)) label = t('today', 'Today');
-  else if (isYesterday(date)) label = t('yesterday', 'Yesterday');
+  if (isSameDay(date, today)) label = t('today', 'Today');
+  else if (isSameDay(date, subDays(today, 1))) label = t('yesterday', 'Yesterday');
 
   return (
     <div className="relative flex items-center justify-center py-3">

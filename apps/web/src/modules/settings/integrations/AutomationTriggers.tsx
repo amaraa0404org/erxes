@@ -1,7 +1,7 @@
 import type { AppSubscription, AutomationApp } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Tooltip, useFormat } from 'erxes-ui';
+import { Badge, Tooltip, useRelativeTime } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
@@ -28,8 +28,8 @@ const SubscriptionStatus = ({ status }: { status: AppSubscription['status'] }) =
 
 const SubscriptionRow = ({ subscription }: { subscription: AppSubscription }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations.triggers' });
-  const fmt = useFormat();
   const { connectionName, status, lastError, lastDeliveryAt, triggers, automations } = subscription;
+  const lastEvent = useRelativeTime(lastDeliveryAt);
 
   return (
     <li className="space-y-1.5 p-3 text-sm">
@@ -37,8 +37,8 @@ const SubscriptionRow = ({ subscription }: { subscription: AppSubscription }) =>
         <span className="font-medium">{connectionName}</span>
         <SubscriptionStatus status={status} />
         <span className="ml-auto text-xs text-muted-foreground">
-          {lastDeliveryAt
-            ? t('last-event', 'Last event {{when}}', { when: fmt.relative(lastDeliveryAt) })
+          {lastEvent
+            ? t('last-event', 'Last event {{when}}', { when: lastEvent })
             : t('no-events', 'No events yet')}
         </span>
       </span>

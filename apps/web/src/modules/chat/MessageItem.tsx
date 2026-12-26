@@ -1,6 +1,6 @@
 import type { ChatMessage, User } from '@erxes/core-contract';
 import { IconPinFilled } from '@tabler/icons-react';
-import { Badge, Button, cn, Textarea, useFormat } from 'erxes-ui';
+import { Badge, Button, cn, Textarea, useFormat, useRelativeTime } from 'erxes-ui';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UserAvatar } from '~/components/UserAvatar';
@@ -75,7 +75,7 @@ const EditBox = ({ message, onDone }: { message: ChatMessage; onDone: () => void
 
 const ThreadSummary = ({ message, onOpen }: { message: ChatMessage; onOpen: () => void }) => {
   const { t } = useTranslation('chat');
-  const format = useFormat();
+  const lastReply = useRelativeTime(message.lastReplyAt);
 
   return (
     <button
@@ -91,9 +91,9 @@ const ThreadSummary = ({ message, onOpen }: { message: ChatMessage; onOpen: () =
       <span className="font-semibold text-primary-text">
         {t('replies', '{{count}} replies', { count: message.replyCount })}
       </span>
-      {message.lastReplyAt && (
+      {lastReply && (
         <span className="text-muted-foreground group-hover/thread:hidden">
-          {t('last-reply', 'Last reply {{when}}', { when: format.relative(message.lastReplyAt) })}
+          {t('last-reply', 'Last reply {{when}}', { when: lastReply })}
         </span>
       )}
       <span className="hidden text-muted-foreground group-hover/thread:inline">
