@@ -1,4 +1,5 @@
 import { DurableObject, env } from 'cloudflare:workers';
+import { HSTS, toHttps } from '@erxes/core-contract/https';
 import { type Host, runInHost } from '@erxes/core-db/host';
 import { askServer } from '../askServer';
 import { readName } from '../cores';
@@ -95,8 +96,6 @@ const toServer = (request: Request, url: URL) => {
   return { address, request: new Request(request, { headers, redirect: 'manual' }) };
 };
 
-const HSTS = 'max-age=31536000';
-
 /** index.html, which runs its own scripts only and is shown in nobody's frame. */
 const page = async (bound: SignInEnv, url: URL) => {
   const file = await bound.ASSETS.fetch(new URL('/', url));
@@ -127,6 +126,10 @@ const page = async (bound: SignInEnv, url: URL) => {
  */
 export default {
   fetch: async (incoming: Request, bound: SignInEnv) => {
+    const encrypted = toHttps(incoming);
+
+    if (encrypted) return encrypted;
+
     const url = new URL(incoming.url);
 
     if (isServed(url.pathname)) {

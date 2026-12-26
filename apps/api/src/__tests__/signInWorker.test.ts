@@ -99,6 +99,17 @@ describe('the sign-in server on Cloudflare Workers', { timeout: 120_000 }, () =>
     expect((await fetch(`${started.base}/static/js/gone.js`)).status).toBe(404);
   });
 
+  it('sends plain http on to https', async () => {
+    const answer = await harness.fetch('http://id.example/authorize?app=portal', {
+      headers: { 'cf-visitor': '{"scheme":"http"}' },
+      redirect: 'manual',
+    });
+
+    expect(answer.status).toBe(301);
+    // The harness writes its own http back into the address; web's test sees the https.
+    expect(answer.headers.get('location')).toMatch(/\/\/id\.example\/authorize\?app=portal$/);
+  });
+
   it('counts tries by the address Cloudflare names, whatever the caller says', async () => {
     const statuses = await Promise.all(
       Array.from({ length: 22 }, (_, index) =>
