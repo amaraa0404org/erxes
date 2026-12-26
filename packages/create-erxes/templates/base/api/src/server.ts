@@ -72,6 +72,7 @@ export const createApp = (log = logger) => {
   // uses (acme.app.erxes.io, its own domain). Any origin may: access is the
   // Bearer session token core issues, never a cookie, so CORS guards nothing here.
   // Routes for portals (an API key, customer tokens) set their own CORS.
+  // The browser may keep the permission for a day: asking again delays every first call.
   app.use(
     ['/api/rpc', '/api/v1', '/api/openapi', '/ui'],
     cors({ origin: true, credentials: false, maxAge: 86_400 }),

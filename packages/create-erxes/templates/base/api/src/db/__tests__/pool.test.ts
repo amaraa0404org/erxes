@@ -23,6 +23,24 @@ test('a Worker request keeps its connection and never uses another request’s',
   expect(other).not.toBe(first);
 });
 
+/** Postgres ends the connection while it is borrowed; then the pool gives a new one. */
+const closedWhileBorrowed = async () => {
+  const borrowed = await pool.connect();
+
+  await expect(borrowed.query('select pg_terminate_backend(pg_backend_pid())')).rejects.toThrow(
+    'terminating connection',
+  );
+  await expect(borrowed.query('select 1')).rejects.toThrow(/connection/i);
+  borrowed.release(true);
+
+  return connection();
+};
+
+test('a borrowed connection that Postgres closes fails only its own queries', async () => {
+  expect(await closedWhileBorrowed()).toBeTypeOf('number');
+  expect(await perRequest(closedWhileBorrowed)).toBeTypeOf('number');
+});
+
 test('outside a Worker every query shares the pool', async () => {
   expect(await connection()).toBe(await connection());
 
