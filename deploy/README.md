@@ -103,7 +103,10 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
   holds `DATA_URL` (as `erxes_app`, any host name), `CORE_JWT_SECRET`, `CORE_ENCRYPTION_KEY`,
   `CORE_SIGNING_KEY` and `CORE_PLUGIN_KEYS`. It deploys `compute` first. Finish the first-run setup
   before web gets a public address: until then anyone can.
-- **Web**: `pnpm --filter @erxes/web worker:deploy`. It serves the UI and hands `/core` to core, in
+- **Web**: `wrangler r2 bucket create erxes-web-builds`, then
+  `wrangler r2 bucket lifecycle add erxes-web-builds old-builds --expire-days 30`: tabs that stay open
+  through a deploy get their build's scripts from it, for that long. Then
+  `pnpm --filter @erxes/web worker:deploy`. It serves the UI and hands `/core` to core, in
   place of the `ui` container. With plugins whose screens are frames, put the address they come from in
   its secret `PLUGIN_FRAMES` (`wrangler secret put`): pages then frame only that and video players.
 - **Sign-in at its own address** (optional, [what it does](../docs/personal-accounts.md)): make its role
@@ -117,6 +120,17 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
   one configuration per plugin role. Create it with `--caching-disabled`: a saved answer could be
   old, or another organisation's.
 - Starting a plugin takes more than the 10 ms of CPU the free Workers plan gives a request.
+- **Again**: deploy at any time. Each deploy of core starts its own cores, takes calls once those are
+  ready (up to half a minute), and lets the old ones finish what they began, for up to two hours. For
+  that time both have connections to Postgres. A migration must suit the running code too: it is
+  applied before the deploy.
+- **A core that can't start** undoes itself: `worker:deploy` waits until `/core/health` at web's address
+  says `running` for the new version. After two and a half minutes it puts core and `compute` back, says
+  why and fails. Until then the cores before answer the organisations they served already; one nobody
+  used gets errors. `--only-core` leaves `compute` as it is.
+- **Going back** later: `wrangler rollback <version>` in `apps/api`, whose `wrangler.jsonc` gives running
+  cores their time. The older version does the jobs again within three minutes, and keeps them.
+- **Watch `/core/health`**: it answers 503 once the live core has said nothing for three minutes.
 
 ## Updating
 
