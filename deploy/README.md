@@ -68,6 +68,31 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
   wrangler vpc service create erxes-postgres --type tcp --tcp-port 5432 --app-protocol postgresql \
     --ipv4 <postgres> --tunnel-id <id>
   ```
+- **Pooler** (optional): every open organisation has a core with up to 4 connections of its own. Above a
+  few dozen, run PgBouncer for core alone on Postgres's network and bind it as `POOLER` beside
+  `POSTGRES`; without that line cores connect to Postgres. The background core always does, for `LISTEN`.
+  ```sh
+  wrangler vpc service create erxes-core-pooler --type tcp --tcp-port 6432 --ipv4 <pooler> --tunnel-id <id>
+  ```
+  `auth_file` holds the runtime role alone, with its password hash from `pg_authid`. Stop it with
+  `SIGINT` (`stop_signal` in Compose), which lets open transactions finish; on `SIGTERM` it waits for
+  every core to leave.
+  ```ini
+  [databases]
+  erxes = host=<postgres> connect_query='set statement_timeout = 15000'
+  [pgbouncer]
+  listen_addr = 0.0.0.0
+  auth_type = scram-sha-256
+  auth_file = /etc/pgbouncer/userlist.txt
+  pool_mode = transaction
+  default_pool_size = 40
+  max_db_connections = 40
+  max_client_conn = 2000
+  query_wait_timeout = 60
+  idle_transaction_timeout = 300
+  server_login_retry = 1
+  ignore_startup_parameters = extra_float_digits,statement_timeout
+  ```
 - **Files**: `wrangler r2 bucket create erxes-files`.
 - **Email**: `wrangler email sending enable <domain>`, then in `apps/api/wrangler.jsonc` a
   `send_email` binding named `EMAIL`, `EMAIL_DRIVER=cloudflare` and an `EMAIL_FROM` on that domain.

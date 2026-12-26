@@ -1,3 +1,4 @@
+import type { Duplex } from 'node:stream';
 import { EmailMessage } from 'cloudflare:email';
 import { env } from 'cloudflare:workers';
 import { configureDb, runtimeRole } from '@erxes/core-db';
@@ -22,7 +23,7 @@ import { coreNamed } from './cores';
 import { EXTENSIONS } from '~/worker/extensions';
 import { followRelay, startRelay } from './liveRelay';
 import { coreOfOrg } from './route';
-import { postgres } from './tunnel';
+import { pooled, postgres } from './tunnel';
 
 /** Where core's app listens inside the Worker: only `handleAsNodeRequest` reaches it. */
 const PORT = 3400;
@@ -50,13 +51,13 @@ const QUEUES = [...JOBS, ...extensionJobs()];
 // Once for every core this process holds: what the app keeps for one, it keeps per host.
 createApp().listen(PORT);
 
-const connect = () => {
+const connect = (stream: () => Duplex) => {
   loadSigningKeys();
   configureDb({
     ...config.data,
     // The tunnel encrypts the way to Postgres.
     ssl: false,
-    stream: postgres,
+    stream,
     poolMax: POOL_MAX,
     applicationName: 'erxes-core',
     onIdleError: (error) => log.warn({ err: error }, 'idle database connection failed'),
@@ -65,7 +66,7 @@ const connect = () => {
 
 /** Starts a core that serves requests and runs the jobs the background core sends it. */
 const startServing = async () => {
-  connect();
+  connect(pooled);
   await joinJobs(QUEUES);
 };
 
@@ -102,10 +103,11 @@ const startWork = async () => {
  * Starts the one core that works for every organisation, as `src/main.ts` does in Node. It fetches
  * jobs, which each organisation's core runs, keeps the schedules, listens for live updates and
  * holds the Discord connections. The relay answers at once: other cores wait for it. `working`
- * ends when the rest has started.
+ * ends when the rest has started. A pooler can't pass on the notices it listens for, so it
+ * connects to Postgres itself.
  */
 const startBackground = () => {
-  connect();
+  connect(postgres);
 
   const relay = startRelay();
 

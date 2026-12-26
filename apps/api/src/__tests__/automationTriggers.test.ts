@@ -1,6 +1,7 @@
 import { automations } from '@erxes/core-db';
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
+import { addDays, isoDay, zonedDate } from '~/lib/orgTime';
 import { tickAutomations } from '~/modules/automations/triggers';
 import { useAutomations } from './automations.fixture';
 import { adminDb, useTestDatabase } from './db';
@@ -15,6 +16,16 @@ const nextRunOf = async (id: string) => {
 
   return row?.nextRunAt?.getTime() ?? 0;
 };
+
+/** Yesterday in Ulaanbaatar, read once: a run past midnight doesn't move it. */
+const YESTERDAY = addDays(zonedDate(new Date(), 'Asia/Ulaanbaatar'), -1);
+
+/** Due since noon yesterday there. */
+const makeDueYesterday = (ids: string[]) =>
+  adminDb()
+    .update(automations)
+    .set({ nextRunAt: new Date(`${isoDay(YESTERDAY)}T12:00:00+08:00`) })
+    .where(inArray(automations.id, ids));
 
 describe(
   'automation triggers: schedules, dates, waits, goals and manual starts',
@@ -32,13 +43,9 @@ describe(
 
       const lead = await owner.customers.create({ firstName: 'Lead', state: 'lead' });
 
-      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ulaanbaatar' }).format(
-        new Date(),
-      );
-
       const birthday = await owner.customers.create({
         firstName: 'Born',
-        birthDate: `1990-${today.slice(5)}`,
+        birthDate: `1990-${isoDay(YESTERDAY).slice(5)}`,
       });
 
       await owner.customers.create({ firstName: 'Client', state: 'customer' });
@@ -89,9 +96,7 @@ describe(
       expect(await nextRunOf(scheduled)).toBeGreaterThan(Date.now());
 
       // Due now.
-      await adminDb().execute(
-        sql`update core_automations set next_run_at = now() - interval '1 minute' where id in (${scheduled}, ${born})`,
-      );
+      await makeDueYesterday([scheduled, born]);
       expect(await tickAutomations()).toBeGreaterThanOrEqual(2);
       await settle();
 
@@ -106,9 +111,7 @@ describe(
 
       await owner.organizations.update({ timezone: 'Asia/Ulaanbaatar' });
 
-      const inThree = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ulaanbaatar' }).format(
-        new Date(Date.now() + 3 * 86_400_000),
-      );
+      const inThree = isoDay(addDays(YESTERDAY, 3));
 
       await owner.dataFields.create({
         recordType: 'core.company',
@@ -149,9 +152,7 @@ describe(
         ],
       });
 
-      await adminDb().execute(
-        sql`update core_automations set next_run_at = now() - interval '1 minute' where id = ${renewal}`,
-      );
+      await makeDueYesterday([renewal]);
       await tickAutomations();
       await settle();
 

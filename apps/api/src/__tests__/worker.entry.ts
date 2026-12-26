@@ -5,7 +5,7 @@ import handler, { Core as DeployedCore } from '~/worker/index';
 import { coreOfOrg } from '~/worker/route';
 
 // The tunnel to Postgres exists only on Cloudflare: here the Worker reaches it directly.
-Object.assign(env, { POSTGRES: { connect } });
+Object.assign(env, { POSTGRES: { connect }, POOLER: { connect } });
 
 export class Core extends DeployedCore {
   override fetch(request: Request) {
