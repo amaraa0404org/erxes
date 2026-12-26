@@ -187,14 +187,18 @@ describe('a page under /o/<orgId>/', () => {
     const store = getDefaultStore();
 
     page.keepOnlyFor(['saraa']);
-    page.endWithPerson(['saraa']);
+    const onEnd = vi.fn<() => void>();
+
+    page.endWithPerson(['saraa'], onEnd);
     store.set(page.note, 'Gobi Travel LLC');
 
     page.hear('saraa,saraa-in-b');
     expect(store.get(page.note)).toBe('Gobi Travel LLC');
+    expect(onEnd).not.toHaveBeenCalled();
 
     page.hear(null);
     expect(store.get(page.note)).toBe('');
+    expect(onEnd).toHaveBeenCalledOnce();
     store.set(page.note, 'Gobi Travel LLC');
     expect(page.session.length).toBe(0);
   });

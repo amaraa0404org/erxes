@@ -166,14 +166,16 @@ export const keepOnlyFor = (members: readonly string[]) => {
 
 /**
  * Forgets here too once another tab signs these `members` out. Or somebody else in: that tab
- * can't reach what this one keeps for itself. Returns what stops it.
+ * can't reach what this one keeps for itself. `onEnd` then takes the page away. Returns what
+ * stops it.
  */
-export const endWithPerson = (members: readonly string[]) => {
+export const endWithPerson = (members: readonly string[], onEnd: () => void) => {
   const onStorage = (event: StorageEvent) => {
     if (event.key !== MEMBERS || includesAny(event.newValue, members)) return;
 
     forgetOwn(['session']);
     ended = true;
+    onEnd();
   };
 
   window.addEventListener('storage', onStorage);

@@ -95,6 +95,23 @@ describe('what somebody left, on a browser others use too', () => {
     expect(JSON.stringify(window.localStorage)).not.toContain('Gobi Travel');
   });
 
+  it('leaves the page of another tab at once, which loads anew', async () => {
+    const reload = vi.spyOn(window.location, 'reload').mockReturnValue(undefined);
+
+    await open('saraa');
+    await press('type');
+
+    // As the browser tells this tab that another one signed them out.
+    await act(async () =>
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: 'erxes:account:members', newValue: null }),
+      ),
+    );
+
+    expect(document.body.textContent).toBe('');
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
   it('is gone once they sign out', async () => {
     vi.stubGlobal('fetch', async () => Response.json({ ok: true }));
     await open('saraa');
