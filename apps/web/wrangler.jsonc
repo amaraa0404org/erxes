@@ -3,7 +3,9 @@
   "name": "erxes-web",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "dist", "binding": "ASSETS" },
+  // `/` too goes through the Worker: a page's headers are the same at every address. The secret
+  // PLUGIN_FRAMES names the sites hosted plugins' screens come from (deploy/README.md).
+  "assets": { "directory": "dist", "binding": "ASSETS", "run_worker_first": ["/"] },
   // Core's Worker (apps/api/wrangler.jsonc). It has no address of its own.
   "services": [{ "binding": "CORE", "service": "erxes-core" }],
   // The only address: core reads the organisation from its first part.

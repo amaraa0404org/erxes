@@ -77,7 +77,8 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
   `CORE_SIGNING_KEY` and `CORE_PLUGIN_KEYS`. It deploys `compute` first. Finish the first-run setup
   before web gets a public address: until then anyone can.
 - **Web**: `pnpm --filter @erxes/web worker:deploy`. It serves the UI and hands `/core` to core, in
-  place of the `ui` container.
+  place of the `ui` container. With plugins whose screens are frames, put the address they come from in
+  its secret `PLUGIN_FRAMES` (`wrangler secret put`): pages then frame only that and video players.
 - **Plugins**: each plugin's `README.md`. Hyperdrive reaches Postgres through its VPC service, with
   one configuration per plugin role. Create it with `--caching-disabled`: a saved answer could be
   old, or another organisation's.
