@@ -5,6 +5,7 @@ import { pinoHttp } from 'pino-http';
 import { once } from 'node:events';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { keepError } from '#/keepError.ts';
+import { loggerOptions } from '#/logger.ts';
 
 /** The log of one request whose handler throws `error`. */
 const logOf = async (error: Error) => {
@@ -12,7 +13,7 @@ const logOf = async (error: Error) => {
 
   const server = express()
     .set('env', 'test')
-    .use(pinoHttp({ logger: pino({}, { write: (line) => lines.push(line) }) }))
+    .use(pinoHttp({ logger: pino({ hooks: loggerOptions.hooks }, { write: (line) => lines.push(line) }) }))
     .get('/broken', () => {
       throw error;
     })

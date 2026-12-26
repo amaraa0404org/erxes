@@ -1,5 +1,6 @@
 import type { JobRetry } from '@erxes/core-contract';
 import { type Db, newId, perHost, type Transaction, withOrg } from '@erxes/core-db';
+import { withoutValues } from '@erxes/plugin-sdk/logger';
 import { sql } from 'drizzle-orm';
 import { fromDrizzle, type JobWithMetadata, type PgBoss, type Queue } from 'pg-boss';
 import { z } from 'zod';
@@ -142,10 +143,13 @@ export const enqueueJobs = async (client: Pick<Db, 'execute'>, inputs: EnqueueIn
 export const enqueueJob = async (client: Pick<Db, 'execute'>, input: EnqueueInput) =>
   (await enqueueJobs(client, [input]))[0] ?? null;
 
-/** An error's message and up to three of its causes (Drizzle's "Failed query" hides why). */
+/**
+ * An error's message and up to three of its causes (Drizzle's "Failed query" hides why), without
+ * the values of a statement that failed: it is stored and shown.
+ */
 export const describeError = (error: unknown) => {
   const parts: string[] = [];
-  let current = error;
+  let current = withoutValues(error);
 
   for (let depth = 0; current && depth < 4; depth += 1) {
     if (current instanceof Error) {

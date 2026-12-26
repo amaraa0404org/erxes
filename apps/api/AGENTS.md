@@ -102,7 +102,8 @@ automation webhooks). Code that only one deployment needs is an extension (`src/
   procedures, `req.log` in Express routes, `logger.child({ component })` in background work, and
   `traced('name', run)` around a job. Thrown 4xx `fail()` errors are answers, logged at info. A new
   secret field name goes in `LOG_REDACT` (`packages/plugin-sdk/src/logger.ts`), which plugins'
-  loggers use too.
+  loggers use too. What an error says is stored or sent on only through `withoutValues` (there too):
+  a failed statement's message holds what people typed.
 
 ## On Cloudflare Workers
 

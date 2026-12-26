@@ -1,5 +1,5 @@
 import { isSpanContextValid, SpanStatusCode, trace } from '@opentelemetry/api';
-import { LOG_REDACT } from '@erxes/plugin-sdk/logger';
+import { lineWithoutValues, LOG_REDACT, withoutValues } from '@erxes/plugin-sdk/logger';
 import { ORPCError } from '@orpc/server';
 import pino, { type LoggerOptions } from 'pino';
 import { config } from '~/config';
@@ -22,9 +22,10 @@ export const loggerOptions: LoggerOptions = {
   redact: LOG_REDACT,
   hooks: {
     // oRPC's logging plugin logs every error a procedure throws. A 4xx is an
-    // answer to the caller, not a failure: it goes out at info with its code.
+    // answer to the caller, not a failure: it goes out at info with its code. Any other error
+    // goes out without the values of a statement that failed.
     logMethod(args, method) {
-      const [first] = args;
+      const [first, ...rest] = args;
 
       if (first instanceof ORPCError && first.status < 500) {
         this.info({ code: first.code, status: first.status }, first.message);
@@ -32,7 +33,7 @@ export const loggerOptions: LoggerOptions = {
         return;
       }
 
-      method.apply(this, args);
+      method.call(this, lineWithoutValues(first), ...rest);
     },
   },
 };
@@ -62,7 +63,9 @@ export const traced = <T>(name: string, run: () => Promise<T>) =>
     try {
       return await run();
     } catch (error) {
-      span.recordException(error instanceof Error ? error : String(error));
+      const safe = withoutValues(error);
+
+      span.recordException(safe instanceof Error ? safe : String(safe));
       span.setStatus({ code: SpanStatusCode.ERROR });
 
       throw error;

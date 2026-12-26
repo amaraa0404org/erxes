@@ -1,4 +1,4 @@
-import { LOG_REDACT } from '@erxes/plugin-sdk/logger';
+import { lineWithoutValues, LOG_REDACT } from '@erxes/plugin-sdk/logger';
 import { pino, type LoggerOptions } from 'pino';
 import { config, PLUGIN } from '#/config.ts';
 
@@ -7,6 +7,12 @@ export const loggerOptions: LoggerOptions = {
   name: PLUGIN,
   level: config.logLevel,
   redact: LOG_REDACT,
+  hooks: {
+    // The values of a statement that failed are what people typed.
+    logMethod([first, ...rest], method) {
+      method.call(this, lineWithoutValues(first), ...rest);
+    },
+  },
 };
 
 /** JSON logs on stdout. With OpenTelemetry on, each line carries its trace id. */
