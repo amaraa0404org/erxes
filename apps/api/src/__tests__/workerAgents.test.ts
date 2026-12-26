@@ -3,6 +3,7 @@ import { schema, withSystem } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { follow, liveText, textOf, userMessage } from './assistantChat';
+import { coreOfOrg } from '~/worker/route';
 import { useTestDatabase } from './db';
 import { connectProvider } from './fakeModel';
 import { useTwoOrgs } from './support';
@@ -44,7 +45,7 @@ describe('AI agents on Cloudflare Workers', { timeout: 60_000 }, () => {
     const threadId = await ask();
 
     await follow(owner(), threadId, (view) => liveText(view).includes('w9'));
-    await crash(t.ids.org);
+    await crash(coreOfOrg(t.ids.org));
     await leaseRunsOut(threadId);
 
     // The panel watches again each time the stream ends, as a browser does.

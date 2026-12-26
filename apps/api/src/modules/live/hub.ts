@@ -77,6 +77,11 @@ class LiveHub extends EventEmitter {
   isReplaced = false;
   /** What the server that listens heard lately. */
   readonly recent = recentSignals();
+  /**
+   * This server, for as long as it runs: another one can't say what its browsers missed. The name of
+   * one that started later sorts after it.
+   */
+  readonly run = `${Date.now()}-${crypto.randomUUID()}`;
   private client: Client | null = null;
   private stopped = false;
   private attempt = 0;

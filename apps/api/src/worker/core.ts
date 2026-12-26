@@ -70,7 +70,7 @@ export class Core extends DurableObject {
     const { server } = await import('./server');
 
     if (this.name.role === BACKGROUND)
-      return { server, background: server.startBackground(() => this.newHost()) };
+      return { server, background: server.startBackground(() => this.newHost(), this.ctx.storage) };
 
     await server.startServing();
 

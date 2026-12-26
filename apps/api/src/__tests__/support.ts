@@ -8,7 +8,7 @@ import type { Logger } from 'pino';
 import { afterAll, beforeAll } from 'vite-plus/test';
 import { newId, users } from '@erxes/core-db';
 import { createApp } from '~/app';
-import { serveWebSockets } from '~/modules/live/webSockets';
+import { serverOf } from '~/modules/live/webSockets';
 import { createOrganization } from '~/modules/organizations/organizations.service';
 import { adminDb, currentToken } from './db';
 import { HR_SECRET } from './plugin';
@@ -89,10 +89,7 @@ export const useTestServer = (log?: Logger) => {
   let base = '';
 
   beforeAll(async () => {
-    const app = createApp(log);
-    const listening = app.listen(0);
-
-    serveWebSockets(listening, app);
+    const listening = serverOf(createApp(log)).listen(0);
 
     await once(listening, 'listening');
 

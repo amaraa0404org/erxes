@@ -1,17 +1,102 @@
 import { Router } from 'express';
-import { sessionLives } from '~/http/accountSession';
 import { fail } from '~/http/errors';
 import { sha256 } from '~/lib/crypto';
+import { logger } from '~/logger';
+import type { LiveSignal } from '~/modules/live/hub';
+import { type EndReason, streamsOf } from '~/modules/live/listen';
 import { openStream } from '~/modules/live/openStream';
-import { openNow } from './openNow';
+import { livingSessions, type Session } from '~/modules/live/sessions';
+import type { Listener, Listening, Stream } from '~/modules/live/stream';
+import { openMembersOf } from './openMembers';
 import type { Person } from './session';
 
-/** Who the person is in each workspace their session opens now. */
-const membersOf = async (person: Person) =>
-  new Map((await openNow(person)).map(({ orgId, userId }) => [orgId, userId]));
+const log = logger.child({ component: 'live' });
 
-const same = (a: Map<string, string>, b: Map<string, string>) =>
+/** By workspace, who the person is there. */
+type Members = Map<string, string>;
+
+const same = (a: Members, b: Members) =>
   a.size === b.size && [...a].every(([orgId, userId]) => b.get(orgId) === userId);
+
+/** A person who listens. It keeps nothing of the request: a stream outlives it by hours. */
+class PersonListener implements Listener, Session, Pick<Person, 'email' | 'method'> {
+  readonly accountId: string;
+  readonly sessionId: string;
+  readonly endsAt: Date;
+  readonly email: string;
+  readonly method: string | null;
+  readonly key: string;
+  private readonly emailHash: string;
+  private members: Members = new Map();
+
+  constructor({ accountId, sessionId, endsAt, email, method }: Person) {
+    this.accountId = accountId;
+    this.sessionId = sessionId;
+    this.endsAt = endsAt;
+    this.email = email;
+    this.method = method;
+    this.key = `person:${accountId}`;
+    this.emailHash = sha256(email);
+  }
+
+  /** Takes who they are now; whether that changed. */
+  learn(members: Members = new Map()) {
+    const isNew = !same(this.members, members);
+
+    this.members = members;
+
+    return isNew;
+  }
+
+  async reread() {
+    this.learn((await openMembersOf([this])).get(this));
+  }
+
+  onSignal(signal: LiveSignal, tell: Listening, isPast = false) {
+    if (signal.k === 'topic') {
+      const member = this.members.get(signal.o);
+
+      if (signal.t === 'inbox' && member && signal.u?.includes(member)) tell.changed('inbox');
+
+      return;
+    }
+
+    if (signal.k !== 'person' || (signal.a !== this.accountId && signal.e !== this.emailHash))
+      return;
+
+    if (signal.t === 'invitations' || isPast) tell.changed(signal.t);
+
+    if (signal.t === 'workspaces')
+      // Told once this stream knows them too, so their first notifications aren't missed.
+      this.reread().then(
+        () => tell.changed('workspaces'),
+        (error: unknown) =>
+          log.warn({ err: error, accountId: this.accountId }, 'could not read their workspaces'),
+      );
+  }
+}
+
+const recheck = async (streams: Stream<PersonListener>[]) => {
+  const listeners = streams.map(({ listener }) => listener);
+
+  const [living, members] = await Promise.all([
+    livingSessions(listeners),
+    openMembersOf(listeners),
+  ]);
+
+  const ends = new Map<Stream<PersonListener>, EndReason>();
+
+  for (const stream of streams) {
+    const { listener } = stream;
+
+    if (!living.has(listener.sessionId)) ends.set(stream, 'session-ended');
+    else if (listener.learn(members.get(listener))) stream.changed('workspaces');
+  }
+
+  return ends;
+};
+
+const personStreams = streamsOf(recheck);
 
 /**
  * `GET /core/v1/personal/stream`: what changes for the signed-in person (`openStream`): `inbox`
@@ -22,50 +107,10 @@ const same = (a: Map<string, string>, b: Map<string, string>) =>
 export const personStreamRouter = Router();
 
 personStreamRouter.get('/personal/stream', async (req, res) => {
-  const person = req.personal;
+  if (!req.personal) throw fail('UNAUTHORIZED', 'Sign in to continue');
 
-  if (!person) throw fail('UNAUTHORIZED', 'Sign in to continue');
+  const listener = new PersonListener(req.personal);
 
-  const email = sha256(person.email);
-  let members = await membersOf(person);
-
-  /** Reads their workspaces again; whether they changed. */
-  const reread = async () => {
-    const before = members;
-
-    members = await membersOf(person);
-
-    return !same(before, members);
-  };
-
-  openStream(req, res, {
-    key: `person:${person.accountId}`,
-    onSignal: (signal, tell) => {
-      if (signal.k === 'topic') {
-        const member = members.get(signal.o);
-
-        if (signal.t === 'inbox' && member && signal.u?.includes(member)) tell.changed('inbox');
-
-        return;
-      }
-
-      if (signal.k !== 'person' || (signal.a !== person.accountId && signal.e !== email)) return;
-
-      if (signal.t === 'invitations') tell.changed('invitations');
-      else
-        // Told once this stream knows them too, so their first notifications aren't missed.
-        reread().then(
-          () => tell.changed('workspaces'),
-          (error: unknown) =>
-            req.log.warn({ err: error }, 'live stream: could not read their workspaces'),
-        );
-    },
-    endReason: async (tell) => {
-      if (!(await sessionLives(person))) return 'session-ended';
-
-      if (await reread()) tell.changed('workspaces');
-
-      return null;
-    },
-  });
+  await listener.reread();
+  openStream(req, res, personStreams, listener);
 });

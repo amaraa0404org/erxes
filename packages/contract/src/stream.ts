@@ -39,8 +39,8 @@ export type StreamTyping = z.infer<typeof StreamTyping>;
 /**
  * What a stream tells: signals, never data.
  * - `hello`: it is open, and pushes, or polls while the server can't listen. `at` is the server's
- *   clock: a stream opened with `since` tells what changed after that time. `resync`: it can't, so
- *   refetch everything;
+ *   clock, and `run` names the server: a stream opened with both (`since`, `run`) tells what changed
+ *   after that time. `resync`: it can't, so refetch everything;
  * - `changed`: the topics that changed;
  * - `typing`: a member or AI employee is writing in a chat conversation the member is in;
  * - `resync`: something may have been missed (big bursts, the server heard nothing for a while);
@@ -49,7 +49,7 @@ export type StreamTyping = z.infer<typeof StreamTyping>;
 export const StreamMessage = z.discriminatedUnion('event', [
   z.object({
     event: z.literal('hello'),
-    data: z.object({ mode: LiveMode, at: z.number(), resync: z.boolean() }),
+    data: z.object({ mode: LiveMode, at: z.number(), run: z.string(), resync: z.boolean() }),
   }),
   z.object({ event: z.literal('changed'), data: StreamChanged }),
   z.object({ event: z.literal('typing'), data: StreamTyping }),
@@ -64,5 +64,11 @@ export const LIVE_PING = 'ping';
 
 export const LIVE_PONG = 'pong';
 
-/** Core closes a WebSocket with this after it said everything: the browser opens another one. */
-export const LIVE_REOPEN = 1012;
+/**
+ * Core closes a WebSocket with this after it said everything: the browser opens another one, which
+ * any server can go on with. A number nothing between them closes with.
+ */
+export const LIVE_REOPEN = 4012;
+
+/** Closes one that says anything but `LIVE_PING`. */
+export const LIVE_REFUSED = 1008;

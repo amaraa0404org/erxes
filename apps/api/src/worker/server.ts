@@ -1,6 +1,6 @@
 import type { Duplex } from 'node:stream';
 import { EmailMessage } from 'cloudflare:email';
-import { env } from 'cloudflare:workers';
+import { type DurableObjectState, env } from 'cloudflare:workers';
 import { closeDb, configureDb, type Host, runtimeRole } from '@erxes/core-db';
 import { createApp } from '~/app';
 import { config } from '~/config';
@@ -132,10 +132,11 @@ const stopWork = async () => {
  * for live updates, which the relay sends to the others and `rooms` to browsers: they wait for it,
  * so it answers at once.
  * `work` is the rest: it fetches jobs, which each organisation's core runs, keeps the schedules
- * and holds the Discord connections. `newHost` makes what each shift of it keeps its state in. A
+ * and holds the Discord connections. `newHost` makes what each shift of it keeps its state in, and
+ * `storage` outlives it. A
  * pooler can't pass on the notices it listens for, so it connects to Postgres itself.
  */
-const startBackground = (newHost: () => Host) => {
+const startBackground = (newHost: () => Host, storage: DurableObjectState['storage']) => {
   connect(postgres);
 
   const relay = startRelay();
@@ -144,7 +145,7 @@ const startBackground = (newHost: () => Host) => {
 
   return {
     relay,
-    rooms: liveRooms((request) => askServer(PORT, request)),
+    rooms: liveRooms((request) => askServer(PORT, request), storage),
     work: backgroundWork(server, newHost),
   };
 };

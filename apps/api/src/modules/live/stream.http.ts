@@ -1,16 +1,17 @@
-import { caller, requestOrgId, users, withOrg } from '@erxes/core-db';
-import { eq } from 'drizzle-orm';
+import { caller, readAsSystem, requestOrgId, users } from '@erxes/core-db';
+import { inArray } from 'drizzle-orm';
 import { Router, type Request } from 'express';
-import { sessionLives } from '~/http/accountSession';
 import { sessionClaims } from '~/http/auth';
 import { fail } from '~/http/errors';
-import { membershipsOf } from '~/modules/personal/membership';
+import { membersOfPeople } from '~/modules/personal/openMembers';
 import type { LiveSignal } from './hub';
-import type { Listening } from './listen';
+import { type EndReason, streamsOf } from './listen';
 import { openStream } from './openStream';
+import { livingSessions, type Session } from './sessions';
+import type { Listener, Listening, Stream } from './stream';
 
 /** The member the stream is for (an Express route: `ACCESS` doesn't check it). */
-const listenerOf = () => {
+const memberOf = () => {
   const who = caller();
 
   if (who.type === 'plugin') throw fail('MEMBERS_ONLY', 'Plugins cannot do this');
@@ -20,7 +21,15 @@ const listenerOf = () => {
   return { orgId: requestOrgId(), userId: who.userId };
 };
 
-type Member = ReturnType<typeof listenerOf>;
+type Member = ReturnType<typeof memberOf>;
+
+interface MemberListener extends Listener, Member {
+  sessionVersion: number | undefined;
+  /** The session of the person they are, when their account's opened it. */
+  session: Session | null;
+  /** When the member's own cookie expires, when that opened it. */
+  cookieEndsAt: Date | null;
+}
 
 /** Passes on what the member may hear of a signal. */
 const hear = (member: Member, signal: LiveSignal, tell: Listening) => {
@@ -42,30 +51,91 @@ const hear = (member: Member, signal: LiveSignal, tell: Listening) => {
     });
 };
 
-const endReason = async (req: Request, member: Member) => {
-  if (req.personal) {
-    // Renewed by the person's other requests, so there is no cookie to come back with.
-    if (!(await sessionLives(req.personal))) return 'session-ended';
+const keyOf = ({ orgId, userId }: Member) => `${orgId}:${userId}`;
 
-    const [membership] = await membershipsOf(req.personal.accountId, member.orgId);
-
-    if (membership?.userId !== member.userId) return 'session-ended';
-  } else if (!req.headers.authorization && !(await sessionClaims(req))) return 'reconnect';
-
-  const [user] = await withOrg(member.orgId, (tx) =>
+const membersNow = async (userIds: string[]) => {
+  const rows = await readAsSystem('live updates: members', (tx) =>
     tx
-      .select({ status: users.status, sessionVersion: users.sessionVersion })
+      .select({
+        orgId: users.orgId,
+        userId: users.id,
+        status: users.status,
+        sessionVersion: users.sessionVersion,
+      })
       .from(users)
-      .where(eq(users.id, member.userId))
-      .limit(1),
+      .where(inArray(users.id, userIds)),
   );
 
-  if (user?.status !== 'active') return 'member-inactive';
+  return new Map(rows.map((row) => [keyOf(row), row]));
+};
 
-  // Password changed, reset, or signed out everywhere.
-  if (user.sessionVersion !== req.sessionVersion) return 'session-ended';
+const recheck = async (streams: Stream<MemberListener>[]) => {
+  const listeners = streams.map(({ listener }) => listener);
+  const sessions = listeners.flatMap(({ session }) => session ?? []);
 
-  return null;
+  const [members, living, theirs] = await Promise.all([
+    membersNow(listeners.map(({ userId }) => userId)),
+    livingSessions(sessions),
+    membersOfPeople(sessions.map(({ accountId }) => accountId)),
+  ]);
+
+  const ofPeople = new Set(theirs.map((row) => `${row.accountId}:${keyOf(row)}`));
+
+  const reasonOf = (listener: MemberListener): EndReason | null => {
+    const { session, cookieEndsAt, sessionVersion } = listener;
+
+    if (
+      session &&
+      !(living.has(session.sessionId) && ofPeople.has(`${session.accountId}:${keyOf(listener)}`))
+    )
+      return 'session-ended';
+
+    if (cookieEndsAt && cookieEndsAt.getTime() <= Date.now()) return 'reconnect';
+
+    const member = members.get(keyOf(listener));
+
+    if (member?.status !== 'active') return 'member-inactive';
+
+    // Password changed, reset, or signed out everywhere.
+    return member.sessionVersion === sessionVersion ? null : 'session-ended';
+  };
+
+  const ends = new Map<Stream<MemberListener>, EndReason>();
+
+  for (const stream of streams) {
+    const reason = reasonOf(stream.listener);
+
+    if (reason) ends.set(stream, reason);
+  }
+
+  return ends;
+};
+
+const memberStreams = streamsOf(recheck);
+
+/** Keeps nothing of the request: a stream outlives it by hours. */
+const listenerOf = (
+  member: Member,
+  opened: Omit<MemberListener, keyof Listener | keyof Member>,
+) => ({
+  ...member,
+  ...opened,
+  key: keyOf(member),
+  onSignal: (signal: LiveSignal, tell: Listening) => hear(member, signal, tell),
+});
+
+const openedBy = async (req: Request) => {
+  const { personal, sessionVersion } = req;
+
+  if (personal) {
+    const { accountId, sessionId, endsAt } = personal;
+
+    return { sessionVersion, session: { accountId, sessionId, endsAt }, cookieEndsAt: null };
+  }
+
+  const claims = req.headers.authorization ? null : await sessionClaims(req);
+
+  return { sessionVersion, session: null, cookieEndsAt: claims?.expiresAt ?? null };
 };
 
 /**
@@ -77,12 +147,8 @@ const endReason = async (req: Request, member: Member) => {
  */
 export const streamRouter = Router();
 
-streamRouter.get('/stream', (req, res) => {
-  const member = listenerOf();
+streamRouter.get('/stream', async (req, res) => {
+  const listener = listenerOf(memberOf(), await openedBy(req));
 
-  openStream(req, res, {
-    key: `${member.orgId}:${member.userId}`,
-    onSignal: (signal, tell) => hear(member, signal, tell),
-    endReason: () => endReason(req, member),
-  });
+  openStream(req, res, memberStreams, listener);
 });

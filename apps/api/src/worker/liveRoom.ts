@@ -1,14 +1,61 @@
+import type { StreamMessage } from '@erxes/core-contract';
+import type { LiveRoom, Told } from '~/live/room';
 import { logger } from '~/logger';
 import type { Admitted } from '~/modules/live/listen';
 import { roomNamed } from './liveSockets';
 
 /** How often a room hears that it is still served, well before it gives up (`src/live/worker.ts`). */
-export const KEEP_MS = 30_000;
+export const KEEP_MS = 60_000;
 
 /** Messages of one moment go to a room in one call. */
 const GATHER_MS = 5;
 
+/** When a room that could not be reached is tried again, to have its browsers connect anew. */
+const RETRY_MS = 1000;
+
 const log = logger.child({ component: 'live' });
+
+/** Gathers what a room's connections are told, and which end, into few calls. */
+const gather = (live: LiveRoom, onError: (error: unknown) => void) => {
+  let told: Told[] = [];
+  let ended: string[] = [];
+  let timer: NodeJS.Timeout | null = null;
+
+  const flush = () => {
+    if (timer) clearTimeout(timer);
+
+    timer = null;
+
+    const calls = told.length + ended.length > 0 ? live.tell(told, ended) : null;
+
+    told = [];
+    ended = [];
+    calls?.catch(onError);
+  };
+
+  const soon = () => {
+    timer ??= setTimeout(flush, GATHER_MS);
+  };
+
+  return {
+    say: (id: string, message: StreamMessage) => {
+      const text = JSON.stringify(message);
+      const last = told.at(-1);
+
+      // A change goes to all who listen at once: they share one copy.
+      if (last?.[0] === text) last[1].push(id);
+      else told.push([text, [id]]);
+
+      soon();
+    },
+    /** Has this browser connect anew, once it heard everything. */
+    end: (id: string) => {
+      ended.push(id);
+      soon();
+    },
+    flush,
+  };
+};
 
 interface Guest {
   admitted: Admitted;
@@ -16,26 +63,24 @@ interface Guest {
   awaited: number | null;
 }
 
-/** Serves the connections in one room (`Live`). `lost`: it can't be reached, so it is left alone. */
-export const serveRoom = (name: string, lost: () => void) => {
+interface RoomOptions {
+  /** The run of core that serves it. */
+  run: string;
+  /** It could not be reached: its browsers may not have heard what they were told. */
+  onLost: () => void;
+}
+
+/** Serves the connections in one room (`Live`). */
+export const serveRoom = (name: string, { run, onLost }: RoomOptions) => {
   const live = roomNamed(name);
   const guests = new Map<string, Guest>();
-  const told: [id: string, message: string][] = [];
-  let timer: NodeJS.Timeout | null = null;
+  let retry: NodeJS.Timeout | null = null;
 
   const giveUp = (error: unknown) => {
     log.warn({ err: error, room: name }, 'live updates: a room could not be reached');
+    onLost();
     guests.forEach(({ admitted }) => admitted.leave());
     guests.clear();
-    lost();
-  };
-
-  const flush = () => {
-    if (timer) clearTimeout(timer);
-
-    timer = null;
-
-    if (told.length > 0) live.tell(told.splice(0)).catch(giveUp);
   };
 
   const forget = (id: string) => {
@@ -43,11 +88,36 @@ export const serveRoom = (name: string, lost: () => void) => {
     guests.delete(id);
   };
 
-  /** Has these browsers connect anew, once they heard everything. */
-  const end = (ids: string[]) => {
-    flush();
-    live.end(ids).catch(giveUp);
-    ids.forEach(forget);
+  /** Says that the room is served, and forgets the connections that closed. Whether it heard. */
+  const keep = async () => {
+    const asked = [...guests];
+    const ids = asked.map(([id]) => id);
+
+    try {
+      const here = new Set(await live.keep(run, ids));
+
+      for (const [id, { awaited }] of asked)
+        if (!here.has(id) && (awaited === null || Date.now() - awaited > KEEP_MS)) forget(id);
+
+      return true;
+    } catch (error) {
+      giveUp(error);
+
+      return false;
+    }
+  };
+
+  const { say, end, flush } = gather(live, (error) => {
+    giveUp(error);
+    retry ??= setTimeout(() => {
+      retry = null;
+      void keep();
+    }, RETRY_MS);
+  });
+
+  const endOne = (id: string) => {
+    end(id);
+    forget(id);
   };
 
   return {
@@ -57,30 +127,18 @@ export const serveRoom = (name: string, lost: () => void) => {
     begin: (id: string) => {
       const guest = guests.get(id);
 
-      if (!guest) return;
-
-      guest.awaited = null;
-      guest.admitted.start({
-        say: (message) => {
-          told.push([id, JSON.stringify(message)]);
-          timer ??= setTimeout(flush, GATHER_MS);
-        },
-        end: () => end([id]),
-      });
+      if (guest) {
+        guest.awaited = null;
+        guest.admitted.start({ say: (message) => say(id, message), end: () => endOne(id) });
+        // Let in before a crash or a loss: nobody would ever tell it anything.
+      } else end(id);
     },
-    /** Says that the room is served, and forgets the connections that closed. */
-    keep: async () => {
-      const asked = [...guests];
+    keep,
+    close: () => {
+      if (retry) clearTimeout(retry);
 
-      try {
-        const here = new Set(await live.keep(asked.map(([id]) => id)));
-
-        for (const [id, { awaited }] of asked)
-          if (!here.has(id) && (awaited === null || Date.now() - awaited > KEEP_MS)) forget(id);
-      } catch (error) {
-        giveUp(error);
-      }
+      [...guests.keys()].forEach(endOne);
+      flush();
     },
-    close: () => end([...guests.keys()]),
   };
 };

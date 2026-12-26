@@ -16,6 +16,9 @@ const OPEN = 'active';
 export const standingNow = (its: SQL) =>
   sql<string>`coalesce((select ${entitlements.orgStatus} from ${entitlements} where ${its}), ${OPEN})`;
 
+/** What `standingNow` read, as a yes or no. */
+export const isOpen = (standing: string) => standing === OPEN;
+
 /**
  * Takes what `standingNow` read. Another process may have closed, deleted or reopened the
  * organisation: then what is kept here no longer holds, and this very request reads it again.

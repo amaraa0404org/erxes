@@ -1,47 +1,38 @@
-import type { StreamMessage, StreamTopic, StreamTyping } from '@erxes/core-contract';
 import { perHost } from '@erxes/core-db';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
+import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { type LiveSignal, liveHub } from './hub';
+import { type Listener, type Output, Stream } from './stream';
 
-const REVALIDATE_MS = 60_000;
+const RECHECK_MS = 60_000;
 
-/** Signals arriving close together go out as one message. */
-const FLUSH_MS = 200;
-
-/** More distinct topics than this in one flush: tell the browser to refetch everything. */
-const MAX_TOPICS_PER_FLUSH = 100;
+/** Listeners asked about in one go. */
+const RECHECKED_AT_ONCE = 500;
 
 const log = logger.child({ component: 'live' });
 
-const streams = perHost(() => new Map<string, number>());
+/** The open streams of this server, all of them and by whose they are. */
+const counts = perHost(() => ({ all: 0, by: new Map<string, number>() }));
 
-/** What a stream tells its browser. */
-export interface Listening {
-  typing: (typing: StreamTyping) => void;
-  /** These go out as one message every `FLUSH_MS`. */
-  changed: (topic: StreamTopic) => void;
-  resync: () => void;
-}
+/**
+ * Why a stream must end. `reconnect`: the cookie it opened with has expired, but requests since may
+ * have renewed it, so the browser reconnects with the cookie it has now and core checks that one.
+ */
+export type EndReason = 'reconnect' | 'session-ended' | 'member-inactive';
 
-export interface Listener {
-  /** Whose stream it is: one person or member may have `maxStreamsPerUser` open. */
-  key: string;
-  onSignal: (signal: LiveSignal, tell: Listening) => void;
-  /**
-   * Asked every minute, since a stream outlives requests: why it must end now, or null while it
-   * may stay open. `reconnect`: the cookie it opened with has expired, but requests since may have
-   * renewed it, so the browser reconnects with the cookie it has now and core checks that one.
-   */
-  endReason: (tell: Listening) => Promise<'reconnect' | 'session-ended' | 'member-inactive' | null>;
-}
+/**
+ * Asked every minute, since a stream outlives requests: which of these must end now, and why. It
+ * asks about all of them together, so many streams cost few questions.
+ */
+type Recheck<T extends Listener> = (streams: Stream<T>[]) => Promise<Map<Stream<T>, EndReason>>;
 
-/** The way to one browser: Server-Sent Events or a WebSocket. */
-interface Output {
-  say: (message: StreamMessage) => void;
-  /** Ends it. The browser opens another one, unless it was told `bye`. */
-  end: () => void;
+/** What the browser knows: all there was until `since`, by a server's clock. */
+export interface Known {
+  since: number;
+  /** The server that told it, and may have stopped since; null when it has all that one had. */
+  run: string | null;
 }
 
 /** A listener core let in: it counts as an open stream until it leaves. */
@@ -51,139 +42,183 @@ export interface Admitted {
   leave: () => void;
 }
 
-const countStream = (key: string) => {
-  const openStreams = streams.get();
-  const open = openStreams.get(key) ?? 0;
+/** Whether this server holds as many streams as it can: browsers poll meanwhile. */
+export const isFull = () => counts.get().all >= config.live.maxStreams;
 
-  if (open >= config.live.maxStreamsPerUser)
+const countStream = (key: string) => {
+  const open = counts.get();
+  const theirs = open.by.get(key) ?? 0;
+
+  if (isFull() || theirs >= config.live.maxStreamsPerUser)
     throw fail('TOO_MANY_STREAMS', 'Too many open streams');
 
-  openStreams.set(key, open + 1);
+  open.all += 1;
+  open.by.set(key, theirs + 1);
 
   return () => {
-    const left = (openStreams.get(key) ?? 1) - 1;
+    const left = (open.by.get(key) ?? 1) - 1;
 
-    if (left > 0) openStreams.set(key, left);
-    else openStreams.delete(key);
+    open.all -= 1;
+
+    if (left > 0) open.by.set(key, left);
+    else open.by.delete(key);
   };
 };
 
-/** Collects what changed and sends it as one message every `FLUSH_MS`. */
-const batcher = (say: Output['say']) => {
-  let resync = false;
-  const topics = new Set<StreamTopic>();
-  let timer: NodeJS.Timeout | null = null;
+const greet = <T extends Listener>({ output, run }: Stream<T>, resync: boolean) =>
+  output.say({
+    event: 'hello',
+    data: { mode: liveHub().connected ? 'live' : 'polling', at: Date.now(), run, resync },
+  });
 
-  const flush = () => {
-    timer = null;
-
-    if (resync || topics.size > MAX_TOPICS_PER_FLUSH) say({ event: 'resync' });
-    else say({ event: 'changed', data: { topics: [...topics] } });
-
-    resync = false;
-    topics.clear();
-  };
-
-  const soon = () => {
-    timer ??= setTimeout(flush, FLUSH_MS);
-  };
-
-  const tell: Listening = {
-    // Typing goes out at once: it is stale by the next flush.
-    typing: (data) => say({ event: 'typing', data }),
-    changed: (topic) => {
-      topics.add(topic);
-      soon();
-    },
-    resync: () => {
-      resync = true;
-      soon();
-    },
-  };
-
-  return {
-    tell,
-    stop: () => {
-      if (timer) clearTimeout(timer);
-    },
-  };
-};
-
-const modeNow = () => (liveHub().connected ? 'live' : 'polling');
-
-/** Subscribes the listener, and answers how to stop. */
-const listen = (listener: Listener, { say, end }: Output, since: number) => {
+/** Serves the open streams of one kind: one ear and one clock for all of them. */
+const serveStreams = <T extends Listener>(recheck: Recheck<T>) => {
   const hub = liveHub();
-  const { tell, stop } = batcher(say);
+  const open = new Set<Stream<T>>();
+  let checks: NodeJS.Timeout | null = null;
+  let isChecking = false;
 
-  const onSignal = (signal: LiveSignal) => listener.onSignal(signal, tell);
+  const onSignal = (signal: LiveSignal) =>
+    open.forEach((stream) => stream.listener.onSignal(signal, stream));
 
   // What changed while it could not listen is unknown.
-  const onState = () =>
-    say({ event: 'hello', data: { mode: modeNow(), at: Date.now(), resync: hub.connected } });
+  const onState = () => open.forEach((stream) => greet(stream, hub.connected));
 
-  const onResync = () => say({ event: 'resync' });
+  const onResync = () => open.forEach(({ output }) => output.say({ event: 'resync' }));
 
-  const missed = hub.recent.since(since);
+  // The server is shutting down or replaced: the browsers reconnect (to another).
+  const endAll = () => [...open].forEach((stream) => stream.end());
 
-  say({ event: 'hello', data: { mode: modeNow(), at: Date.now(), resync: missed === null } });
-  // Who typed a moment ago has stopped, or says so again.
-  missed?.filter(({ k }) => k !== 'typing').forEach(onSignal);
-
-  // The server is shutting down or replaced: end the stream; the browser reconnects (to another).
-  hub.on('closing', end);
-  hub.on('moved', end);
-  hub.on('signal', onSignal);
-  hub.on('state', onState);
-  hub.on('resync', onResync);
-
-  const revalidate = async () => {
+  const checkSome = async (streams: Stream<T>[]) => {
     try {
-      const reason = await listener.endReason(tell);
+      for (const [stream, reason] of await recheck(streams)) {
+        if (!open.has(stream)) continue;
 
-      if (!reason) return;
+        if (reason !== 'reconnect') stream.output.say({ event: 'bye', data: { reason } });
 
-      if (reason !== 'reconnect') say({ event: 'bye', data: { reason } });
-
-      end();
+        stream.output.end();
+      }
     } catch (error) {
-      log.warn({ err: error, listener: listener.key }, 'could not re-check who listens');
+      log.warn({ err: error, streams: streams.length }, 'could not re-check who listens');
     }
   };
 
-  const checks = setInterval(() => void revalidate(), REVALIDATE_MS);
+  const checkAll = async () => {
+    // The last round still goes on: the database is slow, and more questions wouldn't help it.
+    if (isChecking) return;
 
-  return () => {
-    clearInterval(checks);
-    stop();
-    hub.off('closing', end);
-    hub.off('moved', end);
+    isChecking = true;
+
+    const all = [...open];
+    const rounds = Array.from({ length: Math.ceil(all.length / RECHECKED_AT_ONCE) });
+
+    await inOrder(rounds, (_, round) =>
+      checkSome(all.slice(round * RECHECKED_AT_ONCE, (round + 1) * RECHECKED_AT_ONCE)),
+    );
+    isChecking = false;
+  };
+
+  const watch = () => {
+    hub.on('closing', endAll);
+    hub.on('moved', endAll);
+    hub.on('signal', onSignal);
+    hub.on('state', onState);
+    hub.on('resync', onResync);
+    checks = setInterval(() => void checkAll(), RECHECK_MS);
+  };
+
+  const unwatch = () => {
+    hub.off('closing', endAll);
+    hub.off('moved', endAll);
     hub.off('signal', onSignal);
     hub.off('state', onState);
     hub.off('resync', onResync);
+
+    if (checks) clearInterval(checks);
+
+    checks = null;
+  };
+
+  return {
+    add: (stream: Stream<T>, { since, run }: Known) => {
+      // Let in just before newer servers took over: it would keep this one running.
+      if (hub.isReplaced) {
+        stream.end();
+
+        return;
+      }
+
+      if (open.size === 0) watch();
+
+      open.add(stream);
+
+      // One that stopped may have told nothing long before the browser noticed.
+      const missed = run === null || run === stream.run ? hub.recent.since(since) : null;
+
+      // Who typed a moment ago has stopped, or says so again.
+      missed
+        ?.filter(({ k }) => k !== 'typing')
+        .forEach((signal) => stream.listener.onSignal(signal, stream, true));
+      // The browser counts from `hello` on: it must have heard these by then.
+      stream.sayNow();
+      greet(stream, missed === null);
+    },
+    remove: (stream: Stream<T>) => {
+      stream.leave();
+
+      if (open.delete(stream) && open.size === 0) unwatch();
+    },
   };
 };
 
-/**
- * Lets a listener in, who hears what changed after `since` too. They hear only "this changed",
- * never data: the browser refetches through the normal API, so every permission check stays where
- * it is (`StreamMessage`).
- */
-export const admit = (listener: Listener, since: number): Admitted => {
-  const uncount = countStream(listener.key);
-  let stop: (() => void) | null = null;
-  let hasLeft = false;
+/** The streams of one kind of listener. */
+export interface Streams<T extends Listener> {
+  /**
+   * Lets a listener in, who hears what changed since what they `known` too, from the server `run`.
+   * They hear only "this changed", never data: the browser refetches through the normal API, so
+   * every permission check stays where it is (`StreamMessage`).
+   */
+  admit: (listener: T, known: Known, run: string) => Admitted;
+}
+
+export const streamsOf = <T extends Listener>(recheck: Recheck<T>): Streams<T> => {
+  const served = perHost(() => serveStreams(recheck));
 
   return {
-    start: (output) => {
-      if (!hasLeft) stop = listen(listener, output, since);
-    },
-    leave: () => {
-      if (hasLeft) return;
+    admit: (listener, known, run) => {
+      const uncount = countStream(listener.key);
+      const { add, remove } = served.get();
+      let stream: Stream<T> | null = null;
+      let hasLeft = false;
 
-      hasLeft = true;
-      stop?.();
-      uncount();
+      const leave = () => {
+        if (hasLeft) return;
+
+        hasLeft = true;
+
+        if (stream) remove(stream);
+
+        uncount();
+      };
+
+      return {
+        start: ({ say, end }) => {
+          if (hasLeft) return;
+
+          const output = {
+            say,
+            // Its place is free at once: not every connection says that it closed.
+            end: () => {
+              end();
+              leave();
+            },
+          };
+
+          stream = new Stream(listener, output, run);
+          add(stream, known);
+        },
+        leave,
+      };
     },
   };
 };

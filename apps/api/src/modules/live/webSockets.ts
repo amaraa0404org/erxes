@@ -1,16 +1,19 @@
-import { type IncomingMessage, type Server, ServerResponse } from 'node:http';
+import { createServer, type IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
-import { LIVE_PING, LIVE_PONG, LIVE_REOPEN } from '@erxes/core-contract';
+import { LIVE_PING, LIVE_PONG, LIVE_REFUSED, LIVE_REOPEN } from '@erxes/core-contract';
 import type { Express } from 'express';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { Admitted } from './listen';
 import { askToJoin } from './openStream';
 
-/** A browser says something every 25 s; one in a tab nobody looks at, once a minute. */
-const SILENT_MS = 150_000;
+/** A browser pings every 25 s, in a tab nobody looks at once a minute; one that doesn't is gone. */
+const GONE_MS = 120_000;
+
+/** How long a browser may take to answer that its stream ended: one that sleeps never does. */
+const GOODBYE_MS = 2000;
 
 const follow = (socket: WebSocket, { start, leave }: Admitted) => {
-  const giveUp = setTimeout(() => socket.terminate(), SILENT_MS);
+  const giveUp = setTimeout(() => socket.terminate(), GONE_MS);
 
   // Whatever is wrong with it ends in `close`.
   socket.on('error', () => socket.terminate());
@@ -18,6 +21,7 @@ const follow = (socket: WebSocket, { start, leave }: Admitted) => {
     giveUp.refresh();
 
     if (Buffer.isBuffer(said) && said.toString() === LIVE_PING) socket.send(LIVE_PONG);
+    else socket.close(LIVE_REFUSED);
   });
   socket.on('close', () => {
     clearTimeout(giveUp);
@@ -28,15 +32,24 @@ const follow = (socket: WebSocket, { start, leave }: Admitted) => {
     say: (message) => {
       if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
     },
-    end: () => socket.close(LIVE_REOPEN),
+    end: () => {
+      socket.close(LIVE_REOPEN);
+      setTimeout(() => socket.terminate(), GOODBYE_MS);
+    },
   });
 };
 
 /**
- * Live updates over WebSockets, where core is a Node server. A handshake is a request like any
- * other: it goes through the app, which answers with an error or lets the listener in (`askToJoin`).
+ * The Node server of core's app, with live updates over WebSockets. A handshake is a request like
+ * any other: it goes through the app, which answers with an error or lets the listener in
+ * (`askToJoin`). Any other upgrade stays an ordinary request: Java asks for h2c with its first call.
  */
-export const serveWebSockets = (server: Server, app: Express) => {
+export const serverOf = (app: Express) => {
+  const server = createServer(
+    { shouldUpgradeCallback: (req) => req.headers.upgrade?.toLowerCase() === 'websocket' },
+    app,
+  );
+
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 1024 });
   const cookies = new WeakMap<IncomingMessage, string[]>();
 
@@ -52,6 +65,9 @@ export const serveWebSockets = (server: Server, app: Express) => {
       return;
     }
 
+    // Node leaves a broken connection to whoever takes the upgrade: unheard, it ends the process.
+    socket.on('error', () => socket.destroy());
+
     const refusal = new ServerResponse(req);
 
     // Closed after an answer that is no handshake.
@@ -60,15 +76,27 @@ export const serveWebSockets = (server: Server, app: Express) => {
     refusal.on('finish', () => socket.end());
 
     askToJoin(
-      (admitted, res) => {
-        refusal.detachSocket(socket);
-        socket.on('close', admitted.leave);
-        cookies.set(req, [res.getHeader('set-cookie') ?? []].flat().map(String));
-        sockets.handleUpgrade(req, socket, head, (opened) => follow(opened, admitted));
+      {
+        join: (admitted, res) => {
+          refusal.detachSocket(socket);
+
+          // Gone while core was asked.
+          if (socket.destroyed) {
+            admitted.leave();
+
+            return;
+          }
+
+          socket.on('close', admitted.leave);
+          cookies.set(req, [res.getHeader('set-cookie') ?? []].flat().map(String));
+          sockets.handleUpgrade(req, socket, head, (opened) => follow(opened, admitted));
+        },
       },
       () => {
         app(req, refusal);
       },
     );
   });
+
+  return server;
 };

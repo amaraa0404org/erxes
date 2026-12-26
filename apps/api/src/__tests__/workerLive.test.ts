@@ -1,5 +1,6 @@
 import { LIVE_REOPEN } from '@erxes/core-contract';
 import { describe, expect, it, vi } from 'vite-plus/test';
+import { BACKGROUND, coreOfOrg } from '~/worker/route';
 import { useTestDatabase } from './db';
 import { of, openStream } from './liveStream';
 import { useTwoOrgs } from './support';
@@ -10,20 +11,17 @@ describe('live updates on Cloudflare Workers', { timeout: 60_000 }, () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
-  const { worker, owner, deploy, crash } = useWorkers(t);
+  const { worker, owner, deploy, crash, cron, oldRunKeeps } = useWorkers(t);
 
-  const listen = async (since = 0, user = t.ids.member, org = t.ids.org) =>
-    openStream(
-      worker.url(`/core/v1/stream?since=${since}`),
-      worker.headers(await t.token(user, org)),
-    );
+  const listen = async (known = '', user = t.ids.member, org = t.ids.org) =>
+    openStream(worker.url(`/core/v1/stream${known}`), worker.headers(await t.token(user, org)));
 
   it('reach a browser whose organisation’s core stopped', async () => {
     const stream = await listen();
     const customer = await owner().customers.create({ firstName: 'Before' });
 
     await stream.hears(`timeline:customer:${customer.id}`);
-    await crash(t.ids.org);
+    await crash(coreOfOrg(t.ids.org));
     await t.owner().customers.update({ id: customer.id, firstName: 'After' });
     await vi.waitFor(() => expect(of(stream.events, 'changed').length).toBeGreaterThan(1));
     await stream.close();
@@ -32,7 +30,7 @@ describe('live updates on Cloudflare Workers', { timeout: 60_000 }, () => {
   it('come only from their own organisation, to whoever may listen', async () => {
     const [mine, theirs] = await Promise.all([
       listen(),
-      listen(0, t.ids.otherOwner, t.ids.otherOrg),
+      listen('', t.ids.otherOwner, t.ids.otherOrg),
     ]);
 
     const nobody = await openStream(worker.url('/core/v1/stream'), {});
@@ -55,10 +53,39 @@ describe('live updates on Cloudflare Workers', { timeout: 60_000 }, () => {
     await before.hears(`timeline:customer:${said.id}`);
     expect(await before.ended).toBe(LIVE_REOPEN);
 
-    const after = await listen(Math.max(at, Date.now()));
+    const after = await listen(`?since=${Math.max(at, Date.now())}`);
 
     expect((await after.next('hello')).data).toMatchObject({ mode: 'live', resync: false });
     await after.close();
+  });
+
+  it('are over at once when the background core crashed, and everything is asked for again', async () => {
+    const before = await listen();
+    const { at, run } = (await before.next('hello')).data;
+    const crashed = Date.now();
+
+    await crash(BACKGROUND);
+    await cron();
+
+    expect(await before.ended).not.toBe(LIVE_REOPEN);
+    expect(Date.now() - crashed).toBeLessThan(20_000);
+
+    const after = await listen(`?since=${Math.max(at, Date.now())}&run=${encodeURIComponent(run)}`);
+
+    expect((await after.next('hello')).data).toMatchObject({ mode: 'live', resync: true });
+    await after.close();
+  });
+
+  it('stay open when a copy that was replaced says whom it serves', async () => {
+    const stream = await listen();
+
+    await stream.next('hello');
+    await oldRunKeeps(coreOfOrg(t.ids.org));
+
+    const customer = await owner().customers.create({ firstName: 'Still there' });
+
+    await expect(stream.hears(`timeline:customer:${customer.id}`)).resolves.toBeUndefined();
+    await stream.close();
   });
 
   it('let a member open no more than ten at once, and another once one closed', async () => {

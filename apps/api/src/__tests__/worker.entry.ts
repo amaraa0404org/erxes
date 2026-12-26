@@ -3,6 +3,7 @@ import { connect } from 'cloudflare:sockets';
 import { env } from 'cloudflare:workers';
 import { coreNamed } from '~/worker/cores';
 import handler, { Core as DeployedCore } from '~/worker/index';
+import { roomNamed } from '~/worker/liveSockets';
 import { BACKGROUND } from '~/worker/route';
 
 /** The first deploy settled an hour ago. */
@@ -120,6 +121,11 @@ const deploy = (at: string, how: string | null) => {
 const TESTS: Record<string, (asked: URLSearchParams) => Response | Promise<Response>> = {
   '/__crash': (asked) => tellCore('/__crash', asked),
   '/__replace': (asked) => tellCore('/__replace', asked),
+  '/__old-run-keeps': async (asked) => {
+    await roomNamed(`${deploys.runs}/${asked.get('core')}`).keep('0', []);
+
+    return new Response('kept');
+  },
   '/__deploy': (asked) => deploy(asked.get('at') ?? '', asked.get('how')),
   '/__deploys-core': (asked) => {
     deploysCore.how = asked.get('how') ?? '';

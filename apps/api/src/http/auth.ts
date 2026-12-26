@@ -351,6 +351,7 @@ export const sessionClaims = async (req: Request, options?: { bearer: true }) =>
       orgId: claims.org,
       sessionVersion: claims.sv,
       sessionId: claims.sid,
+      expiresAt: new Date(claims.exp * 1000),
     }
   );
 };

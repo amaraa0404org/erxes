@@ -1,5 +1,5 @@
 import { env, waitUntil } from 'cloudflare:workers';
-import { ID_HEADER } from '~/live/room';
+import { ID_HEADER, RUN_HEADER } from '~/live/room';
 import { askDeploys, coreNamed } from './cores';
 import { BACKGROUND, coreFor, type Secrets } from './route';
 
@@ -32,13 +32,21 @@ export const openLive = async (request: Request, secrets: Secrets) => {
 
   if (answer.status !== 204) return answer;
 
+  const run = answer.headers.get(RUN_HEADER) ?? '';
+
   const { webSocket } = await roomNamed(room).fetch(
-    new Request('https://live', { headers: { upgrade: 'websocket', [ID_HEADER]: id } }),
+    new Request('https://live', {
+      headers: { upgrade: 'websocket', [ID_HEADER]: id, [RUN_HEADER]: run },
+    }),
   );
 
   waitUntil(background.beginLive(room, id));
 
-  const upgrade: UpgradeInit = { status: 101, webSocket, headers: answer.headers };
+  const told = new Headers(answer.headers);
+
+  told.delete(RUN_HEADER);
+
+  const upgrade: UpgradeInit = { status: 101, webSocket, headers: told };
 
   return new Response(null, upgrade);
 };

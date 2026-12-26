@@ -55,6 +55,9 @@ const PING_MS = 25_000;
 /** How long a ping's answer may take. */
 const ANSWER_MS = 10_000;
 
+/** Browsers whose streams end together come back over this long. */
+const SPREAD_MS = 3000;
+
 /** How long a stream may take to come back before queries poll. */
 const REOPEN_MS = 10_000;
 
@@ -106,8 +109,11 @@ export class LiveClient {
   private socket: WebSocket | null = null;
   /** Ends what the open stream runs beside it. */
   private release: (() => void) | null = null;
-  /** Until when this browser heard everything, by its own clock; and how far core's is ahead. */
-  private heard = { until: 0, ahead: 0 };
+  /**
+   * Until when this browser knows everything, by core's clock, and which server told it (`run`);
+   * null for a time any server can go on from.
+   */
+  private known: { until: number; run: string | null } | null = null;
   private releaseLock: (() => void) | null = null;
   private lockRequest: AbortController | null = null;
   private users = 0;
@@ -231,6 +237,11 @@ export class LiveClient {
       .catch(() => undefined);
   }
 
+  /** This tab has read everything by itself, at `at` by core's clock. */
+  knowUntil(at: number) {
+    this.known = { until: at, run: null };
+  }
+
   private lead() {
     if (this.users === 0) return;
 
@@ -240,11 +251,14 @@ export class LiveClient {
 
   private get address() {
     const address = new URL(this.streamUrl, window.location.href);
-    const { until, ahead } = this.heard;
 
     address.protocol = address.protocol.replace('http', 'ws');
 
-    if (until > 0) address.searchParams.set('since', String(until + ahead));
+    if (this.known) {
+      address.searchParams.set('since', String(this.known.until));
+
+      if (this.known.run) address.searchParams.set('run', this.known.run);
+    }
 
     return address;
   }
@@ -275,8 +289,8 @@ export class LiveClient {
   }
 
   /**
-   * Opens the stream. One that ends is opened again after 1 s, 2 s, 4 s … up to 30 s, with
-   * jitter: core restarts, the network drops, a laptop sleeps.
+   * Opens the stream. One that ends is opened again within 3 s, then after 2 s, 4 s … up to 30 s,
+   * with jitter: core restarts, the network drops, a laptop sleeps.
    */
   private open() {
     if (this.socket || !this.leading || this.users === 0) return;
@@ -291,6 +305,14 @@ export class LiveClient {
       this.scheduleReopen();
     };
 
+    /** The server on this socket: what its clock showed, and when by the page's, which never jumps. */
+    let server: { run: string; at: number; asOf: number } | null = null;
+
+    /** Until now it told everything. */
+    const isUpToDate = (run: string | null = null) => {
+      if (server) this.known = { until: server.at + performance.now() - server.asOf, run };
+    };
+
     const { answered, stop } = this.keepUp(socket, lost);
 
     this.socket = socket;
@@ -300,17 +322,20 @@ export class LiveClient {
 
       answered();
 
-      if (this.heard.until > 0) this.heard.until = Date.now();
-
       const message = data === LIVE_PONG ? null : readMessage(data);
+
+      if (message?.event === 'hello')
+        server = { run: message.data.run, at: message.data.at, asOf: performance.now() };
+
+      isUpToDate(server?.run);
 
       if (message) this.receive(message);
     });
     socket.addEventListener('close', ({ code }) => {
       if (this.socket !== socket) return;
 
-      // Core said everything before it closed.
-      if (code === LIVE_REOPEN && this.heard.until > 0) this.heard.until = Date.now();
+      // Core said everything before it closed: any server can go on from here.
+      if (code === LIVE_REOPEN) isUpToDate();
 
       lost();
     });
@@ -318,11 +343,12 @@ export class LiveClient {
 
   private receive(message: StreamMessage) {
     if (message.event === 'hello') {
-      const { mode, at, resync } = message.data;
+      const { mode, resync } = message.data;
 
       this.retries = 0;
       this.stopPollTimer();
-      this.heard = { until: Date.now(), ahead: at - Date.now() };
+      // Told everything since this tab last read it all, or told now to read it again.
+      this.synced = true;
 
       if (resync) this.deliver({ event: 'resync' }, true);
 
@@ -350,7 +376,10 @@ export class LiveClient {
   private scheduleReopen() {
     if (this.retryTimer || !this.leading) return;
 
-    const delay = Math.min(30_000, 1000 * 2 ** this.retries) * (0.75 + Math.random() / 2);
+    const delay =
+      this.retries === 0
+        ? Math.random() * SPREAD_MS
+        : Math.min(30_000, 1000 * 2 ** this.retries) * (0.75 + Math.random() / 2);
 
     this.retries += 1;
     this.retryTimer = setTimeout(() => {
@@ -372,7 +401,7 @@ export class LiveClient {
     this.retryTimer = null;
     this.stopPollTimer();
     this.close();
-    this.heard = { until: 0, ahead: 0 };
+    this.known = null;
     this.lockRequest?.abort();
     this.lockRequest = null;
     this.releaseLock?.();

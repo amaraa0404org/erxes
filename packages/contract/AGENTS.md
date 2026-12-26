@@ -22,7 +22,8 @@ chain: at runtime they pass `coreRoutes` (`routes.json`) to `OpenAPILink` and im
   trigger sends a topic with `core_live_topic`, `apps/api/src/modules/live/stream.http.ts` passes
   it on, and a web query that shows it lists it with `liveOptions` (`apps/web/src/lib/live.ts`).
   `/core/v1/personal/stream` does the same for the signed-in person, across their workspaces
-  (`apps/api/src/modules/personal/stream.http.ts`, `personLiveOptions`).
+  (`apps/api/src/modules/personal/stream.http.ts`, `personLiveOptions`). A page's first streams go on
+  from the time in its start answer (`at`, `src/start.ts`).
 - `routes.json` comes from `pnpm openapi`. The OpenAPI document is generated, never committed:
   `pnpm openapi <file>` also writes it to `<file>`.
 - The package has no import-time side effects (`sideEffects: false` in its package.json).

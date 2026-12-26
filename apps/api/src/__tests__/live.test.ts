@@ -1,4 +1,3 @@
-import { setTimeout as sleep } from 'node:timers/promises';
 import { assistantThreads, newId } from '@erxes/core-db';
 import {
   afterAll,
@@ -216,43 +215,6 @@ describe('live updates (/core/v1/stream)', () => {
     });
   });
 
-  it('tells a browser that was away for a moment only what it missed', async () => {
-    const before = await stream();
-    const { at } = (await before.next('hello')).data;
-
-    await before.close();
-    // Longer than the margin for servers' clocks.
-    await sleep(2500);
-
-    const known = await openStream(
-      t.url(`/core/v1/stream?since=${at}`),
-      t.headers(await t.token(t.ids.owner)),
-    );
-
-    expect((await known.next('hello')).data).toMatchObject({ resync: false });
-    await known.close();
-
-    const customer = await t.owner().customers.create({ firstName: 'Missed' });
-
-    await vi.waitFor(() => expect(liveHub().recent.since(Date.now())).not.toEqual([]));
-
-    const back = await openStream(
-      t.url(`/core/v1/stream?since=${Date.now()}`),
-      t.headers(await t.token(t.ids.owner)),
-    );
-
-    expect((await back.next('hello')).data).toMatchObject({ resync: false });
-    await back.hears(`timeline:customer:${customer.id}`);
-
-    const long = await openStream(
-      t.url(`/core/v1/stream?since=${at - 60_000}`),
-      t.headers(await t.token(t.ids.owner)),
-    );
-
-    expect((await long.next('hello')).data).toMatchObject({ resync: true });
-    await Promise.all([back.close(), long.close()]);
-  });
-
   it('tells apps that chat as a member the same as events', async () => {
     const events = await openEvents(
       t.url('/core/v1/stream'),
@@ -266,25 +228,5 @@ describe('live updates (/core/v1/stream)', () => {
 
     await events.hears(`timeline:customer:${customer.id}`);
     await events.close();
-  });
-
-  it('opens no stream for another site’s page, which has the member’s cookie', async () => {
-    const cookie = `erxes_session=${await t.token(t.ids.member)}`;
-    const url = t.url('/core/v1/stream');
-    const other = await openStream(url, { cookie, origin: 'https://elsewhere.example' });
-    const own = await openStream(url, { cookie, origin: new URL(url).origin });
-
-    expect([other.status, own.status]).toEqual([403, 101]);
-    await own.close();
-  });
-
-  it('limits open streams per member', async () => {
-    const streams = await Promise.all(Array.from({ length: 10 }, () => stream(t.ids.member)));
-    const extra = await stream(t.ids.member);
-
-    expect(streams.map((each) => each.status)).toEqual(Array.from({ length: 10 }, () => 101));
-    expect(extra.status).toBe(429);
-
-    await Promise.all([...streams, extra].map((each) => each.close()));
   });
 });

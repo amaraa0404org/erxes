@@ -37,6 +37,7 @@ describe('what a page starts with', () => {
 
     expect(pluginSession).toBeUndefined();
     expect(start).toEqual({
+      at: expect.any(Number) as unknown,
       me: await own.auth.me(),
       workspaces: await own.workspaces.list(),
       person: await pat.api.personal.get(),
@@ -140,6 +141,7 @@ describe('what a page starts with', () => {
     expect(Date.now() - asked).toBeLessThan(1500);
     expect([plan, plugins, pluginSession]).toEqual([undefined, undefined, undefined]);
     expect(start).toEqual({
+      at: expect.any(Number) as unknown,
       me: await acme.auth.me(),
       workspaces: await acme.workspaces.list(),
       person: await pat.api.personal.get(),

@@ -47,11 +47,14 @@ export const recentSignals = () => {
       kept.push({ at: Date.now(), signal });
       forget();
     },
-    /** What was heard since `mark`, a time by a server's clock; null when some may be missing. */
+    /**
+     * What was heard since `mark`, a time by a server's clock; null when some may be missing, or
+     * when no server's clock can have shown it yet.
+     */
     since: (mark: number) => {
       const start = mark - MARGIN_MS;
 
-      if (from === null || start < from) return null;
+      if (from === null || start < from || mark > Date.now() + MARGIN_MS) return null;
 
       return kept.flatMap(({ at, signal }) => (at >= start ? [signal] : []));
     },

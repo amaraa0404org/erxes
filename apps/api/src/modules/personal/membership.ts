@@ -25,7 +25,7 @@ import { heardStanding, standingNow } from '~/modules/plans/standing';
 import type { Person } from './session';
 
 /** A member who signs in as a person: active, theirs to use, not a visiting erxes employee. */
-const signsIn = and(
+export const signsIn = and(
   eq(users.status, 'active'),
   eq(users.canSignIn, true),
   eq(users.kind, 'member'),
@@ -34,7 +34,7 @@ const signsIn = and(
 );
 
 /** The member a membership stands for, until a reset or the member being disabled ends it. */
-const isTheirMember = and(
+export const isTheirMember = and(
   eq(users.orgId, accountMembers.orgId),
   eq(users.id, accountMembers.userId),
   eq(users.sessionVersion, accountMembers.sessionVersion),
@@ -99,7 +99,7 @@ export const ownWorkspaces = async (tx: Transaction, accountId: string) => {
 };
 
 /** The sign-in method an extension wants for this workspace, when it isn't the one they used. */
-const missingSignIn = async (person: Person, orgId: string) => {
+export const missingSignIn = async (person: Pick<Person, 'email' | 'method'>, orgId: string) => {
   const { email, method } = person;
 
   const required = await inTurn(extensions(), ({ workspaces }) =>

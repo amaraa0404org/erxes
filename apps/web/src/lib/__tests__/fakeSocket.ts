@@ -33,8 +33,8 @@ export class FakeSocket extends EventTarget {
     this.dispatchEvent(new MessageEvent('message', { data }));
   }
 
-  hello(resync = true) {
-    this.tell({ event: 'hello', data: { mode: 'live', at: Date.now(), resync } });
+  hello(resync = true, run = 'one') {
+    this.tell({ event: 'hello', data: { mode: 'live', at: Date.now(), run, resync } });
   }
 
   /** Core closes it, or the network drops it. */

@@ -62,8 +62,15 @@ const listening = async () => {
   return { client, seen };
 };
 
-const since = () =>
-  Number(new URL(FakeSocket.current().url, 'https://erxes.test').searchParams.get('since'));
+/** What the newest stream says the browser knows. */
+const known = () => {
+  const { searchParams } = new URL(FakeSocket.current().url, 'https://erxes.test');
+
+  return { since: Number(searchParams.get('since')), run: searchParams.get('run') };
+};
+
+/** Longer than a browser waits to open an ended stream again. */
+const BACK_MS = 3000;
 
 describe('LiveClient (one stream per browser)', () => {
   beforeEach(() => {
@@ -202,7 +209,7 @@ describe('LiveClient (one stream per browser)', () => {
     expect(FakeSocket.open()).toHaveLength(0);
   });
 
-  it('opens a lost stream again after a second, and says until when it heard everything', async () => {
+  it('opens a lost stream again, and says until when it heard everything, and from whom', async () => {
     const { client, seen } = await listening();
     const heard = Date.now();
 
@@ -211,8 +218,8 @@ describe('LiveClient (one stream per browser)', () => {
     FakeSocket.current().end();
     expect(FakeSocket.open()).toHaveLength(0);
 
-    vi.advanceTimersByTime(1600);
-    expect(since()).toBe(heard);
+    vi.advanceTimersByTime(BACK_MS);
+    expect(known()).toEqual({ since: heard, run: 'one' });
 
     FakeSocket.current().hello(false);
     expect(client.getMode()).toBe('live');
@@ -229,8 +236,55 @@ describe('LiveClient (one stream per browser)', () => {
     const closed = Date.now();
 
     FakeSocket.current().end(LIVE_REOPEN);
-    vi.advanceTimersByTime(1600);
-    expect(since()).toBe(closed);
+    vi.advanceTimersByTime(BACK_MS);
+    // Any server can go on from there.
+    expect(known()).toEqual({ since: closed, run: null });
+
+    client.stop();
+  });
+
+  it('takes no other close, and none before hello, for the end of what core had to say', async () => {
+    const { client } = await listening();
+    const heard = Date.now() - 2000;
+
+    vi.advanceTimersByTime(5000);
+    FakeSocket.current().end(1012);
+    vi.advanceTimersByTime(BACK_MS);
+    expect(known()).toEqual({ since: heard, run: 'one' });
+
+    FakeSocket.current().tell(LIVE_PONG);
+    FakeSocket.current().end(LIVE_REOPEN);
+    vi.advanceTimersByTime(BACK_MS);
+    expect(known()).toEqual({ since: heard, run: 'one' });
+
+    client.stop();
+  });
+
+  it('counts on by itself when the computer’s clock is put right', async () => {
+    const { client } = await listening();
+    const heard = Date.now();
+
+    vi.setSystemTime(heard + 3_600_000);
+    FakeSocket.current().tell(LIVE_PONG);
+    FakeSocket.current().end();
+    vi.advanceTimersByTime(BACK_MS);
+    expect(known().since).toBe(heard);
+
+    client.stop();
+  });
+
+  it('goes on from what the page has read by itself', async () => {
+    const client = new LiveClient(alone);
+    const seen: LiveMessage[] = [];
+
+    client.subscribe((message) => seen.push(message));
+    client.knowUntil(1234);
+    client.start();
+    await tick();
+    expect(known()).toEqual({ since: 1234, run: null });
+
+    FakeSocket.current().hello(false);
+    expect(seen).toEqual([]);
 
     client.stop();
   });
@@ -247,11 +301,11 @@ describe('LiveClient (one stream per browser)', () => {
 
     FakeSocket.current().tell({
       event: 'hello',
-      data: { mode: 'live', at: heard + ahead, resync: true },
+      data: { mode: 'live', at: heard + ahead, run: 'one', resync: true },
     });
     FakeSocket.current().end();
-    vi.advanceTimersByTime(1600);
-    expect(since()).toBe(heard + ahead);
+    vi.advanceTimersByTime(BACK_MS);
+    expect(known().since).toBe(heard + ahead);
 
     client.stop();
   });
@@ -293,7 +347,7 @@ describe('LiveClient (one stream per browser)', () => {
     expect(first.said).toHaveLength(2);
     vi.advanceTimersByTime(10_000);
     expect(FakeSocket.open()).toHaveLength(0);
-    vi.advanceTimersByTime(1600);
+    vi.advanceTimersByTime(BACK_MS);
     expect(FakeSocket.current()).not.toBe(first);
 
     client.stop();

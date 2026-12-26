@@ -30,7 +30,8 @@ deploy/smoke.sh http://localhost:8080   # on an empty install only (it runs setu
 - Put TLS in front of the `ui` container (port 8080); it serves the UI and
   forwards `/core` to the API. Live updates are WebSockets (`/core/v1/stream`, `/core/v1/personal/stream`):
   a proxy of yours must pass their upgrade on (nginx: `proxy_http_version 1.1`, the `Upgrade` and
-  `Connection` headers) and leave them open for a minute without data. Pages poll when it doesn't. It looks the API's address up
+  `Connection` headers) and leave them open for a minute without data. With a port in the address, pass it on too (`Host $http_host`).
+  Pages poll when it doesn't, and past `LIVE_MAX_STREAMS` open ones (5,000 a server). It looks the API's address up
   every 10 s, so a recreated `api` container needs no `ui` restart. `CORE_API_URL` is
   scheme, host and port with no path; in Kubernetes the host is the full service name
   (`core-api.erxes.svc.cluster.local`), as nginx doesn't use resolv.conf's search domains.

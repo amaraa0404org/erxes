@@ -80,6 +80,7 @@ const Env = z
     DATA_STATEMENT_TIMEOUT_MS: positive(15_000),
 
     LIVE_MAX_STREAMS_PER_USER: positive(10),
+    LIVE_MAX_STREAMS: positive(5000),
     CORE_SETUP: flag,
 
     CORE_JWT_SECRET: text,

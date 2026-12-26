@@ -3,11 +3,13 @@
 declare module 'cloudflare:workers' {
   import type { CoreEnv } from '~/worker/bindings';
 
-  interface DurableObjectState {
+  export interface DurableObjectState {
     readonly id: { readonly name?: string };
     readonly storage: {
       get: <T>(key: string) => Promise<T | undefined>;
       put: (key: string, value: unknown) => Promise<void>;
+      delete: (key: string) => Promise<boolean>;
+      list: (options: { prefix: string }) => Promise<Map<string, unknown>>;
       setAlarm: (time: number) => Promise<void>;
       deleteAlarm: () => Promise<void>;
     };
@@ -17,6 +19,8 @@ declare module 'cloudflare:workers' {
     getWebSockets: (tag?: string) => HeldWebSocket[];
     getTags: (socket: HeldWebSocket) => string[];
     setWebSocketAutoResponse: (pair: WebSocketRequestResponsePair) => void;
+    /** When Cloudflare last answered it so; null when it never did. */
+    getWebSocketAutoResponseTimestamp: (socket: HeldWebSocket) => Date | null;
     /** Ends the object, and what it still runs. */
     abort: (reason?: string) => void;
   }

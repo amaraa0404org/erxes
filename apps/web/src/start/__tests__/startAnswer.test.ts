@@ -210,6 +210,17 @@ it('asks by itself for a part the start left out', async () => {
   expect(paths()).toEqual([START, '/core/v1/license']);
 });
 
+it('asks for nothing twice when the live stream goes on from the start’s answer', async () => {
+  startAnswers = () => Response.json({ ...core, at: 1234 });
+  await open('/o/acme/tms');
+
+  expect(FakeSocket.current().url).toContain('since=1234');
+  FakeSocket.current().hello(false);
+
+  await shows('contacts.view Pat tms');
+  expect(paths()).toEqual([START]);
+});
+
 it('shows what changed between the start’s answer and the live stream', async () => {
   await open('/o/acme/tms');
   expect(paths()).toEqual([START]);
