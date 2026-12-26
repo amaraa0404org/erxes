@@ -2,7 +2,7 @@ import { createComponentImplementation } from '@erxes/assistant-catalog/react';
 import { BadgeApi, StatApi, TableApi } from '@erxes/assistant-catalog';
 import { REFERENCE_PATTERN } from '@erxes/core-contract';
 import { Badge as UiBadge, cn } from 'erxes-ui';
-import { ReplyTable } from '../../Markdown';
+import { ReplyTable } from '../../ReplyTable';
 import { ReferenceChip, TableChips } from '../../RecordChip';
 import { numbered } from './children';
 import { changeSign } from './values';
