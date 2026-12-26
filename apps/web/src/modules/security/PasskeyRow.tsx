@@ -7,7 +7,7 @@ import { Badge, Button, useConfirm, useToast } from 'erxes-ui';
 import { useState } from 'react';
 import { thisDevice } from '~/lib/device';
 import { AuthField, SubmitButton } from '~/modules/auth/components/AuthParts';
-import { isCancelled, usePasskeysWork } from '~/modules/passkeys/passkeys';
+import { isCancelled, useOnlySecurityKeys, usePasskeysWork } from '~/modules/passkeys/passkeys';
 import { useSecured } from './confirmFirst';
 import { ConfirmFirst } from './ConfirmFirst';
 import { useProblemToast } from './problems';
@@ -33,6 +33,7 @@ const AddPasskey = () => {
   const { toast } = useToast();
   const nameOf = useNameOf();
   const onError = useProblemToast();
+  const onlySecurityKeys = useOnlySecurityKeys();
 
   const add = useSecured(
     async () => {
@@ -52,11 +53,18 @@ const AddPasskey = () => {
   return (
     <Button
       variant="outline"
-      aria-label={t('add-passkey')}
+      aria-label={onlySecurityKeys ? t('add-security-key') : t('add-passkey')}
       pending={add.isPending}
       onClick={() => add.mutate(undefined)}
     >
-      {t('add')}
+      {onlySecurityKeys ? (
+        <>
+          <span className="sm:hidden">{t('add')}</span>
+          <span className="max-sm:hidden">{t('add-security-key')}</span>
+        </>
+      ) : (
+        t('add')
+      )}
     </Button>
   );
 };
