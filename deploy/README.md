@@ -130,6 +130,8 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
   used gets errors. `--only-core` leaves `compute` as it is.
 - **Going back** later: `wrangler rollback <version>` in `apps/api`, whose `wrangler.jsonc` gives running
   cores their time. The older version does the jobs again within three minutes, and keeps them.
+  To a version without `/core/health`, add `--durable-objects-code-update-mode immediate`: it doesn't
+  know about deploys, and the newer background core would go on beside it.
 - **Watch `/core/health`**: it answers 503 once the live core has said nothing for three minutes.
 
 ## Updating
