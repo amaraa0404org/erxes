@@ -17,7 +17,7 @@ import { MB, READ_TIMEOUT_MS, readOne } from './attachments';
 import { DocumentTextError } from './documentText';
 import { ocrPages, type PageText } from './ocrPdf';
 import { pageList, withoutPageMarks, withPageLabels } from './pageMarks';
-import type { PicturedPdf } from './pdfContent';
+import { PDF_IMAGES_MAX, type PicturedPdf } from './pdfContent';
 
 const TEXT_MAX = 2_000_000;
 
@@ -117,7 +117,7 @@ const joined = (pdf: PicturedPdf, read: Map<number, PageText>) => {
   return `${unreadNote(unread)}${text.trim()}`;
 };
 
-/** The last scans read whole: an agent reads a long one in parts, and each would pay for all of it. */
+/** The last scans read: an agent reads a long one in parts, and each would pay for all of it. */
 const SCANS_KEPT = 8;
 
 const scansRead = perHost(() => new Map<string, FileText>());
@@ -146,7 +146,10 @@ const readScan = async (
     truncated: pdf.truncated || !whole || pdf.unread.length > 0 || text.length > TEXT_MAX,
   };
 
-  if (whole && !pdf.late) {
+  // A page that failed may be read the next time; one past the first twenty never is.
+  const settled = pdf.unread.length === 0 || pdf.images.length === PDF_IMAGES_MAX;
+
+  if (whole && settled) {
     const kept = scansRead.get();
 
     kept.set(file.id, answer);

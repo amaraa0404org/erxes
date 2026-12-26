@@ -15,7 +15,9 @@ const light = (value: JsonValue): JsonValue => {
     light(entry),
   ]);
 
-  return { ...Object.fromEntries(entries), ...(value['type'] === 'image' && { data: '' }) };
+  const isImage = value['type'] === 'image' && typeof value['data'] === 'string';
+
+  return { ...Object.fromEntries(entries), ...(isImage && { data: '' }) };
 };
 
 const lightOp = (op: Op): Op => {

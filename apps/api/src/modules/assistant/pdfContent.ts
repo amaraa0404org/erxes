@@ -20,8 +20,6 @@ export interface PicturedPdf {
   images: PageImage[];
   /** The pages that need an image and have none, counted from 1. */
   unread: number[];
-  /** Whether some are unread only because the time ran out. */
-  late: boolean;
 }
 
 /** A PDF's text, and an image of each page that text says little about. */
@@ -47,7 +45,7 @@ export const pdfContent = async (
     throw late ? new DocumentTextError(BUSY, true) : new DocumentTextError(UNREADABLE);
   }
 
-  return { kind: 'pictured-pdf', text, truncated, images, unread, late };
+  return { kind: 'pictured-pdf', text, truncated, images, unread };
 };
 
 const textPart = (text: string): TextContent => ({ type: 'text', text });
