@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { requestSerializers } from '@erxes/plugin-sdk/logger';
 import type { Logger, SerializedRequest } from 'pino';
 import { pinoHttp } from 'pino-http';
 import { randomUUID } from '~/lib/crypto';
@@ -43,19 +44,13 @@ export const requestLogger = (log: Logger) =>
       return res.statusCode >= 400 ? 'warn' : 'info';
     },
     serializers: {
-      // oRPC's logging plugin binds a `req` too, with `url` as a URL. The path
-      // only: query strings can hold search terms and other personal data.
-      req: ({
-        method,
-        url,
-        headers,
-        remoteAddress,
-      }: Omit<SerializedRequest, 'url'> & { url: string | URL }) => ({
-        method,
-        url: (String(url).split('?')[0] ?? '').replace(SIGNED_LINK, '$1[Redacted]'),
-        headers,
-        remoteAddress,
-      }),
+      ...requestSerializers,
+      // oRPC's logging plugin binds a `req` too, with `url` as a URL.
+      req: (request: Omit<SerializedRequest, 'url'> & { url: string | URL }) => {
+        const { url, ...line } = requestSerializers.req(request);
+
+        return { ...line, url: url.replace(SIGNED_LINK, '$1[Redacted]') };
+      },
     },
     customSuccessObject: (req, _res, line: Record<string, unknown>) => ({
       ...line,
