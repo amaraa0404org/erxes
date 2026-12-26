@@ -43,7 +43,10 @@ export const acceptPendingInvitation = async (person: Person, orgId: string) => 
   return settleIn(person, orgId, userId);
 };
 
-/** Declines an invitation: its link stops working and the member it made is turned off. */
+/**
+ * Declines an invitation: its link stops working and the member it made is turned off, counting
+ * the no.
+ */
 export const declinePendingInvitation = (person: Person, orgId: string) =>
   withOrg(orgId, async (tx) => {
     const member = await invitedMember(tx, person);
@@ -57,6 +60,7 @@ export const declinePendingInvitation = (person: Person, orgId: string) =>
       .set({
         status: 'disabled',
         canSignIn: false,
+        invitationDeclines: sql`${users.invitationDeclines} + 1`,
         sessionVersion: sql`${users.sessionVersion} + 1`,
         updatedAt: sql`now()`,
       })

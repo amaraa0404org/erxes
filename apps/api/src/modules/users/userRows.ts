@@ -7,6 +7,16 @@ import { lockOrganization } from '~/lib/locks';
 
 export type UserRow = typeof users.$inferSelect;
 
+/** A member with no way of their own to sign in. */
+export const NO_CREDENTIALS = {
+  invitedAccountId: null,
+  passwordHash: null,
+  totpSecretId: null,
+  totpPendingSecretId: null,
+  totpEnabledAt: null,
+  recoveryCodes: null,
+};
+
 /**
  * Changing someone else on the team needs `team.manage` (the policy lets any
  * member edit their own profile). Read under `lockTeam`, so a manager demoted

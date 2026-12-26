@@ -213,6 +213,7 @@ export const activateInvited = async (
     .set({
       ...changes,
       invitedAccountId: null,
+      invitationDeclines: 0,
       status: 'active',
       sessionVersion: sql`${users.sessionVersion} + 1`,
       updatedAt: sql`now()`,

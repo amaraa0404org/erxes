@@ -1,0 +1,1 @@
+ALTER TABLE "core_users" ADD COLUMN "invitation_declines" integer DEFAULT 0 NOT NULL;

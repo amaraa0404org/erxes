@@ -121,6 +121,11 @@ email or a workspace, 6 people at most, 60 searches a minute.
 (`core_users.invited_account_id` says who it is) and the server itself sends the invitation, so the
 team list, the audit log and the workspace's email log never show the address.
 
+Someone who declined, left, was removed or let the invitation run out can be invited again. They stay
+the same member, so their records stay theirs, with the new role and no old password or API key.
+A person who declined 3 times isn't asked by that workspace again; joining starts the count anew.
+Whoever was on the team is invited again only by a member who may manage the team.
+
 ## Notifications
 
 The bell is the person's, the same in every workspace and in Profile: their notifications from every

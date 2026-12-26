@@ -14,6 +14,7 @@ const PEOPLE: (FoundPerson & { email: string })[] = [
   ['nara', 'nara.bold', 'Nara Bold', null] as const,
   ['naran', 'naran.tuya', 'Naran Tuya', 'active'] as const,
   ['bat', 'bat.dorj', 'Bat Dorj', 'invited'] as const,
+  ['saraa', 'saraa.od', 'Saraa Od', 'disabled'] as const,
 ].map(([id, username, fullName, status]) => ({
   id,
   username,
@@ -193,6 +194,10 @@ it('finds people by username and invites the account, not an address', async () 
 
   expect(chips()).toEqual(['Nara Bold']);
   expect(sent).toMatchObject([[{ id: 'nara', name: 'Nara Bold' }]]);
+
+  // Declined as often as they may be asked.
+  await search('sar');
+  expect(rows()).toEqual(['SSaraa Od@saraa.odDeclined']);
 
   await search('nar');
   expect(rows()).toEqual(['NNaran Tuya@naran.tuyaOn the team']);

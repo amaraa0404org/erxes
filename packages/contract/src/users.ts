@@ -252,7 +252,8 @@ export const usersContract = {
       path: '/users',
       successStatus: 201,
       summary: 'Invite a team member',
-      description: 'Invite a team member (owners and admins)',
+      description:
+        'Invite a team member (owners and admins). Whoever declined, left or let an invitation run out can be invited again: the same member, with the new role. 409 TAKEN when they are on the team or still to answer, 400 LIMIT_EXCEEDED when they declined 3 times',
     })
     .input(InviteEntry)
     .output(User),
@@ -283,7 +284,7 @@ export const usersContract = {
       path: '/users/{id}/sign-in',
       summary: 'Let a member sign in',
       description:
-        'Let a member who doesn’t sign in join: they are invited at their email (or the one given). 400 EMAIL_REQUIRED without one',
+        'Let a member who doesn’t sign in join: they are invited at their email (or the one given). 400 EMAIL_REQUIRED without one, LIMIT_EXCEEDED when they declined 3 times',
     })
     .input(z.object({ id: Id, email: UserEmail.optional() }))
     .output(User),

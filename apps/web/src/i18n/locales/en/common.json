@@ -815,6 +815,7 @@
     "nobody": "Nobody found",
     "unknown": "Pick a person or enter an email",
     "on-team": "On the team",
+    "declined": "Declined",
     "invited": "Invited"
   }
 }

@@ -13,9 +13,10 @@ import { sendFromServer } from '../email/serverEmail';
 import { type EmailPayload, renderEmail } from '../email/templates';
 import { personOf } from '../personal/session';
 import { assertAssignable } from '../roles/roles.service';
+import { hasRefused, memberBefore, refusedBy, reviveMember } from '../users/inviteAgain';
 import { findUser, memberLabel } from '../users/userRows';
 import { shownName } from './people.service';
-import { placesOf } from './places';
+import { isTaken, placesOf } from './places';
 
 const log = logger.child({ component: 'person invitations' });
 
@@ -71,26 +72,39 @@ export const invitePerson = async (
   const { member, emails } = await withOrg(requestOrgId(), async (tx) => {
     await assertAssignable(tx, role);
 
-    if ((await placesOf(tx, [{ id, email }])).size) {
+    const [places = []] = await placesOf(tx, [{ email, accountId: id }]);
+
+    if (places.some(isTaken)) {
       throw fail('TAKEN', `@${shown.username} is on the team or invited already`, {
         field: 'accountId',
       });
     }
 
-    const row = oneRow(
-      await tx
-        .insert(users)
-        .values({
-          id: newId(),
-          ...shown,
-          ...(shown.fullName ? { firstName, lastName } : {}),
-          invitedAccountId: id,
-          role,
-          status: 'invited',
-          invitedBy: caller('user').userId,
-        })
-        .returning(),
-    );
+    if (hasRefused(places.map((place) => place.member))) throw refusedBy([`@${shown.username}`]);
+
+    const values = {
+      ...shown,
+      ...(shown.fullName ? { firstName, lastName } : {}),
+      email: null,
+      invitedAccountId: id,
+      role,
+      status: 'invited' as const,
+      invitedBy: caller('user').userId,
+    };
+
+    const before = await memberBefore(tx, places);
+
+    // One member stands for the account: the one invited again, whichever stood for it before.
+    await tx.update(users).set({ invitedAccountId: null }).where(eq(users.invitedAccountId, id));
+
+    const row = before
+      ? await reviveMember(tx, before.id, values)
+      : oneRow(
+          await tx
+            .insert(users)
+            .values({ id: newId(), ...values })
+            .returning(),
+        );
 
     await recordAudit(tx, {
       action: 'user.invited',

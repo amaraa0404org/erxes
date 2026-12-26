@@ -60,6 +60,15 @@ describe('live updates for a person (/core/v1/personal/stream)', () => {
     return stream;
   };
 
+  /** Pat, listening once what their sign-in itself changed is out of the way. */
+  const patListens = async () => {
+    const browser = await t.patEverywhere();
+
+    await quiet();
+
+    return listen(browser);
+  };
+
   const nara = async () => {
     const browser = t.server.browser();
 
@@ -69,7 +78,7 @@ describe('live updates for a person (/core/v1/personal/stream)', () => {
   };
 
   it('hears the inbox of every workspace of theirs, and nobody else’s', async () => {
-    const pat = await listen(await t.patEverywhere());
+    const pat = await patListens();
 
     await notify(t.ids.acme, t.ids.patAcme);
     await vi.waitFor(() => expect(times(pat, 'inbox')).toBe(1), 8000);
@@ -99,7 +108,7 @@ describe('live updates for a person (/core/v1/personal/stream)', () => {
   it('hears an invitation made, withdrawn and answered, and no one else does', async () => {
     const them = await nara();
     const theirs = await listen(them);
-    const other = await listen(await t.patEverywhere());
+    const other = await patListens();
     const owner = await t.patAtAcme();
 
     const invite = async () => {

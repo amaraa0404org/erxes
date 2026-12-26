@@ -18,17 +18,19 @@ const emailInvitee = (email: string): PersonOption => ({ id: email, name: email,
 
 const has = (people: PersonOption[], id: string) => people.some((person) => person.id === id);
 
+const TAKEN = {
+  active: 'invite.on-team',
+  invited: 'invite.invited',
+  disabled: 'invite.declined',
+} as const;
+
 /** Someone found, and whether they can still be invited. */
 const personInvitee = (person: FoundPerson, t: TFunction): PersonOption => ({
   id: person.id,
   name: person.fullName ?? `@${person.username}`,
   detail: person.fullName ? `@${person.username}` : undefined,
   avatarUrl: person.avatarUrl,
-  taken: person.status
-    ? person.status === 'invited'
-      ? t('invite.invited')
-      : t('invite.on-team')
-    : undefined,
+  taken: person.status ? t(TAKEN[person.status]) : undefined,
 });
 
 const usernameIn = (text: string) => text.replace(/^@/, '');
