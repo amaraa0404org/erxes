@@ -13,12 +13,15 @@ import {
   useConfirm,
   useToast,
 } from 'erxes-ui';
+import type { TFunction } from 'i18next';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { TagDot } from '~/modules/tags/TagDot';
 import { TAG_COLORS } from '~/modules/tags/useTags';
 
 const useTagUpdate = () => {
+  const { t } = useTranslation('workspace', { keyPrefix: 'tags' });
   const client = useQueryClient();
   const { toast } = useToast();
 
@@ -28,7 +31,7 @@ const useTagUpdate = () => {
       onError: (error) =>
         toast({
           variant: 'destructive',
-          title: 'Could not save the tag',
+          title: t('save-failed', 'Could not save the tag'),
           description: messageOf(error),
         }),
     }),
@@ -36,6 +39,7 @@ const useTagUpdate = () => {
 };
 
 const useTagRemove = () => {
+  const { t } = useTranslation('workspace', { keyPrefix: 'tags' });
   const client = useQueryClient();
   const { toast } = useToast();
 
@@ -51,7 +55,7 @@ const useTagRemove = () => {
       onError: (error) =>
         toast({
           variant: 'destructive',
-          title: 'Could not delete the tag',
+          title: t('delete-failed', 'Could not delete the tag'),
           description: messageOf(error),
         }),
     }),
@@ -106,19 +110,21 @@ const ColorCell = ({ tag }: { tag: Tag }) => {
 };
 
 const NameCell = ({ tag }: { tag: Tag }) => {
+  const { t } = useTranslation('workspace', { keyPrefix: 'tags' });
   const update = useTagUpdate();
 
   return (
     <TextField
       scope={`core-tags.${tag.id}.name`}
       value={tag.name}
-      placeholder="Name"
+      placeholder={t('name', 'Name')}
       onSave={(name) => name.trim() && update.mutate({ id: tag.id, name: name.trim() })}
     />
   );
 };
 
 const DeleteCell = ({ tag }: { tag: Tag }) => {
+  const { t } = useTranslation('workspace', { keyPrefix: 'tags' });
   const remove = useTagRemove();
   const { confirm } = useConfirm();
 
@@ -128,13 +134,13 @@ const DeleteCell = ({ tag }: { tag: Tag }) => {
       size="icon"
       tone="muted"
       className="h-full w-full"
-      aria-label={`Delete ${tag.name}`}
+      aria-label={t('delete-tag', 'Delete {{name}}', { name: tag.name })}
       onClick={() =>
         void confirm({
-          message: `Delete the tag “${tag.name}”?`,
+          message: t('delete-confirm', 'Delete the tag “{{name}}”?', { name: tag.name }),
           options: {
-            description: 'It is taken off every record that has it.',
-            okLabel: 'Delete',
+            description: t('delete-description', 'It is taken off every record that has it.'),
+            okLabel: t('delete', 'Delete'),
             variants: { ok: 'destructive' },
           },
         }).then(() => remove.mutate({ id: tag.id }))
@@ -159,7 +165,10 @@ const deleteColumn: RecordTableColumnDef<Tag> = {
 };
 
 /** The tag table's columns; managers also get Delete. */
-export const tagColumns = (manager: boolean): RecordTableColumnDef<Tag>[] => [
+export const tagColumns = (
+  manager: boolean,
+  t: TFunction<'workspace', 'tags'>,
+): RecordTableColumnDef<Tag>[] => [
   ...(manager ? [deleteColumn] : []),
   {
     id: 'color',
@@ -171,14 +180,16 @@ export const tagColumns = (manager: boolean): RecordTableColumnDef<Tag>[] => [
   {
     id: 'name',
     accessorKey: 'name',
-    header: () => <RecordTable.InlineHead icon={IconLabelFilled} label="Name" />,
+    header: () => <RecordTable.InlineHead icon={IconLabelFilled} label={t('name', 'Name')} />,
     cell: ({ row }) => <NameCell tag={row.original} />,
     size: 320,
   },
   {
     id: 'createdAt',
     accessorKey: 'createdAt',
-    header: () => <RecordTable.InlineHead icon={IconCalendarPlus} label="Created" />,
+    header: () => (
+      <RecordTable.InlineHead icon={IconCalendarPlus} label={t('created', 'Created')} />
+    ),
     cell: ({ row }) => <CreatedCell tag={row.original} />,
   },
 ];

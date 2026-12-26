@@ -103,6 +103,8 @@ export const en = {
     'converted-one': 'The lead is a customer now',
     'converted-many': '{{count}} leads are customers now',
     'move-failed': 'Could not move the lead',
+    'convert-failed': 'Could not convert',
+    'save-failed': 'Could not save',
   },
   board: {
     'add-here': 'Add a lead here',

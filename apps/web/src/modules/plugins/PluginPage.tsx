@@ -1,5 +1,6 @@
 import { Spinner } from 'erxes-ui';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { BranchHost } from '~/modules/branch/BranchHost';
 import { HostedPluginPage } from './HostedPluginPage';
 import { PluginBoundary, PluginError } from './PluginBoundary';
@@ -18,6 +19,7 @@ interface PluginPageProps {
 
 /** Renders a plugin app's page module (`./<module>`) under its `/<path>/*`; the plugin draws its own sidebar. */
 const RemotePluginPage = ({ plugin, remotes, module }: PluginPageProps) => {
+  const { t } = useTranslation('common', { keyPrefix: 'plugin-error' });
   const { remote } = plugin;
 
   const page = useQuery(pluginPageQuery(remotes, remote, module));
@@ -33,7 +35,10 @@ const RemotePluginPage = ({ plugin, remotes, module }: PluginPageProps) => {
     return (
       <PluginError
         name={plugin.config.name}
-        title={`${plugin.config.name} is not available`}
+        title={t('unavailable', {
+          name: plugin.config.name,
+          defaultValue: `${plugin.config.name} is not available`,
+        })}
         error={page.error}
         onRetry={() => void page.refetch()}
       />

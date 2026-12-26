@@ -1,221 +1,29 @@
-import {
-  type ActionField,
-  type ActionInfo,
-  type AutomationStep,
-  type AutomationTrigger,
-  appEventType,
-  type ConditionGroup,
-  type DecisionProvider,
-  type HookSubject,
+import type {
+  ActionField,
+  ActionInfo,
+  AutomationStep,
+  DecisionProvider,
 } from '@erxes/core-contract';
-import { isRule, textOf } from 'erxes-ui';
-import { zoneLabel } from '~/lib/timeZones';
 import { pathShare } from './flowModel';
+import { countOf, say } from './say';
 import { readableTemplate } from './templateText';
+import { describeConditions } from './triggerText';
 import type { FieldInfo } from './useAutomationFields';
-import { plural, truncate, valueText } from './valueText';
+import { truncate, valueText } from './valueText';
 
 export const DECISION_PROVIDERS: Record<DecisionProvider, string> = {
   typesafe: 'TypeSafe',
   openai: 'OpenAI',
 };
 
-/** Words for the trigger and the cards on the canvas. */
+/** Words for the cards on the canvas. */
 
-const OPS: Record<string, string> = {
-  eq: 'is',
-  neq: 'is not',
-  gt: '>',
-  gte: '≥',
-  lt: '<',
-  lte: '≤',
-  contains: 'contains',
-  not_contains: "doesn't contain",
-  starts_with: 'starts with',
-  in: 'is one of',
-  not_in: 'is none of',
-  exists: 'is set',
-  not_exists: 'is empty',
-};
-
-const countRules = (group: ConditionGroup): number =>
-  group.rules.reduce((sum, rule) => sum + (isRule(rule) ? 1 : countRules(rule)), 0);
-
-/** "State is lead", "+2 more". */
-export const describeConditions = (
-  group: ConditionGroup | undefined,
-  fields: FieldInfo[],
-  firstValue?: string,
-): string | null => {
-  if (!group || !group.rules.length) return null;
-
-  const first = group.rules.find(isRule);
-  const total = countRules(group);
-
-  if (!first) return plural(total, 'condition');
-
-  const field = fields.find((item) => item.path === first.path);
-
-  // Until the field list loads (or for a hand-typed path): `subject.primaryEmail` → "primary email".
-  const name =
-    field?.label ??
-    first.path
-      .replace(/^(subject|event\.payload)\./, '')
-      .replace(/([a-z])([A-Z])/g, '$1 $2')
-      .replace(/[._]/g, ' ')
-      .toLowerCase();
-
-  const more = total > 1 ? ` ${group.match === 'any' ? 'or' : 'and'} ${total - 1} more` : '';
-
-  // Yes/no fields read as a statement: "Customer updated within the wait" / "… didn't happen".
-  if (field?.type === 'boolean' && (first.op === 'eq' || first.op === 'neq')) {
-    const yes = (first.value === true || first.value === 'true') === (first.op === 'eq');
-
-    return `${name}${yes ? '' : ': no'}${more}`;
-  }
-
-  const value =
-    first.op === 'exists' || first.op === 'not_exists'
-      ? ''
-      : ` ${firstValue ?? (Array.isArray(first.value) ? first.value.join(', ') : textOf(first.value))}`;
-
-  return `${name} ${OPS[first.op] ?? first.op}${value}${more}`;
-};
-
-const unitWord = (amount: number, unit: string) => plural(amount, unit.replace(/s$/, ''));
-
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-type Audience = Extract<AutomationTrigger, { kind: 'manual' }>['audience'];
-
-export const triggerConditions = (trigger: AutomationTrigger): ConditionGroup | undefined => {
-  switch (trigger.kind) {
-    case 'event':
-    case 'webhook':
-    case 'app':
-      return trigger.conditions;
-    case 'schedule':
-    case 'manual':
-      return trigger.audience?.conditions;
-    default:
-      return undefined;
-  }
-};
-
-/** "For each customer where …". */
-const audienceText = (
-  prefix: string,
-  audience: NonNullable<Audience>,
-  fields: FieldInfo[],
-  firstValue?: string,
-) => {
-  const where = describeConditions(audience.conditions, fields, firstValue);
-
-  return `${prefix} ${audience.type}${where ? ` where ${where}` : ''}`;
-};
-
-const HOOK_KEY_WORDS: Record<HookSubject['by'], string> = {
-  id: 'ID',
-  primaryEmail: 'email',
-  primaryPhone: 'phone',
-  primaryName: 'name',
-};
-
-const scheduleText = (trigger: Extract<AutomationTrigger, { kind: 'schedule' }>) => {
-  switch (trigger.every) {
-    case 'minute':
-      return `Every ${plural(trigger.interval ?? 15, 'minute')}`;
-    case 'hour': {
-      const hours = trigger.interval ?? 1;
-
-      return `Every ${hours > 1 ? plural(hours, 'hour') : 'hour'} at :${trigger.at.slice(3)}`;
-    }
-
-    case 'day':
-      return `Every day at ${trigger.at}`;
-    case 'week': {
-      const days = trigger.weekdays?.length ? trigger.weekdays : [1];
-
-      return `Every ${days.map((day) => WEEKDAYS[day - 1]).join(', ')} at ${trigger.at}`;
-    }
-
-    default:
-      return `Monthly on day ${trigger.dayOfMonth ?? 1} at ${trigger.at}`;
-  }
-};
-
-export const describeTrigger = (
-  trigger: AutomationTrigger,
-  events: { type: string; label: string }[],
-  fields: FieldInfo[],
-  /** The organisation's: scheduled and date triggers run by its clock. */
-  timeZone: string,
-  firstValue?: string,
-): { title: string; detail: string | null } => {
-  switch (trigger.kind) {
-    case 'event': {
-      const label = events.find((item) => item.type === trigger.event)?.label ?? trigger.event;
-      const only = describeConditions(trigger.conditions, fields, firstValue);
-
-      return { title: label, detail: only ? `Only if ${only}` : null };
-    }
-
-    case 'schedule':
-      return {
-        title: scheduleText(trigger),
-        detail: trigger.audience
-          ? audienceText('For each', trigger.audience, fields, firstValue)
-          : zoneLabel(timeZone),
-      };
-    case 'date': {
-      const field =
-        fields.find((item) => item.path === `subject.${trigger.field}`)?.label ?? trigger.field;
-
-      const offset =
-        trigger.offsetDays === 0
-          ? 'On'
-          : trigger.offsetDays > 0
-            ? `${unitWord(trigger.offsetDays, 'days')} after`
-            : `${unitWord(-trigger.offsetDays, 'days')} before`;
-
-      return {
-        title: `${offset} ${field.toLowerCase()}${trigger.yearly ? ', every year' : ''}`,
-        detail: `At ${trigger.at} (${zoneLabel(timeZone)})`,
-      };
-    }
-
-    case 'webhook': {
-      const only = describeConditions(trigger.conditions, fields, firstValue);
-
-      const about = trigger.subject
-        ? `For the ${trigger.subject.type} found by ${HOOK_KEY_WORDS[trigger.subject.by]}`
-        : null;
-
-      return {
-        title: 'When its webhook is called',
-        detail: [about, only && `Only if ${only}`].filter(Boolean).join(' · ') || null,
-      };
-    }
-
-    case 'app': {
-      const type = appEventType(trigger.app, trigger.trigger);
-      const only = describeConditions(trigger.conditions, fields, firstValue);
-
-      return {
-        title: events.find((item) => item.type === type)?.label ?? 'When a connected app reports',
-        detail: only ? `Only if ${only}` : null,
-      };
-    }
-
-    case 'manual':
-      return {
-        title: 'Started by hand',
-        detail: trigger.audience
-          ? audienceText('On each', trigger.audience, fields, firstValue)
-          : 'On chosen records',
-      };
-  }
-};
+const UNITS = {
+  minutes: 'minute',
+  hours: 'hour',
+  days: 'day',
+  weeks: 'week',
+} as const;
 
 type DescribeContext = {
   actions: ActionInfo[];
@@ -254,7 +62,7 @@ const actionDetail = (
 
     if (field.type === 'members' || field.type === 'tags') {
       return Array.isArray(value) && value.length
-        ? [plural(value.length, field.type === 'members' ? 'member' : 'tag')]
+        ? [countOf(value.length, field.type === 'members' ? 'member' : 'tag')]
         : [];
     }
 
@@ -269,6 +77,79 @@ const actionDetail = (
   });
 
   return shown.length ? truncate(shown.slice(0, 2).join(' · ')) : null;
+};
+
+const delayLength = (
+  step: Extract<AutomationStep, { type: 'delay' }>,
+  context: DescribeContext,
+): string => {
+  if (step.until === undefined) return countOf(step.amount ?? 1, UNITS[step.unit ?? 'minutes']);
+
+  const date =
+    readableTemplate(step.until, context.fields).replaceAll(/[[\]]/g, '') ||
+    say('a-date', 'a date');
+
+  return say('until', 'Until {{date}}', { date });
+};
+
+/** The steps that send a run down one of several paths. */
+const describeFork = (
+  step: Extract<AutomationStep, { type: 'branch' | 'switch' | 'split' | 'decide' }>,
+  context: DescribeContext,
+): { title: string; detail: string | null } => {
+  switch (step.type) {
+    case 'branch': {
+      const rule = describeConditions(step.conditions, context.fields, context.firstValue);
+
+      return {
+        title:
+          step.label ||
+          (rule ? say('if', 'If {{rule}}', { rule }) : say('no-condition', 'No condition yet')),
+        detail: step.label ? rule : null,
+      };
+    }
+
+    case 'switch':
+      return {
+        title:
+          step.label ||
+          step.cases
+            .map(
+              (item, index) => item.label || say('case', 'Case {{number}}', { number: index + 1 }),
+            )
+            .join(' / '),
+        detail: say(
+          'cases',
+          `{{count}} ${step.cases.length === 1 ? 'case' : 'cases'}, then otherwise`,
+          { count: step.cases.length },
+        ),
+      };
+    case 'split':
+      return {
+        title:
+          step.label ||
+          step.paths
+            .map(
+              (path, index) =>
+                `${path.label || String.fromCharCode(65 + index)} ${pathShare(step.paths, index)}%`,
+            )
+            .join(' · '),
+        detail: say('one-path', 'Each run takes one path'),
+      };
+    case 'decide': {
+      const question = readableTemplate(step.question, context.fields).trim();
+
+      const paths = step.paths
+        .map((path, index) => path.label || say('path', 'Path {{number}}', { number: index + 1 }))
+        .join(' / ');
+
+      return {
+        title:
+          step.label || (question ? truncate(question) : say('no-question', 'No question yet')),
+        detail: `${DECISION_PROVIDERS[step.provider]} · ${paths}`,
+      };
+    }
+  }
 };
 
 /** The card's title and one line about what it does. */
@@ -287,10 +168,7 @@ export const describeStep = (
     }
 
     case 'delay': {
-      const length =
-        step.until === undefined
-          ? unitWord(step.amount ?? 1, step.unit ?? 'minutes')
-          : `Until ${readableTemplate(step.until, context.fields).replaceAll(/[[\]]/g, '') || 'a date'}`;
+      const length = delayLength(step, context);
 
       return { title: step.label || length, detail: step.label ? length : null };
     }
@@ -298,58 +176,27 @@ export const describeStep = (
     case 'wait_for': {
       const label = context.events.find((item) => item.type === step.event)?.label ?? step.event;
 
-      return { title: step.label || label, detail: `At most ${unitWord(step.amount, step.unit)}` };
-    }
-
-    case 'branch': {
-      const rule = describeConditions(step.conditions, context.fields, context.firstValue);
-
       return {
-        title: step.label || (rule ? `If ${rule}` : 'No condition yet'),
-        detail: step.label ? rule : null,
+        title: step.label || label,
+        detail: say('at-most', 'At most {{length}}', {
+          length: countOf(step.amount, UNITS[step.unit]),
+        }),
       };
     }
 
+    case 'branch':
     case 'switch':
-      return {
-        title:
-          step.label ||
-          step.cases.map((item, index) => item.label || `Case ${index + 1}`).join(' / '),
-        detail: `${plural(step.cases.length, 'case')}, then otherwise`,
-      };
     case 'split':
-      return {
-        title:
-          step.label ||
-          step.paths
-            .map(
-              (path, index) =>
-                `${path.label || String.fromCharCode(65 + index)} ${pathShare(step.paths, index)}%`,
-            )
-            .join(' · '),
-        detail: 'Each run takes one path',
-      };
-    case 'decide': {
-      const question = readableTemplate(step.question, context.fields).trim();
-      const provider = DECISION_PROVIDERS[step.provider];
-      const paths = step.paths.map((path, index) => path.label || `Path ${index + 1}`).join(' / ');
-
-      return {
-        title: step.label || (question ? truncate(question) : 'No question yet'),
-        detail: `${provider} · ${paths}`,
-      };
-    }
-
+    case 'decide':
+      return describeFork(step, context);
     case 'ai': {
       const goal = readableTemplate(step.goal, context.fields).trim();
+      const employee = say('ai-employee', 'AI employee');
 
-      return {
-        title: step.label || (goal ? truncate(goal) : 'AI employee'),
-        detail: 'AI employee',
-      };
+      return { title: step.label || (goal ? truncate(goal) : employee), detail: employee };
     }
 
     default:
-      return { title: step.label || 'The run ends here', detail: null };
+      return { title: step.label || say('run-ends', 'The run ends here'), detail: null };
   }
 };

@@ -26,7 +26,7 @@ import { DescribeAutomation } from './DescribeAutomation';
 import { isOnAutomationsPage } from './aiWorkflows';
 import { automationsQuery, catalogQuery } from './automationQueries';
 import { countSteps } from './builder/flowChecks';
-import { describeTrigger } from './builder/flowText';
+import { describeTrigger } from './builder/triggerText';
 import { TriggerIcon } from './TemplatePicker';
 import { useAutomationToggle } from './useAutomationToggle';
 
@@ -105,7 +105,7 @@ const StatusSelect = ({
         onChange(AutomationStatus.options.find((option) => option === next) ?? 'all')
       }
     >
-      <Select.Trigger className="w-40" aria-label={t('status', 'Status')}>
+      <Select.Trigger className="w-40" aria-label={t('status-label', 'Status')}>
         <Select.Value />
       </Select.Trigger>
       <Select.Content>

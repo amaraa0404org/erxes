@@ -238,7 +238,7 @@ export const MsdCheckTab = ({ kind }: { kind: MsdSyncKind }) => {
         <ToggleGroup
           variant="outline"
           size="sm"
-          aria-label={t('action', 'What to sync')}
+          aria-label={t('action-label', 'What to sync')}
           value={[action]}
           onValueChange={([next]) => {
             const found = ACTIONS.find((item) => item === next);

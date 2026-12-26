@@ -8,7 +8,7 @@ import { inputVariants } from 'erxes-ui/components/input';
 import { MaskInput } from 'erxes-ui/components/on-demand';
 import { Popover } from 'erxes-ui/components/popover';
 import { type CurrencyCode, isCurrencyCode } from 'erxes-ui/constants/currencyCode';
-import { CURRENCY_CODES } from 'erxes-ui/constants/CurrencyCodes';
+import { CURRENCY_CODES, currencyName } from 'erxes-ui/constants/CurrencyCodes';
 import { cn } from 'erxes-ui/lib/utils';
 import { CurrencyDisplay } from 'erxes-ui/modules/display/components/Currency';
 import { IconComponent } from 'erxes-ui/modules/icons/components/IconComponent';
@@ -111,7 +111,7 @@ const SelectCurrencyCommand = ({
   onSelect: (code: CurrencyCode) => void;
   focusOnMount?: boolean;
 }) => {
-  const { t } = useTranslation('ui', { keyPrefix: 'currency' });
+  const { t, i18n } = useTranslation('ui', { keyPrefix: 'currency' });
 
   return (
     <Command>
@@ -120,11 +120,16 @@ const SelectCurrencyCommand = ({
         <Command.Empty>{t('empty', 'No currency found')}</Command.Empty>
         {pickedFirst(currencies, value).map((code) => {
           const { label, icon } = CURRENCY_CODES[code];
+          const name = currencyName(code, i18n.language);
 
           return (
-            <Command.Item key={code} value={`${code} ${label}`} onSelect={() => onSelect(code)}>
+            <Command.Item
+              key={code}
+              value={[...new Set([code, label, name])].join(' ')}
+              onSelect={() => onSelect(code)}
+            >
               <IconComponent name={icon} />
-              {label}
+              {name}
               <Combobox.Check checked={value === code} />
             </Command.Item>
           );

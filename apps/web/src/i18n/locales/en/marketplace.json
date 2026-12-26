@@ -51,5 +51,103 @@
     "inventories-write": "Set and change product stock",
     "secrets-write": "Keep its passwords and keys in the vault",
     "users-sign_in": "Sign team members in with their account in another system"
+  },
+  "guide": {
+    "accounting": {
+      "start": "Start with your chart of accounts, then add journal entries."
+    },
+    "agency": {
+      "start": "Start by adding offices and agents, then your listings."
+    },
+    "company-brain": {
+      "start": "Start by creating an agent, then connect the channel it works in."
+    },
+    "automotive-xm": {
+      "start": "Start by adding a customer’s vehicle, then open a work order."
+    },
+    "salon-clinic": {
+      "start": "Start with your services and staff schedules, then take visits."
+    },
+    "club": {
+      "start": "Start by setting up memberships and the class schedule."
+    },
+    "communication": {
+      "start": "Start by creating a community and inviting customers."
+    },
+    "community": {
+      "start": "Start by setting up the community and writing the first post."
+    },
+    "content": {
+      "start": "Start by creating a site, then add its pages and menus."
+    },
+    "commerce": {
+      "start": "Start by filling the catalog, then connect a payment method."
+    },
+    "education": {
+      "start": "Start by creating courses and classes, then enrol students."
+    },
+    "event": {
+      "start": "Start by creating an event, then send invitations."
+    },
+    "exm": {
+      "start": "Start by adding employees, then publish an announcement."
+    },
+    "frontline": {
+      "start": "Start by connecting a channel, then answer messages in the inbox."
+    },
+    "membership": {
+      "start": "Start by creating plans, then add members."
+    },
+    "mto": {
+      "start": "Start by setting up branches, then review membership applications."
+    },
+    "nbfi": {
+      "start": "Start by setting up loan products, then register applications."
+    },
+    "operation": {
+      "start": "Start by creating a team, then add its tasks."
+    },
+    "pms": {
+      "start": "Start by adding rooms and rates, then take bookings."
+    },
+    "procurement": {
+      "start": "Start by setting stock levels, then create a purchase order."
+    },
+    "process": {
+      "start": "Start with a production plan, then track its progress."
+    },
+    "project": {
+      "start": "Start by creating a project, then add tasks and dates."
+    },
+    "rems": {
+      "start": "Start by adding a project and its products, then open an opportunity."
+    },
+    "retail": {
+      "start": "Start by adding products, prices and stock, then open a till."
+    },
+    "rfid": {
+      "start": "Start by creating zones and shelves, then tag your stock."
+    },
+    "sales": {
+      "start": "Start by creating a pipeline, then add deals."
+    },
+    "sms": {
+      "start": "Start by adding classes and students."
+    },
+    "supplier": {
+      "start": "Start by filling in your profile, then add your catalog."
+    },
+    "tms": {
+      "start": "Start by creating a tour with its departures and capacity."
+    },
+    "tpm": {
+      "start": "Start by adding equipment, then record deviations."
+    },
+    "cargo": {
+      "start": "Start by registering a shipment by its tracking number."
+    },
+    "payroll": {
+      "start": "Start by entering salaries, then run the month’s payroll."
+    }
   }
 }

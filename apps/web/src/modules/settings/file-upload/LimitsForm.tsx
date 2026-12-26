@@ -8,13 +8,15 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 
+type Translate = TFunction<'settings', 'file-upload'>;
+
 /** Common choices; any MIME type, `type/*` or `.ext` can be typed in. */
-const TYPE_OPTIONS: MultiSelectOption[] = [
-  { value: 'image/*', label: 'Images (image/*)' },
-  { value: 'video/*', label: 'Videos (video/*)' },
-  { value: 'audio/*', label: 'Audio (audio/*)' },
+const typeOptions = (t: Translate): MultiSelectOption[] => [
+  { value: 'image/*', label: `${t('type.image', 'Images')} (image/*)` },
+  { value: 'video/*', label: `${t('type.video', 'Videos')} (video/*)` },
+  { value: 'audio/*', label: `${t('type.audio', 'Audio')} (audio/*)` },
   { value: 'application/pdf', label: 'PDF' },
-  { value: 'text/plain', label: 'Text' },
+  { value: 'text/plain', label: t('type.text', 'Text') },
   { value: 'text/csv', label: 'CSV' },
   { value: '.doc', label: 'Word (.doc)' },
   { value: '.docx', label: 'Word (.docx)' },
@@ -22,19 +24,17 @@ const TYPE_OPTIONS: MultiSelectOption[] = [
   { value: '.xlsx', label: 'Excel (.xlsx)' },
   { value: '.ppt', label: 'PowerPoint (.ppt)' },
   { value: '.pptx', label: 'PowerPoint (.pptx)' },
-  { value: '.zip', label: 'ZIP archive' },
+  { value: '.zip', label: t('type.zip', 'ZIP archive') },
 ];
 
-const optionOf = (value: string): MultiSelectOption =>
-  TYPE_OPTIONS.find((option) => option.value === value) ?? { value, label: value };
+const optionOf = (value: string, t: Translate): MultiSelectOption =>
+  typeOptions(t).find((option) => option.value === value) ?? { value, label: value };
 
 const VALID_TYPE = /^(\.[a-z0-9]{1,15}|[a-z0-9][a-z0-9.+-]*\/(\*|[a-z0-9][a-z0-9.+-]*))$/;
 
 const typeOf = (option: MultiSelectOption) => option.value.trim().toLowerCase();
 
 export const fileSettingsQuery = () => orpc.files.settings.queryOptions({ staleTime: 60_000 });
-
-type Translate = TFunction<'settings', 'file-upload'>;
 
 /** A whole number of MB up to the server's limit, and types that are MIME types or extensions. */
 const limitsSchema = (t: Translate, limitMb: number) =>
@@ -67,9 +67,9 @@ const limitsSchema = (t: Translate, limitMb: number) =>
 
 type LimitsValues = z.infer<ReturnType<typeof limitsSchema>>;
 
-const valuesOf = (settings: FileSettings): LimitsValues => ({
+const valuesOf = (settings: FileSettings, t: Translate): LimitsValues => ({
   maxSizeMb: String(settings.maxSizeMb),
-  types: settings.allowedTypes.map(optionOf),
+  types: settings.allowedTypes.map((type) => optionOf(type, t)),
 });
 
 const useSaveLimits = (onSaved: (settings: FileSettings) => void) => {
@@ -100,10 +100,10 @@ export const LimitsForm = ({ settings, canEdit }: { settings: FileSettings; canE
 
   const form = useForm<LimitsValues>({
     resolver: zodResolver(limitsSchema(t, settings.limitMb)),
-    defaultValues: valuesOf(settings),
+    defaultValues: valuesOf(settings, t),
   });
 
-  const save = useSaveLimits((next) => form.reset(valuesOf(next)));
+  const save = useSaveLimits((next) => form.reset(valuesOf(next, t)));
 
   const submit = form.handleSubmit((values) =>
     save.mutate({ maxSizeMb: Number(values.maxSizeMb), allowedTypes: values.types.map(typeOf) }),
@@ -148,7 +148,7 @@ export const LimitsForm = ({ settings, canEdit }: { settings: FileSettings; canE
                   <MultipleSelector
                     value={field.value}
                     onChange={field.onChange}
-                    options={TYPE_OPTIONS}
+                    options={typeOptions(t)}
                     creatable
                     disabled={!canEdit}
                     placeholder={t(
