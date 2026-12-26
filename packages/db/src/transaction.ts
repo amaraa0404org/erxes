@@ -1,27 +1,8 @@
-import {
-  createTableRelationsHelpers,
-  type ExtractTablesWithRelations,
-  extractTablesRelationalConfig,
-  type SQL,
-  sql,
-} from 'drizzle-orm';
-import { NodePgSession, NodePgTransaction } from 'drizzle-orm/node-postgres';
-import { PgDialect } from 'drizzle-orm/pg-core';
-import type { PoolClient, QueryConfig, QueryResult } from 'pg';
-import { getPool } from './client';
-import * as schema from './schema';
+import { type SQL, sql } from 'drizzle-orm';
+import { DatabaseError, type PoolClient, type QueryConfig } from 'pg';
+import { ANSWER_MS, getPool, lossOf } from './client';
+import { type Answer, drizzleOn, Level, through, type Way } from './level';
 import type { Transaction } from './types';
-
-const { tables, tableNamesMap } = extractTablesRelationalConfig<
-  ExtractTablesWithRelations<typeof schema>
->(schema, createTableRelationsHelpers);
-
-const relational = { fullSchema: schema, schema: tables, tableNamesMap };
-
-const dialect = new PgDialect({ casing: 'snake_case' });
-
-const transactionOn = (client: PoolClient, depth = 0): Transaction =>
-  new NodePgTransaction(dialect, new NodePgSession(client, dialect, relational), relational, depth);
 
 /** A statement not sent yet: a drizzle query. */
 export interface Statement<T> {
@@ -49,85 +30,6 @@ export const assertHeld = ({ rows }: { rows: Entered[] }) => {
   throw new Error(
     "This database role bypasses row level security, so a query for one organisation would reach every one. Connect as the runtime role: DATA_URL with its login, or DATA_ROLE next to the owner's (pnpm db:grant <role> makes one). Only migrations run as the owner (DATA_MIGRATION_URL).",
   );
-};
-
-type Answer = Promise<QueryResult>;
-
-/** Sends a statement, or refuses to. */
-type Way = (send: () => Answer, text: string) => Answer;
-
-const isKeyOf = <T extends object>(of: T, key: PropertyKey): key is keyof T => key in of;
-
-/** The connection with its statements going `way`. */
-const through = (client: PoolClient, way: Way) => {
-  const query = (asked: QueryConfig, values: unknown[]) =>
-    way(() => client.query(asked, values), asked.text);
-
-  return new Proxy(client, {
-    get: (of, key) => {
-      if (key === 'query') return query;
-
-      return isKeyOf(of, key) ? of[key] : undefined;
-    },
-  });
-};
-
-const refused = () =>
-  Promise.reject(new Error('This transaction has ended, and takes no more statements'));
-
-/**
- * One transaction, or one savepoint inside it. Work can outlive it: when one branch of a
- * `Promise.all` fails, the others go on. From `close` on, every statement asked of it is refused,
- * also in a savepoint that is still open, since those go through their transaction's.
- */
-const levelOn = (client: PoolClient, depth: number, way: Way = (send) => send()) => {
-  const unanswered = new Set<Answer>();
-  let closed = false;
-
-  const line = through(client, (send, text) => {
-    if (closed) return refused();
-
-    const answer = way(() => (closed ? refused() : send()), text);
-    const answered = () => unanswered.delete(answer);
-
-    unanswered.add(answer);
-    answer.then(answered, answered);
-
-    return answer;
-  });
-
-  const tx = transactionOn(line, depth);
-
-  tx.transaction = async (work) => {
-    const name = sql.identifier(`sp${depth + 1}`);
-    const inner = levelOn(line, depth + 1);
-
-    await tx.execute(sql`savepoint ${name}`);
-
-    try {
-      const result = await work(inner.tx);
-
-      inner.close();
-      await tx.execute(sql`release savepoint ${name}`);
-
-      return result;
-    } catch (error) {
-      inner.close();
-      // When this fails too, Postgres refuses the rest of the transaction.
-      await tx.execute(sql`rollback to savepoint ${name}`).catch(() => undefined);
-
-      throw error;
-    }
-  };
-
-  return {
-    tx,
-    close: () => {
-      closed = true;
-    },
-    /** Ends once no statement of it is on its way. */
-    quiet: () => Promise.allSettled(unanswered),
-  };
 };
 
 /**
@@ -186,11 +88,54 @@ interface Start {
   /** The statement that says whose rows the transaction sees. It selects `HELD`. */
   enter: SQL;
   begin?: SQL;
+  /** How long one statement may take, where that is longer than the pool's limit. */
+  statementMs?: number;
 }
 
-type Level = ReturnType<typeof levelOn>;
+/** pg reads its time limit for an answer from the statement too; its types don't say so. */
+interface TimedQuery extends QueryConfig {
+  query_timeout: number;
+}
 
-interface Running extends Level {
+/** What Postgres answers every statement after one that failed. */
+const isAfterFailure = (error: unknown) => error instanceof DatabaseError && error.code === '25P02';
+
+/**
+ * The connection. Statements travel together, so one that was refused only because another had
+ * failed, or because the connection is lost, may be heard first: each says the reason itself.
+ */
+const lineOn = (client: PoolClient, statementMs?: number) => {
+  let failure: Error | undefined;
+
+  return through(
+    client,
+    async (send) => {
+      const loss = lossOf(client);
+
+      if (loss) throw loss;
+
+      try {
+        return await send();
+      } catch (error) {
+        if (failure && isAfterFailure(error)) throw failure;
+
+        if (error instanceof Error) failure = error;
+
+        throw error;
+      }
+    },
+    (asked) => {
+      if (!statementMs) return asked;
+
+      const timed: TimedQuery = { ...asked, query_timeout: statementMs + ANSWER_MS };
+
+      return timed;
+    },
+  );
+};
+
+interface Running {
+  level: Level;
   /** Ends when the transaction runs in its scope; fails when it doesn't. */
   known: Promise<void>;
   /** Whether a statement of the work went out. */
@@ -200,11 +145,12 @@ interface Running extends Level {
 
 /** Runs `run` in a transaction on a connection of the pool, which gets it back when it is quiet. */
 const inTransaction = async <T>(
-  { enter, begin = sql`begin` }: Start,
+  { enter, begin = sql`begin`, statementMs }: Start,
   run: (running: Running) => Promise<T>,
 ) => {
   const client = await getPool().connect();
-  const own = transactionOn(client);
+  const line = lineOn(client, statementMs);
+  const own = drizzleOn(line);
   let broken = false;
 
   const start = async () => {
@@ -226,7 +172,7 @@ const inTransaction = async <T>(
   };
 
   const { way, known, isSent } = wayAfter(start());
-  const level = levelOn(client, 0, way);
+  const level = Level.of(line, way);
 
   // `run` waits for it too; until it does, a failure is no news.
   known.catch(heard);
@@ -234,9 +180,9 @@ const inTransaction = async <T>(
   try {
     if (!proven.has(client)) await known;
 
-    return await run({ ...level, known, isSent, commit });
+    return await run({ level, known, isSent, commit });
   } catch (error) {
-    level.close();
+    level.drop();
     await own.execute(sql`rollback`).catch(() => {
       broken = true;
     });
@@ -246,7 +192,7 @@ const inTransaction = async <T>(
 
     throw error;
   } finally {
-    level.close();
+    level.drop();
     await level.quiet();
     client.release(broken);
   }
@@ -257,11 +203,11 @@ const inTransaction = async <T>(
  * so the start and the first plain read of `work` go out together; Postgres runs them in order.
  */
 export const transact = <T>(start: Start, work: (tx: Transaction) => Promise<T>) =>
-  inTransaction(start, async ({ tx, known, close, commit }) => {
-    const result = await work(tx);
+  inTransaction(start, async ({ level, known, commit }) => {
+    const result = await level.run(work);
 
     await known;
-    close();
+    await level.end();
     await commit();
 
     return result;
@@ -269,8 +215,8 @@ export const transact = <T>(start: Start, work: (tx: Transaction) => Promise<T>)
 
 /** `transact` for work that is one statement: with a plain read, the end goes out with it too. */
 export const transactOnce = <T>(start: Start, statement: (tx: Transaction) => Statement<T>) =>
-  inTransaction(start, async ({ tx, known, isSent, close, commit }) => {
-    const result = statement(tx).execute();
+  inTransaction(start, async ({ level, known, isSent, commit }) => {
+    const result = level.run((tx) => statement(tx).execute());
 
     // One that waits for the start would come after an end sent now.
     if (!isSent()) await result;
@@ -278,7 +224,7 @@ export const transactOnce = <T>(start: Start, statement: (tx: Transaction) => St
     const ended = commit();
 
     // What is asked from here on would run after the end.
-    close();
+    level.close();
 
     const [answer] = await Promise.all([result, ended]);
 
