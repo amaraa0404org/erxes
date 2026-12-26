@@ -19,13 +19,17 @@ export const EMAIL_NOTIFICATION_KINDS = [
   'core.email.resumed',
 ] as const;
 
-/** Security notices, and the email sending ramp's, that a member can't mute. */
+/** What the server's extensions tell those who may install plugins (`workspaces.tell`). */
+export const WORKSPACE_NOTICE = 'core.workspace.notice';
+
+/** Security notices, the server's own and the email sending ramp's, that a member can't mute. */
 export const UNMUTABLE_NOTIFICATION_KINDS: readonly string[] = [
   'core.user.role_changed',
   'core.user.password_set',
   'core.security.mass_deletion',
   'core.security.alert',
   'core.security.new_sign_in',
+  WORKSPACE_NOTICE,
   ...EMAIL_NOTIFICATION_KINDS,
 ];
 

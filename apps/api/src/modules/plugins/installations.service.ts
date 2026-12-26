@@ -23,6 +23,7 @@ import { licenseAccess, stricter } from '~/modules/license/license';
 import { accessOfPlugin, planClaimsOf } from '~/modules/plans/access';
 import { assertPluginInPlan, entitlementsOf } from '~/modules/plans/entitlements';
 import { textArray } from '@erxes/plugin-sdk/filter';
+import { accessHere } from './pluginAccess';
 import { visiblePlugins } from './pluginAudience';
 import { installedPlugin } from './installedPlugin';
 import {
@@ -113,7 +114,7 @@ export const getPlugin = async (name: string) => {
 /** A plugin the caller may know of, with the manifest offered here; `where` says in which state. */
 const pluginOrThrow = async (client: Db, name: string, where: SQL | undefined) => {
   const [found] = await client
-    .select({ plugin: plugins, manifest: offeredManifest })
+    .select({ plugin: plugins, manifest: offeredManifest, access: accessHere(client) })
     .from(plugins)
     .leftJoin(pluginInstallations, eq(pluginInstallations.plugin, plugins.name))
     .leftJoin(newestVersion, isNewestHere(client))
@@ -122,7 +123,7 @@ const pluginOrThrow = async (client: Db, name: string, where: SQL | undefined) =
 
   if (!found) throw notFound();
 
-  return { ...found.plugin, manifest: found.manifest };
+  return { ...found.plugin, manifest: found.manifest, access: found.access };
 };
 
 /** What an install or approval was shown. */
@@ -157,6 +158,9 @@ const toGrant = (row: typeof plugins.$inferSelect, seen: Seen) => {
 export const installPlugin = async ({ name, ...seen }: Seen & { name: string }) => {
   const { userId } = caller('user');
   const tx = db();
+
+  // Waits for a plugin that starts to need access: this workspace has it before that, or is refused.
+  await tx.select({ name: plugins.name }).from(plugins).where(eq(plugins.name, name)).for('share');
 
   const row = await pluginOrThrow(tx, name, eq(plugins.status, 'active'));
 

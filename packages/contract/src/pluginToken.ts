@@ -1,3 +1,4 @@
+import { PLUGIN_ACCESS } from '@erxes/core-db/enums';
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { Id } from './common';
@@ -9,6 +10,8 @@ export const TokenResponse = z.object({
   token_type: z.literal('Bearer'),
   expires_in: z.int(),
   scope: z.string(),
+  /** What it may do in `org`, for a plugin that workspaces need access to: its tokens say it too. */
+  standing: z.enum(PLUGIN_ACCESS).optional(),
 });
 
 const { INVALID_CLIENT, NOT_INSTALLED } = ERRORS;

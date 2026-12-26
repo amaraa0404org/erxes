@@ -131,6 +131,7 @@ export {
   emailAddresses,
   emailRamps,
   fileBuckets,
+  pluginAccess,
   pluginAudience,
   pluginInstallations,
   pluginIntegrationStates,

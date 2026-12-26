@@ -33,6 +33,9 @@ export interface ManagedPlugin {
   disabled: boolean;
 }
 
+/** What a plugin may do in a workspace: all, all while something is due, only read, or nothing. */
+export type ManagedAccess = 'full' | 'warning' | 'read_only' | 'off';
+
 /** Plugins kept by an extension, not by the server's `CORE_PLUGIN_KEYS`. */
 export interface ManagedPlugins {
   /**
@@ -55,4 +58,29 @@ export interface ManagedPlugins {
     publisher: string,
     name: string,
   ) => Promise<{ version: string; workspaces: number }[]>;
+  /**
+   * From now on it needs access: a workspace has it once `setAccess` let it in. Those it runs in at
+   * this moment keep it for good, also when they remove it and install it again, and those in
+   * `audience` or `trials` need none. Repeating it changes nothing. A name nobody has is claimed, so
+   * this can come before the first `put`. Answers how many workspaces keep it.
+   */
+  limitAccess: (publisher: string, name: string) => Promise<{ kept: number }>;
+  /** Everybody may have it again, and nobody loses it. */
+  openAccess: (publisher: string, name: string) => Promise<void>;
+  /**
+   * What it may do in these workspaces until told otherwise; core changes nothing by itself. `off`
+   * turns it off there with its data kept, and anything else turns it on again. A workspace that
+   * keeps it for good stays as it is. False when the publisher has none by that name.
+   */
+  setAccess: (
+    publisher: string,
+    name: string,
+    workspaces: { orgId: string; access: ManagedAccess }[],
+  ) => Promise<boolean>;
+  /** What it may do in one workspace now, and whether that is for good (`limitAccess`). */
+  accessIn: (
+    publisher: string,
+    name: string,
+    orgId: string,
+  ) => Promise<{ access: ManagedAccess; kept: boolean } | null>;
 }

@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import type { PLUGIN_ACCESS } from './enums';
 import type { ActorType, ApiKeyActions, ApiKeyAreas, ApiKeyPlugins } from './schema';
 import type { Transaction } from './types';
 
@@ -56,8 +57,8 @@ export type Caller =
       type: 'plugin';
       plugin: string;
       scopes: readonly string[];
-      /** An extension keeps it (`publisher`): no plan sells it, so none turns it off. */
-      managed?: true;
+      /** What one an extension keeps may do here: its extension says, not the plan. */
+      access?: (typeof PLUGIN_ACCESS)[number];
     }
   | {
       type: 'customer';

@@ -584,6 +584,9 @@
           "events_refused": "Bounces are not being counted",
           "resumed": "Email sending was resumed"
         },
+        "workspace": {
+          "notice": "{{en.title}}"
+        },
         "assistant": {
           "work": "{{agent}} has an update",
           "reply": "Your Assistant reply is ready",
@@ -609,6 +612,9 @@
           "limit_reached": "The workspace sent its {{limit}} emails for today. The rest wait and go out from 00:00 ({{timezone}}); sign-in and account emails still go out.",
           "events_refused": "{{provider}} events are refused until you add the verification key in Settings. Without them erxes can’t see bounces or spam complaints, and keeps emailing bad addresses.",
           "resumed": "Reason: {{reason}}"
+        },
+        "workspace": {
+          "notice": "{{en.body}}"
         }
       }
     },

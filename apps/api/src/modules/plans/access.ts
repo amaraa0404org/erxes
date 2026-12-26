@@ -58,12 +58,12 @@ export const accessOf = (
 
 /**
  * `accessOf` for a plugin of the registry. The plan sells the server's own; one an extension keeps
- * (`publisher`) is never in it, and runs wherever it is installed.
+ * is never in it: its extension says what it may do here (`accessHere`).
  */
 export const accessOfPlugin = (
   row: EntitlementRow | null | undefined,
-  plugin: { name: string; publisher: string | null },
-): PluginAccess => (plugin.publisher ? 'full' : accessOf(row, plugin.name));
+  plugin: { name: string; publisher: string | null; access: PluginAccess },
+): PluginAccess => (plugin.publisher ? plugin.access : accessOf(row, plugin.name));
 
 /**
  * The plan a plugin learns from `saas.pluginPlan` and from its session and call tokens: its tier
