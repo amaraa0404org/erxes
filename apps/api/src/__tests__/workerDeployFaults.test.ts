@@ -81,7 +81,13 @@ describe('a deploy that goes wrong', { timeout: 120_000 }, () => {
   });
 
   it('lets no call wait for a new core that doesn’t say how far it is', async () => {
-    const { deploy: before } = await call();
+    const before = await deploy();
+
+    await cron();
+    await vi.waitFor(async () => expect(await call()).toMatchObject({ deploy: before }), {
+      timeout: 30_000,
+      interval: 500,
+    });
 
     await deploy({ how: 'silent' });
 

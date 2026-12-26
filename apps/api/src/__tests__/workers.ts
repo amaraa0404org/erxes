@@ -14,9 +14,9 @@ interface TestDeploy {
   /**
    * `lags`: Cloudflare still starts cores on the code of the deploy before. `broken`: its cores
    * can't start; `half-broken`: only the background one can. `slow` and `silent`: they
-   * say how far they are after a second, or not at all.
+   * say how far they are after a second, or not at all. `placeless`: its code knows no places.
    */
-  how?: 'lags' | 'broken' | 'half-broken' | 'slow' | 'silent';
+  how?: 'lags' | 'broken' | 'half-broken' | 'slow' | 'silent' | 'placeless';
   /** How many milliseconds ago it was. */
   ago?: number;
 }
@@ -32,6 +32,10 @@ const coreWorker = (modelUrl: string, vars: Record<string, string>) => {
   return {
     ...raw,
     main: resolve(import.meta.dirname, 'worker.entry.ts'),
+    services: [
+      ...(raw.services ?? []),
+      { binding: 'FRONT', service: 'erxes-core', entrypoint: 'Front' },
+    ],
     vars: {
       ...raw.vars,
       DATA_URL: testDatabaseUrl(),
@@ -95,6 +99,20 @@ export const useWorkerd = (vars: Record<string, string> = {}) => {
 
       return at;
     },
+    /** Cloudflare starts cores on the code of this deploy now, which lagged. */
+    arrives: (at: string) => fetch(`${started.base}/__deploy?at=${at}&how=`),
+    /** How many ms objects are from Postgres, by the end of their names; -1: they can't reach it. */
+    distances: (far: Record<string, number>) =>
+      fetch(`${started.base}/__distances`, { method: 'POST', body: JSON.stringify(far) }),
+    /** What the first object with a role does when it is asked which one has it. */
+    homes: (how: 'answers' | 'silent') => fetch(`${started.base}/__homes?how=${how}`),
+    /** Reads the note which object has a role, or writes it. */
+    note: async (home: string, place = '') =>
+      (
+        await fetch(`${started.base}/__note?${String(new URLSearchParams({ home, place }))}`)
+      ).text(),
+    /** Who gets the question which core is nearest to Postgres: this code, or the one before. */
+    nearest: (how: 'answers' | 'old') => fetch(`${started.base}/__nearest?how=${how}`),
     /** What the object that knows the deploys does from now on, when it is asked. */
     deploysCore: (how: 'answers' | 'fails' | 'hangs') =>
       fetch(`${started.base}/__deploys-core?how=${how}`),

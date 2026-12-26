@@ -2,7 +2,7 @@ import { HSTS, toHttps } from '@erxes/core-contract/https';
 
 type Env = {
   /** Core's Worker: it has no public address. */
-  CORE: { fetch: (request: Request) => Promise<Response> };
+  CORE: { answer: (request: Request) => Promise<Response> };
   /** The build's files. */
   ASSETS: { fetch: (url: URL) => Promise<Response> };
   /** The files of the builds before (`keepBuild.ts`), by path. */
@@ -104,7 +104,7 @@ export default {
 
     const url = new URL(request.url);
 
-    if (isCore(url.pathname)) return env.CORE.fetch(toCore(request, url));
+    if (isCore(url.pathname)) return env.CORE.answer(toCore(request, url));
 
     if (url.pathname.startsWith('/static/')) return olderFile(env, url.pathname);
 

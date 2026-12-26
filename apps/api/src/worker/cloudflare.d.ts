@@ -21,6 +21,15 @@ declare module 'cloudflare:workers' {
     protected readonly ctx: DurableObjectState;
   }
 
+  /** What another Worker's binding calls by the names of its methods. */
+  export class WorkerEntrypoint {
+    constructor(ctx: unknown, env: unknown);
+    protected readonly env: CoreEnv;
+  }
+
+  /** Lets work go on after the answer. */
+  export const waitUntil: (work: Promise<unknown>) => void;
+
   /** The Worker's bindings, as wrangler.jsonc names them. */
   export const env: CoreEnv;
 }

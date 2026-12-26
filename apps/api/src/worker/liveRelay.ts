@@ -46,9 +46,9 @@ export const startRelay = () => {
 
   return {
     /** Sends the core with this role updates for a while. A new `relay`: it may have missed some. */
-    follow: (role: string) => {
+    follow: async (role: string) => {
       followers.set(role, {
-        core: coreNamed(role),
+        core: await coreNamed(role),
         orgId: orgOfCore(role),
         until: Date.now() + 3 * FOLLOW_MS,
       });
@@ -74,7 +74,7 @@ export const followRelay = async (role: string, before: string | null) => {
   const hub = liveHub();
 
   try {
-    const { relay, connected, isReplaced } = await coreNamed(BACKGROUND).follow(role);
+    const { relay, connected, isReplaced } = await (await coreNamed(BACKGROUND)).follow(role);
 
     hub.setConnected(connected);
 

@@ -1,5 +1,13 @@
-import { env } from 'cloudflare:workers';
-import { answersCalls, coreNamed, deploysCore, isSettled, servingCore } from './cores';
+import { env, WorkerEntrypoint } from 'cloudflare:workers';
+import {
+  answeringCore,
+  answersCalls,
+  coreNamed,
+  deploysCore,
+  isSettled,
+  servingCore,
+} from './cores';
+import { findNearest, NEAREST } from './nearest';
 import { BACKGROUND, coreFor } from './route';
 
 export { Core } from './core';
@@ -24,19 +32,44 @@ const health = async () => {
 };
 
 /**
- * Core on Cloudflare Workers. Each request goes to one of core's Durable Objects (`coreFor`), and
- * each of those is a server as `src/main.ts` starts one in Node. It has no address of its own:
- * web's Worker is bound to it (apps/web/wrangler.jsonc).
+ * Each request goes to one of core's Durable Objects (`coreFor`), and each of those is a server as
+ * `src/main.ts` starts one in Node.
  */
+const answer = async (request: Request) => {
+  if (new URL(request.url).pathname === '/core/health') return health();
+
+  const role = await coreFor(request, SECRETS);
+  // One that passed a stream on would stay awake for as long as the stream is open.
+  const isStream = request.headers.get('accept')?.includes('text/event-stream') ?? false;
+  const core = await (isStream ? servingCore : answeringCore)(role, env.VERSION.timestamp);
+
+  return core.fetch(request);
+};
+
+/**
+ * What web's Worker calls (apps/web/wrangler.jsonc). Core has no address of its own. `placement`
+ * moves `fetch`, and only that, to the city of Postgres: a detour for a visitor who is elsewhere,
+ * which this method saves.
+ */
+export class Front extends WorkerEntrypoint {
+  answer(request: Request) {
+    return answer(request);
+  }
+}
+
 export default {
+  /** Runs in the city of `placement`: core itself calls it there (`askNearest`). */
   fetch: async (request: Request) => {
-    if (new URL(request.url).pathname === '/core/health') return health();
+    const { pathname, searchParams } = new URL(request.url);
 
-    const role = await coreFor(request, SECRETS);
-    const core = await servingCore(role, env.VERSION.timestamp);
+    if (pathname === NEAREST) {
+      const nearest = await findNearest(searchParams.get('home') ?? '');
 
-    return core.fetch(request);
+      return new Response(nearest, { status: nearest === null ? 503 : 200 });
+    }
+
+    return answer(request);
   },
   /** Starts the background core after a crash or a deploy; its alarm keeps it running. */
-  scheduled: () => coreNamed(BACKGROUND, env.VERSION.timestamp).wake(),
+  scheduled: async () => (await coreNamed(BACKGROUND, env.VERSION.timestamp)).wake(),
 };

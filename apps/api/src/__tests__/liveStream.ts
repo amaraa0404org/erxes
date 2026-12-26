@@ -39,7 +39,12 @@ export const of = (events: EventSourceMessage[], type: string) =>
 /** Collects the Server-Sent Events of `GET url` until closed. */
 export const openStream = async (url: string, headers: Record<string, string>) => {
   const controller = new AbortController();
-  const response = await fetch(url, { headers, signal: controller.signal });
+
+  const response = await fetch(url, {
+    headers: { accept: 'text/event-stream', ...headers },
+    signal: controller.signal,
+  });
+
   const events: EventSourceMessage[] = [];
 
   if (!response.body) throw new Error('the stream has no body');
@@ -54,6 +59,7 @@ export const openStream = async (url: string, headers: Record<string, string>) =
 
   return {
     status: response.status,
+    headers: response.headers,
     events,
     /** Settles when the server ends the stream. */
     ended: reading,

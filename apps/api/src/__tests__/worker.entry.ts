@@ -1,8 +1,10 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { connect } from 'cloudflare:sockets';
 import { env } from 'cloudflare:workers';
-import { coreNamed } from '~/worker/cores';
-import handler, { Core as DeployedCore } from '~/worker/index';
+import { z } from 'zod';
+import { coreNamed, readName } from '~/worker/cores';
+import handler, { Core as DeployedCore, type Front } from '~/worker/index';
+import { NEAREST } from '~/worker/nearest';
 import { BACKGROUND } from '~/worker/route';
 
 /** The first deploy settled an hour ago. */
@@ -16,6 +18,17 @@ const faults = new Map<string, string>();
 
 /** What the object that knows the deploys does when it is asked. */
 const deploysCore = { how: 'answers' };
+
+/** Who gets the question which core is nearest: this code, or for a while the one before it. */
+const nearest = { how: 'answers' };
+
+/** What the first object with a role does when it is asked which one has it. */
+const homes = { how: 'answers' };
+
+/** How far each object is from Postgres, by the end of its name; measured when no end fits. */
+const distances = new Map<string, number>();
+
+const Distances = z.record(z.string(), z.number());
 
 let isStarting = false;
 
@@ -80,6 +93,25 @@ export class Core extends DeployedCore {
     if (!this.isReplaced) await super.wake();
   }
 
+  override async place() {
+    // What Cloudflare says of an object whose code has no such method.
+    if (faults.get(this.code) === 'placeless')
+      throw new TypeError('The RPC receiver does not implement the method "place".');
+
+    if (homes.how === 'silent' && !readName(this.ctx.id.name).isSpare) await sleep(20_000);
+
+    return super.place();
+  }
+
+  override async distance() {
+    const told = [...distances].find(([end]) => this.ctx.id.name?.endsWith(end));
+
+    if (told?.[1] === -1) throw new Error('a test took Postgres away from this object');
+
+    // One that is far answers late, too.
+    return told ? sleep(told[1], told[1]) : super.distance();
+  }
+
   override async fetch(request: Request) {
     const { pathname } = new URL(request.url);
 
@@ -91,7 +123,12 @@ export class Core extends DeployedCore {
     // The core that answered first names its deploy, also when another one passes the answer on.
     const named = new Response(answer.body, answer);
 
-    if (!named.headers.has('x-test-deploy')) named.headers.set('x-test-deploy', this.code);
+    if (!named.headers.has('x-test-deploy')) {
+      named.headers.set('x-test-deploy', this.code);
+      named.headers.set('x-test-core', this.ctx.id.name ?? '');
+    }
+
+    named.headers.append('x-test-way', this.ctx.id.name ?? '');
 
     return named;
   }
@@ -99,9 +136,9 @@ export class Core extends DeployedCore {
 
 /** Has a core do what the test asks of it. */
 const tellCore = async (path: string, asked: URLSearchParams) => {
-  await coreNamed(asked.get('core') ?? '', deploys.runs)
-    .fetch(new Request(`https://core${path}`))
-    .catch(() => undefined);
+  const core = await coreNamed(asked.get('core') ?? '', deploys.runs);
+
+  await core.fetch(new Request(`https://core${path}`)).catch(() => undefined);
 
   return new Response('told');
 };
@@ -117,6 +154,16 @@ const deploy = (at: string, how: string | null) => {
   return new Response('deployed');
 };
 
+/** Says how far objects are: `/3` for each one whose name ends so, -1 for out of reach. */
+const setDistances = async (request: Request) => {
+  distances.clear();
+
+  for (const [end, ms] of Object.entries(Distances.parse(await request.json())))
+    distances.set(end, ms);
+
+  return new Response('noted');
+};
+
 const TESTS: Record<string, (asked: URLSearchParams) => Response | Promise<Response>> = {
   '/__crash': (asked) => tellCore('/__crash', asked),
   '/__replace': (asked) => tellCore('/__replace', asked),
@@ -126,13 +173,39 @@ const TESTS: Record<string, (asked: URLSearchParams) => Response | Promise<Respo
 
     return new Response('noted');
   },
+  '/__homes': (asked) => {
+    homes.how = asked.get('how') ?? '';
+
+    return new Response('noted');
+  },
+  '/__note': async (asked) => {
+    const home = asked.get('home') ?? '';
+    const place = asked.get('place');
+
+    if (place) await env.PLACES.put(home, place, { expirationTtl: 60 });
+
+    return new Response(await env.PLACES.get(home));
+  },
+  '/__nearest': (asked) => {
+    nearest.how = asked.get('how') ?? '';
+
+    return new Response('noted');
+  },
 };
+
+export { Front } from '~/worker/index';
 
 export default {
   ...handler,
-  fetch: async (request: Request) => {
+  /** Core gets a call as web's Worker makes it; its own go to `fetch`. */
+  fetch: async (request: Request, bound: { FRONT: Front }) => {
     const { pathname, searchParams } = new URL(request.url);
 
-    return TESTS[pathname]?.(searchParams) ?? handler.fetch(request);
+    if (pathname === '/__distances') return setDistances(request);
+
+    if (pathname === NEAREST)
+      return nearest.how === 'old' ? new Response(null, { status: 404 }) : handler.fetch(request);
+
+    return TESTS[pathname]?.(searchParams) ?? bound.FRONT.answer(request);
   },
 };

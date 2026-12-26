@@ -22,6 +22,7 @@ import { syncPluginSecrets } from '~/modules/plugins/plugins.service';
 import { argon2id } from './argon2';
 import { backgroundWork } from './backgroundWork';
 import { objectNamed, ownName, readName, servingCore } from './cores';
+import { distance } from './distance';
 import { EXTENSIONS } from '~/worker/extensions';
 import { followRelay, startRelay } from './liveRelay';
 import { coreOfOrg } from './route';
@@ -78,10 +79,15 @@ const connect = (stream: () => Duplex) => {
   });
 };
 
+/** Logs that a core started, and how many milliseconds a question to Postgres takes from it. */
+const logStart = async (message: string) =>
+  log.info({ core: ownName(), postgresMs: await distance().catch(() => null) }, message);
+
 /** Starts a core that serves requests and runs the jobs the background core sends it. */
 const startServing = async () => {
   connect(pooled);
   await joinJobs(QUEUES);
+  void logStart('core ready');
 };
 
 /** What the background core does besides live updates (`backgroundWork`). */
@@ -112,7 +118,7 @@ const startWork = async () => {
     log.error({ err: error }, 'could not resume unfinished agent runs');
   });
 
-  log.info('background core ready');
+  void logStart('background core ready');
 };
 
 /** How long the longest job may take (`loyalty.daily`): nothing cuts a core off sooner after a deploy. */
