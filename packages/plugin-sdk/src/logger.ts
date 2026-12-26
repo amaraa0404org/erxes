@@ -51,8 +51,11 @@ const isFailedQuery = (error: Error): error is Error & { query: string } =>
 const isDatabaseError = (error: Error): error is Error & { code: string } =>
   hasAll(error, ['code', 'detail']);
 
-/** Classes of errors whose message quotes names only: tables, columns, constraints. */
-const NAMES_ONLY = /^(?:23|40|42(?!601)|55)/;
+/**
+ * Classes of errors whose message quotes names only: tables, columns, constraints, and what our
+ * own functions raise (P0001), which name plugins, jobs and ids.
+ */
+const NAMES_ONLY = /^(?:23|40|42(?!601)|55|P0001)/;
 
 /** What of Postgres's error names no value. */
 const DATABASE_FACTS = ['name', 'code', 'severity', 'schema', 'table', 'column', 'constraint'];
@@ -75,6 +78,21 @@ const keeps = (error: Error, key: string) => {
 /** A message and what it reads as without values: an error may repeat the message of its cause. */
 type Said = [message: string, safe: string];
 
+/** How many causes are followed: one may lead back to itself. */
+const DEEPEST = 8;
+
+/** What Postgres refused, wherever in the causes: of a cause, a log line shows only what it says. */
+const refusalIn = (
+  error: unknown,
+  depth = 0,
+): { code: string; constraint: unknown } | undefined => {
+  if (!(error instanceof Error) || depth > DEEPEST) return undefined;
+
+  return isDatabaseError(error)
+    ? { code: error.code, constraint: 'constraint' in error ? error.constraint : undefined }
+    : refusalIn(error.cause, depth + 1);
+};
+
 const cleaned = (error: Error, depth: number): { error: Error; said: Said[] } => {
   const said: Said[] = [];
 
@@ -83,7 +101,7 @@ const cleaned = (error: Error, depth: number): { error: Error; said: Said[] } =>
 
     if (!(value instanceof Error)) return value;
 
-    if (depth > 8) return undefined;
+    if (depth > DEEPEST) return undefined;
 
     const inner = cleaned(value, depth + 1);
 
@@ -121,8 +139,14 @@ const cleaned = (error: Error, depth: number): { error: Error; said: Said[] } =>
  * (names, emails, phones). The statement's text, Postgres's code, the constraint and the stack
  * stay, also in its causes. For wherever an error is written down.
  */
-export const withoutValues = (error: unknown): unknown =>
-  error instanceof Error ? cleaned(error, 0).error : error;
+export const withoutValues = (error: unknown): unknown => {
+  if (!(error instanceof Error)) return error;
+
+  const database = refusalIn(error.cause);
+  const safe = cleaned(error, 0).error;
+
+  return database ? Object.assign(safe, { database }) : safe;
+};
 
 /** What a log line was given first, for pino's `logMethod` hook: its errors `withoutValues`. */
 export const lineWithoutValues = (line: unknown) => {
