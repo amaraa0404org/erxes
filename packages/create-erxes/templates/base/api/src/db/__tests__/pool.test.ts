@@ -27,8 +27,10 @@ test('a Worker request keeps its connection and never uses another request’s',
 const closedWhileBorrowed = async () => {
   const borrowed = await pool.connect();
 
-  await expect(borrowed.query('select pg_terminate_backend(pg_backend_pid())')).rejects.toThrow();
-  await expect(borrowed.query('select 1')).rejects.toThrow();
+  await expect(borrowed.query('select pg_terminate_backend(pg_backend_pid())')).rejects.toThrow(
+    'terminating connection',
+  );
+  await expect(borrowed.query('select 1')).rejects.toThrow(/connection/i);
   borrowed.release(true);
 
   return connection();
