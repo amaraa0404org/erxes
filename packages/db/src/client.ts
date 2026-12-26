@@ -92,6 +92,8 @@ const openPool = () => {
 
   const pool = new Pool({
     ...connectionSettings(),
+    // Statements go out as they are asked for, in order, without waiting for the answers before them.
+    pipeline: true,
     max: poolMax ?? 10,
     idleTimeoutMillis: 30_000,
     // With every connection taken, a call fails instead of waiting for ever.

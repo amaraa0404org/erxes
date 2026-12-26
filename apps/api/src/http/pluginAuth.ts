@@ -1,9 +1,18 @@
-import { type Caller, db, type Db, pluginInstallations, plugins, withOrg } from '@erxes/core-db';
+import {
+  type Caller,
+  db,
+  type Db,
+  pluginInstallations,
+  plugins,
+  withOrg,
+  entitlements,
+} from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import type { Request } from 'express';
 import { fail } from '~/http/errors';
 import { verifyJwt } from '~/lib/signing';
 import { manifestOf } from '~/modules/plugins/installedVersion';
+import { heardStanding, standingNow } from '~/modules/plans/standing';
 import { accessHere } from '~/modules/plugins/pluginAccess';
 import { requestedScopes } from '~/modules/plugins/requestedScopes';
 import { PLUGIN_TOKEN, PluginClaims } from './pluginToken';
@@ -62,6 +71,7 @@ export const resolvePlugin = async (
         status: pluginInstallations.status,
         grantedScopes: pluginInstallations.grantedScopes,
         access: accessHere(tx),
+        standing: standingNow(eq(entitlements.orgId, pluginInstallations.orgId)),
       })
       .from(pluginInstallations)
       .innerJoin(plugins, eq(plugins.name, pluginInstallations.plugin))
@@ -69,6 +79,8 @@ export const resolvePlugin = async (
       .limit(1);
 
     if (installation?.status !== 'active') throw fail('UNAUTHORIZED', 'Sign in to continue');
+
+    heardStanding(org, installation.standing);
 
     const granted = new Set(installation.grantedScopes);
     const carried = (claims.scope ?? '').split(' ').filter((scope) => granted.has(scope));

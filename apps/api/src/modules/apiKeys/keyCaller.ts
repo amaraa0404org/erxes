@@ -8,12 +8,14 @@ import {
   type RowLimits,
   roles,
   users,
+  entitlements,
 } from '@erxes/core-db';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { BlockList, isIP } from 'node:net';
 import { areaPermissions } from '~/http/keyRules';
 import { INTEGRATIONS } from '~/modules/integrations/registry';
 import { MCP_PERMISSION } from '~/modules/mcpClient/access';
+import { heardStanding, standingNow } from '~/modules/plans/standing';
 
 type KeyRow = typeof apiKeys.$inferSelect;
 
@@ -109,6 +111,7 @@ export const keyCaller = async (
     .select({
       role: users.role,
       permissions: roles.permissions,
+      standing: standingNow(eq(entitlements.orgId, users.orgId)),
     })
     .from(users)
     .innerJoin(roles, and(eq(roles.orgId, users.orgId), eq(roles.key, users.role)))
@@ -116,6 +119,8 @@ export const keyCaller = async (
     .limit(1);
 
   if (!maker) return refused('role', "Its maker's role was removed");
+
+  heardStanding(key.orgId, maker.standing);
 
   const allows = roleAllows(maker.role, maker.permissions);
   const opened = new Set<string>(areaPermissions(key.areas, key.actions));

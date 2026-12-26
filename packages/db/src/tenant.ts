@@ -1,5 +1,13 @@
 import { sql } from 'drizzle-orm';
 import { rootDb, systemRole } from './client';
+import {
+  assertHeld,
+  type Entered,
+  HELD,
+  type Statement,
+  transact,
+  transactOnce,
+} from './transaction';
 import type { Transaction } from './types';
 import {
   type Caller,
@@ -35,35 +43,13 @@ const clearRowLimits = async (tx: Transaction) => {
 };
 
 /**
- * Whether row level security holds for the connection's role, read by the first statement of
- * every scope, so it costs no round trip and holds behind a transaction pooler too.
- */
-const HELD = sql`row_security_active('core_organizations') as held`;
-
-/**
- * Queries carry no organisation filter (`erxes/no-org-filter`): as a superuser or a role with
- * BYPASSRLS, one meant for an organisation would reach them all. So such a role gets no scope.
- */
-const assertHeld = ({ rows }: { rows: { held: boolean }[] }) => {
-  if (rows[0]?.held) return;
-
-  throw new Error(
-    "This database role bypasses row level security, so a query for one organisation would reach every one. Connect as the runtime role: DATA_URL with its login, or DATA_ROLE next to the owner's (pnpm db:grant <role> makes one). Only migrations run as the owner (DATA_MIGRATION_URL).",
-  );
-};
-
-/**
  * Starts the transaction's work for the organisation, in one statement: its id for row level
  * security, the key's row limits, and no JIT compilation. Row level security puts a subquery
  * on every contact row, so the planner prices even a 100-row page above `jit_above_cost`, and
  * compiling took 70–230 ms of queries that run in a few.
  */
-const enterOrg = async (tx: Transaction, orgId: string, rows: RowLimits | undefined) =>
-  assertHeld(
-    await tx.execute<{ held: boolean }>(
-      sql`select ${HELD}, set_config('app.org_id', ${orgId}, true), set_config('jit', 'off', true)${rows ? sql`, ${rowLimitSettings(rows)}` : sql``}`,
-    ),
-  );
+const enterOrg = (orgId: string, rows: RowLimits | undefined) =>
+  sql`select ${HELD}, set_config('app.org_id', ${orgId}, true), set_config('jit', 'off', true)${rows ? sql`, ${rowLimitSettings(rows)}` : sql``}`;
 
 /** Runs `fn` in a savepoint that sees only the rows `rows` leaves (checking what a key would see). */
 export const withRowLimits = <T>(rows: RowLimits, fn: (tx: Transaction) => Promise<T>) => {
@@ -91,24 +77,15 @@ const becomeSystem = (tx: Transaction) =>
   tx.execute(sql`set local role ${sql.identifier(systemRole())}`);
 
 /** Starts system work: the connection's own role must be held before it becomes the system role. */
-const enterSystem = async (tx: Transaction) =>
-  assertHeld(
-    await tx.execute<{ held: boolean }>(
-      sql`select ${HELD}, set_config('role', ${systemRole()}, true)`,
-    ),
-  );
+const enterSystem = () => sql`select ${HELD}, set_config('role', ${systemRole()}, true)`;
 
 /** A personal account's transaction never widens to an organisation or to system work. */
 const outOfAccount = (asked: string, accountId: string) =>
   new Error(`${asked} asked for inside the scope of account ${accountId}`);
 
 /** Starts the transaction's work for one personal account: no organisation, no JIT (`enterOrg`). */
-const enterAccount = async (tx: Transaction, accountId: string) =>
-  assertHeld(
-    await tx.execute<{ held: boolean }>(
-      sql`select ${HELD}, set_config('app.account_id', ${accountId}, true), set_config('app.org_id', '', true), set_config('jit', 'off', true)`,
-    ),
-  );
+const enterAccount = (accountId: string) =>
+  sql`select ${HELD}, set_config('app.account_id', ${accountId}, true), set_config('app.org_id', '', true), set_config('jit', 'off', true)`;
 
 /**
  * Tenant isolation. Every core table with `org_id` has row level security
@@ -153,7 +130,7 @@ export const withOrg = async <T>(
       await sp.execute(sql`reset role`);
       const rows = rowLimitsOf(current.caller);
 
-      await enterOrg(sp, orgId, rows);
+      assertHeld(await sp.execute<Entered>(enterOrg(orgId, rows)));
 
       const result = await scopeStorage.run({ ...current, tx: sp, orgId }, () => fn(sp));
 
@@ -168,12 +145,22 @@ export const withOrg = async <T>(
 
   const who = callerFor('background');
 
-  return rootDb().transaction(async (tx) => {
-    await enterOrg(tx, orgId, rowLimitsOf(who));
-
-    return scopeStorage.run({ caller: who, tx, orgId }, () => fn(tx));
-  });
+  return transact({ enter: enterOrg(orgId, rowLimitsOf(who)) }, (tx) =>
+    scopeStorage.run({ caller: who, tx, orgId }, () => fn(tx)),
+  );
 };
+
+/**
+ * `withOrg` for one plain read: its transaction's start and end go with it, so it costs one trip
+ * to Postgres instead of two or three. For what every request asks first.
+ */
+export const readInOrg = <T>(
+  orgId: string,
+  statement: (tx: Transaction) => Statement<T>,
+): Promise<T> =>
+  openScope()
+    ? withOrg(orgId, (tx) => statement(tx).execute())
+    : transactOnce({ enter: enterOrg(orgId, rowLimitsOf(callerFor('background'))) }, statement);
 
 export const withSystem = async <T>(
   reason: string,
@@ -193,12 +180,10 @@ export const withSystem = async <T>(
 
   const who = callerFor(reason);
 
-  return rootDb().transaction(async (tx) => {
-    // core_grant_runtime lets the runtime role take it.
-    await enterSystem(tx);
-
-    return scopeStorage.run({ caller: who, tx, orgId: null }, () => fn(tx));
-  });
+  // core_grant_runtime lets the runtime role take it.
+  return transact({ enter: enterSystem() }, (tx) =>
+    scopeStorage.run({ caller: who, tx, orgId: null }, () => fn(tx)),
+  );
 };
 
 /**
@@ -230,7 +215,7 @@ export const withAccount = async <T>(
   if (current) {
     return current.tx.transaction(async (sp) => {
       await sp.execute(sql`reset role`);
-      await enterAccount(sp, accountId);
+      assertHeld(await sp.execute<Entered>(enterAccount(accountId)));
 
       const result = await scopeStorage.run({ ...current, tx: sp, accountId }, () => fn(sp));
 
@@ -243,12 +228,30 @@ export const withAccount = async <T>(
 
   const who = callerFor('background');
 
-  return rootDb().transaction(async (tx) => {
-    await enterAccount(tx, accountId);
-
-    return scopeStorage.run({ caller: who, tx, orgId: null, accountId }, () => fn(tx));
-  });
+  return transact({ enter: enterAccount(accountId) }, (tx) =>
+    scopeStorage.run({ caller: who, tx, orgId: null, accountId }, () => fn(tx)),
+  );
 };
+
+export type Isolation = 'read committed' | 'repeatable read';
+
+/**
+ * A transaction for one storage of an agent, as `withOrg` for its organisation: row level security
+ * shows it only that storage's rows. It is no scope: `db()` inside it isn't this transaction.
+ */
+export const withStorage = <T>(
+  orgId: string,
+  storageKey: string,
+  isolation: Isolation,
+  fn: (tx: Transaction) => Promise<T>,
+) =>
+  transact(
+    {
+      begin: sql.raw(`begin isolation level ${isolation}`),
+      enter: sql`select ${HELD}, set_config('app.org_id', ${orgId}, true), set_config('pi.storage_key', ${storageKey}, true)`,
+    },
+    fn,
+  );
 
 /**
  * Everything in a scope is already one transaction: its writes are saved

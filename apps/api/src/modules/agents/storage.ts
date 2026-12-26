@@ -1,7 +1,6 @@
 import { hostname } from 'node:os';
-import { getPool, newId, schema } from '@erxes/core-db';
+import { type Isolation, newId, schema, withStorage } from '@erxes/core-db';
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/node-postgres';
 import { fail } from '~/http/errors';
 import { logger } from '~/logger';
 import { AgentStorage } from './durable/agentStorage';
@@ -32,8 +31,6 @@ export const busy = (error: unknown) => {
 
   throw error;
 };
-
-type Isolation = 'read committed' | 'repeatable read';
 
 /**
  * One storage's transactions on core's pool. Every transaction sets `app.org_id` and
@@ -85,36 +82,12 @@ class AgentDatabase implements StorageDatabase {
     }
   }
 
-  private async inTransaction<T>(
-    isolation: Isolation,
-    fenced: boolean,
-    run: (tx: Tx) => Promise<T>,
-  ) {
-    const client = await getPool().connect();
-    const tx = drizzle(client, { casing: 'snake_case' });
-    let broken: Error | undefined;
-
-    try {
-      await client.query(`BEGIN ISOLATION LEVEL ${isolation.toUpperCase()}`);
-      await tx.execute(
-        sql`select set_config('app.org_id', ${this.orgId}, true), set_config('pi.storage_key', ${this.storageKey}, true)`,
-      );
-
+  private inTransaction<T>(isolation: Isolation, fenced: boolean, run: (tx: Tx) => Promise<T>) {
+    return withStorage(this.orgId, this.storageKey, isolation, async (tx) => {
       if (fenced) await this.fence(tx);
 
-      const result = await run(tx);
-
-      await client.query('COMMIT');
-
-      return result;
-    } catch (error) {
-      await client.query('ROLLBACK').catch((rollback: unknown) => {
-        broken = rollback instanceof Error ? rollback : new Error(String(rollback));
-      });
-      throw error;
-    } finally {
-      client.release(broken);
-    }
+      return run(tx);
+    });
   }
 
   /** Reads in one transaction that sees each statement's committed state. */

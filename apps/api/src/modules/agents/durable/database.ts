@@ -1,7 +1,7 @@
-import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type { Transaction } from '@erxes/core-db';
 
 /** One transaction of one storage: row level security shows it only that storage's rows. */
-export type Tx = NodePgDatabase;
+export type Tx = Transaction;
 
 /**
  * One storage's transactions, run one at a time in admission order. After `close` every call
