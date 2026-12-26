@@ -310,7 +310,8 @@ export class Core extends DurableObject {
 
   /**
    * The background core's tick. It works while its deploy runs. After that it ends its jobs, sends
-   * the cores of its deploy live updates for as long as they ask, and then stops.
+   * the cores of its deploy live updates for as long as they ask, and browsers until they moved on,
+   * and then stops.
    */
   private async work(byCron: boolean) {
     // However long the work takes to start: it counts from the end of the tick.
@@ -345,7 +346,8 @@ export class Core extends DurableObject {
 
       relay.setReplaced(turn === 'replaced');
 
-      if (turn !== 'replaced' || relay.isFollowed() || !work.isOver()) return false;
+      if (turn !== 'replaced' || relay.isFollowed() || server.isBusy() || !work.isOver())
+        return false;
 
       await this.endBackground(server, background);
 

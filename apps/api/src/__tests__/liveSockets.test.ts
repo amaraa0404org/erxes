@@ -8,7 +8,7 @@ import { WebSocket } from 'ws';
 import { config } from '~/config';
 import { liveHub } from '~/modules/live/hub';
 import { useTestDatabase } from './db';
-import { openStream, startLive } from './liveStream';
+import { heard, openStream, startLive } from './liveStream';
 import { useTwoOrgs } from './support';
 
 const STREAM = '/core/v1/stream';
@@ -119,6 +119,31 @@ describe('a browser’s WebSocket for live updates', () => {
       { code: LIVE_REOPEN },
       { code: LIVE_REOPEN },
     ]);
+    expect(liveHub().listenerCount('state')).toBe(0);
+    liveHub().setReplaced(false);
+  });
+
+  it('sends browsers on bit by bit when newer servers replaced it, and serves the rest meanwhile', async () => {
+    const all = await Promise.all(
+      [t.ids.owner, t.ids.member].flatMap((user) =>
+        Array.from({ length: 10 }, () => stream({}, user)),
+      ),
+    );
+
+    await Promise.all(all.map((open) => open.next('hello')));
+
+    const customer = await t.owner().customers.create({ firstName: 'Meanwhile' });
+
+    liveHub().setReplaced(true);
+
+    const ends = (await Promise.all(all.map(({ ended }) => ended))).map(({ code, reason }) => {
+      expect(code).toBe(LIVE_REOPEN);
+
+      return Number(reason);
+    });
+
+    expect(Math.max(...ends) - Math.min(...ends)).toBeGreaterThan(50);
+    expect(heard(all.at(-1)?.events ?? [])).toContain(`timeline:customer:${customer.id}`);
     expect(liveHub().listenerCount('state')).toBe(0);
     liveHub().setReplaced(false);
   });

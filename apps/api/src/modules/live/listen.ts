@@ -11,6 +11,13 @@ const RECHECK_MS = 60_000;
 /** Listeners asked about in one go. */
 const RECHECKED_AT_ONCE = 500;
 
+/**
+ * How many streams of a kind a replaced server ends at once, and how soon the next. A server lets in
+ * about 250 a second: the rest hears the replaced one meanwhile.
+ */
+const MOVED_AT_ONCE = 10;
+const MOVE_MS = 100;
+
 const log = logger.child({ component: 'live' });
 
 /** The open streams of this server, all of them and by whose they are. */
@@ -77,6 +84,7 @@ const serveStreams = <T extends Listener>(recheck: Recheck<T>) => {
   const open = new Set<Stream<T>>();
   let checks: NodeJS.Timeout | null = null;
   let isChecking = false;
+  let moves: NodeJS.Timeout | null = null;
 
   const onSignal = (signal: LiveSignal) =>
     open.forEach((stream) => stream.listener.onSignal(signal, stream));
@@ -86,8 +94,20 @@ const serveStreams = <T extends Listener>(recheck: Recheck<T>) => {
 
   const onResync = () => open.forEach(({ output }) => output.say({ event: 'resync' }));
 
-  // The server is shutting down or replaced: the browsers reconnect (to another).
+  // The server is shutting down: the browsers reconnect to another.
   const endAll = () => [...open].forEach((stream) => stream.end());
+
+  /** Newer servers took over: they get the browsers bit by bit. */
+  const moveOn = () => {
+    if (moves) clearTimeout(moves);
+
+    moves = null;
+
+    if (!hub.isReplaced) return;
+
+    moves = setTimeout(moveOn, MOVE_MS);
+    [...open].slice(0, MOVED_AT_ONCE).forEach((stream) => stream.end());
+  };
 
   const checkSome = async (streams: Stream<T>[]) => {
     try {
@@ -120,7 +140,7 @@ const serveStreams = <T extends Listener>(recheck: Recheck<T>) => {
 
   const watch = () => {
     hub.on('closing', endAll);
-    hub.on('moved', endAll);
+    hub.on('moved', moveOn);
     hub.on('signal', onSignal);
     hub.on('state', onState);
     hub.on('resync', onResync);
@@ -129,14 +149,17 @@ const serveStreams = <T extends Listener>(recheck: Recheck<T>) => {
 
   const unwatch = () => {
     hub.off('closing', endAll);
-    hub.off('moved', endAll);
+    hub.off('moved', moveOn);
     hub.off('signal', onSignal);
     hub.off('state', onState);
     hub.off('resync', onResync);
 
     if (checks) clearInterval(checks);
 
+    if (moves) clearTimeout(moves);
+
     checks = null;
+    moves = null;
   };
 
   return {
