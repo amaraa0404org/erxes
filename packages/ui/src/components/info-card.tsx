@@ -24,7 +24,12 @@ const InfoCardRoot = ({
             <Tooltip>
               <Tooltip.Trigger
                 render={
-                  <Button variant="ghost" size="icon" className="size-6 text-accent-foreground" />
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={description}
+                    className="size-6 text-accent-foreground"
+                  />
                 }
               >
                 <IconInfoCircle className="size-4" />
