@@ -1,8 +1,7 @@
-import { Spinner } from 'erxes-ui';
-import { Suspense, useState } from 'react';
+import { lazyNamed, LoadingBoundary, Spinner } from 'erxes-ui';
+import { useState } from 'react';
 import { CrashBoundary } from '~/components/CrashBoundary';
 import { i18n } from '~/i18n';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { FLOATING_PANEL_LOADING_CLASS } from '~/modules/assistant/panelFrame';
 import { useChatShown } from './chatState';
 import { SectionJump } from './sectionJump';
@@ -39,7 +38,7 @@ const ChatPanel = () => {
 
   return (
     <CrashBoundary scope="page">
-      <Suspense
+      <LoadingBoundary
         fallback={
           open && (
             <div className={FLOATING_PANEL_LOADING_CLASS}>
@@ -49,7 +48,7 @@ const ChatPanel = () => {
         }
       >
         <ChatDock open={open} />
-      </Suspense>
+      </LoadingBoundary>
     </CrashBoundary>
   );
 };

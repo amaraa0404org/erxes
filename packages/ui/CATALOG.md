@@ -360,6 +360,8 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `isUndefinedOrNull(value)` True for `null` and `undefined`, and narrows the value's type.
 - `jsonOf(schema)` A zod schema for a JSON string that decodes to `schema`.
 - `LANGUAGES` The UI's languages, each with its own name and date-fns locale.
+- `lazyNamed(load, name)` A component that loads as it first renders.
+- `<LoadingBoundary fallback>` A placeholder for parts and queries that load.
 - `loadPhoneFormatter()` Loads the phone library, once.
 - `localTimeZone()` The browser's time zone ("Asia/Ulaanbaatar"), when it says.
 - `type NextPage { hasNextPage, isFetchingNextPage, fetchNextPage }` The next page of a list, as an infinite query has it.
@@ -372,6 +374,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `RecordCardExtensions` Other plugins' lines on a card of this plugin's record.
 - `RecordExtensions` Other plugins' sections on a record of this plugin's.
 - `type RecordExtensionsProps` What the host component of a record's extensions is given.
+- `retryFailedLoads()` Lets parts that failed to load try again: an error boundary's `onReset`.
 - `scopeCoreAddress(address)` A core address the browser opens itself, for the page's organisation.
 - `setDraftExtensions` Registers how other plugins' draft sections draw.
 - `setRecordCardExtensions` Registers how other plugins' lines on a record's card draw.

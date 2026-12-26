@@ -506,6 +506,8 @@ export { getPluginAssetsUrl } from './utils/getPluginAssetsUrl';
 
 export { jsonOf } from './utils/json';
 
+export { lazyNamed, LoadingBoundary, retryFailedLoads } from './utils/lazy-named';
+
 export {
   getPluginRuntime,
   pluginFetch,

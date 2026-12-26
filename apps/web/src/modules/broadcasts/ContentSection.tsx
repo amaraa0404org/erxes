@@ -1,6 +1,6 @@
 import type { BroadcastPlaceholder } from '@erxes/core-contract';
-import { Input, Label, Textarea } from 'erxes-ui';
-import { lazy, Suspense, useId, useRef } from 'react';
+import { Input, Label, lazyNamed, LoadingBoundary, Textarea } from 'erxes-ui';
+import { useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FromAddressPicker } from '~/components/FromAddressPicker';
 import { MailConnectionSelect } from '~/components/MailConnectionSelect';
@@ -12,9 +12,7 @@ import { LabelRow } from './PlaceholderMenu';
 import type { BroadcastDraft } from './useBroadcastDraft';
 
 /** The email editor loads the first time an email is opened. */
-const MessageEditor = lazy(async () => ({
-  default: (await import('./MessageEditor')).MessageEditor,
-}));
+const MessageEditor = lazyNamed(() => import('./MessageEditor'), 'MessageEditor');
 
 /** A field as text: `{{ firstName }}`, which core fills per customer. */
 const fieldToken = (name: BroadcastPlaceholder) => `{{ ${name} }}`;
@@ -206,7 +204,7 @@ const EmailBody = ({ draft, onChange }: SectionProps) => {
 
   return (
     <div className="space-y-1.5">
-      <Suspense
+      <LoadingBoundary
         fallback={
           <>
             <LabelRow label={label} />
@@ -226,7 +224,7 @@ const EmailBody = ({ draft, onChange }: SectionProps) => {
             />
           }
         />
-      </Suspense>
+      </LoadingBoundary>
       <p className="text-xs text-muted-foreground">
         {t(
           'body-email-hint',

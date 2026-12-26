@@ -1,19 +1,13 @@
 import {
   Form,
+  LoadingBoundary,
   PanelSection,
   type RecordRef,
   Spinner,
   type TContactContentType,
   type TRecordSection,
 } from 'erxes-ui';
-import {
-  type ElementType,
-  type ReactNode,
-  type RefObject,
-  Suspense,
-  useLayoutEffect,
-  useRef,
-} from 'react';
+import { type ElementType, type ReactNode, type RefObject, useLayoutEffect, useRef } from 'react';
 import { PluginBoundary } from './PluginBoundary';
 import { usePluginText } from './pluginText';
 import { EVERY_PLUGIN, usePlugins } from './usePlugins';
@@ -72,7 +66,7 @@ export const PluginSection = ({
   const content = (
     <div ref={body} className="contents">
       <PluginBoundary name={plugin} compact resetKey={resetKey}>
-        <Suspense fallback={<Spinner size="sm" />}>{children}</Suspense>
+        <LoadingBoundary fallback={<Spinner size="sm" />}>{children}</LoadingBoundary>
       </PluginBoundary>
     </div>
   );

@@ -1,7 +1,7 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { PageSpinner } from '~/components/PageSpinner';
 import { i18n } from '~/i18n';
-import { lazyNamed } from '~/lib/lazyNamed';
+import { lazyNamed } from 'erxes-ui';
 import { paths } from '~/lib/paths';
 import { ChatLink } from '~/modules/chat/ChatLink';
 import { SectionLink } from '~/modules/chat/SectionLink';

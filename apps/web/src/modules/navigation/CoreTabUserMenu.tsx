@@ -1,10 +1,9 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { useQuery } from '@tanstack/react-query';
-import { Button, DropdownMenu, Spinner } from 'erxes-ui';
-import { Suspense, useState } from 'react';
+import { Button, DropdownMenu, lazyNamed, LoadingBoundary, Spinner } from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { useSession } from '~/modules/auth/session';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { useCoreTabSide } from './coreTabSide';
@@ -40,9 +39,9 @@ const AccountMenu = ({ identity, personal }: { identity: Identity; personal: boo
         </DropdownMenu.Trigger>
       </CoreTabTooltip>
       <DropdownMenu.Content align="end" className="w-64 min-w-64!" side={side} sideOffset={8}>
-        <Suspense fallback={<Spinner size="sm" className="mx-auto my-6" />}>
+        <LoadingBoundary fallback={<Spinner size="sm" className="mx-auto my-6" />}>
           {open && <CoreTabUserMenuPanel identity={identity} personal={personal} />}
-        </Suspense>
+        </LoadingBoundary>
       </DropdownMenu.Content>
     </DropdownMenu>
   );

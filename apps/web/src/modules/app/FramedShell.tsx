@@ -1,7 +1,6 @@
 import type { Appearance } from '@erxes/core-contract/authAppearance';
-import { cn, Sidebar } from 'erxes-ui';
-import { type ReactNode, Suspense, useRef } from 'react';
-import { lazyNamed } from '~/lib/lazyNamed';
+import { cn, lazyNamed, LoadingBoundary, Sidebar } from 'erxes-ui';
+import { type ReactNode, useRef } from 'react';
 import { useNarrowScreen } from '~/modules/appearance/useAppearance';
 
 /** The frame around a Notch or Sidebar layout, loaded only by people who chose one. */
@@ -67,14 +66,14 @@ export const FramedShell = ({
       className="group/layout relative h-svh w-full overflow-hidden print:block print:h-auto print:overflow-visible"
       sidebarKeyboardShortcut={false}
     >
-      <Suspense fallback={null}>
+      <LoadingBoundary fallback={null}>
         <ScrollMemory frame={page} />
-      </Suspense>
+      </LoadingBoundary>
       {framed && (
         <div className="contents print:hidden">
-          <Suspense fallback={null}>
+          <LoadingBoundary fallback={null}>
             <FrameBackdrop color={appearance.frameColor} still={!appearance.animate} />
-          </Suspense>
+          </LoadingBoundary>
         </div>
       )}
       <div

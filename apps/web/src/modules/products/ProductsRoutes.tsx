@@ -1,5 +1,11 @@
 import { IconPackage, IconSettings, IconStack2 } from '@tabler/icons-react';
-import { AppLayout, AppLayoutFooterLink, NavigationMenuLinkItem, Sidebar } from 'erxes-ui';
+import {
+  AppLayout,
+  AppLayoutFooterLink,
+  lazyNamed,
+  NavigationMenuLinkItem,
+  Sidebar,
+} from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Route, Routes, useMatch } from 'react-router-dom';
@@ -8,7 +14,6 @@ import { RecordPage } from '~/modules/side-panel/RecordPage';
 import { NestedViews } from '~/modules/views/NestedViews';
 import { ProductsPage } from './list/ProductsPage';
 import { paths } from '~/lib/paths';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { ProductsSettingsRoutes } from './settings/ProductsSettingsRoutes';
 
 // With its words and table, only when opened.

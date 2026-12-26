@@ -1,4 +1,4 @@
-import { lazyNamed } from '~/lib/lazyNamed';
+import { lazyNamed } from 'erxes-ui';
 import { useSession } from '~/modules/auth/session';
 import { BarMenu } from './BarMenu';
 import { WorkspaceBadge } from './WorkspaceBadge';

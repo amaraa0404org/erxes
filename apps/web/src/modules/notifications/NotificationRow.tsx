@@ -1,10 +1,9 @@
 import type { PersonalNotification } from '@erxes/core-contract';
 import { IconChevronDown, IconTrash } from '@tabler/icons-react';
-import { cn, RelativeDateDisplay } from 'erxes-ui';
-import { type ReactNode, Suspense, useState } from 'react';
+import { cn, lazyNamed, LoadingBoundary, RelativeDateDisplay } from 'erxes-ui';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { NotificationFace } from './NotificationFace';
 import { useNotificationText } from './notificationText';
 import { useNotificationActions } from './useInbox';
@@ -188,9 +187,9 @@ export const NotificationRow = ({
           </p>
         )}
         {hasChanges && expanded && (
-          <Suspense fallback={null}>
+          <LoadingBoundary fallback={null}>
             <NotificationChanges notification={notification} changes={listed} />
-          </Suspense>
+          </LoadingBoundary>
         )}
         <Meta
           notification={notification}

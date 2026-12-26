@@ -1,6 +1,7 @@
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { IconLayoutList } from '@tabler/icons-react';
-import { type ComponentType, createContext, type ReactNode, Suspense, use, useState } from 'react';
+import { type ComponentType, createContext, type ReactNode, use, useState } from 'react';
+import { LoadingBoundary } from 'erxes-ui/utils/lazy-named';
 import { TabButton } from '../../components/tabs';
 
 /** A plugin's list: its record type, `<plugin>:<record>` (`sales:deal`). */
@@ -146,7 +147,9 @@ export const ViewBar = <const T extends string = string>({
         {/* The host may load its tabs on first use; "All …" shows until they come. It stands
             outside the animated strip, so it doesn't fade out over the tabs that replace it. */}
         {!tabs && recordType && host ? (
-          <Suspense fallback={<div className={TAB_STRIP}>{all}</div>}>{strip}</Suspense>
+          <LoadingBoundary fallback={<div className={TAB_STRIP}>{all}</div>}>
+            {strip}
+          </LoadingBoundary>
         ) : (
           strip
         )}

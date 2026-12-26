@@ -1,5 +1,5 @@
-import { Spinner, type TRecordContacts, type TRelationTab } from 'erxes-ui';
-import { Suspense } from 'react';
+import { LoadingBoundary, Spinner, type TRecordContacts, type TRelationTab } from 'erxes-ui';
+
 import { ContactDetailScroll } from '~/modules/side-panel/details/ContactDetailFields';
 import type { IRecordSidePanelTab } from '~/modules/side-panel/RecordSidePanel';
 import { useRelationTabOrder } from '~/modules/side-panel/relationTabOrder';
@@ -38,14 +38,14 @@ const RelationTabContent = ({
   return (
     <ContactDetailScroll>
       <PluginBoundary name={plugin} compact resetKey={contentId}>
-        <Suspense fallback={<Spinner area="lg" />}>
+        <LoadingBoundary fallback={<Spinner area="lg" />}>
           <Content
             contentType={contentType}
             contentId={contentId}
             customerIds={contacts.customerIds}
             companyIds={contacts.companyIds}
           />
-        </Suspense>
+        </LoadingBoundary>
       </PluginBoundary>
     </ContactDetailScroll>
   );

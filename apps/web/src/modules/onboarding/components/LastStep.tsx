@@ -1,10 +1,9 @@
 import { IconArrowRight, IconMail, IconMessage, IconSparkles } from '@tabler/icons-react';
-import { Button, Spinner } from 'erxes-ui';
+import { Button, lazyNamed, LoadingBoundary, Spinner } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
-import { Suspense, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { OptionCards } from '~/components/OptionCards';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { hasAiProvider, useAssistantProviders } from '~/modules/assistant/providers';
 import { useAskAssistant } from '~/modules/assistant/useAskAssistant';
 import { useSession } from '~/modules/auth/session';
@@ -101,9 +100,9 @@ export const TeamStep = ({ finish, onBack }: { finish: Finish; onBack: () => voi
       <LookupFailed queries={[providers]} />
       <InviteCard />
       {providers.isSuccess && !hasAi && (
-        <Suspense fallback={<Spinner />}>
+        <LoadingBoundary fallback={<Spinner />}>
           <ConnectAiCard />
-        </Suspense>
+        </LoadingBoundary>
       )}
     </Question>
   );

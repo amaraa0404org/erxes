@@ -3,14 +3,14 @@ import { extensionFetch, messageOf, orpc } from '@erxes/core-contract/client';
 import type { ExtensionProps } from '@erxes/extension';
 import { IconAlertTriangle, IconRefresh } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Spinner } from 'erxes-ui';
-import { lazy, Suspense, useState } from 'react';
+import { Alert, Button, lazyNamed, LoadingBoundary, Spinner } from 'erxes-ui';
+import { useState } from 'react';
 import { ErrorBoundary, type FallbackProps } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
 import { loadExtensionComponent } from './extensionComponent';
 
 const lazyComponent = (module: ExtensionModule) =>
-  lazy(async () => ({ default: await loadExtensionComponent(module) }));
+  lazyNamed(async () => ({ Loaded: await loadExtensionComponent(module) }), 'Loaded');
 
 const Unavailable = ({ error, resetErrorBoundary }: FallbackProps) => {
   const { t } = useTranslation('workspace', { keyPrefix: 'extension' });
@@ -61,7 +61,7 @@ export const ExtensionView = ({
       FallbackComponent={Unavailable}
       onReset={() => setComponent(() => lazyComponent(module))}
     >
-      <Suspense fallback={<Spinner area="lg" />}>
+      <LoadingBoundary fallback={<Spinner area="lg" />}>
         <Component
           fetch={fetch}
           workspace={workspace}
@@ -70,7 +70,7 @@ export const ExtensionView = ({
           store={store}
           planChanged={planChanged}
         />
-      </Suspense>
+      </LoadingBoundary>
     </ErrorBoundary>
   );
 };

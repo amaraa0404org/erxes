@@ -1,11 +1,10 @@
 import { IconArrowsMaximize, IconPlus } from '@tabler/icons-react';
-import { Button, IconTip, Spinner, storedFamily } from 'erxes-ui';
+import { Button, IconTip, lazyNamed, LoadingBoundary, Spinner, storedFamily } from 'erxes-ui';
 import { useAtom, useSetAtom } from 'jotai';
-import { type ReactElement, type ReactNode, Suspense } from 'react';
+import { type ReactElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { z } from 'zod';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
 import { AssistantAvatar } from '~/modules/assistant/AssistantAvatar';
 import { wantComposerFocus } from '~/modules/assistant/assistantState';
@@ -82,7 +81,7 @@ const HomeAssistantFrame = ({
         </div>
       </header>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <Suspense
+        <LoadingBoundary
           fallback={
             <div className="flex flex-1 items-center justify-center">
               <Spinner />
@@ -90,7 +89,7 @@ const HomeAssistantFrame = ({
           }
         >
           {children}
-        </Suspense>
+        </LoadingBoundary>
       </div>
     </section>
   );

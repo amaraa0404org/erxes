@@ -159,6 +159,7 @@ const declarationHint = (node: Declaration, name: string): Hint | undefined => {
           ?.init,
       );
     case 'FunctionDeclaration':
+    case 'TSDeclareFunction':
       return { params: node.params.map(paramOf) };
     case 'TSTypeAliasDeclaration':
       return node.typeAnnotation.type === 'TSTypeLiteral'
@@ -198,6 +199,8 @@ const findLocal = (program: Program, name: string): Found | undefined => {
       declaration &&
       (declaration.type === 'VariableDeclaration' ||
         declaration.type === 'FunctionDeclaration' ||
+        // An overload: the first one has the comment.
+        declaration.type === 'TSDeclareFunction' ||
         declaration.type === 'ClassDeclaration' ||
         declaration.type === 'TSTypeAliasDeclaration' ||
         declaration.type === 'TSInterfaceDeclaration' ||

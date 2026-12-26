@@ -1,9 +1,8 @@
-import { ListViewsProvider } from 'erxes-ui';
+import { lazyNamed, ListViewsProvider, LoadingBoundary } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
-import { type PropsWithChildren, Suspense } from 'react';
+import { type PropsWithChildren } from 'react';
 import { useMatch } from 'react-router-dom';
 import { PageOutlet } from '~/components/CrashBoundary';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { useLiveUpdates } from '~/lib/live';
 import { paths } from '~/lib/paths';
 import { useMemberAppearance } from '~/modules/appearance/useAppearance';
@@ -43,9 +42,9 @@ const PickerHost = () => {
 
   return (
     picking && (
-      <Suspense fallback={null}>
+      <LoadingBoundary fallback={null}>
         <PickerBar limit={picking.limit} />
-      </Suspense>
+      </LoadingBoundary>
     )
   );
 };
@@ -113,9 +112,9 @@ export const MainLayout = () => {
       outside={
         <div className="contents print:hidden">
           <PageProviders>
-            <Suspense fallback={null}>
+            <LoadingBoundary fallback={null}>
               <PluginFloatingWidgets />
-            </Suspense>
+            </LoadingBoundary>
           </PageProviders>
         </div>
       }
@@ -127,9 +126,9 @@ export const MainLayout = () => {
       </div>
       <BranchLine rail={appearance.layout === 'sidebar'} />
       <PageArea />
-      <Suspense fallback={null}>
+      <LoadingBoundary fallback={null}>
         <NotificationAlerts />
-      </Suspense>
+      </LoadingBoundary>
       <PickerHost />
     </FramedShell>
   );

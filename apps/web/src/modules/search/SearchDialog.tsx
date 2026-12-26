@@ -1,8 +1,7 @@
 import { IconSearch } from '@tabler/icons-react';
-import { Command, Spinner, usePageHotkey } from 'erxes-ui';
-import { type ReactNode, Suspense, useState } from 'react';
+import { Command, lazyNamed, LoadingBoundary, Spinner, usePageHotkey } from 'erxes-ui';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { modShortcut } from '~/lib/platform';
 import { useCoreTabVertical } from '~/modules/navigation/coreTabSide';
 import { barControl } from '~/modules/navigation/coreTabStyles';
@@ -117,14 +116,14 @@ export const SearchDialog = ({
         />
         {open && targets && targets.length > 1 && (
           <div className="flex justify-end border-b px-2 py-1">
-            <Suspense fallback={null}>
+            <LoadingBoundary fallback={null}>
               <WorkspaceScopePicker targets={targets} value={scope} onChange={setScope} />
-            </Suspense>
+            </LoadingBoundary>
           </div>
         )}
-        <Suspense fallback={<Spinner size="sm" className="my-3" />}>
+        <LoadingBoundary fallback={<Spinner size="sm" className="my-3" />}>
           {children({ text, scope, close })}
-        </Suspense>
+        </LoadingBoundary>
       </Command.Dialog>
     </>
   );

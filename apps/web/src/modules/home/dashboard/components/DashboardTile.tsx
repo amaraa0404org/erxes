@@ -1,6 +1,6 @@
 import { IconGripVertical, IconX } from '@tabler/icons-react';
-import { Button, Spinner } from 'erxes-ui';
-import { type PointerEvent, Suspense } from 'react';
+import { Button, LoadingBoundary, Spinner } from 'erxes-ui';
+import { type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DashboardWidgetCard } from '../../components/DashboardWidgetCard';
 import { useDashboard } from '../context/DashboardProvider';
@@ -86,7 +86,7 @@ export const DashboardTile = ({
 
   // A plugin's widget may be lazy.
   const content = (
-    <Suspense
+    <LoadingBoundary
       fallback={
         <div className="flex h-full items-center justify-center">
           <Spinner size="sm" />
@@ -94,7 +94,7 @@ export const DashboardTile = ({
       }
     >
       <Component />
-    </Suspense>
+    </LoadingBoundary>
   );
 
   return (

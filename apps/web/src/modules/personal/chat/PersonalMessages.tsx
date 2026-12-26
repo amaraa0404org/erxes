@@ -1,7 +1,7 @@
 import type { PersonalConversation, PersonalIdentity } from '@erxes/core-contract';
 import { IconBuilding, IconPlug } from '@tabler/icons-react';
-import { Badge, buttonVariants, cn } from 'erxes-ui';
-import { Suspense } from 'react';
+import { Badge, buttonVariants, cn, LoadingBoundary } from 'erxes-ui';
+
 import { useTranslation } from 'react-i18next';
 import { paths } from '~/lib/paths';
 import { BloubAvatar } from '~/modules/assistant/AssistantAvatar';
@@ -12,7 +12,7 @@ import { modelNameOf } from './personalModel';
 
 /** The person's assistant, drawn the way they chose on Profile. */
 export const PersonalAvatar = ({ person, size }: { person: PersonalIdentity; size: number }) => (
-  <Suspense
+  <LoadingBoundary
     fallback={
       <span
         aria-hidden
@@ -29,7 +29,7 @@ export const PersonalAvatar = ({ person, size }: { person: PersonalIdentity; siz
         expression: person.assistantExpression,
       }}
     />
-  </Suspense>
+  </LoadingBoundary>
 );
 
 /** A new chat: the assistant, what it can help with, and a prompt to connect a model when none is set. */

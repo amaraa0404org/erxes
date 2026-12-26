@@ -1,9 +1,8 @@
-import { Resizable, Sheet, Spinner, stored } from 'erxes-ui';
+import { lazyNamed, LoadingBoundary, Resizable, Sheet, Spinner, stored } from 'erxes-ui';
 import { useAtom } from 'jotai';
-import { type ReactNode, Suspense, useRef } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { ArtifactCanvasContext, ArtifactThreadContext } from '../artifacts/canvasContext';
 import { useSidepanel } from '../sidepanel/sidepanelContext';
 import { artifactTab } from '../sidepanel/sidepanelTabs';
@@ -66,7 +65,7 @@ const Docked = ({ chat, children }: LayoutProps) => {
             minSize={`${CANVAS.min}`}
             maxSize={`${CANVAS.max}`}
           >
-            <Suspense fallback={<Loading />}>
+            <LoadingBoundary fallback={<Loading />}>
               <WorkspaceSidepanel
                 chat={chat}
                 width={{
@@ -75,7 +74,7 @@ const Docked = ({ chat, children }: LayoutProps) => {
                     panel.current?.resize(`${expanded ? CANVAS.normal : CANVAS.expanded}`),
                 }}
               />
-            </Suspense>
+            </LoadingBoundary>
           </Resizable.Panel>
         </>
       )}
@@ -98,9 +97,9 @@ const Covered = ({ chat, children }: LayoutProps) => {
         }}
       >
         <Sheet.View size="lg" aria-label={t('sidepanel.title', 'Side panel')} initialFocus>
-          <Suspense fallback={<Loading />}>
+          <LoadingBoundary fallback={<Loading />}>
             <WorkspaceSidepanel chat={chat} width={null} />
-          </Suspense>
+          </LoadingBoundary>
         </Sheet.View>
       </Sheet>
     </div>

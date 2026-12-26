@@ -1,8 +1,7 @@
-import { CONNECTION_CONTENT_TYPE } from 'erxes-ui';
+import { CONNECTION_CONTENT_TYPE, lazyNamed } from 'erxes-ui';
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { i18n } from '~/i18n';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { NotFoundPage } from '~/modules/app/NotFoundPage';
 import { RecordPage } from '~/modules/side-panel/RecordPage';
 import { AuditLogPage } from './audit-log/AuditLogPage';

@@ -3,15 +3,16 @@ import './styles.css';
 import { StrictMode } from 'react';
 import {
   type DraftExtensionsProps,
+  lazyNamed,
   setConnectionPicker,
   setDraftExtensions,
   setFileStorage,
   setIntegrationLogo,
   setPluginRuntime,
-  setRecordPage,
   setReceiptPrintSettings,
   setRecordCardExtensions,
   setRecordExtensions,
+  setRecordPage,
   setRecordTimeline,
   setTransferButtons,
 } from 'erxes-ui';
@@ -20,7 +21,6 @@ import { App } from './App';
 import { i18nReady } from './i18n';
 import { orpc } from '@erxes/core-contract/client';
 import { coreFileStorage } from './lib/files';
-import { lazyNamed } from './lib/lazyNamed';
 import { pluginLive } from './lib/live';
 import { queryClient, recheckSession } from './lib/queryClient';
 import { isSignedOut } from './modules/auth/session';

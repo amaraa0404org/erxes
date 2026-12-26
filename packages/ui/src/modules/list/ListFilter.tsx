@@ -1,6 +1,7 @@
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { IconFilterOff } from '@tabler/icons-react';
-import { type ElementType, lazy, type ReactNode, Suspense } from 'react';
+import { type ElementType, type ReactNode } from 'react';
+import { lazyNamed, LoadingBoundary } from 'erxes-ui/utils/lazy-named';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/button';
 import { Empty } from '../../components/empty';
@@ -15,9 +16,7 @@ import { type TCheckedListType, useListViews } from './ViewBar';
  * The bar, fetched the first time a list renders one: erxes-ui is one shared chunk every route
  * loads, and the bar with its condition editor is too much of it for pages without a list.
  */
-const ListFilterBar = lazy(async () => ({
-  default: (await import('./filter/ListFilterBar')).ListFilterBar,
-}));
+const ListFilterBar = lazyNamed(() => import('./filter/ListFilterBar'), 'ListFilterBar');
 
 /**
  * A field a list can filter by, for `ListFilter`'s `fields`.
@@ -105,9 +104,9 @@ export const ListFilter = <const T extends string = string>({
 
   return (
     <div ref={barRef} className="flex min-w-0 flex-1 items-center justify-end gap-1">
-      <Suspense>
+      <LoadingBoundary>
         <ListFilterBar {...props} status={status} />
-      </Suspense>
+      </LoadingBoundary>
     </div>
   );
 };

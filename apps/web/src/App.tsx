@@ -1,9 +1,9 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
 import { useQuery, QueryClientProvider } from '@tanstack/react-query';
-import { Toaster } from 'erxes-ui';
+import { lazyNamed, LoadingBoundary, Toaster } from 'erxes-ui';
 import { useQueryState } from 'nuqs';
 import { NuqsAdapter } from 'nuqs/adapters/react-router/v7';
-import { type ReactNode, Suspense } from 'react';
+import { type ReactNode } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { Navigate, useLocation } from 'react-router-dom';
 import { CrashBoundary } from '~/components/CrashBoundary';
@@ -11,7 +11,6 @@ import { FullScreenError, FullScreenSpinner, LoadPage } from '~/components/FullS
 import { orpc, workspaceOrgId, isApiError } from '@erxes/core-contract/client';
 import { LANDING } from '~/lib/landing';
 import { paths } from '~/lib/paths';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { nextPageQuery, signInAddress } from '~/lib/nextPage';
 import { ScreenBack } from '~/modules/navigation/Back';
 import { queryClient } from '~/lib/queryClient';
@@ -32,12 +31,10 @@ import { i18n } from './i18n';
 
 // Sign-in is the first page signed out; the rarer pages load when needed. The app's code starts
 // loading now, while the session is checked, since most visits are signed in.
-const loadAppRoutes = () => import('~/modules/app/AppRoutes');
+const AppRoutes = lazyNamed(() => import('~/modules/app/AppRoutes'), 'AppRoutes');
 
-// A failed fetch shows where the app renders: `AppRoutes` loads it again there.
-loadAppRoutes().catch(() => undefined);
+AppRoutes.preload();
 
-const AppRoutes = lazyNamed(loadAppRoutes, 'AppRoutes');
 const SignInPage = lazyNamed(() => import('~/modules/auth/SignInPage'), 'SignInPage');
 
 const SignInHandover = lazyNamed(() => import('~/modules/auth/SignInElsewhere'), 'SignInHandover');
@@ -244,9 +241,9 @@ export const App = () => (
           <Toaster />
           <ThemeEffect />
           <CrashBoundary scope="app" action={<ScreenBack />}>
-            <Suspense fallback={<FullScreenSpinner />}>
+            <LoadingBoundary fallback={<FullScreenSpinner />}>
               <Screen />
-            </Suspense>
+            </LoadingBoundary>
           </CrashBoundary>
         </NuqsAdapter>
       </WorkspaceRouter>

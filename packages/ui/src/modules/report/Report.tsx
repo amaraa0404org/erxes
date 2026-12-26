@@ -1,4 +1,5 @@
-import { type ComponentProps, Suspense, use } from 'react';
+import { type ComponentProps, use } from 'react';
+import { LoadingBoundary } from 'erxes-ui/utils/lazy-named';
 import { onDemand } from 'erxes-ui/components/on-demand';
 import type * as PartsModule from './ReportTableParts';
 
@@ -35,9 +36,9 @@ const LoadedRoot = (props: ComponentProps<Parts>) => {
 };
 
 const ReportTableRoot = (props: ComponentProps<Parts>) => (
-  <Suspense fallback={null}>
+  <LoadingBoundary fallback={null}>
     <LoadedRoot {...props} />
-  </Suspense>
+  </LoadingBoundary>
 );
 
 const ReportTableHeader = (props: ComponentProps<Parts['Header']>) => {

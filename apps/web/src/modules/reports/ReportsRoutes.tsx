@@ -2,20 +2,21 @@ import { paths } from '~/lib/paths';
 import type { LeadReport } from '@erxes/core-contract';
 import { IconChartFunnel, IconChartPie, type TablerIcon } from '@tabler/icons-react';
 import {
+  AppBreadcrumb,
   AppLayout,
   cn,
+  LoadingBoundary,
   PageContainer,
+  PageHeader,
   ScrollArea,
   Select,
   Sidebar,
   Skeleton,
   Spinner,
   Tooltip,
-  PageHeader,
-  AppBreadcrumb,
 } from 'erxes-ui';
 import { useQueryState } from 'nuqs';
-import { type ElementType, type ReactNode, Suspense } from 'react';
+import { type ElementType, type ReactNode } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { messageOf } from '@erxes/core-contract/client';
 import { NotFoundPage } from '~/modules/app/NotFoundPage';
@@ -141,9 +142,9 @@ const PluginReportPage = ({
 
   return (
     <PluginBoundary name={plugin.config.name} resetKey={path}>
-      <Suspense fallback={<Waiting />}>
+      <LoadingBoundary fallback={<Waiting />}>
         <Report crumbs={crumbs} />
-      </Suspense>
+      </LoadingBoundary>
     </PluginBoundary>
   );
 };

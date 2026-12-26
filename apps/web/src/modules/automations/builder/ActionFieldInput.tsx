@@ -1,8 +1,16 @@
 import { IconAt, IconBuilding, IconCalendar, IconClockPlus, IconUser } from '@tabler/icons-react';
-import { DatePicker, InputGroup, Select, Switch, textOf, toIsoDay } from 'erxes-ui';
-import { Suspense } from 'react';
+import {
+  DatePicker,
+  InputGroup,
+  lazyNamed,
+  LoadingBoundary,
+  Select,
+  Switch,
+  textOf,
+  toIsoDay,
+} from 'erxes-ui';
+
 import { useTranslation } from 'react-i18next';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { MailConnectionSelect } from '~/components/MailConnectionSelect';
 import { ReplyToSelect } from '~/components/ReplyToSelect';
 import {
@@ -207,9 +215,9 @@ export const ActionFieldInput = (props: ActionInputProps) => {
       return <TextField {...props} multiline />;
     case 'email_body':
       return (
-        <Suspense fallback={<div className="h-64 rounded-md shadow-xs" />}>
+        <LoadingBoundary fallback={<div className="h-64 rounded-md shadow-xs" />}>
           <EmailBodyInput {...props} />
-        </Suspense>
+        </LoadingBoundary>
       );
     case 'date':
       return <DateInput {...props} />;

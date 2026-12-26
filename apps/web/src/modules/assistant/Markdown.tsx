@@ -1,27 +1,17 @@
-import { Suspense } from 'react';
-import { lazyNamed } from '~/lib/lazyNamed';
+import { lazyNamed, LoadingBoundary } from 'erxes-ui';
 
-interface MarkdownProps {
-  text: string;
-  streaming: boolean;
-}
+const Renderer = lazyNamed(() => import('./MarkdownRenderer'), 'MarkdownRenderer');
 
-const load = () => import('./MarkdownRenderer');
-
-const Renderer = lazyNamed<'MarkdownRenderer', MarkdownProps>(load, 'MarkdownRenderer');
-
-/** Loads the renderer ahead of a text that is on its way. The text itself tries again. */
-export const loadMarkdown = () => {
-  load().catch(() => undefined);
-};
+/** Loads the renderer ahead of a text that is on its way. */
+export const loadMarkdown = Renderer.preload;
 
 /** A text in Markdown. It shows plain until the renderer has loaded, with the page's first one. */
-export const Markdown = (props: MarkdownProps) => (
-  <Suspense
+export const Markdown = (props: { text: string; streaming: boolean }) => (
+  <LoadingBoundary
     fallback={
       <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground/90">{props.text}</p>
     }
   >
     <Renderer {...props} />
-  </Suspense>
+  </LoadingBoundary>
 );

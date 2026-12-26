@@ -1,6 +1,6 @@
 import { IconAlertTriangle, IconRefresh, IconReload } from '@tabler/icons-react';
-import { Button } from 'erxes-ui';
-import { createContext, Suspense, use, useEffect, useState, type ReactNode } from 'react';
+import { Button, LoadingBoundary, retryFailedLoads } from 'erxes-ui';
+import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 import { ErrorBoundary, useErrorBoundary } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation } from 'react-router-dom';
@@ -121,6 +121,7 @@ export const CrashBoundary = ({
   return (
     <ErrorBoundary
       resetKeys={[pathname]}
+      onReset={retryFailedLoads}
       onError={(error, info) =>
         console.error(`[crash] ${scope} ${pathname}`, error, info.componentStack)
       }
@@ -137,8 +138,8 @@ export const CrashBoundary = ({
  */
 export const PageOutlet = () => (
   <CrashBoundary scope="page">
-    <Suspense fallback={<PageSpinner />}>
+    <LoadingBoundary fallback={<PageSpinner />}>
       <Outlet />
-    </Suspense>
+    </LoadingBoundary>
   </CrashBoundary>
 );

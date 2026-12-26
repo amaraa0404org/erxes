@@ -1,5 +1,5 @@
-import { Spinner } from 'erxes-ui';
-import { Suspense } from 'react';
+import { LoadingBoundary, Spinner } from 'erxes-ui';
+
 import { PluginBoundary } from '~/modules/plugins/PluginBoundary';
 import { usePluginText } from '~/modules/plugins/pluginText';
 import type { Integration } from './catalog';
@@ -26,9 +26,9 @@ export const PluginIntegration = ({
         label: text(plugin, label),
         content: (
           <PluginBoundary name={plugin} resetKey={value}>
-            <Suspense fallback={<Spinner />}>
+            <LoadingBoundary fallback={<Spinner />}>
               <Content />
-            </Suspense>
+            </LoadingBoundary>
           </PluginBoundary>
         ),
       }))}

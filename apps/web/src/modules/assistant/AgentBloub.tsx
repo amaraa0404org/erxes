@@ -2,10 +2,9 @@ import type { Agent, AssistantAppearance } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { IconPencil } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { cn, Popover, useToast } from 'erxes-ui';
-import { type ComponentProps, Suspense } from 'react';
+import { cn, lazyNamed, LoadingBoundary, Popover, useToast } from 'erxes-ui';
+import { type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { useRefreshAgent } from '~/modules/settings/agents/savedAgent';
 import { SteadyBloub } from './AssistantAvatar';
 import type { BloubAvatarProps } from './bloub/BloubAvatar';
@@ -134,7 +133,7 @@ const PickableBloub = ({
         collisionPadding={8}
         className="max-h-(--available-height) w-88 max-w-(--available-width) overflow-y-auto"
       >
-        <Suspense fallback={null}>
+        <LoadingBoundary fallback={null}>
           <div className="flex flex-col gap-3">
             <BloubPicker
               compact
@@ -147,7 +146,7 @@ const PickableBloub = ({
               }
             />
           </div>
-        </Suspense>
+        </LoadingBoundary>
       </Popover.Content>
     </Popover>
   );

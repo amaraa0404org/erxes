@@ -1,6 +1,4 @@
 import {
-  lazy,
-  Suspense,
   use,
   useCallback,
   useLayoutEffect,
@@ -8,17 +6,15 @@ import {
   useState,
   type ComponentProps,
   type ComponentType,
-  type LazyExoticComponent,
   type ReactNode,
 } from 'react';
+import { lazyNamed, loadOnce, LoadingBoundary } from 'erxes-ui/utils/lazy-named';
 import type { IMaskInput } from 'react-imask';
 import { findFirstField } from 'erxes-ui/hooks/use-focus-first-field';
 import { cn } from 'erxes-ui/lib/utils';
-import type * as CalendarModule from './calendar';
 import type { CalendarProps } from './calendar';
 import type { OtpInputProps } from './otp-input';
 import type * as ResizableModule from './resizable';
-import type * as SliderModule from './slider';
 import type { SliderProps } from './slider';
 
 // erxes-ui is one shared chunk that every route loads. Components here are fetched the first
@@ -32,20 +28,21 @@ import type { SliderProps } from './slider';
  * parts only some pages use (a plugin's record pickers, its report page).
  */
 export const onDemand = <P extends object>(load: () => Promise<ComponentType<P>>) => {
-  const Loaded = lazy(async () => ({ default: await load() }));
+  const Loaded = lazyNamed<'Loaded', P>(async () => ({ Loaded: await load() }), 'Loaded');
 
   return (props: P) => (
-    <Suspense fallback={null}>
+    <LoadingBoundary fallback={null}>
       <Loaded {...props} />
-    </Suspense>
+    </LoadingBoundary>
   );
 };
 
 type MaskInputProps = ComponentProps<typeof IMaskInput>;
 
-const LoadedMaskInput: LazyExoticComponent<ComponentType<MaskInputProps>> = lazy(async () => ({
-  default: (await import('react-imask')).IMaskInput,
-}));
+const LoadedMaskInput: ComponentType<MaskInputProps> = lazyNamed(
+  () => import('react-imask'),
+  'IMaskInput',
+);
 
 /**
  * imask's input (numbers with separators, hex colours). Until its code loads, a read-only input
@@ -53,7 +50,7 @@ const LoadedMaskInput: LazyExoticComponent<ComponentType<MaskInputProps>> = lazy
  * names it.
  */
 export const MaskInput = (props: MaskInputProps) => (
-  <Suspense
+  <LoadingBoundary
     fallback={
       <input
         readOnly
@@ -72,19 +69,21 @@ export const MaskInput = (props: MaskInputProps) => (
     }
   >
     <LoadedMaskInput {...props} />
-  </Suspense>
+  </LoadingBoundary>
 );
 
-const Selector = lazy(async () => ({ default: (await import('./multiselect')).MultipleSelector }));
+const Selector = lazyNamed(() => import('./multiselect'), 'MultipleSelector');
 
 /**
  * Picks several options from a list, shown as removable badges.
  * Picked options leave the list. The code loads the first time one renders.
  */
 export const MultipleSelector = (props: ComponentProps<typeof Selector>) => (
-  <Suspense fallback={<div className={cn('min-h-7 w-full rounded shadow-xs', props.className)} />}>
+  <LoadingBoundary
+    fallback={<div className={cn('min-h-7 w-full rounded shadow-xs', props.className)} />}
+  >
     <Selector {...props} />
-  </Suspense>
+  </LoadingBoundary>
 );
 
 /** The field that loaded: it says so once its boxes are on the page, before they are painted. */
@@ -122,9 +121,9 @@ const LoadingField = ({
   return (
     <>
       <div ref={field} className="contents">
-        <Suspense fallback={null}>
+        <LoadingBoundary fallback={null}>
           <LoadedField onLoaded={handOver}>{children}</LoadedField>
-        </Suspense>
+        </LoadingBoundary>
       </div>
       {!loaded && (
         <input
@@ -138,7 +137,7 @@ const LoadingField = ({
   );
 };
 
-const PeopleField = lazy(async () => ({ default: (await import('./people-input')).PeopleInput }));
+const PeopleField = lazyNamed(() => import('./people-input'), 'PeopleInput');
 
 /**
  * Picks people in one field, as chips; `options` are the ones found.
@@ -151,7 +150,7 @@ export const PeopleInput = (props: ComponentProps<typeof PeopleField>) => (
   </LoadingField>
 );
 
-const OtpBoxes = lazy(async () => ({ default: (await import('./otp-input')).OtpInput }));
+const OtpBoxes = lazyNamed(() => import('./otp-input'), 'OtpInput');
 
 /**
  * A one-time code, a box per digit. Paste, a phone's autofill and the arrow keys work across the
@@ -164,49 +163,42 @@ export const OtpInput = (props: OtpInputProps) => (
   </LoadingField>
 );
 
-let calendarModule: Promise<typeof CalendarModule> | undefined;
+const LoadedCalendar = lazyNamed(() => import('./calendar'), 'Calendar');
 
 /** Fetches the calendar's code before its first render, as the pointer or focus reaches a date field. */
-export const preloadCalendar = () =>
-  (calendarModule ??= import('./calendar').catch((error: unknown) => {
-    // The next render tries again.
-    calendarModule = undefined;
-    throw error;
-  }));
-
-const LoadedCalendar = lazy(async () => ({ default: (await preloadCalendar()).Calendar }));
+export const preloadCalendar = LoadedCalendar.preload;
 
 /**
  * A month grid to pick a day or range, in the UI's language. It has month and year selects;
  * for a field, use `DatePicker`, which puts this in a popover. Years run 1980 to ten ahead.
  */
 export const Calendar = ({ className, classNames, ...props }: CalendarProps) => (
-  <Suspense fallback={<div className={cn('h-75 w-62', className)} />}>
+  <LoadingBoundary fallback={<div className={cn('h-75 w-62', className)} />}>
     <LoadedCalendar className={className} classNames={classNames} {...props} />
-  </Suspense>
+  </LoadingBoundary>
 );
 
-// Slider is generic over its value, which React.lazy would erase, so it reads the module with use().
-let sliderModule: Promise<typeof SliderModule> | undefined;
+// Slider is generic over its value, which lazyNamed would erase, so it reads the module itself.
+const slider = loadOnce(() => import('./slider'));
 
 const LoadedSlider = <Value extends number | readonly number[]>(props: SliderProps<Value>) => {
-  const { Slider } = use((sliderModule ??= import('./slider')));
+  const { Slider } = use(slider.read());
 
   return <Slider {...props} />;
 };
 
 /** A draggable slider for one number or a range. Its code loads on first render. */
 export const Slider = <Value extends number | readonly number[]>(props: SliderProps<Value>) => (
-  <Suspense fallback={<div className="h-4 w-full" />}>
+  <LoadingBoundary fallback={<div className="h-4 w-full" />}>
     <LoadedSlider {...props} />
-  </Suspense>
+  </LoadingBoundary>
 );
 
-// The group suspends until the module loads; its panels and handles render inside it, so by
-// then use() reads the settled promise without suspending again.
-let resizableModule: Promise<typeof ResizableModule> | undefined;
+// The group suspends until the module loads; its panels and handles render inside it, so they
+// don't suspend again.
+const resizable = loadOnce(() => import('./resizable'));
 
-const useResizable = () => use((resizableModule ??= import('./resizable'))).Resizable;
+const useResizable = () => use(resizable.read()).Resizable;
 
 type Parts = typeof ResizableModule.Resizable;
 
@@ -217,9 +209,9 @@ const LoadedPanelGroup = (props: ComponentProps<Parts['PanelGroup']>) => {
 };
 
 const ResizablePanelGroup = (props: ComponentProps<Parts['PanelGroup']>) => (
-  <Suspense fallback={<div className={cn('size-full', props.className)} />}>
+  <LoadingBoundary fallback={<div className={cn('size-full', props.className)} />}>
     <LoadedPanelGroup {...props} />
-  </Suspense>
+  </LoadingBoundary>
 );
 
 const ResizablePanel = (props: ComponentProps<Parts['Panel']>) => {

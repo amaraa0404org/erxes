@@ -1,10 +1,9 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
-import { AppLayout, Spinner } from 'erxes-ui';
-import { Suspense, useEffect } from 'react';
+import { AppLayout, lazyNamed, LoadingBoundary, Spinner } from 'erxes-ui';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { CrashBoundary } from '~/components/CrashBoundary';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
 import { FramedShell } from '~/modules/app/FramedShell';
 import { type WorkspaceState, WorkspacesContext } from '~/modules/workspaces/workspaces';
@@ -85,9 +84,9 @@ export const ProfilePage = ({ person }: { person: PersonalIdentity }) => {
 
   return (
     <WorkspacesContext value={workspacesOf(person)}>
-      <Suspense fallback={null}>
+      <LoadingBoundary fallback={null}>
         <NotificationAlerts />
-      </Suspense>
+      </LoadingBoundary>
       <FramedShell
         appearance={person.appearance}
         renderBar={(place) => <PersonalTopBar person={person} {...place} />}
@@ -99,9 +98,9 @@ export const ProfilePage = ({ person }: { person: PersonalIdentity }) => {
         >
           <AppLayout id="profile" title={t('account')} sidebar={<ProfileSidebar person={person} />}>
             <CrashBoundary scope="page">
-              <Suspense fallback={<Spinner area="lg" />}>
+              <LoadingBoundary fallback={<Spinner area="lg" />}>
                 <ProfileRoutes person={person} />
-              </Suspense>
+              </LoadingBoundary>
             </CrashBoundary>
           </AppLayout>
         </main>

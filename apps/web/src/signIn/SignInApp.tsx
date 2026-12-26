@@ -1,16 +1,15 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { QueryClientProvider, skipToken, useQuery } from '@tanstack/react-query';
-import { Button, Toaster } from 'erxes-ui';
+import { Button, lazyNamed, LoadingBoundary, Toaster } from 'erxes-ui';
 import { useQueryState } from 'nuqs';
 import { NuqsAdapter } from 'nuqs/adapters/react-router/v7';
-import { Suspense, useEffect } from 'react';
+import { useEffect } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { BrowserRouter, useLocation } from 'react-router-dom';
 import { CrashBoundary } from '~/components/CrashBoundary';
 import { FullScreenError, FullScreenSpinner, LoadPage } from '~/components/FullScreen';
 import { i18n } from '~/i18n';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { nextPageQuery } from '~/lib/nextPage';
 import { queryClient } from '~/lib/queryClient';
 import { ThemeEffect } from '~/modules/app/ThemeEffect';
@@ -144,9 +143,9 @@ const Screen = () => {
   if (pathname !== SECURITY && pathname !== CONFIRM) return <SignInScreen />;
 
   return (
-    <Suspense fallback={<FullScreenSpinner />}>
+    <LoadingBoundary fallback={<FullScreenSpinner />}>
       {pathname === SECURITY ? <SecurityScreen /> : <ConfirmScreen />}
-    </Suspense>
+    </LoadingBoundary>
   );
 };
 
