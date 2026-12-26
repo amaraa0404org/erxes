@@ -8,6 +8,7 @@ import {
   accountVerifications,
   newId,
   perHost,
+  readAsSystem,
   type Transaction,
   withSystem,
 } from '@erxes/core-db';
@@ -19,6 +20,7 @@ import { createAuthEndpoint } from 'better-auth/api';
 import { setSessionCookie } from 'better-auth/cookies';
 import { emailOTP } from 'better-auth/plugins/email-otp';
 import { twoFactor } from 'better-auth/plugins/two-factor';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { config } from '~/config';
 import { requestInfo } from '~/http/requestContext';
@@ -55,6 +57,66 @@ const tablesOf = (tx: Transaction, options: BetterAuthOptions) =>
     },
   })(options);
 
+/** A session and its person under Better Auth's names, as `tablesOf` answers them. */
+const SESSION_WITH_PERSON = {
+  id: accountSessions.id,
+  userId: accountSessions.accountId,
+  token: accountSessions.token,
+  method: accountSessions.method,
+  app: accountSessions.app,
+  parentId: accountSessions.parentId,
+  ipAddress: accountSessions.ipAddress,
+  userAgent: accountSessions.userAgent,
+  confirmedAt: accountSessions.confirmedAt,
+  expiresAt: accountSessions.expiresAt,
+  createdAt: accountSessions.createdAt,
+  updatedAt: accountSessions.updatedAt,
+  user: {
+    id: accounts.id,
+    name: accounts.fullName,
+    firstName: accounts.firstName,
+    lastName: accounts.lastName,
+    email: accounts.email,
+    emailVerified: accounts.emailVerified,
+    twoFactorEnabled: accounts.twoFactorEnabled,
+    image: accounts.avatarUrl,
+    createdAt: accounts.createdAt,
+    updatedAt: accounts.updatedAt,
+  },
+};
+
+type FindOne = Parameters<DBAdapter['findOne']>[0];
+
+/** The token when Better Auth asks who a session is: every call of a signed-in person starts so. */
+const askedToken = ({ model, where, join, select }: FindOne) => {
+  const [only, ...more] = where;
+
+  if (model !== 'session' || !only || more.length || select || !join?.user) return null;
+
+  const { field, value, operator = 'eq' } = only;
+
+  return field === 'token' && operator === 'eq' && typeof value === 'string' ? value : null;
+};
+
+const SessionWithPerson = z.object({ token: z.string(), user: z.object({ id: z.string() }) });
+
+/** The row as `T`, Better Auth's own name for what it asked for. */
+const askedRow = <T>() => z.custom<T>((row) => SessionWithPerson.safeParse(row).success).nullable();
+
+/** One statement in one trip, where Better Auth's own tables take a transaction of two. */
+const sessionOf = async (token: string) => {
+  const [row] = await readAsSystem('account sign-in', (tx) =>
+    tx
+      .select(SESSION_WITH_PERSON)
+      .from(accountSessions)
+      .innerJoin(accounts, eq(accounts.id, accountSessions.accountId))
+      .where(eq(accountSessions.token, token))
+      .limit(1),
+  );
+
+  return row ?? null;
+};
+
 /**
  * Better Auth's database. Sign-in happens before anyone's scope, so each of its calls is system
  * work in a transaction of its own, or in the one core has open.
@@ -66,7 +128,13 @@ const database = (options: BetterAuthOptions): DBAdapter => {
   return {
     id: 'core',
     create: (row) => inSystem((tables) => tables.create(row)),
-    findOne: (query) => inSystem((tables) => tables.findOne(query)),
+    findOne: async <T>(query: FindOne) => {
+      const token = askedToken(query);
+
+      return token === null
+        ? inSystem((tables) => tables.findOne<T>(query))
+        : askedRow<T>().parse(await sessionOf(token));
+    },
     findMany: (query) => inSystem((tables) => tables.findMany(query)),
     count: (query) => inSystem((tables) => tables.count(query)),
     update: (change) => inSystem((tables) => tables.update(change)),
