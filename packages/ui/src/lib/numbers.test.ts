@@ -31,6 +31,22 @@ describe('displayNum', () => {
   });
 });
 
+describe("useFormat's dates", () => {
+  const value = new Date(2026, 11, 31, 14, 30);
+
+  it('shows a date and time short in Mongolian, so they fit where English does', () => {
+    const { date, dateTime } = formatter('mn');
+
+    expect(date(value)).toBe('2026.12.31');
+    expect(dateTime(value)).toBe('2026.12.31 14:30');
+    expect(formatter('en').dateTime(value)).toBe('Dec 31, 2026, 2:30 PM');
+  });
+
+  it('keeps the long Mongolian date where a pattern asks for it', () => {
+    expect(formatter('mn').date(value, 'PPP')).toBe('2026 оны арван хоёрдугаар сарын 31');
+  });
+});
+
 describe("useFormat's number", () => {
   const { number } = formatter('en');
 

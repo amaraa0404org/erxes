@@ -269,6 +269,38 @@ describe('DatePicker', () => {
     expect(document.activeElement).toBe(input);
   });
 
+  it('reads a typed Mongolian day back as the same day, also when typed as it is shown', () => {
+    const input = inLanguage('mn', <Birthday />).querySelector('input');
+
+    const type = (typed: string) => {
+      act(() => {
+        input?.focus();
+      });
+      act(() => {
+        if (!input) return;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+          input,
+          typed,
+        );
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      act(() => {
+        input?.blur();
+      });
+    };
+
+    type('2026-12-31');
+    expect(input?.value).toBe('2026.12.31');
+
+    type('2026.03.04');
+    expect(input?.value).toBe('2026.03.04');
+
+    act(() => {
+      input?.focus();
+    });
+    expect(input?.value).toBe('2026-03-04');
+  });
+
   it('moves focus into the calendar when Enter opens it', async () => {
     const container = inLanguage('en', <DatePicker onChange={() => undefined} />);
     const input = container.querySelector('input');
