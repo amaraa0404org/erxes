@@ -1,0 +1,55 @@
+// @vitest-environment happy-dom
+import { createElement } from 'react';
+import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
+import {
+  core,
+  inboxOf,
+  invitationTo,
+  mount,
+  openStreams,
+  prepare,
+  reset,
+  signal,
+} from '~/modules/notifications/__tests__/inboxHarness';
+import { PERSON } from '~/modules/personal/__tests__/person';
+import { FirstWorkspacePage } from '../FirstWorkspacePage';
+import { WorkspaceGate } from '../WorkspaceGate';
+
+const PERSON_STREAM = '/core/v1/personal/stream';
+
+const invitations = () =>
+  [...document.querySelectorAll('article')].map((card) => card.getAttribute('aria-label'));
+
+const workspaces = () =>
+  [...document.querySelectorAll('a[href^="/o/"] .font-medium')].map((name) => name.textContent);
+
+beforeAll(prepare);
+
+afterEach(reset);
+
+describe('pages outside every workspace, left open', () => {
+  it('Welcome shows an invitation as it comes, and drops it once withdrawn or answered', async () => {
+    await mount(createElement(FirstWorkspacePage, { person: PERSON }), { personal: true });
+    expect(openStreams()).toEqual([PERSON_STREAM]);
+    expect(invitations()).toEqual([]);
+
+    core.invitations = [invitationTo('northwind', 'Northwind')];
+    await signal('invitations');
+    expect(invitations()).toEqual(['Invitation to Northwind']);
+
+    core.invitations = [];
+    await signal('invitations');
+    expect(invitations()).toEqual([]);
+  });
+
+  it('the chooser lists a workspace once they are in it', async () => {
+    core.workspaces = [inboxOf('lake', 'Lake House'), inboxOf('gobi', 'Gobi Cashmere')];
+    await mount(createElement(WorkspaceGate, null, null), { personal: true, at: '/contacts' });
+    expect(openStreams()).toEqual([PERSON_STREAM]);
+    expect(workspaces()).toEqual(['Lake House', 'Gobi Cashmere']);
+
+    core.workspaces = [...core.workspaces, inboxOf('quiet', 'Quiet Co')];
+    await signal('workspaces');
+    expect(workspaces()).toEqual(['Lake House', 'Gobi Cashmere', 'Quiet Co']);
+  });
+});

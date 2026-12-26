@@ -130,7 +130,8 @@ Whoever was on the team is invited again only by a member who may manage the tea
 
 The bell is the person's, the same in every workspace and in Profile: their notifications from every
 workspace they can open, by workspace, and above them the invitations to their email, with **Join**
-and **Decline**. A change in any of them arrives at once over one stream (`/personal/stream`).
+and **Decline**. A change in any of them arrives at once over one stream (`/personal/stream`),
+also on the pages where someone in no workspace waits for one or picks one of several.
 
 ## What proves what
 

@@ -88,8 +88,9 @@ export const useLiveUpdates = () => {
 };
 
 /**
- * Keeps what is the person's own current, in a workspace and on Profile alike; `on` is false for
- * a session without an account, which has no such stream.
+ * Keeps what is the person's own current. Mounted once a page: with the notifications in a
+ * workspace and on Profile, and by the pages where they pick or await a workspace. `on` is false
+ * for a session without an account, which has no such stream.
  */
 export const usePersonUpdates = (on = true) => {
   const client = useQueryClient();
