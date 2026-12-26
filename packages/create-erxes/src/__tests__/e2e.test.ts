@@ -47,15 +47,14 @@ const tarball = async (name: string) => {
 const usePacks = async (dir: string) => {
   const contract = `file:${await tarball('erxes-core-contract')}`;
   const pinnedContract = `"@erxes/core-contract": "${contractPackage.version}"`;
+  const pinnedSdk = `"@erxes/plugin-sdk": "${sdk.version}"`;
+  const kit = `"@erxes/plugin-sdk": "file:${await tarball('erxes-plugin-sdk')}"`;
 
   const replacements: [string, string, string][] = [
     ['api/package.json', pinnedContract, `"@erxes/core-contract": "${contract}"`],
     ['ui/package.json', pinnedContract, `"@erxes/core-contract": "${contract}"`],
-    [
-      'api/package.json',
-      `"@erxes/plugin-sdk": "${sdk.version}"`,
-      `"@erxes/plugin-sdk": "file:${await tarball('erxes-plugin-sdk')}"`,
-    ],
+    ['api/package.json', pinnedSdk, kit],
+    ['ui/package.json', pinnedSdk, kit],
     [
       'ui/package.json',
       `"erxes-ui": "npm:@erxes/ui@${ui.version}"`,
