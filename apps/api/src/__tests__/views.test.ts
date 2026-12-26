@@ -142,4 +142,60 @@ describe('saved views', { timeout: 300_000 }, () => {
       t.member().views.create({ ...won, recordType: 'Sales:Deal' }),
     ).rejects.toMatchObject({ status: 400 });
   });
+
+  it('keeps at most 300 shared views in a workspace and 200 of one’s own', async () => {
+    const save = (who: 'member' | 'owner', shared: boolean) =>
+      t[who]().views.create({ name: 'One of many', recordType: 'sales:deal', shared });
+
+    const fill = async (who: 'member' | 'owner', shared: boolean, max: number) => {
+      const { data } = await t[who]().views.list({});
+      const has = data.filter((view) => view.shared === shared).length;
+
+      // One is left to save, and two ask at once.
+      for (let left = max - 1 - has; left > 0; left -= 20) {
+        await Promise.all(Array.from({ length: Math.min(left, 20) }, () => save(who, shared)));
+      }
+
+      const both = await Promise.allSettled([save(who, shared), save(who, shared)]);
+
+      expect(both.map(({ status }) => status).toSorted()).toEqual(['fulfilled', 'rejected']);
+      await expect(save(who, shared)).rejects.toMatchObject({
+        code: 'VIEW_LIMIT',
+        data: { shared, max },
+      });
+    };
+
+    await fill('owner', true, 300);
+
+    // Nor by sharing one's own, but anything else of a view still changes.
+    const own = await save('member', false);
+
+    await expect(t.member().views.update({ id: own.id, shared: true })).rejects.toMatchObject({
+      code: 'VIEW_LIMIT',
+      data: { shared: true, max: 300 },
+    });
+    await fill('member', false, 200);
+
+    const [team] = (await t.member().views.list({})).data;
+
+    if (!team) throw new Error('the shared views are gone');
+
+    expect(
+      await t.member().views.update({ id: team.id, name: 'Renamed', shared: true }),
+    ).toMatchObject({ name: 'Renamed' });
+
+    // Every list's views come whole, and another member has room of their own.
+    const seen = async (who: 'member' | 'owner', shared: boolean) =>
+      (await t[who]().views.list({})).data.filter((view) => view.shared === shared);
+
+    expect(await seen('owner', true)).toHaveLength(300);
+    expect(await seen('member', false)).toHaveLength(200);
+    expect(await save('owner', false)).toMatchObject({ shared: false });
+
+    // One less is room for one.
+    await t.owner().views.remove({ id: team.id });
+    expect(await t.member().views.update({ id: own.id, shared: true })).toMatchObject({
+      shared: true,
+    });
+  });
 });

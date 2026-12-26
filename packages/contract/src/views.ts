@@ -115,10 +115,22 @@ export type ViewFields = z.infer<typeof ViewFields>;
 /** The most record ids one `views.matches` call checks. */
 export const VIEW_MATCHES_MAX = 500;
 
-const { INVALID_TYPE, VIEW_NOT_SHARED, VIEW_IN_USE } = ERRORS;
+/** The most shared views a workspace has, over all its lists: every page starts with them. */
+export const SHARED_VIEWS_MAX = 300;
+
+/** The most views one member keeps to themselves. */
+export const OWN_VIEWS_MAX = 200;
+
+const { INVALID_TYPE, VIEW_IN_USE, VIEW_LIMIT, VIEW_NOT_SHARED } = ERRORS;
 
 /** What these procedures answer with besides the common errors. */
-const base = oc.errors({ ...COMMON_ERRORS, INVALID_TYPE, VIEW_NOT_SHARED, VIEW_IN_USE });
+const base = oc.errors({
+  ...COMMON_ERRORS,
+  INVALID_TYPE,
+  VIEW_IN_USE,
+  VIEW_LIMIT,
+  VIEW_NOT_SHARED,
+});
 
 /** Saved lists (views) and what lists can be filtered by. */
 export const viewsContract = {
@@ -138,8 +150,7 @@ export const viewsContract = {
       path: '/views',
       successStatus: 201,
       summary: 'Save a view',
-      description:
-        "Save a view (sharing it with the team needs contacts.edit; for products, products.manage; a plugin's list, none)",
+      description: `Save a view (sharing it with the team needs contacts.edit; for products, products.manage; a plugin's list, none). 409 VIEW_LIMIT past ${SHARED_VIEWS_MAX} shared views, or ${OWN_VIEWS_MAX} of one's own`,
     })
     .input(ViewFields.required({ name: true }).extend({ recordType: ViewListType }))
     .output(View),
@@ -149,7 +160,7 @@ export const viewsContract = {
       path: '/views/{id}',
       summary: 'Change a view',
       description:
-        'Change a view (its creator; a shared one also members who may share: contacts.edit, products.manage)',
+        'Change a view (its creator; a shared one also members who may share: contacts.edit, products.manage). 409 VIEW_LIMIT when it would be one too many shared, or own ones of its creator',
     })
     .input(ViewFields.extend({ id: Id }))
     .output(View),

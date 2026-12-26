@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from 'erxes-ui';
 import { useQueryStates } from 'nuqs';
 import { useTranslation } from 'react-i18next';
-import { messageOf, orpc } from '@erxes/core-contract/client';
+import { isApiError, messageOf, orpc } from '@erxes/core-contract/client';
 import { useCan, useSession } from '~/modules/auth/session';
 import { isPluginList, listQuery } from './viewLinks';
 
@@ -128,12 +128,16 @@ export const useViewMutations = () => {
     void client.invalidateQueries({ queryKey });
   };
 
+  const reason = (error: Error) => {
+    if (!isApiError(error, 'VIEW_LIMIT')) return messageOf(error);
+
+    const { shared, max } = error.data;
+
+    return shared ? t('shared-limit', { max }) : t('own-limit', { max });
+  };
+
   const onError = (error: Error) =>
-    toast({
-      variant: 'destructive',
-      title: t('save-failed'),
-      description: messageOf(error),
-    });
+    toast({ variant: 'destructive', title: t('save-failed'), description: reason(error) });
 
   return {
     create: useMutation(

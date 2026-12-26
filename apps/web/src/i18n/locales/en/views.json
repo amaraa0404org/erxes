@@ -37,6 +37,8 @@
   "count_one": "{{formatted}} record",
   "save-description": "Saves the filter and search; it always shows the latest records.",
   "save-failed": "Could not save the view",
+  "shared-limit": "A workspace has at most {{max}} shared views. Delete ones nobody uses first.",
+  "own-limit": "A member has at most {{max}} views of their own. Delete ones not used first.",
   "load-failed": "Views didn’t load · Retry",
   "filter": {
     "label": "Filter",
