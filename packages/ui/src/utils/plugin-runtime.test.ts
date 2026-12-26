@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { pluginFetch, setPluginRuntime, type PluginSession } from './plugin-runtime';
+import {
+  loadPluginSession,
+  pluginFetch,
+  type PluginSession,
+  setPluginRuntime,
+} from './plugin-runtime';
 
 const MINUTE = 60_000;
 
@@ -66,6 +71,34 @@ describe('pluginFetch', () => {
     expect(answers).toEqual(Array.from({ length: 5 }, () => tokenNumber(2)));
     expect(core.issued()).toBe(2);
     expect(new Set(core.bodies)).toEqual(new Set(['a', 'b', 'c', 'd', 'e']));
+  });
+
+  it('uses the session got ahead of the page, which is got again in its last minute', async () => {
+    const core = fakeCore();
+
+    loadPluginSession('hr');
+    await pluginFetch('hr', '/leaves');
+    loadPluginSession('hr');
+    expect(core.issued()).toBe(1);
+
+    vi.setSystemTime(Date.now() + 4 * MINUTE + 1000);
+    loadPluginSession('hr');
+    await pluginFetch('hr', '/leaves');
+    expect(core.issued()).toBe(2);
+  });
+
+  it('asks again when getting one ahead was refused', async () => {
+    const core = fakeCore();
+
+    const session = vi.fn<() => Promise<PluginSession>>(async () => {
+      throw new Error('not in your plan');
+    });
+
+    setPluginRuntime({ session, subscribe: () => () => undefined });
+    loadPluginSession('hr');
+    await expect(pluginFetch('hr', '/leaves')).rejects.toThrow('not in your plan');
+    expect(session).toHaveBeenCalledTimes(2);
+    expect(core.issued()).toBe(0);
   });
 
   it("renews on the token's own lifetime, whatever the browser's clock says", async () => {

@@ -31,6 +31,7 @@ export const FavoriteGroup = ({
           icon={IconStar}
           title={favorite.label}
           subtitle={target && <WorkspaceTag name={target.name} />}
+          leadsTo={!target || target.current ? favorite.path : undefined}
           onSelect={() => {
             if (target) openInTarget(target, favorite.path, go);
             else go(favorite.path);

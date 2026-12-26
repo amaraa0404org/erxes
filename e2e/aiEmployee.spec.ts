@@ -73,7 +73,7 @@ test('the same team role controls the employee profile and posting in a restrict
   const main = page.getByRole('main');
   await page.goto(`/ai-team/${id}`);
   await main.getByRole('tab', { name: 'Settings', exact: true }).click();
-  await main.getByText('Member', { exact: true }).click();
+  await main.getByRole('button', { name: 'Member', exact: true }).click();
   const option = page.getByRole('option', { name: publisher.name, exact: true });
   await expect(option).toBeVisible();
   await expect(page.getByRole('option', { name: 'Owner', exact: true })).toHaveCount(0);

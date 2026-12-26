@@ -44,6 +44,10 @@ export const AGENT_RECORD_TYPE = 'core:agent';
 /** Where a plugin's pages mount: `/<path>`, however its `path` is written. */
 export const pluginBasePath = (path: string) => `/${path.replace(/^\/+|\/+$/g, '')}`;
 
+/** Whether an app at `path` has the page at `pathname`. */
+export const opens = (pathname: string) => (path: string) =>
+  `${pathname}/`.startsWith(`${pluginBasePath(path)}/`);
+
 /**
  * A plugin's apps: each of its `modules`, a page module (`./<name>`) at its own `/<path>` with its
  * own tab; without modules, one at the plugin's `path`, loaded as `./<plugin name>`; none with

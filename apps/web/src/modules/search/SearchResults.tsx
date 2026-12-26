@@ -25,6 +25,8 @@ export interface SearchBodyProps {
   text: string;
   apps: NavApp[];
   appLabel: (app: NavApp) => string;
+  /** The page an app opens at. */
+  pageOf: (app: NavApp) => string;
   onOpenApp: (app: NavApp) => void;
   onDone: () => void;
   /** The organisations search reaches, this tab's first; null for this tab's alone. */
@@ -100,6 +102,7 @@ const PluginGroup = ({
           icon={IconPuzzle}
           title={hit.title}
           subtitle={hit.subtitle}
+          leadsTo={hit.recordType ? undefined : (hit.path ?? undefined)}
           onSelect={() => open(hit)}
         />
       ))}
@@ -133,6 +136,7 @@ export const SearchResults = ({
   text,
   apps,
   appLabel,
+  pageOf,
   onOpenApp,
   onDone,
   targets = null,
@@ -171,6 +175,7 @@ export const SearchResults = ({
               value={`app:${app.id}`}
               icon={app.icon}
               title={appLabel(app)}
+              leadsTo={pageOf(app)}
               onSelect={() => {
                 onOpenApp(app);
                 onDone();
