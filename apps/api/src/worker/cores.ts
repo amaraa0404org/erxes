@@ -1,8 +1,118 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { env } from 'cloudflare:workers';
+import { type Host, perHost, runInHost } from '@erxes/core-db/host';
+import { SETTLE_MS } from './deploys';
+
+/** Between a core's deploy and its role in its name. */
+const SEPARATOR = '/';
+
+/** The longest a call waits to hear which deploys there are. */
+const ASK_MS = 500;
+
+/** The core that asks: its whole name, and the deploy its code is of, whose cores it calls. */
+const own = perHost(() => ({ name: '', deploy: env.VERSION.timestamp }));
+
+/** The state one core keeps (`perHost`). */
+export const hostOf = (name: string, deploy: string): Host => {
+  const host = { name };
+
+  runInHost(host, () => own.set({ name, deploy }));
+
+  return host;
+};
+
+export const ownName = () => own.get().name;
+
+/** What a core's name says: the deploy it is of and its role (`coreFor`). */
+export const readName = (name = '') => {
+  const at = name.indexOf(SEPARATOR);
+
+  return at < 0
+    ? { deploy: null, role: name }
+    : { deploy: name.slice(0, at), role: name.slice(at + SEPARATOR.length) };
+};
+
+/** Cloudflare starts an object near its first caller unless told where: near Postgres. */
+export const objectNamed = (name: string) =>
+  env.CORE.getByName(name, env.CORE_LOCATION ? { locationHint: env.CORE_LOCATION } : {});
+
+/** The core with this role (`coreFor`) of a deploy: every deploy has its own. */
+export const coreNamed = (role: string, deploy = own.get().deploy) =>
+  objectNamed(`${deploy}${SEPARATOR}${role}`);
+
+/** The object that knows which deploy runs (`announce`). */
+export const deploysCore = () => objectNamed('deploys');
+
+/** Which deploys there are; null when nobody says so in time. */
+export const askDeploys = () =>
+  Promise.race([
+    deploysCore()
+      .deploys()
+      .catch(() => null),
+    sleep(ASK_MS, null),
+  ]);
+
+/** Whether Cloudflare starts every core on this deploy's code by now. */
+export const isSettled = (deploy: string) => Date.now() - Date.parse(deploy) > SETTLE_MS;
+
+/** The new cores seen ready, and the deploy before each: neither changes any more. */
+const ready = new Set<string>();
+
+const previous = new Map<string, string>();
+
+/** The deploy that ran before this one, or runs on while this one can't; null when unknown. */
+export const deployBefore = async (deploy: string) => {
+  const known = previous.get(deploy);
+
+  if (known) return known;
+
+  const deploys = await askDeploys();
+  const found = deploys?.running === deploy ? deploys.before : deploys?.running;
+
+  if (found) previous.set(deploy, found);
+
+  return found ?? null;
+};
 
 /**
- * The core with this name (`coreFor`). Cloudflare starts it near its first caller unless told where:
- * `CORE_LOCATION`, the region Postgres is in, as a request makes many calls to it.
+ * The core to call for a role. Right after a deploy that is the one of the deploy before, until
+ * the new one has started, on the new code, and its deploy runs: nobody waits for it, and what the
+ * old one began it finishes. Later the new one is called without asking anything first.
  */
-export const coreNamed = (name: string) =>
-  env.CORE.getByName(name, env.CORE_LOCATION ? { locationHint: env.CORE_LOCATION } : {});
+export const servingCore = async (role: string, deploy = own.get().deploy) => {
+  // Asked for each time: one whose core stopped since fails every call.
+  const core = () => coreNamed(role, deploy);
+  const key = `${deploy}${SEPARATOR}${role}`;
+
+  if (ready.has(key) || isSettled(deploy)) return core();
+
+  const [state, before] = await Promise.all([
+    core()
+      .prepare()
+      .catch(() => 'other-code' as const),
+    deployBefore(deploy),
+  ]);
+
+  if (state === 'ready') ready.add(key);
+
+  if (state === 'ready' || !before) return core();
+
+  const old = () => coreNamed(role, before);
+
+  // Neither has started, so this call waits for one: the new one.
+  if (
+    state === 'starting' &&
+    !(await old()
+      .isUp()
+      .catch(() => false))
+  )
+    return core();
+
+  // No call goes to the new one now, so it may stop.
+  if (state === 'other-code')
+    core()
+      .startAnew()
+      .catch(() => null);
+
+  return old();
+};
