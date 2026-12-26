@@ -1,4 +1,5 @@
 import { hashKey, MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
 import { isApiError, orpc } from '@erxes/core-contract/client';
 import { isSignedOut } from '~/modules/auth/session';
 import { keepFirstPageOnLeave } from './cursorList';
@@ -29,10 +30,31 @@ const onRefused = (error: Error, queryHash?: string) => {
   if (ended && queryHash !== hashKey(SESSION_KEY)) void recheckSession();
 };
 
+/** Core's or a plugin's "you may not see this". */
+const Forbidden = z.object({ status: z.literal(403) });
+
+const isForbidden = (error: unknown) => Forbidden.safeParse(error).success;
+
+/** How long a page nobody looks at stays in this tab's memory, to be there at once on the way back. */
+const KEPT_MS = 60 * 60_000;
+
 export const queryClient: QueryClient = new QueryClient({
-  queryCache: new QueryCache({ onError: (error, query) => onRefused(error, query.queryHash) }),
+  queryCache: new QueryCache({
+    onError: (error, query) => {
+      // What the member may no longer see goes with the first answer that says so.
+      if (isForbidden(error)) query.setState({ data: undefined, dataUpdatedAt: 0 });
+
+      onRefused(error, query.queryHash);
+    },
+  }),
   mutationCache: new MutationCache({ onError: (error) => onRefused(error) }),
-  defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } },
+  defaultOptions: {
+    queries: {
+      gcTime: KEPT_MS,
+      refetchOnWindowFocus: false,
+      retry: (failures, error) => failures < 1 && !isForbidden(error),
+    },
+  },
 });
 
 const STARTS_WITH = [
