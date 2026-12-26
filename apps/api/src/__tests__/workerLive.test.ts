@@ -5,7 +5,7 @@ import { BACKGROUND, coreOfOrg } from '~/worker/route';
 import { useTestDatabase } from './db';
 import { of, openStream } from './liveStream';
 import { useTwoOrgs } from './support';
-import { useWorkers } from './workers';
+import { listening, useWorkers } from './workers';
 
 /** Browsers' WebSockets on Workers: `Live` holds them, and the background core serves them. */
 describe('live updates on Cloudflare Workers', { timeout: 60_000 }, () => {
@@ -110,5 +110,30 @@ describe('live updates on Cloudflare Workers', { timeout: 60_000 }, () => {
 
     expect(again.status).toBe(101);
     await Promise.all([...open.slice(1), again].map((stream) => stream.close()));
+  });
+});
+
+describe('the background core of the deploy before', { timeout: 120_000 }, () => {
+  useTestDatabase();
+
+  const t = useTwoOrgs();
+  const { worker, deploy, cron } = useWorkers(t);
+
+  const listen = async () =>
+    openStream(worker.url('/core/v1/stream'), worker.headers(await t.token(t.ids.member)));
+
+  it('ends once its browsers moved on', async () => {
+    const before = await listen();
+
+    await before.next('hello');
+    await deploy();
+    await cron();
+    await before.ended;
+
+    const after = await listen();
+
+    // It looks every 30 seconds.
+    await vi.waitFor(async () => expect(await listening()).toBe(1), { timeout: 80_000 });
+    await after.close();
   });
 });

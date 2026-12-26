@@ -1,8 +1,9 @@
 import { resolve } from 'node:path';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll } from 'vite-plus/test';
 import { createTestHarness, experimental_readRawConfig } from 'wrangler';
 import { config } from '~/config';
-import { testDatabaseUrl } from './db';
+import { adminDb, testDatabaseUrl } from './db';
 import { fakeModel } from './fakeModel';
 import { TEST_RUNTIME_ROLE } from './globalSetup';
 import { HR_SECRET } from './plugin';
@@ -22,6 +23,16 @@ interface TestDeploy {
 }
 
 export const WORKER_MODEL_KEY = 'fake-kimi-key-for-tests-0022';
+
+/** How many background cores listen for live updates. */
+export const listening = async () => {
+  const { rows } = await adminDb().execute<{ count: number }>(sql`
+    select count(*)::int as count from pg_stat_activity
+    where datname = current_database() and application_name = 'erxes-core-live'
+  `);
+
+  return rows[0]?.count;
+};
 
 /** The settings core's Worker deploys with, on the test's entry and database. */
 const coreWorker = (modelUrl: string, vars: Record<string, string>) => {

@@ -129,6 +129,8 @@ export const liveRooms = (ask: (request: Request) => Promise<Response>, storage:
     },
     /** The connection is there. */
     begin: (name: string, id: string) => roomOf(name).begin(id),
+    /** Whether it serves no browser. */
+    isEmpty: () => [...rooms.values()].every((room) => room.isEmpty()),
     /** Has every browser connect anew: this core serves nobody any more. */
     stop: () => {
       clearInterval(timer);

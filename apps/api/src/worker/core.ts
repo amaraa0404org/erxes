@@ -330,7 +330,7 @@ export class Core extends DurableObject {
     return this.run(async ({ server, background }) => {
       if (!background) return false;
 
-      const { relay, work } = background;
+      const { relay, rooms, work } = background;
 
       const say = () =>
         deploysCore().announce({ deploy: this.deploy, byCron, works: work.works() });
@@ -346,7 +346,7 @@ export class Core extends DurableObject {
 
       relay.setReplaced(turn === 'replaced');
 
-      if (turn !== 'replaced' || relay.isFollowed() || server.isBusy() || !work.isOver())
+      if (turn !== 'replaced' || relay.isFollowed() || !rooms.isEmpty() || !work.isOver())
         return false;
 
       await this.endBackground(server, background);
