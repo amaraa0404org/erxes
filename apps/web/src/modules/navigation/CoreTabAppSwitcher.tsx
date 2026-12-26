@@ -16,13 +16,13 @@ const AppGroup = ({
   label,
   apps,
   activeId,
-  onPoint,
+  pageOf,
   onSelect,
 }: {
   label: string;
   apps: NavApp[];
   activeId?: string;
-  onPoint: (path: string) => void;
+  pageOf: (app: NavApp) => string;
   onSelect: (app: NavApp) => void;
 }) =>
   apps.length ? (
@@ -42,7 +42,7 @@ const AppGroup = ({
               variant="nav"
               aria-current={active ? 'page' : undefined}
               className="group/app h-10 min-w-0 justify-start"
-              onPointerEnter={() => onPoint(app.path)}
+              data-leads-to={pageOf(app)}
               onClick={() => onSelect(app)}
             >
               <span
@@ -69,14 +69,14 @@ export const CoreTabAppSwitcher = ({
   apps,
   activeId,
   showLabel = false,
-  onPoint,
+  pageOf,
   onSelect,
 }: {
   apps: NavApp[];
   activeId?: string;
   showLabel?: boolean;
-  /** The pointer reached the app at `path`. */
-  onPoint: (path: string) => void;
+  /** The page an app opens at. */
+  pageOf: (app: NavApp) => string;
   onSelect: (app: NavApp) => void;
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
@@ -112,14 +112,14 @@ export const CoreTabAppSwitcher = ({
           label={t('plugins', 'Plugins')}
           apps={apps.filter((app) => app.kind === 'plugin')}
           activeId={activeId}
-          onPoint={onPoint}
+          pageOf={pageOf}
           onSelect={select}
         />
         <AppGroup
           label={t('core-modules', 'Core modules')}
           apps={apps.filter((app) => app.kind === 'core')}
           activeId={activeId}
-          onPoint={onPoint}
+          pageOf={pageOf}
           onSelect={select}
         />
         <Link

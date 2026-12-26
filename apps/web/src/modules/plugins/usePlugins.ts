@@ -2,7 +2,7 @@ import { type UseQueryResult, useQueries, useQuery } from '@tanstack/react-query
 import { useEffect } from 'react';
 import type { Plugin } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
-import { pluginBasePath } from './pluginConfig';
+import { opens } from './pluginConfig';
 import { hostedPlugin } from './hostedPlugin';
 import { outlinedConfig } from './outlinedPlugin';
 import { loadPlugin, parsePluginRemotes, type PluginRemote } from './remotes';
@@ -34,9 +34,6 @@ export const pluginsNamed =
   (names: (string | undefined)[]): PluginsToLoad =>
   ({ plugin }) =>
     plugin === undefined || names.includes(plugin);
-
-const opens = (pathname: string) => (path: string) =>
-  `${pathname}/`.startsWith(`${pluginBasePath(path)}/`);
 
 /**
  * The plugin whose app is at `pathname`. While no manifest says so, the one of that name that

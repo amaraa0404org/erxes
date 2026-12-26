@@ -300,6 +300,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `getPluginAssetsUrl(pluginName, url)` A file's URL in a plugin UI's deployed `assets` folder.
 - `getPluginRuntime()` The host's plugin runtime, or null outside erxes.
 - `type IUIConfig { name, path, icon, settings, integrations, … }` A plugin UI's `CONFIG`, exported from its `./config` remote.
+- `loadPluginSession(plugin)` Gets the member's session for `plugin` before its page opens.
 - `pluginFetch(plugin, path, init)` `fetch` against a plugin's API as the signed-in member.
 - `pluginJson(plugin, path, schema, init)` JSON in, JSON out, checked against `schema`.
 - `type PluginLiveMessage` A message on core's live stream: a plugin's changed topics, or resync.

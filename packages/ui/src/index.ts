@@ -512,6 +512,7 @@ export { lazyNamed, LoadingBoundary, retryFailedLoads } from './utils/lazy-named
 
 export {
   getPluginRuntime,
+  loadPluginSession,
   pluginFetch,
   pluginJson,
   type PluginLiveMessage,

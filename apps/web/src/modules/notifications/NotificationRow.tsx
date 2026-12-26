@@ -160,6 +160,7 @@ export const NotificationRow = ({
         <button
           type="button"
           data-open
+          data-leads-to={isHere(notification) ? (notification.link ?? undefined) : undefined}
           onClick={() => {
             open(notification);
 

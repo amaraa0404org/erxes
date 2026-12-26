@@ -95,11 +95,12 @@ export const useAppTabs = (apps: NavApp[]) => {
     if (routeAppId && !picking) arrive(pathname + withoutBranch(search));
   }, [routeAppId, picking, pathname, search]);
 
-  const go = (path: string) => {
-    void navigate(path);
-  };
+  const go = (path: string) => void navigate(path);
 
-  const open = (app: NavApp) => go(value.last[here]?.[app.id] ?? paths.app(app.path));
+  /** The page an app opens at: where the member left it. */
+  const pageOf = (app: NavApp) => value.last[here]?.[app.id] ?? paths.app(app.path);
+
+  const open = (app: NavApp) => go(pageOf(app));
 
   /** Keeps this workspace's tabs whose ids are `rest`, in that order. */
   const setIds = (rest: string[]) =>
@@ -174,6 +175,7 @@ export const useAppTabs = (apps: NavApp[]) => {
     routeApp,
     // Tabs of plugins that are still loading (or gone) are kept but not drawn.
     tabs: ids.flatMap((id) => apps.filter((app) => app.id === id)),
+    pageOf,
     open,
     close,
     closeOthers,

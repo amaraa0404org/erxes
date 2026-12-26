@@ -13,6 +13,7 @@ const SearchResults = lazyNamed(() => import('./SearchResults'), 'SearchResults'
 export const GlobalSearch = ({
   apps,
   appLabel,
+  pageOf,
   onOpenApp,
 }: Omit<SearchBodyProps, 'text' | 'onDone' | 'targets' | 'scope'>) => {
   const targets = useWorkspaceTargets();
@@ -24,6 +25,7 @@ export const GlobalSearch = ({
           text={text}
           apps={apps}
           appLabel={appLabel}
+          pageOf={pageOf}
           onOpenApp={onOpenApp}
           onDone={close}
           targets={targets}

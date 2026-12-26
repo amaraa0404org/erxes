@@ -5,7 +5,7 @@ import { BranchInBar } from '~/modules/branch/BranchSlot';
 import { ChatButton } from '~/modules/chat/ChatButton';
 import { FavoriteStar } from '~/modules/favorites/FavoriteStar';
 import { NotificationsBell } from '~/modules/notifications/NotificationsBell';
-import { useLoadPluginAhead } from '~/modules/plugins/pluginPage';
+import { usePluginsAhead } from '~/modules/plugins/usePluginsAhead';
 import { GlobalSearch } from '~/modules/search/GlobalSearch';
 import { WorkspaceMenu } from '~/modules/workspaces/WorkspaceMenu';
 import { WorkspaceBack } from './Back';
@@ -31,9 +31,10 @@ export const CoreTab = ({
 }) => {
   const apps = useNavApps();
   const appLabel = useCoreAppLabel();
-  const { routeApp, tabs, open, close, closeOthers, closeToRight, move } = useAppTabs(apps);
+  const { routeApp, tabs, pageOf, open, close, closeOthers, closeToRight, move } = useAppTabs(apps);
   const picking = useAtomValue(pickingState) !== null;
-  const loadAhead = useLoadPluginAhead();
+
+  usePluginsAhead();
 
   return (
     <CoreTabBar vertical={vertical} atEnd={atEnd} back={<WorkspaceBack apps={apps} />}>
@@ -43,13 +44,13 @@ export const CoreTab = ({
         apps={apps}
         activeId={routeApp?.id}
         showLabel={tabs.length === 0}
-        onPoint={loadAhead}
+        pageOf={pageOf}
         onSelect={open}
       />
       <CoreTabAppTabs
         tabs={tabs}
         activeId={picking ? undefined : routeApp?.id}
-        onPoint={loadAhead}
+        pageOf={pageOf}
         onSelect={open}
         onClose={close}
         onCloseOthers={closeOthers}
@@ -63,7 +64,12 @@ export const CoreTab = ({
       />
       <CoreTabActions>
         <FavoriteStar appLabel={routeApp && appLabel(routeApp)} />
-        <GlobalSearch apps={[...apps, SETTINGS_APP]} appLabel={appLabel} onOpenApp={open} />
+        <GlobalSearch
+          apps={[...apps, SETTINGS_APP]}
+          appLabel={appLabel}
+          pageOf={pageOf}
+          onOpenApp={open}
+        />
         {!picking && <AssistantButton />}
         <NotificationsBell />
         {!picking && <ChatButton />}

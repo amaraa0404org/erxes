@@ -58,18 +58,21 @@ export const HitItem = ({
   icon: ItemIcon,
   title,
   subtitle,
+  leadsTo,
   onSelect,
 }: {
   value: string;
   icon: Icon;
   title: string;
   subtitle?: ReactNode;
+  /** The page of this workspace it opens, if it opens one. */
+  leadsTo?: string;
   onSelect: () => void;
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'search' });
 
   return (
-    <Command.Item value={value} onSelect={onSelect}>
+    <Command.Item value={value} data-leads-to={leadsTo} onSelect={onSelect}>
       <ItemIcon className="text-muted-foreground" />
       <span className="truncate">{title || t('untitled', 'Untitled')}</span>
       {subtitle && (

@@ -109,17 +109,20 @@ const renew = (plugin: string) => {
 };
 
 /**
- * This member's session for `plugin`, renewed 30 seconds before it ends.
+ * This member's session for `plugin`, renewed when it ends within `lasts`.
  * `refused` is a token the plugin just turned down: it is replaced once, for
  * every call that failed with it at the same time.
  */
-const sessionOf = async (plugin: string, refused?: string): Promise<PluginSession> => {
+const sessionOf = async (
+  plugin: string,
+  { refused, lasts = RENEW_BEFORE_MS }: { refused?: string; lasts?: number } = {},
+): Promise<PluginSession> => {
   const cached = sessions.get(plugin);
 
   if (cached) {
     const held = await cached.catch(() => null);
 
-    if (held && held.session.token !== refused && held.endsAt - Date.now() > RENEW_BEFORE_MS) {
+    if (held && held.session.token !== refused && held.endsAt - Date.now() > lasts) {
       return held.session;
     }
 
@@ -131,6 +134,16 @@ const sessionOf = async (plugin: string, refused?: string): Promise<PluginSessio
 
   return (await renew(plugin)).session;
 };
+
+/** How long a session got ahead of a page still lasts, at least. */
+const AHEAD_MS = 60_000;
+
+/**
+ * Gets the member's session for `plugin` before its page opens. The page's
+ * first call then needn't wait for one; after a refusal it asks again.
+ */
+export const loadPluginSession = (plugin: string) =>
+  void sessionOf(plugin, { lasts: AHEAD_MS }).catch(() => undefined);
 
 const join = (base: string, path: string) =>
   `${base.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`;
@@ -159,7 +172,9 @@ export const pluginFetch = async (
   const session = await sessionOf(plugin);
   const response = await send(session);
 
-  return response.status === 401 ? send(await sessionOf(plugin, session.token)) : response;
+  return response.status === 401
+    ? send(await sessionOf(plugin, { refused: session.token }))
+    : response;
 };
 
 const errorBody = z.object({ message: z.string() });

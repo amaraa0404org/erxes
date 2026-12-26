@@ -1,14 +1,18 @@
 // @vitest-environment happy-dom
 import type { PluginOutline } from '@erxes/core-contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { setPluginRuntime } from 'erxes-ui';
 import { act, createElement, type FunctionComponent } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { pluginApps } from '../pluginConfig';
-import { useLoadPluginAhead } from '../pluginPage';
 import { AFTER_THE_PAGE, EVERY_PLUGIN, pluginsNamed, usePlugins } from '../usePlugins';
+import { usePluginsAhead } from '../usePluginsAhead';
 
 const asked: string[] = [];
+
+/** The plugins core made a session for. */
+const sessions: string[] = [];
 
 const configs: Record<string, object> = {};
 
@@ -19,7 +23,7 @@ vi.mock('@module-federation/enhanced/runtime', () => ({
 
     asked.push(name);
 
-    return { CONFIG: { name, path: name, ...configs[name] } };
+    return { default: () => null, CONFIG: { name, path: name, ...configs[name] } };
   },
 }));
 
@@ -49,6 +53,15 @@ beforeAll(() => {
 
 beforeEach(() => {
   asked.length = 0;
+  sessions.length = 0;
+  setPluginRuntime({
+    session: async (name) => {
+      sessions.push(name);
+
+      return { token: name, expiresAt: new Date(Date.now() + 300_000).toISOString(), apiUrl: null };
+    },
+    subscribe: () => () => undefined,
+  });
   registry = [
     installed('sales', outline('sales')),
     installed('phone', outline('phone', { apps: [], everyPage: true })),
@@ -96,16 +109,35 @@ const see = async (toLoad?: Parameters<typeof usePlugins>[0]) => {
   return draw(Part);
 };
 
-const PluginTab = () => {
-  const loadAhead = useLoadPluginAhead();
-  const { plugins } = usePlugins();
+/** A tab and a link that lead to `app`, a link to another site, and how many plugins are known. */
+const openMenu = async (app: string) => {
+  const container = await draw(() => {
+    usePluginsAhead();
 
-  return createElement(
-    'button',
-    { type: 'button', onClick: () => loadAhead('sales') },
-    plugins.length,
+    return createElement(
+      'nav',
+      null,
+      createElement('button', { type: 'button', 'data-leads-to': `/${app}/orders?view=1` }, 'tab'),
+      createElement('a', { href: `/${app}/deals` }, 'link'),
+      createElement('a', { href: `https://elsewhere.test/${app}` }, 'elsewhere'),
+      createElement('output', null, usePlugins().plugins.length),
+    );
+  });
+
+  await vi.waitFor(() =>
+    expect(container.querySelector('output')?.textContent).toBe(String(registry.length - 1)),
   );
+
+  return (part: string, event: string) =>
+    act(() => {
+      const element = container.querySelector<HTMLElement>(part);
+
+      if (event === 'the focus') element?.focus();
+      else element?.dispatchEvent(new Event(event, { bubbles: true }));
+    });
 };
+
+const passes = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
 
 describe('which plugins’ code loads', () => {
   it('none, for a part that needs their names and apps: their manifests tell those', async () => {
@@ -142,14 +174,60 @@ describe('which plugins’ code loads', () => {
     await vi.waitFor(() => expect(asked).toEqual(['phone', 'old']));
   });
 
-  it('the one whose tab the pointer reaches, before the click', async () => {
-    const container = await draw(PluginTab);
+  it.each([
+    ['orders', 'button', 'pointerover'],
+    ['stock', 'a', 'pointerover'],
+    ['tours', 'a', 'the focus'],
+    ['rooms', 'button', 'pointerdown'],
+  ])('%s, when a %s leads there, with its session, on %s', async (app, part, event) => {
+    registry.push(installed(app, outline(app)));
 
-    await vi.waitFor(() => expect(container.textContent).toBe('2'));
-    expect(asked).toEqual([]);
+    const on = await openMenu(app);
 
-    act(() => container.querySelector('button')?.click());
-    await vi.waitFor(() => expect(asked).toEqual(['sales_ui/sales', 'sales']));
+    expect([...asked, ...sessions]).toEqual([]);
+    on(part, event);
+    await vi.waitFor(() => expect(asked).toEqual([`${app}_ui/${app}`, app]));
+    expect(sessions).toEqual([app]);
+
+    // Its code and session are there: coming back asks for neither.
+    on('output', 'pointerover');
+    on(part, 'pointerover');
+    on(part, 'pointerdown');
+    await passes(100);
+    expect(asked).toHaveLength(2);
+    expect(sessions).toEqual([app]);
+  });
+
+  it('none, for a pointer that passes over the menu or a link to another site', async () => {
+    const on = await openMenu('sales');
+
+    on('button', 'pointerover');
+    on('output', 'pointerover');
+    on('a[href^=https]', 'pointerover');
+    on('a[href^=https]', 'pointerdown');
+    // As a menu does to its first item when it opens under the pointer: no keyboard's focus.
+    on('button', 'focusin');
+    await passes(100);
+    expect([...asked, ...sessions]).toEqual([]);
+  });
+
+  it('none of a stranger’s plugin, whose screens run in a closed frame', async () => {
+    const stranger = {
+      ...installed('stranger'),
+      publisher: { id: 'someone', name: 'Someone' },
+      manifest: {
+        ...installed('stranger').manifest,
+        frame: { pages: [{ name: 'home', path: 'home', icon: 'box' }] },
+      },
+    };
+
+    registry.push(stranger);
+
+    const on = await openMenu('stranger');
+
+    on('a', 'pointerdown');
+    await passes(100);
+    expect([...asked, ...sessions]).toEqual([]);
   });
 
   it('the one a record is of, and every one where all of them may add something', async () => {
