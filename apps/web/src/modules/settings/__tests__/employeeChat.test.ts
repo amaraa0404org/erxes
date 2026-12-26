@@ -114,7 +114,7 @@ beforeAll(async () => {
   await setUpSettings();
   vi.stubGlobal('fetch', answer);
   await import('../agents/AgentPage');
-}, 30_000);
+});
 
 beforeEach(() => {
   member.manages = false;

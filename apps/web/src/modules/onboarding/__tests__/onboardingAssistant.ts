@@ -18,7 +18,7 @@ export const panelText = () => {
 };
 
 export const waitForGreeting = () =>
-  vi.waitFor(() => expect(panelText()).toContain('Ask me anything'), { timeout: 3000 });
+  vi.waitFor(() => expect(panelText()).toContain('Ask me anything'));
 
 export const composerFocused = () => document.activeElement?.tagName === 'TEXTAREA';
 

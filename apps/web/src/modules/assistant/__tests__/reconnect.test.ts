@@ -146,7 +146,7 @@ describe('an open chat when the API restarts', () => {
     await vi.waitFor(() => expect(chat.textContent).toBe('Reload conversation'));
 
     api.down = false;
-    await vi.waitFor(() => expect(latest()).not.toBe(dropped), { timeout: 3000 });
+    await vi.waitFor(() => expect(latest()).not.toBe(dropped));
     act(() => latest().send('hello', { mode: 'live' }));
 
     await vi.waitFor(() => expect(chat.textContent).toBe('entry 1'));

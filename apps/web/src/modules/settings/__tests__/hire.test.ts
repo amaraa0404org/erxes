@@ -45,7 +45,7 @@ beforeAll(async () => {
   await setUpSettings();
   vi.stubGlobal('fetch', answer);
   await import('../agents/NewAgentPage');
-}, 30_000);
+});
 
 beforeEach(() => {
   hired.length = 0;

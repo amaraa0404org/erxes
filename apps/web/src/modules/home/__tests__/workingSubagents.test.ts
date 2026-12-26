@@ -59,7 +59,7 @@ beforeAll(async () => {
 
     return Response.json(ANSWERS[pathname]?.() ?? { data: [] });
   });
-}, 30_000);
+});
 
 beforeEach(() => {
   Object.assign(server, { subagents: [], asked: [] });

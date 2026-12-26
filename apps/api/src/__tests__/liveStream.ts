@@ -57,25 +57,19 @@ export const openStream = async (url: string, headers: Record<string, string>) =
     events,
     /** Settles when the server ends the stream. */
     ended: reading,
-    /** The first event of this type, waiting up to 8 s for it. */
+    /** The first event of this type, once it comes. */
     next: (type: string, match: (message: EventSourceMessage) => boolean = () => true) =>
-      vi.waitFor(
-        () => {
-          const found = of(events, type).find(match);
+      vi.waitFor(() => {
+        const found = of(events, type).find(match);
 
-          if (!found) throw new Error(`no ${type} event yet`);
+        if (!found) throw new Error(`no ${type} event yet`);
 
-          return found;
-        },
-        { timeout: 8000, interval: 50 },
-      ),
+        return found;
+      }),
     hears: (topic: string) =>
-      vi.waitFor(
-        () => {
-          if (!heard(events).includes(topic)) throw new Error(`${topic} has not changed yet`);
-        },
-        { timeout: 8000, interval: 50 },
-      ),
+      vi.waitFor(() => {
+        if (!heard(events).includes(topic)) throw new Error(`${topic} has not changed yet`);
+      }),
     close: async () => {
       controller.abort();
       await reading;

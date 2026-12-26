@@ -3,11 +3,12 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import type * as Router from '../WorkspaceRouter';
 
 const TOUR = '/o/tuul/tms/tours/new';
 
 let root: Root | undefined;
-let WorkspaceRouter: typeof import('../WorkspaceRouter').WorkspaceRouter;
+let WorkspaceRouter: typeof Router.WorkspaceRouter;
 
 // The app reads its workspace from the address as it loads.
 beforeAll(async () => {

@@ -297,6 +297,8 @@ describe('a plugin’s timeline entry in Mongolian', () => {
 
     await vi.waitFor(() => expect(container.textContent).toContain('Борлуулалт · Хэлцэл үүссэн'));
     // The deal it was on, by its type's name.
-    expect(container.querySelector('li button')?.textContent).toBe('Хэлцэл');
+    await vi.waitFor(() =>
+      expect(container.querySelector('li button')?.textContent).toBe('Хэлцэл'),
+    );
   });
 });

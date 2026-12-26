@@ -28,7 +28,7 @@ const option = (name: string) =>
 export const checked = (name: string) => option(name)?.getAttribute('aria-checked') === 'true';
 
 export const pick = async (name: string) => {
-  await vi.waitFor(() => expect(option(name)?.disabled).toBe(false), { timeout: 10_000 });
+  await vi.waitFor(() => expect(option(name)?.disabled).toBe(false));
   await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
   await act(async () => {
     option(name)?.click();

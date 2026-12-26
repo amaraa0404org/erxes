@@ -15,7 +15,7 @@ beforeAll(async () => {
   Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
   await Promise.all([i18nReady, import('../ui/UiReply')]);
   await i18n.loadNamespaces('assistant');
-}, 30_000);
+});
 
 afterEach(() => {
   act(() => root?.unmount());

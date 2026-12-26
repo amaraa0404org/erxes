@@ -70,7 +70,7 @@ const answer = async (request: Request) => {
 beforeAll(async () => {
   await setUpSettings();
   vi.stubGlobal('fetch', answer);
-}, 30_000);
+});
 
 beforeEach(() => {
   Object.assign(server, { status: 'working', watched: [] });

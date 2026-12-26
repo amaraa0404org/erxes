@@ -10,6 +10,7 @@ import { restrictedOverrides, restrictedRules } from './tools/config/restricted'
 import { coreRules } from './tools/config/core-rules';
 import { apiTestEnv } from './tools/test/api-env';
 import { noSkips } from './tools/test/no-skips';
+import { patient } from './tools/test/patience';
 
 // The type check is tsrs (TypeScript 7) running as oxlint's tsgolint.
 const tsrs = 'OXLINT_TSGOLINT_PATH=node_modules/.bin/tsrs-lint';
@@ -33,9 +34,6 @@ if (localTestUrl) process.env.DATA_TEST_URL ??= localTestUrl;
 
 // create-erxes's end-to-end test, a project of its own.
 const e2e = 'src/__tests__/e2e.test.ts';
-
-// A file's first test may load the whole app, which outlasts vitest's 5 s on a busy machine.
-const patient = { testTimeout: 30_000, hookTimeout: 60_000 };
 
 export default defineConfig({
   run: {
@@ -108,6 +106,7 @@ export default defineConfig({
         root: 'apps/api',
         resolve: { tsconfigPaths: true },
         test: {
+          ...patient,
           name: 'api',
           include: ['src/**/*.test.ts'],
           environment: 'node',

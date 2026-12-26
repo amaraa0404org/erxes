@@ -137,8 +137,13 @@ beforeAll(async () => {
   vi.stubEnv('PUBLIC_PLUGINS', 'shop_ui@https://plugins.test/shop_ui.js');
   vi.stubGlobal('fetch', answer);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  await Promise.all([import('../AssistantPage'), import('../Conversation'), import('~/i18n')]);
-}, 30_000);
+  await Promise.all([
+    import('../AssistantPage'),
+    import('../page/ChatArea'),
+    import('../Conversation'),
+    import('~/i18n'),
+  ]);
+});
 
 beforeEach(() => {
   registry.plugins = [SHOP];
@@ -185,7 +190,7 @@ const openChat = async (path: string, text: string) => {
       ),
     );
   });
-  await vi.waitFor(() => expect(container.textContent).toContain(text), { timeout: 4000 });
+  await vi.waitFor(() => expect(container.textContent).toContain(text));
 
   return container;
 };

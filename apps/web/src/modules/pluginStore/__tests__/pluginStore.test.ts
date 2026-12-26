@@ -36,7 +36,7 @@ beforeEach(reset);
 
 afterEach(unmount);
 
-describe('the plugins of a server', { timeout: 20_000 }, () => {
+describe('the plugins of a server', () => {
   it('opens a plugin to the member as soon as it is installed, without a reload', async () => {
     state.plugins = [TASKS];
     await open('Tasks');
