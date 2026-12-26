@@ -53,7 +53,11 @@ export class Core extends DeployedCore {
   }
 
   override async prepare() {
-    if (faults.get(this.code) === 'silent') await sleep(20_000);
+    const fault = faults.get(this.code);
+
+    if (fault === 'slow') await sleep(1000);
+
+    if (fault === 'silent') await sleep(20_000);
 
     return super.prepare();
   }

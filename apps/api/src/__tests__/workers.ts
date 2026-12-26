@@ -13,9 +13,10 @@ const api = resolve(import.meta.dirname, '../..');
 interface TestDeploy {
   /**
    * `lags`: Cloudflare still starts cores on the code of the deploy before. `broken`: its cores
-   * can't start; `half-broken`: only the background one can. `silent`: they don't say how far they are.
+   * can't start; `half-broken`: only the background one can. `slow` and `silent`: they
+   * say how far they are after a second, or not at all.
    */
-  how?: 'lags' | 'broken' | 'half-broken' | 'silent';
+  how?: 'lags' | 'broken' | 'half-broken' | 'slow' | 'silent';
   /** How many milliseconds ago it was. */
   ago?: number;
 }

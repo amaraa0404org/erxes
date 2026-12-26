@@ -13,6 +13,9 @@ const ASK_MS = 500;
 /** The longest a call waits to hear how far the new core is. */
 const PREPARE_MS = 300;
 
+/** The longest `/core/health` waits for that: nobody waits for its answer. */
+const HEALTH_MS = 5000;
+
 /** The core that asks: its whole name, and the deploy its code is of, whose cores it calls. */
 const own = perHost(() => ({ name: '', deploy: env.VERSION.timestamp }));
 
@@ -79,18 +82,18 @@ export const deployBefore = async (deploy: string) => {
 };
 
 /** Starts a deploy's core, and answers how far it is: `starting` when it doesn't say so in time. */
-const prepare = (role: string, deploy: string) =>
+const prepare = (role: string, deploy: string, longest: number) =>
   Promise.race([
     coreNamed(role, deploy)
       .prepare()
       .catch(() => 'other-code' as const),
-    sleep(PREPARE_MS, 'starting' as const),
+    sleep(longest, 'starting' as const),
   ]);
 
 /** Whether a deploy answers people's calls: one of its public cores is ready. Starts that one. */
 export const answersCalls = async (deploy: string) => {
   const role = publicCore('');
-  const state = await prepare(role, deploy);
+  const state = await prepare(role, deploy, HEALTH_MS);
 
   if (state === 'other-code')
     coreNamed(role, deploy)
@@ -112,7 +115,10 @@ export const servingCore = async (role: string, deploy = own.get().deploy) => {
 
   if (ready.has(key) || isSettled(deploy)) return core();
 
-  const [state, before] = await Promise.all([prepare(role, deploy), deployBefore(deploy)]);
+  const [state, before] = await Promise.all([
+    prepare(role, deploy, PREPARE_MS),
+    deployBefore(deploy),
+  ]);
 
   if (state === 'ready') ready.add(key);
 
