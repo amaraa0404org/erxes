@@ -1,31 +1,122 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { connect } from 'cloudflare:sockets';
 import { env } from 'cloudflare:workers';
 import { coreNamed } from '~/worker/cores';
 import handler, { Core as DeployedCore } from '~/worker/index';
-import { coreOfOrg } from '~/worker/route';
+import { BACKGROUND, coreOfOrg } from '~/worker/route';
 
-// The tunnel to Postgres exists only on Cloudflare: here the Worker reaches it directly.
-Object.assign(env, { POSTGRES: { connect }, POOLER: { connect } });
+/** The first deploy settled an hour ago. */
+const FIRST = new Date(Date.parse(env.VERSION.timestamp) - 60 * 60_000).toISOString();
+
+/** The deploy that runs, and the one whose code Cloudflare starts cores on. */
+const deploys = { runs: FIRST, starts: FIRST };
+
+/** What is wrong with a deploy's cores (`TestDeploy`). */
+const faults = new Map<string, string>();
+
+/** What the object that knows the deploys does when it is asked. */
+const deploysCore = { how: 'answers' };
+
+let isStarting = false;
+
+Object.assign(env, {
+  // The tunnel to Postgres exists only on Cloudflare: here the Worker reaches it directly.
+  POSTGRES: { connect },
+  POOLER: { connect },
+  VERSION: {
+    get id() {
+      return `version of ${deploys.runs}`;
+    },
+    get timestamp() {
+      return isStarting ? deploys.starts : deploys.runs;
+    },
+  },
+});
 
 export class Core extends DeployedCore {
-  override fetch(request: Request) {
+  private readonly code = deploys.starts;
+
+  constructor(...args: ConstructorParameters<typeof DeployedCore>) {
+    isStarting = true;
+    super(...args);
+    isStarting = false;
+  }
+
+  protected override async load() {
+    const fault = faults.get(this.code);
+    const isBackground = this.ctx.id.name?.endsWith(BACKGROUND) ?? false;
+
+    if (fault === 'broken' || (fault === 'half-broken' && !isBackground))
+      throw new Error('a test broke this deploy');
+
+    return super.load();
+  }
+
+  override async prepare() {
+    const fault = faults.get(this.code);
+
+    if (fault === 'slow') await sleep(1000);
+
+    if (fault === 'silent') await sleep(20_000);
+
+    return super.prepare();
+  }
+
+  override async deploys() {
+    if (deploysCore.how === 'fails') throw new Error('a test broke the object that knows deploys');
+
+    if (deploysCore.how === 'hangs') await sleep(20_000);
+
+    return super.deploys();
+  }
+
+  override async fetch(request: Request) {
     if (new URL(request.url).pathname === '/__crash') this.ctx.abort('a test crashed it');
 
-    return super.fetch(request);
+    const answer = await super.fetch(request);
+    // The core that answered first names its deploy, also when another one passes the answer on.
+    const named = new Response(answer.body, answer);
+
+    if (!named.headers.has('x-test-deploy')) named.headers.set('x-test-deploy', this.code);
+
+    return named;
   }
 }
+
+const crash = async (orgId: string) => {
+  await coreNamed(coreOfOrg(orgId), deploys.runs)
+    .fetch(new Request('https://core/__crash'))
+    .catch(() => undefined);
+
+  return new Response('crashed');
+};
+
+/** A deploy, with what goes wrong in it (`TestDeploy`). */
+const deploy = (at: string, how: string | null) => {
+  deploys.runs = at;
+
+  if (how !== 'lags') deploys.starts = at;
+
+  if (how) faults.set(at, how);
+
+  return new Response('deployed');
+};
+
+const TESTS: Record<string, (asked: URLSearchParams) => Response | Promise<Response>> = {
+  '/__crash': (asked) => crash(asked.get('org') ?? ''),
+  '/__deploy': (asked) => deploy(asked.get('at') ?? '', asked.get('how')),
+  '/__deploys-core': (asked) => {
+    deploysCore.how = asked.get('how') ?? '';
+
+    return new Response('noted');
+  },
+};
 
 export default {
   ...handler,
   fetch: async (request: Request) => {
     const { pathname, searchParams } = new URL(request.url);
 
-    if (pathname !== '/__crash') return handler.fetch(request);
-
-    await coreNamed(coreOfOrg(searchParams.get('org') ?? ''))
-      .fetch(request)
-      .catch(() => undefined);
-
-    return new Response('crashed');
+    return TESTS[pathname]?.(searchParams) ?? handler.fetch(request);
   },
 };

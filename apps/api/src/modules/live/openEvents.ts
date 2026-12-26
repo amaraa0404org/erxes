@@ -135,7 +135,7 @@ export const openEvents = (req: Request, res: Response, listener: Listener) => {
   const onSignal = (signal: LiveSignal) => listener.onSignal(signal, tell);
   const onState = (connected: boolean) => send('hello', { mode: connected ? 'live' : 'polling' });
   const onResync = () => send('resync');
-  // The server is shutting down: end the stream; the browser reconnects (to another server).
+  // The server is shutting down or replaced: end the stream; the browser reconnects (to another).
   const onClosing = () => void res.end();
 
   // Reconnect after 3 s if the stream drops.
@@ -143,6 +143,7 @@ export const openEvents = (req: Request, res: Response, listener: Listener) => {
   onState(liveHub().connected);
 
   liveHub().on('closing', onClosing);
+  liveHub().on('moved', onClosing);
   liveHub().on('signal', onSignal);
   liveHub().on('state', onState);
   liveHub().on('resync', onResync);
@@ -166,6 +167,7 @@ export const openEvents = (req: Request, res: Response, listener: Listener) => {
     clearInterval(revalidate);
     stop();
     liveHub().off('closing', onClosing);
+    liveHub().off('moved', onClosing);
     liveHub().off('signal', onSignal);
     liveHub().off('state', onState);
     liveHub().off('resync', onResync);

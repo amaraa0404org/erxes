@@ -5,13 +5,13 @@
  * The file is read as the server will read it before anything is built or sent: a server that
  * refuses its settings doesn't start, and nobody could sign in.
  */
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { signInEnv } from '~/envSignIn';
 import { runCli } from './cli';
+import { run } from './wrangler';
 
 const { values } = parseArgs({ options: { 'secrets-file': { type: 'string' } } });
 
@@ -26,21 +26,6 @@ const check = (file: string) => {
   const problems = read.error.issues.map(({ path, message }) => `${path.join('.')}: ${message}`);
 
   throw new Error(`Nothing was deployed. ${file} can't be used:\n  ${problems.join('\n  ')}`);
-};
-
-const run = (command: string, args: string[]) => {
-  const { status, error } = spawnSync(command, args, {
-    stdio: 'inherit',
-    env: {
-      ...process.env,
-      WRANGLER_BUILD_CONDITIONS: 'workerd,worker,node',
-      WRANGLER_BUILD_PLATFORM: 'node',
-    },
-  });
-
-  if (error) throw error;
-
-  if (status !== 0) throw new Error(`${command} ${args[0] ?? ''} failed`);
 };
 
 const main = async () => {

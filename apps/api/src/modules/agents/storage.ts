@@ -2,6 +2,7 @@ import { hostname } from 'node:os';
 import { type Isolation, newId, schema, withStorage } from '@erxes/core-db';
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
+import { bindings } from '~/lib/platform';
 import { logger } from '~/logger';
 import { AgentStorage } from './durable/agentStorage';
 import type { StorageDatabase, Tx } from './durable/database';
@@ -20,8 +21,15 @@ const SERVER = `${hostname()}:${process.pid}`;
 
 const { agentDurableMetadata: metadata } = schema;
 
-/** Another API server runs the storage now. */
-export class StorageBusy extends Error {}
+/** Another API server runs the storage now: `owner`, when its lease says so. */
+export class StorageBusy extends Error {
+  constructor(
+    message: string,
+    readonly owner: string | null = null,
+  ) {
+    super(message);
+  }
+}
 
 /** Rethrows `StorageBusy` as ASSISTANT_BUSY, for a request; anything else as it is. */
 export const busy = (error: unknown) => {
@@ -47,7 +55,7 @@ class AgentDatabase implements StorageDatabase {
   private failure: Error | undefined;
   private renewal: NodeJS.Timeout | undefined;
   private renewing = false;
-  private readonly owner = `${SERVER}:${newId()}`;
+  private readonly owner = `${bindings().server?.() ?? SERVER}:${newId()}`;
 
   constructor(
     private readonly orgId: string,
@@ -115,7 +123,7 @@ class AgentDatabase implements StorageDatabase {
   async acquire() {
     if (this.readOnly) return;
 
-    const taken = await this.enqueue(() =>
+    const holder = await this.enqueue(() =>
       this.inTransaction('read committed', false, async (tx) => {
         // A new storage's counters: pi's ids and commit seqs start here.
         await tx
@@ -123,7 +131,7 @@ class AgentDatabase implements StorageDatabase {
           .values({ singleton: 1, nextId: 2, nextSeq: 1 })
           .onConflictDoNothing({ target: [metadata.storageKey, metadata.singleton] });
 
-        return tx
+        const taken = await tx
           .update(metadata)
           .set({ leaseOwner: this.owner, leaseUntil: LEASE_UNTIL })
           .where(
@@ -133,10 +141,19 @@ class AgentDatabase implements StorageDatabase {
             ),
           )
           .returning({ singleton: metadata.singleton });
+
+        if (taken.length > 0) return null;
+
+        const [row] = await tx
+          .select({ owner: metadata.leaseOwner })
+          .from(metadata)
+          .where(eq(metadata.singleton, 1));
+
+        return { owner: row?.owner ?? null };
       }),
     );
 
-    if (taken.length === 0) throw new StorageBusy(`Another server runs ${this.storageKey}`);
+    if (holder) throw new StorageBusy(`Another server runs ${this.storageKey}`, holder.owner);
 
     this.renewal = setInterval(() => void this.renew(), RENEW_MS);
     this.renewal.unref();

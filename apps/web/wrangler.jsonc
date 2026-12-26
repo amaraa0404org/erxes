@@ -6,6 +6,9 @@
   // `/` too goes through the Worker: a page's headers are the same at every address. The secret
   // PLUGIN_FRAMES names the sites hosted plugins' screens come from (deploy/README.md).
   "assets": { "directory": "dist", "binding": "ASSETS", "run_worker_first": ["/"] },
+  // The builds before this one, for tabs that stay open through a deploy: `worker:deploy` keeps each
+  // build's files there (keepBuild.ts).
+  "r2_buckets": [{ "binding": "BUILDS", "bucket_name": "erxes-web-builds" }],
   // Core's Worker (apps/api/wrangler.jsonc). It has no address of its own.
   "services": [{ "binding": "CORE", "service": "erxes-core" }],
   // The only address: core reads the organisation from its first part.

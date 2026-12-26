@@ -112,12 +112,18 @@ automation webhooks). Code that only one deployment needs is an extension (`src/
 - There, core is Durable Objects (`src/worker/core.ts`): one per organisation, a few for calls
   without a session (`coreFor`, `src/worker/route.ts`), and `background`, which takes jobs off the
   queue, runs schedules and hears Postgres's notices, then passes each to its organisation's core.
+- Every deploy has its own cores (`servingCore`, `src/worker/cores.ts`). A call goes to the new one
+  once it has started on the new code, and to the old one until then; the old ones end what they
+  began: calls, jobs, agents. So for a while two servers run one organisation, as in Node: what they
+  must agree on is in Postgres, and one tells the other with a notice (`core_live`). A message for a
+  conversation an agent still works in goes to the core that holds it (`submit`, `src/modules/agents/agentRun.ts`).
 - Several can share one process. State a module keeps goes in `perHost` (`@erxes/core-db`), one per
   core, never in a plain module variable; a constant or a cache of pure results may.
 - What only Workers have (the bucket, the compute runner) comes from `bindings()`
   (`src/lib/platform.ts`). Code that must differ asks `onWorkers`.
 - Calls to outside servers go through `src/lib/outbound.ts`, which has a transport for each.
-- `worker.test.ts` runs both Workers in Cloudflare's own runtime.
+- `worker.test.ts` runs both Workers in Cloudflare's own runtime, the `workerDeploy*`
+  tests through deploys.
 - Workers' `node:crypto` has no `argon2`, and importing it by name stops the Worker from loading:
   `src/worker/argon2.ts` stands in.
 
