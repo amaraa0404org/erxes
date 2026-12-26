@@ -25,7 +25,7 @@ api() {
     --ip "$SUBNET_PREFIX.1$1" --network-alias api --entrypoint sh "$IMAGE" -c '
       printf "%s\n" "server { listen 3400; location / { default_type text/plain;" \
         "return 200 \"\$hostname \$request_uri xfp=\$http_x_forwarded_proto\\n" \
-        "upgrade=\$http_upgrade/\$http_connection\\n\"; } }" \
+        "upgrade=\$http_upgrade/\$http_connection\\nhost=\$http_host\\n\"; } }" \
         > /etc/nginx/conf.d/default.conf
       exec nginx -g "daemon off;"' >/dev/null
 }
@@ -56,6 +56,8 @@ upgrade() { curl -fsS "$@" "$BASE/core/v1/stream" | grep -o 'upgrade=.*'; }
 [ "$(upgrade -H 'Connection: Upgrade' -H 'Upgrade: websocket')" = 'upgrade=websocket/upgrade' ] ||
   fail "the WebSocket's upgrade: $(upgrade -H 'Connection: Upgrade' -H 'Upgrade: websocket')"
 [ "$(upgrade)" = 'upgrade=/' ] || fail "an upgrade nobody asked for: $(upgrade)"
+curl -fsS "$BASE/core/v1/stream" | grep -qx "host=127.0.0.1:$PORT" ||
+  fail "the address without its port: $(curl -fsS "$BASE/core/v1/stream" | grep host=)"
 
 echo "== the API gets the scheme a TLS proxy in front says, so it builds https addresses"
 for path in /core/v1/setup /.well-known/oauth-authorization-server/core/v1; do
