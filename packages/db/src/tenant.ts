@@ -77,7 +77,8 @@ const becomeSystem = (tx: Transaction) =>
   tx.execute(sql`set local role ${sql.identifier(systemRole())}`);
 
 /** Starts system work: the connection's own role must be held before it becomes the system role. */
-const enterSystem = () => sql`select ${HELD}, set_config('role', ${systemRole()}, true)`;
+const enterSystem = (statementMs?: number) =>
+  sql`select ${HELD}, set_config('role', ${systemRole()}, true)${statementMs ? sql`, set_config('statement_timeout', ${String(statementMs)}, true)` : sql``}`;
 
 /** A personal account's transaction never widens to an organisation or to system work. */
 const outOfAccount = (asked: string, accountId: string) =>
@@ -162,9 +163,15 @@ export const readInOrg = <T>(
     ? withOrg(orgId, (tx) => statement(tx).execute())
     : transactOnce({ enter: enterOrg(orgId, rowLimitsOf(callerFor('background'))) }, statement);
 
+export interface LongWork {
+  /** How long one of its statements may take, longer than a request's. */
+  statementMs: number;
+}
+
 export const withSystem = async <T>(
   reason: string,
   fn: (tx: Transaction) => Promise<T>,
+  long?: LongWork,
 ): Promise<T> => {
   const current = openScope();
 
@@ -175,13 +182,15 @@ export const withSystem = async <T>(
       throw new Error(`system scope (${reason}) asked for inside the scope of ${current.orgId}`);
     }
 
+    if (long) throw new Error(`long work (${reason}) needs a transaction of its own`);
+
     return fn(current.tx);
   }
 
   const who = callerFor(reason);
 
   // core_grant_runtime lets the runtime role take it.
-  return transact({ enter: enterSystem() }, (tx) =>
+  return transact({ enter: enterSystem(long?.statementMs), ...long }, (tx) =>
     scopeStorage.run({ caller: who, tx, orgId: null }, () => fn(tx)),
   );
 };

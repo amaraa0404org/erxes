@@ -134,10 +134,10 @@ describe('what a page starts with', () => {
     forgetEntitlements(t.ids.acme);
 
     const asked = Date.now();
-    const { plan, plugins, ...start } = await acme.start.page({});
+    const { plan, plugins, pluginSession, ...start } = await acme.start.page({ page: 'hr' });
 
     expect(Date.now() - asked).toBeLessThan(1500);
-    expect({ plan, plugins }).toEqual({ plan: undefined, plugins: undefined });
+    expect([plan, plugins, pluginSession]).toEqual([undefined, undefined, undefined]);
     expect(start).toEqual({
       me: await acme.auth.me(),
       workspaces: await acme.workspaces.list(),
@@ -150,7 +150,8 @@ describe('what a page starts with', () => {
 
     // Asked for by itself, the plan is waited for, and the next page starts with it.
     expect(await acme.saas.plan()).toMatchObject({ saas: true, plugins: [{ code: 'hr' }] });
-    expect(await acme.start.page({})).toMatchObject({
+    expect(await acme.start.page({ page: 'hr' })).toMatchObject({
+      pluginSession: { token: expect.any(String) as unknown },
       plan: await acme.saas.plan(),
       plugins: await acme.plugins.list(),
     });

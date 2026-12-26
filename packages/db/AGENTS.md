@@ -18,7 +18,9 @@ Drizzle schema, client and migrator for core's tables. Schema changes follow `.a
   key's row limits (owners, tags) apply as `erxes_core_keyed`, which `withOrg` becomes in the
   statement that sets them; other callers never read that policy. `withOrgDetached` commits on its own
   even when the surrounding scope rolls back (recording why a request was refused). `savepoint(fn)`
-  rolls back only `fn` when it throws, for errors the caller handles. A connection whose role
+  rolls back only `fn` when it throws, for errors the caller handles. Work side by side in one
+  transaction takes turns: what is asked beside an open savepoint waits until that has ended
+  (`src/level.ts`), so a savepoint's work must not wait for a statement asked outside it. A connection whose role
   bypasses row level security (the owner, a superuser) gets no scope: it throws before `fn` runs.
   Migrations need none, so they run as the owner.
 - A person's own rows (`docs/personal-accounts.md`) take `accountIdColumn()` from `src/table.ts`
