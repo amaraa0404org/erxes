@@ -1,6 +1,6 @@
 import { format, formatDistance, formatDistanceStrict, parseISO } from 'date-fns';
 import { enUS } from 'react-day-picker/locale/en-US';
-import { mn } from 'react-day-picker/locale/mn';
+import { mn as mnDates } from 'react-day-picker/locale/mn';
 import { useTranslation } from 'react-i18next';
 import { fixNum } from './numbers';
 
@@ -24,6 +24,21 @@ const en: typeof enUS = {
 
       return modifiers.selected ? `${named}, selected` : named;
     },
+  },
+};
+
+/**
+ * react-day-picker's Mongolian, with the date people read everywhere (`PP`) as its short
+ * "2026.11.14": "2026 оны 11-р сарын 14" is twice as long and was cut off in lists.
+ */
+const mn: typeof mnDates = {
+  ...mnDates,
+  formatLong: {
+    ...mnDates.formatLong,
+    date: (options) =>
+      mnDates.formatLong.date(
+        options.width === 'medium' ? { ...options, width: 'short' } : options,
+      ),
   },
 };
 
@@ -52,9 +67,9 @@ export const formatter = (language: string) => {
   return {
     /** The language's date-fns locale with the calendar's labels, for `Calendar`. */
     locale,
-    /** A date in a date-fns pattern; `PP` by default ("Nov 14, 2026"). */
+    /** A date in a date-fns pattern; `PP` by default ("Nov 14, 2026", "2026.11.14"). */
     date: (value: DateInput, pattern = 'PP') => format(toDate(value), pattern, { locale }),
-    /** A date and time: "Nov 14, 2026, 2:30 PM". */
+    /** A date and time: "Nov 14, 2026, 2:30 PM", "2026.11.14 14:30". */
     dateTime: (value: DateInput) => format(toDate(value), 'PPp', { locale }),
     /** A time of day: "2:30 PM", or "14:30" in a 24-hour language. */
     time: (value: DateInput) => format(toDate(value), 'p', { locale }),
