@@ -65,25 +65,34 @@ export const stored = <T>({ key, schema, initial, session }: StoredOptions<T>) =
   );
 };
 
-/**
- * Drops what the browser keeps for one organisation. Its tabs, drafts and assistant state go
- * when the session no longer works there.
- */
-export const forgetWorkspaceStorage = (orgId: string) => {
-  const prefix = `erxes:o:${orgId}:`;
-
+/** Drops the keys that match from what the browser keeps, for good and for this tab. */
+const forgetKeys = (matches: (key: string) => boolean) => {
   for (const session of [false, true]) {
     try {
       const storage = session ? window.sessionStorage : window.localStorage;
       const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index));
 
       keys
-        .filter((key): key is string => key?.startsWith(prefix) ?? false)
+        .filter((key): key is string => key !== null && matches(key))
         .forEach((key) => storage.removeItem(key));
     } catch {
       // Blocked storage keeps nothing to drop.
     }
   }
+};
+
+/**
+ * Drops what the browser keeps for one organisation. Its tabs, drafts and assistant state go
+ * when the session no longer works there.
+ */
+export const forgetWorkspaceStorage = (orgId: string) =>
+  forgetKeys((key) => key.startsWith(`erxes:o:${orgId}:`));
+
+/** Drops one value (`erxes:<area>:<name>`) in every organisation. */
+export const forgetStored = (key: string) => {
+  const name = key.slice('erxes:'.length);
+
+  forgetKeys((kept) => kept === key || /^erxes:o:[^:]+:(.*)$/.exec(kept)?.[1] === name);
 };
 
 /** One stored atom per id (a table, a user, a list), under `<key>:<id>`. */

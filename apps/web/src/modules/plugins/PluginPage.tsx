@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { BranchHost } from '~/modules/branch/BranchHost';
 import { HostedPluginPage } from './HostedPluginPage';
 import { PluginBoundary, PluginError } from './PluginBoundary';
+import { pluginApps, pluginBasePath } from './pluginConfig';
+import { useKeepPluginFiles } from './pluginFiles';
 import { pluginPageQuery } from './pluginPage';
 import type { PluginRemote } from './remotes';
 import type { LoadedPlugin } from './types';
@@ -19,6 +21,13 @@ const RemotePluginPage = ({ plugin, remotes, module }: PluginPageProps) => {
   const { remote } = plugin;
 
   const page = useQuery(pluginPageQuery(remotes, remote, module));
+  const app = pluginApps(plugin.config).find(({ name }) => name === module);
+
+  useKeepPluginFiles(
+    pluginBasePath(app?.path ?? plugin.config.path),
+    remotes.find(({ name }) => name === remote)?.entry,
+    Boolean(page.data),
+  );
 
   if (page.error && !page.isFetching) {
     return (

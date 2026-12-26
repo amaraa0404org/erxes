@@ -6,6 +6,7 @@ import { paths } from '~/lib/paths';
 import { ChatLink } from '~/modules/chat/ChatLink';
 import { SectionLink } from '~/modules/chat/SectionLink';
 import { pluginApps, pluginBasePath } from '~/modules/plugins/pluginConfig';
+import { useDropPluginFiles } from '~/modules/plugins/pluginFiles';
 import { usePlugins } from '~/modules/plugins/usePlugins';
 import { OnboardingGuard } from '~/modules/onboarding/OnboardingGuard';
 import { MainLayout } from './MainLayout';
@@ -107,6 +108,13 @@ const MainOnboardingPage = lazyNamed(
 
 const PluginPage = lazyNamed(() => import('~/modules/plugins/PluginPage'), 'PluginPage');
 
+/** No plugin has this page (any more). */
+const NoPluginPage = () => {
+  useDropPluginFiles(useLocation().pathname);
+
+  return <NotFoundPage />;
+};
+
 /** Each plugin app's pages mount at its `/<path>/*`; only the open one's code loads. */
 const PluginRoutes = () => {
   const { pathname } = useLocation();
@@ -127,7 +135,7 @@ const PluginRoutes = () => {
           );
         }),
       )}
-      <Route path="*" element={loading ? <PageSpinner /> : <NotFoundPage />} />
+      <Route path="*" element={loading ? <PageSpinner /> : <NoPluginPage />} />
     </Routes>
   );
 };

@@ -177,7 +177,7 @@ export { fixNum } from './lib/numbers';
 
 export { type CurrencyCode, isCurrencyCode } from './constants/currencyCode';
 
-export { forgetWorkspaceStorage, stored, storedFamily } from './lib/stored';
+export { forgetStored, forgetWorkspaceStorage, stored, storedFamily } from './lib/stored';
 
 export { oneOf, textOf } from './lib/text';
 
