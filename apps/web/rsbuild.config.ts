@@ -16,10 +16,11 @@ const scalar = resolve(
 );
 
 // Tabler's icons, a file each, for those a manifest names: drawing one loads that one alone. Kept
-// for good by the browser, so the version is in the address.
+// for good by the browser, so the version is in the address; without dots, which `copy` takes for a
+// file's extension.
 const icons = dirname(fileURLToPath(import.meta.resolve('@tabler/icons/outline/apps.svg')));
 
-const iconsAt = `/static/icons/${tabler.version}`;
+const iconsAt = `/static/icons/${tabler.version.replaceAll('.', '-')}`;
 
 // The dev server's port and API address come from the shell.
 const { WEB_PORT, CORE_API_URL } = process.env;
@@ -59,7 +60,7 @@ export default defineConfig({
         context: scalar,
         to: 'static/scalar/',
       },
-      { from: '*.svg', context: icons, to: `.${iconsAt}/` },
+      { from: '*.svg', context: icons, to: `${iconsAt.slice(1)}/` },
     ],
   },
   dev: {

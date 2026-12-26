@@ -5,6 +5,7 @@ import { BranchInBar } from '~/modules/branch/BranchSlot';
 import { ChatButton } from '~/modules/chat/ChatButton';
 import { FavoriteStar } from '~/modules/favorites/FavoriteStar';
 import { NotificationsBell } from '~/modules/notifications/NotificationsBell';
+import { useLoadPluginAhead } from '~/modules/plugins/pluginPage';
 import { GlobalSearch } from '~/modules/search/GlobalSearch';
 import { WorkspaceMenu } from '~/modules/workspaces/WorkspaceMenu';
 import { WorkspaceBack } from './Back';
@@ -32,6 +33,7 @@ export const CoreTab = ({
   const appLabel = useCoreAppLabel();
   const { routeApp, tabs, open, close, closeOthers, closeToRight, move } = useAppTabs(apps);
   const picking = useAtomValue(pickingState) !== null;
+  const loadAhead = useLoadPluginAhead();
 
   return (
     <CoreTabBar vertical={vertical} atEnd={atEnd} back={<WorkspaceBack apps={apps} />}>
@@ -41,11 +43,13 @@ export const CoreTab = ({
         apps={apps}
         activeId={routeApp?.id}
         showLabel={tabs.length === 0}
+        onPoint={loadAhead}
         onSelect={open}
       />
       <CoreTabAppTabs
         tabs={tabs}
         activeId={picking ? undefined : routeApp?.id}
+        onPoint={loadAhead}
         onSelect={open}
         onClose={close}
         onCloseOthers={closeOthers}

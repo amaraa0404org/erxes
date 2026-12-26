@@ -5,7 +5,6 @@ import { getDefaultStore } from 'jotai';
 import { initReactI18next } from 'react-i18next';
 import { z } from 'zod';
 import { LANGUAGE_COOKIE } from '@erxes/core-contract/workspacePaths';
-import enAutomations from './locales/en/automations.json';
 import enCommon from './locales/en/common.json';
 import enContact from './locales/en/contact.json';
 import enOrganization from './locales/en/organization.json';
@@ -67,7 +66,6 @@ export const i18nReady = i18n
         // import and export, built-in roles, the plan, emails' delivery words.
         workspace: enWorkspace,
         organization: enOrganization,
-        automations: enAutomations,
         product: enProduct,
         views: enViews,
         // erxes-ui's own controls (table, sidebar, pickers, calendar).
@@ -78,9 +76,9 @@ export const i18nReady = i18n
     lng: store.get(languageState),
     fallbackLng: 'en',
     // Namespaces not listed here (`broadcasts`) load, in every language, when a page first uses
-    // them; until then the strings' defaults in the code show. `settings` loads with the
-    // settings routes (AppRoutes waits for it), so only those pages may use it.
-    ns: ['common', 'contact', 'workspace', 'organization', 'automations', 'product', 'views', 'ui'],
+    // them; until then the strings' defaults in the code show. `settings` and `automations` load
+    // with their routes (AppRoutes waits for them), so only those pages may use them.
+    ns: ['common', 'contact', 'workspace', 'organization', 'product', 'views', 'ui'],
     defaultNS: 'common',
     fallbackNS: 'common',
     interpolation: { escapeValue: false },

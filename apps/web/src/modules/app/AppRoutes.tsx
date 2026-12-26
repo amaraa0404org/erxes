@@ -25,10 +25,14 @@ const ProductsRoutes = lazyNamed(
   'ProductsRoutes',
 );
 
-const AutomationsRoutes = lazyNamed(
-  () => import('~/modules/automations/AutomationsRoutes'),
-  'AutomationsRoutes',
-);
+const AutomationsRoutes = lazyNamed(async () => {
+  const [routes] = await Promise.all([
+    import('~/modules/automations/AutomationsRoutes'),
+    i18n.loadNamespaces('automations'),
+  ]);
+
+  return routes;
+}, 'AutomationsRoutes');
 
 const BroadcastsRoutes = lazyNamed(
   () => import('~/modules/broadcasts/BroadcastsRoutes'),
@@ -44,9 +48,10 @@ const ObjectsRoutes = lazyNamed(
 
 const ConnectAppPage = lazyNamed(() => import('~/modules/auth/ConnectAppPage'), 'ConnectAppPage');
 
-// The settings pages' words load beside their code, so they never show untranslated.
+// The settings pages' words load beside their code, so they never show untranslated; some show an
+// automation's steps.
 const withSettingsWords = async <T,>(code: Promise<T>) => {
-  const [loaded] = await Promise.all([code, i18n.loadNamespaces('settings')]);
+  const [loaded] = await Promise.all([code, i18n.loadNamespaces(['settings', 'automations'])]);
 
   return loaded;
 };

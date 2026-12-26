@@ -22,7 +22,10 @@ export const PluginOutline = z.object({
   apps: z
     .array(z.object({ name: z.string().trim().min(1).max(60), path: Path, icon: IconName }))
     .max(20),
-  /** Its first settings page (`CONFIG.settings`). */
+  /**
+   * Its first settings page (`CONFIG.settings`), else the fields of its first record type with
+   * `dataFields`: `/settings/data-model/fields/<type>`.
+   */
   settings: Path.optional(),
   /** The permission each of its reports asks for (`CONFIG.reports`); null: open to everybody. */
   reports: z.array(z.string().max(100).nullable()).max(50).optional(),

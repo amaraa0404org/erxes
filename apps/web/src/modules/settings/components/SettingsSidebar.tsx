@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useHref, useLocation, useNavigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { usePluginSettingsLinks } from '~/modules/plugins/pluginSettingsLinks';
-import { EVERY_PLUGIN } from '~/modules/plugins/usePlugins';
+import { UNTOLD_PLUGINS } from '~/modules/plugins/usePlugins';
 import { isUnder, useOpenSettingsPage, useSettingsGroups } from './settingsMenu';
 import { settingsReturnTo } from './settingsReturn';
 
@@ -57,7 +57,7 @@ const ExitButton = () => {
 /** The installed plugins' own settings pages; an arrow marks those outside Settings. */
 const PluginLinks = () => {
   const { t } = useTranslation('common', { keyPrefix: 'sidebar' });
-  const links = usePluginSettingsLinks(EVERY_PLUGIN);
+  const links = usePluginSettingsLinks(UNTOLD_PLUGINS);
 
   if (!links.length) return null;
 

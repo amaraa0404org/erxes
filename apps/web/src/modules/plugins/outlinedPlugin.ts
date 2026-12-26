@@ -1,6 +1,7 @@
 import type { PluginOutline } from '@erxes/core-contract';
 import { namedIcon } from './namedIcon';
 import { pluginApps } from './pluginConfig';
+import { pluginSettingsPath } from './pluginDataFields';
 import type { LoadedPluginConfig } from './types';
 
 /** What a plugin adds beside its apps, for one whose code isn't there. */
@@ -45,7 +46,7 @@ export const compareWithOutline = (
     apps: [outline.apps, apps].map((list) =>
       listed(list.map(({ name, path }) => `${name} at ${path.replace(/^\/+|\/+$/g, '')}`)),
     ),
-    settings: [outline.settings, config.settings[0]?.path].map((path) => path ?? 'none'),
+    settings: [outline.settings, pluginSettingsPath(config)].map((path) => path ?? 'none'),
     reports: [
       listed((outline.reports ?? []).map((permission) => permission ?? 'everybody')),
       listed(config.reports.map(({ permission }) => permission ?? 'everybody')),

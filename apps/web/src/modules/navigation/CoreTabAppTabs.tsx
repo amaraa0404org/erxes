@@ -33,6 +33,7 @@ const CoreTabAppTab = ({
   app,
   active,
   tabbable,
+  onPoint,
   onSelect,
   onClose,
   onKeyDown,
@@ -42,6 +43,7 @@ const CoreTabAppTab = ({
   active: boolean;
   /** The one tab Tab stops on: the active one, else the first (Settings has no app tab). */
   tabbable: boolean;
+  onPoint: () => void;
   onSelect: () => void;
   onClose: () => void;
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
@@ -86,6 +88,7 @@ const CoreTabAppTab = ({
           aria-label={vertical ? label : undefined}
           data-active={active}
           render={<TabSurface active={active} dragging={isDragging} />}
+          onPointerEnter={onPoint}
           onClick={onSelect}
           onKeyDown={(event) => handleTabKey(event, { onSelect, onClose, onKeyDown })}
         >
@@ -148,6 +151,7 @@ const TabSorting = ({
 export const CoreTabAppTabs = ({
   tabs,
   activeId,
+  onPoint,
   onSelect,
   onClose,
   onCloseOthers,
@@ -159,6 +163,8 @@ export const CoreTabAppTabs = ({
   activeId?: string;
   /** A tab after the apps', open now, so it is the one Tab stops on. */
   extraTab?: ReactNode;
+  /** The pointer reached the tab of the app at `path`. */
+  onPoint: (path: string) => void;
   onSelect: (app: NavApp) => void;
   onClose: (id: string) => void;
   onCloseOthers: (id: string) => void;
@@ -199,6 +205,7 @@ export const CoreTabAppTabs = ({
               tabbable={app.id === tabbableId}
               canCloseOthers={tabs.length > 1}
               canCloseToRight={index < tabs.length - 1}
+              onPoint={() => onPoint(app.path)}
               onSelect={() => onSelect(app)}
               onClose={() => onClose(app.id)}
               onCloseOthers={() => onCloseOthers(app.id)}

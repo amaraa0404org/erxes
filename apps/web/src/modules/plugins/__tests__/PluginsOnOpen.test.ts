@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import type { PluginOutline } from '@erxes/core-contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, createElement } from 'react';
+import { act, createElement, type FunctionComponent } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { pluginApps } from '../pluginConfig';
+import { useLoadPluginAhead } from '../pluginPage';
 import { AFTER_THE_PAGE, EVERY_PLUGIN, pluginsNamed, usePlugins } from '../usePlugins';
 
 const asked: string[] = [];
@@ -62,6 +63,21 @@ afterEach(() => {
   for (const name of Object.keys(configs)) delete configs[name];
 });
 
+const draw = async (Part: FunctionComponent) => {
+  const container = document.createElement('div');
+
+  document.body.append(container);
+  root = createRoot(container);
+
+  await act(async () =>
+    root?.render(
+      createElement(QueryClientProvider, { client: new QueryClient() }, createElement(Part)),
+    ),
+  );
+
+  return container;
+};
+
 /** What a part of a page sees that asks for `toLoad`: each plugin's apps, then whether it waits. */
 const see = async (toLoad?: Parameters<typeof usePlugins>[0]) => {
   const Part = () => {
@@ -77,18 +93,18 @@ const see = async (toLoad?: Parameters<typeof usePlugins>[0]) => {
     return createElement('p', null, `${names.join(' ')}${loading ? ' …' : ''}`);
   };
 
-  const container = document.createElement('div');
+  return draw(Part);
+};
 
-  document.body.append(container);
-  root = createRoot(container);
+const PluginTab = () => {
+  const loadAhead = useLoadPluginAhead();
+  const { plugins } = usePlugins();
 
-  await act(async () =>
-    root?.render(
-      createElement(QueryClientProvider, { client: new QueryClient() }, createElement(Part)),
-    ),
+  return createElement(
+    'button',
+    { type: 'button', onClick: () => loadAhead('sales') },
+    plugins.length,
   );
-
-  return container;
 };
 
 describe('which plugins’ code loads', () => {
@@ -107,16 +123,33 @@ describe('which plugins’ code loads', () => {
     expect(container.textContent).toContain('sales(sales)');
   });
 
-  it('for an address no manifest tells about, those that don’t tell', async () => {
-    const container = await see({ at: '/old' });
+  it('for an address no manifest tells about, the one of that name, else those that don’t tell', async () => {
+    registry.push(installed('older'));
 
-    await vi.waitFor(() => expect(container.textContent).toBe('sales(sales) phone() old(old)'));
+    const container = await see({ at: '/old/orders' });
+
+    await vi.waitFor(() => expect(container.textContent).toBe('sales(sales) phone() old(old) …'));
     expect(asked).toEqual(['old']);
+
+    act(() => root?.unmount());
+    asked.length = 0;
+    await see({ at: '/elsewhere' });
+    await vi.waitFor(() => expect(asked).toEqual(['old', 'older']));
   });
 
   it('after the page: those with something on every page, and those that don’t tell', async () => {
     await see(AFTER_THE_PAGE);
     await vi.waitFor(() => expect(asked).toEqual(['phone', 'old']));
+  });
+
+  it('the one whose tab the pointer reaches, before the click', async () => {
+    const container = await draw(PluginTab);
+
+    await vi.waitFor(() => expect(container.textContent).toBe('2'));
+    expect(asked).toEqual([]);
+
+    act(() => container.querySelector('button')?.click());
+    await vi.waitFor(() => expect(asked).toEqual(['sales_ui/sales', 'sales']));
   });
 
   it('the one a record is of, and every one where all of them may add something', async () => {

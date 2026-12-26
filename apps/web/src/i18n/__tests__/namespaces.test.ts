@@ -72,6 +72,7 @@ describe('i18n namespaces', () => {
 
     expect(i18n.hasResourceBundle('en', 'workspace')).toBe(true);
     expect(i18n.hasResourceBundle('en', 'settings')).toBe(false);
+    expect(i18n.hasResourceBundle('en', 'automations')).toBe(false);
     expect(i18n.t('tags.add-tag', { ns: 'workspace' })).toBe('Add tag');
     // The team members' words come with the settings pages or a member's panel.
     expect(i18n.exists('team-member.name', { ns: 'workspace' })).toBe(false);

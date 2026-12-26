@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { BranchHost } from '~/modules/branch/BranchHost';
 import { HostedPluginPage } from './HostedPluginPage';
 import { PluginBoundary, PluginError } from './PluginBoundary';
-import { loadedPluginComponent, loadPluginComponent, type PluginRemote } from './remotes';
+import { pluginPageQuery } from './pluginPage';
+import type { PluginRemote } from './remotes';
 import type { LoadedPlugin } from './types';
 
 interface PluginPageProps {
@@ -17,15 +18,7 @@ interface PluginPageProps {
 const RemotePluginPage = ({ plugin, remotes, module }: PluginPageProps) => {
   const { remote } = plugin;
 
-  // Module Federation loading, not an API call: keyed by the module it loads.
-  const page = useQuery({
-    queryKey: ['plugin-page', remote, module],
-    queryFn: () => loadPluginComponent(remotes, remote, module),
-    initialData: () => loadedPluginComponent(remote, module),
-    staleTime: Infinity,
-    gcTime: Infinity,
-    retry: false,
-  });
+  const page = useQuery(pluginPageQuery(remotes, remote, module));
 
   if (page.error && !page.isFetching) {
     return (

@@ -38,9 +38,14 @@ export const pluginsNamed =
 const opens = (pathname: string) => (path: string) =>
   `${pathname}/`.startsWith(`${pluginBasePath(path)}/`);
 
-/** The plugin whose app is at `pathname`; while none says so, those that don't tell. */
+/**
+ * The plugin whose app is at `pathname`. While no manifest says so, the one of that name that
+ * doesn't tell (most have their app at their name), else all that don't.
+ */
 const pluginAt = (remotes: PluginRemote[], pathname: string): PluginsToLoad => {
-  const at = remotes.find(({ outline }) => outline?.apps.some(({ path }) => opens(pathname)(path)));
+  const at =
+    remotes.find(({ outline }) => outline?.apps.some(({ path }) => opens(pathname)(path))) ??
+    remotes.find(({ outline, plugin }) => !outline && plugin && opens(pathname)(plugin));
 
   return at ? ({ name }) => name === at.name : UNTOLD_PLUGINS;
 };
