@@ -8,6 +8,9 @@ const SILENT_MS = 150_000;
 /** A browser pings every 25 s, in a tab nobody looks at once a minute; one that doesn't is gone. */
 const GONE_MS = 120_000;
 
+/** One opened since core wrote down whom it serves is not in its list yet. */
+const NEW_MS = 10_000;
+
 /** Closes one that core knows nothing of, or whose browser is gone: it may have missed something. */
 const LOST = 1013;
 
@@ -59,10 +62,11 @@ export class Live extends DurableObject implements LiveRoom {
       const [id = '', letInBy = '', openedAt] = this.ctx.getTags(socket);
       const heard = this.ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime();
       const isGone = Date.now() - (heard ?? Number(openedAt)) > GONE_MS;
+      const isNew = letInBy === run && Date.now() - Number(openedAt) < NEW_MS;
 
       if (known.has(id) && !isGone) here.push(id);
       // The name of a run that started later sorts after this one's.
-      else if (letInBy <= run) socket.close(LOST);
+      else if (letInBy <= run && !isNew) socket.close(LOST);
     }
 
     await this.ctx.storage.setAlarm(Date.now() + SILENT_MS);
