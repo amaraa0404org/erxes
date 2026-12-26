@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 
 /**
  * Saves a description editor when you click or tab anywhere outside it, never while
  * typing. Focus can't be trusted to leave the editor first: closing the image preview
  * or a toolbar menu drops it on the page. An edit that arrives while focus is already
- * outside, such as an upload that finishes after you moved on, saves right away.
+ * outside, such as an upload that finishes after you moved on, saves right away. So does one the
+ * page goes away under: Back or Escape on the keyboard leaves without a click or a new focus.
  */
 export const useSaveOnLeave = ({
   value,
@@ -30,6 +31,10 @@ export const useSaveOnLeave = ({
     saved.current = latest.current;
     onSave(latest.current);
   };
+
+  const saveOnClose = useEffectEvent(save);
+
+  useEffect(() => () => saveOnClose(), []);
 
   useEffect(() => {
     const leave = (event: Event) => {
