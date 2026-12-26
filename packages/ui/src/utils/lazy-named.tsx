@@ -155,6 +155,9 @@ export const LoadingBoundary = ({
   fallback?: ReactNode;
   children: ReactNode;
 }) => {
+  // The React Compiler would keep the `Suspense` element of the last time.
+  'use no memo';
+
   // Rendering again gives `Suspense` new props, so React tries its children again.
   const [, onArrival] = useReducer((count: number) => count + 1, 0);
 
