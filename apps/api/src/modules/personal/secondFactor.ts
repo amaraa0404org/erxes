@@ -1,14 +1,23 @@
 import type { coreContract } from '@erxes/core-contract';
-import { accounts, accountTwoFactors, accountVerifications, withSystem } from '@erxes/core-db';
+import {
+  accounts,
+  accountTwoFactors,
+  accountVerifications,
+  newId,
+  type Transaction,
+  withSystem,
+} from '@erxes/core-db';
 import type { InferContractRouterInputs } from '@orpc/contract';
 import { eq, sql } from 'drizzle-orm';
+import { Secret } from 'otpauth';
 import { symmetricEncrypt } from 'better-auth/crypto';
 import { config } from '~/config';
 import { forwardCookies, sessionHeaders } from '~/http/accountSession';
 import { fail } from '~/http/errors';
 import { coreKey } from '~/lib/coreKey';
-import { hmacSha256 } from '~/lib/crypto';
+import { hmacSha256, randomToken } from '~/lib/crypto';
 import { type CoreContext, httpOf } from '~/orpc';
+import { otpauthUri } from '../auth/totp';
 import { newRecoveryCodes } from '../auth/twoFactor.service';
 import { endOtherSessions } from './accounts';
 import { recordPersonalEvent } from './activity';
@@ -104,8 +113,8 @@ export const finishWithFactor = async (
   );
 };
 
-/** The person at this browser has their phone, or a recovery code: before the factor changes. */
-const proveFactor = async (context: CoreContext, input: Factor) => {
+/** The person at this browser has their phone, or a recovery code. */
+export const proveFactor = async (context: CoreContext, input: Factor) => {
   const { accountId } = personOf(context);
 
   await assertNotLocked(accountId);
@@ -129,26 +138,58 @@ const requireFactor = async (person: Person, wanted: boolean) => {
 
   if (row?.on === wanted) return;
 
-  throw wanted
-    ? fail('NOT_ENABLED', 'Set up two-factor sign-in first')
-    : fail('ALREADY_ENABLED', 'Two-factor sign-in is already on');
+  throw wanted ? fail('NOT_ENABLED', 'Set up two-factor sign-in first') : alreadyOn();
 };
 
-/** Starts the setup: the secret for the app. 400 WRONG_PASSWORD when they have one and it isn't it. */
-export const setUpFactor = async (context: CoreContext, password: string | undefined) => {
-  await requireFactor(personOf(context), false);
+const alreadyOn = () => fail('ALREADY_ENABLED', 'Two-factor sign-in is already on');
 
-  const started = await answered(
-    auth.get().api.enableTwoFactor({
-      body: { method: 'totp', password },
-      headers: sessionHeaders(httpOf(context).req),
-    }),
+/** As Better Auth keeps what only the server may read. */
+const sealed = async (data: string) =>
+  symmetricEncrypt({ key: (await auth.get().$context).secretConfig, data });
+
+/**
+ * Starts the setup: a secret for the app, kept as Better Auth keeps its own, which then checks the
+ * codes. (Its own `enableTwoFactor` asks for the password, where people here `confirm`.)
+ */
+export const setUpFactor = async ({ accountId, email }: Person) => {
+  // The app gets the bytes of this text, in base32.
+  const text = randomToken(24);
+
+  const row = {
+    secret: await sealed(text),
+    backupCodes: await sealed(JSON.stringify(newRecoveryCodes())),
+    failedVerificationCount: 0,
+    lockedUntil: null,
+  };
+
+  const [started] = await withSystem('start two-factor setup', (tx) =>
+    tx
+      .insert(accountTwoFactors)
+      .values({ id: newId(), accountId, ...row })
+      .onConflictDoUpdate({
+        target: accountTwoFactors.accountId,
+        set: row,
+        setWhere: eq(accountTwoFactors.verified, false),
+      })
+      .returning({ id: accountTwoFactors.id }),
   );
 
-  const uri = 'totpURI' in started ? started.totpURI : '';
+  if (!started) throw alreadyOn();
 
-  return { uri, secret: new URL(uri).searchParams.get('secret') ?? '' };
+  const secret = Secret.fromUTF8(text).base32;
+
+  return { secret, uri: otpauthUri(secret, email) };
 };
+
+/** The recovery codes not used yet; none while the second step is off. */
+const recoveryCodesOf = async (accountId: string) => {
+  const { backupCodes } = await auth.get().api.viewBackupCodes({ body: { userId: accountId } });
+
+  return backupCodes;
+};
+
+export const countRecoveryCodes = async (accountId: string) =>
+  (await recoveryCodesOf(accountId)).length;
 
 /** The app's first code turns the second step on and ends every other session. */
 export const turnOnFactor = async (context: CoreContext, code: string) => {
@@ -160,9 +201,7 @@ export const turnOnFactor = async (context: CoreContext, code: string) => {
   const headers = await proveFactor(context, { code });
   const token = tokenIn(headers);
 
-  const { backupCodes } = await auth
-    .get()
-    .api.viewBackupCodes({ body: { userId: person.accountId } });
+  const recoveryCodes = await recoveryCodesOf(person.accountId);
 
   await withSystem('two-factor sign-in is on', async (tx) => {
     await takePlace(tx, person, token);
@@ -171,33 +210,38 @@ export const turnOnFactor = async (context: CoreContext, code: string) => {
   await recordPersonalEvent(person.accountId, 'account.two_factor_enabled');
   forwardCookies(httpOf(context).res, headers);
 
-  return backupCodes;
+  return recoveryCodes;
 };
 
-/** Turns the second step off, or replaces the recovery codes, once the person proved they have it. */
-export const changeFactor = async (context: CoreContext, input: Factor, disable: boolean) => {
-  const person = personOf(context);
-
+/** Signs the person out everywhere else, for a change `work` makes to their second step. */
+const changing = async (person: Person, work: (tx: Transaction) => Promise<unknown>) => {
   await requireFactor(person, true);
-  await proveFactor(context, input);
-
-  const codes = newRecoveryCodes();
-  const { secretConfig } = await auth.get().$context;
-  const backupCodes = await symmetricEncrypt({ key: secretConfig, data: JSON.stringify(codes) });
-
   await withSystem('change two-factor sign-in', async (tx) => {
-    const own = eq(accountTwoFactors.accountId, person.accountId);
-
-    if (disable) {
-      await tx.delete(accountTwoFactors).where(own);
-      await tx
-        .update(accounts)
-        .set({ twoFactorEnabled: false })
-        .where(eq(accounts.id, person.accountId));
-    } else await tx.update(accountTwoFactors).set({ backupCodes }).where(own);
-
+    await work(tx);
     await endOtherSessions(tx, person.accountId, { sessionId: person.sessionId });
   });
+};
+
+const ownFactor = ({ accountId }: Person) => eq(accountTwoFactors.accountId, accountId);
+
+export const turnOffFactor = async (person: Person) => {
+  await changing(person, async (tx) => {
+    await tx.delete(accountTwoFactors).where(ownFactor(person));
+    await tx
+      .update(accounts)
+      .set({ twoFactorEnabled: false })
+      .where(eq(accounts.id, person.accountId));
+  });
+  await recordPersonalEvent(person.accountId, 'account.two_factor_disabled');
+};
+
+export const renewRecoveryCodes = async (person: Person) => {
+  const codes = newRecoveryCodes();
+  const backupCodes = await sealed(JSON.stringify(codes));
+
+  await changing(person, (tx) =>
+    tx.update(accountTwoFactors).set({ backupCodes }).where(ownFactor(person)),
+  );
 
   return codes;
 };

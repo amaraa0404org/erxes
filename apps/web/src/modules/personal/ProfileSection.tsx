@@ -1,6 +1,7 @@
 import type { Icon } from '@tabler/icons-react';
-import { AppBreadcrumb, cn, PageContainer, PageHeader, ScrollArea } from 'erxes-ui';
+import { buttonVariants, cn, PageContainer, PageHeader, ScrollArea } from 'erxes-ui';
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 
 /** Elevated card surface shared across Profile's pages: paper on cool canvas in light, subtle lift in dark. */
 export const PROFILE_SURFACE =
@@ -21,50 +22,51 @@ interface Heading {
 }
 
 /** The page's header: its name (the bar above says it is the person's account) and its actions. */
-const SectionHeader = ({ to, title, icon, actions }: Heading & { actions?: ReactNode }) => (
+const SectionHeader = ({
+  to,
+  title,
+  icon: SectionIcon,
+  as: Name,
+  actions,
+}: Heading & { as: 'h1' | 'span'; actions?: ReactNode }) => (
   <PageHeader>
     <PageHeader.Start>
-      <AppBreadcrumb items={[{ label: title, to, icon }]} />
+      <Name className="min-w-0">
+        <Link to={to} aria-current="page" className={buttonVariants({ variant: 'ghost' })}>
+          <SectionIcon />
+          {title}
+        </Link>
+      </Name>
     </PageHeader.Start>
     {actions && <PageHeader.End>{actions}</PageHeader.End>}
   </PageHeader>
 );
 
 /**
- * A Profile page: its breadcrumb header, then its title and cards on a
- * softly tinted scroll canvas. `fill` gives the content the whole pane instead (the assistant).
+ * A Profile page: its name in the header, then its cards on a softly tinted scroll canvas. `fill` gives the content the whole pane instead (the assistant).
  */
 export const ProfileSection = ({
   actions,
-  headerActions,
   hero,
   fill = false,
   children,
   ...heading
 }: Heading & {
   actions?: ReactNode;
-  headerActions?: ReactNode;
-  /** Heads the page in place of its title, and holds the page's `h1`. */
+  /** Who or what the page is about, over its cards; it holds the page's `h1`. */
   hero?: ReactNode;
   fill?: boolean;
   children: ReactNode;
 }) => (
   <PageContainer>
-    <SectionHeader {...heading} actions={actions} />
+    <SectionHeader {...heading} as={hero ? 'span' : 'h1'} actions={actions} />
     {fill ? (
       <div className="flex min-h-0 flex-1">{children}</div>
     ) : (
       <div className="flex min-h-0 flex-1 flex-col bg-sidebar/55 dark:bg-background">
         <ScrollArea fitWidth className="flex-1">
           <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8">
-            {hero ?? (
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-                  {heading.title}
-                </h1>
-                {headerActions}
-              </div>
-            )}
+            {hero}
             {children}
           </div>
         </ScrollArea>

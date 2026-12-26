@@ -96,23 +96,23 @@ describe('a person’s password', () => {
     expect(await eventsOf('account.password_changed')).toHaveLength(1);
   });
 
-  it('changes the password with the old one, keeping this browser signed in', async () => {
+  it('changes the password once they confirm with the old one, keeping this browser signed in', async () => {
     const here = t.server.browser();
     const there = t.server.browser();
 
-    const change = (currentPassword: string, newPassword: string) =>
-      here.api.personal.password({ currentPassword, newPassword });
+    const change = (newPassword: string) => here.api.personal.changePassword({ newPassword });
+
+    const confirm = (value: string) => here.api.personal.confirm({ way: 'password', value });
 
     await signUp(here.api, NARA);
     await there.api.auth.signIn({ email: NARA.email, password: NARA.password });
-    await expect(change('Not-this-1', 'Second-pass-2')).rejects.toMatchObject({
-      code: 'WRONG_PASSWORD',
-    });
-    await expect(change(NARA.password, NARA.password)).rejects.toMatchObject({
-      code: 'SAME_PASSWORD',
-    });
-    await expect(change(NARA.password, 'weak')).rejects.toMatchObject({ status: 400 });
-    await change(NARA.password, 'Second-pass-2');
+    await expect(change('Second-pass-2')).rejects.toMatchObject({ code: 'CONFIRM_FIRST' });
+    await expect(confirm('Not-this-1')).rejects.toMatchObject({ code: 'WRONG_PASSWORD' });
+    await expect(change('Second-pass-2')).rejects.toMatchObject({ code: 'CONFIRM_FIRST' });
+    await confirm(NARA.password);
+    await expect(change(NARA.password)).rejects.toMatchObject({ code: 'SAME_PASSWORD' });
+    await expect(change('weak')).rejects.toMatchObject({ status: 400 });
+    await change('Second-pass-2');
     await expect(there.api.personal.get({})).rejects.toMatchObject({ status: 401 });
     expect((await here.api.personal.get({})).email).toBe(NARA.email);
   });

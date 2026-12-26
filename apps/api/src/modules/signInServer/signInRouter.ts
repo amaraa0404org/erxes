@@ -16,6 +16,8 @@ const identity = async (person: Person) => {
 
   return {
     ...profile,
+    // erxes keeps the picture, and shows it to them.
+    avatarUrl: profile.avatarUrl && new URL(profile.avatarUrl, config.signInServer.home).href,
     twoFactor: twoFactorEnabled,
     canCreate: false,
     ownedWorkspaces: 0,
@@ -25,7 +27,6 @@ const identity = async (person: Person) => {
     serverPages: [],
     organizations: [],
     locked: [],
-    methods: [],
   };
 };
 
@@ -78,9 +79,7 @@ export const signInRouter = {
   personal: {
     start: personal.start.handler(({ input }) => startWithCode(input.email)),
     verify: personal.verify.handler(({ context, input }) => verifyCode(context, input)),
-    introduce: securityRoutes.introduce,
-    suggestUsername: securityRoutes.suggestUsername,
-    checkUsername: securityRoutes.checkUsername,
+    ...securityRoutes,
     get: personal.get.handler(({ context }) => identity(personOf(context))),
   },
 };

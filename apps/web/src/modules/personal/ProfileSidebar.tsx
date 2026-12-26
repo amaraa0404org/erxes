@@ -22,6 +22,7 @@ import { useWorkspaceUnreadCounts } from '~/modules/notifications/workspaceNotif
 import { useWorkspaceTargets } from '~/modules/workspaces/useWorkspaceTargets';
 import { WorkspaceBadge } from '~/modules/workspaces/WorkspaceBadge';
 import { lastWorkspaceState, workspaceAddress } from '~/modules/workspaces/workspaces';
+import type { CameFrom } from './cameFrom';
 import { PlainLink } from './personalLinks';
 import { ProfileAvatar } from './ProfileAvatar';
 
@@ -64,7 +65,7 @@ const ProfileNavItem = ({
   icon: Icon;
   count?: number;
 }) => {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
 
   const active =
     to === p.root ? pathname === p.root : pathname === to || pathname.startsWith(`${to}/`);
@@ -74,7 +75,7 @@ const ProfileNavItem = ({
       <Sidebar.MenuButton
         isActive={active}
         aria-current={active ? 'page' : undefined}
-        render={<Link to={to} />}
+        render={<Link to={to} state={{ from: `${pathname}${search}` } satisfies CameFrom} />}
       >
         <ItemIcon className={active ? 'text-primary-text' : 'text-accent-foreground'} />
         <span className="min-w-0 flex-1 truncate">{name}</span>

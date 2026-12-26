@@ -4,7 +4,7 @@ import { fail } from '~/http/errors';
 import { signJwt, verifyJwt } from '~/lib/signing';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { readSecret, saveSecret } from '~/modules/secrets/vault';
-import { randomToken, sha256, verifyPassword } from '~/lib/crypto';
+import { randomToken, sha256 } from '~/lib/crypto';
 import type { coreContract } from '@erxes/core-contract';
 import type { InferContractRouterInputs } from '@orpc/contract';
 import { z } from 'zod';
@@ -25,7 +25,7 @@ export const newRecoveryCodes = () =>
   });
 
 /** The signed-in member's row. */
-const findMember = async (client: Db) => {
+export const findMember = async (client: Db) => {
   const [row] = await client
     .select()
     .from(users)
@@ -35,16 +35,6 @@ const findMember = async (client: Db) => {
   if (!row) throw fail('UNAUTHORIZED', 'Sign in to continue');
 
   return row;
-};
-
-const needPassword = async (client: Db, password: string) => {
-  const member = await findMember(client);
-
-  if (!(await verifyPassword(password, member.passwordHash))) {
-    throw fail('WRONG_PASSWORD', 'The password is not right');
-  }
-
-  return member;
 };
 
 /** A new secret for the app (not active until confirmed with a code). */
@@ -102,8 +92,16 @@ export const enableTwoFactor = async (client: Db, code: string) => {
   return { recoveryCodes };
 };
 
-export const disableTwoFactor = async (client: Db, password: string) => {
-  const member = await needPassword(client, password);
+const memberWithFactor = async (client: Db) => {
+  const member = await findMember(client);
+
+  if (!member.totpEnabledAt) throw fail('NOT_ENABLED', 'Two-factor sign-in is off');
+
+  return member;
+};
+
+export const disableTwoFactor = async (client: Db) => {
+  const member = await memberWithFactor(client);
 
   await client
     .update(users)
@@ -122,15 +120,10 @@ export const disableTwoFactor = async (client: Db, password: string) => {
     targetId: member.id,
     targetLabel: member.email,
   });
-
-  return { ok: true as const };
 };
 
-export const regenerateRecoveryCodes = async (client: Db, password: string) => {
-  const member = await needPassword(client, password);
-
-  if (!member.totpEnabledAt) throw fail('NOT_ENABLED', 'Two-factor sign-in is off');
-
+export const regenerateRecoveryCodes = async (client: Db) => {
+  const member = await memberWithFactor(client);
   const recoveryCodes = newRecoveryCodes();
 
   await client

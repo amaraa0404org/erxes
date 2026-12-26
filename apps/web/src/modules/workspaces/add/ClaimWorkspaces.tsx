@@ -112,7 +112,7 @@ const OtherEmailCode = ({
       </AuthForm>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <TextButton onClick={onBack}>{t('another-email')}</TextButton>
-        <ResendCode email={email} />
+        <ResendCode send={() => orpc.personal.start.call({ email })} />
       </div>
     </div>
   );

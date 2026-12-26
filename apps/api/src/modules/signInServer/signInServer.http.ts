@@ -2,6 +2,7 @@ import {
   LANGUAGE_COOKIE,
   orgBasePath,
   ownPage,
+  SECURITY_START,
   SIGN_IN_PATH,
   SIGN_IN_START,
 } from '@erxes/core-contract/workspacePaths';
@@ -188,9 +189,36 @@ const bridge = async (req: Request, res: Response) => {
   return res.redirect(302, withQuery(redirectUri, { state: query.state, code: code ?? undefined }));
 };
 
+const SecurityQuery = z.object({
+  back: z.string().max(2000).optional(),
+  lang: z.string().max(20).optional(),
+});
+
+/** To the person's Password & security page, which is at the sign-in server, and back to `back`. */
+const security = async (req: Request, res: Response) => {
+  const query = SecurityQuery.safeParse(req.query).data ?? {};
+  const { url } = config.signInServer;
+
+  if (!url) return res.redirect(302, '/profile/security');
+
+  const page = new URLSearchParams({
+    back: ownAddress(ownPage(query.back ?? '/') ?? '/'),
+    ...(query.lang && { lang: query.lang }),
+  });
+
+  return res.redirect(
+    302,
+    withQuery(`${url}/enter`, {
+      next: `/security?${page.toString()}`,
+      as: (await personOfCookie(req))?.accountId,
+      lang: query.lang,
+    }),
+  );
+};
+
 export const signInServerRouter = Router();
 
-signInServerRouter.use([SIGN_IN_START, BRIDGE], (_req, res, next) => {
+signInServerRouter.use([SIGN_IN_START, SECURITY_START, BRIDGE], (_req, res, next) => {
   // Nobody signs in elsewhere here, and an extension has a method of this name.
   if (!config.signInServer.url && signInMethod(ERXES)) {
     next('router');
@@ -207,3 +235,5 @@ signInServerRouter.get(SIGN_IN_START, start);
 signInServerRouter.get(ERXES_CALLBACK, finish);
 
 signInServerRouter.get(BRIDGE, bridge);
+
+signInServerRouter.get(SECURITY_START, security);

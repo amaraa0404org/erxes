@@ -34,9 +34,12 @@ type Answer = Promise<{ headers: Headers; response: unknown }>;
 const factorCookieName = async () =>
   (await auth.get().$context).createAuthCookie('two_factor').name;
 
-/** A cookie Better Auth sets: as it goes to the browser, and the value it signed. */
+/**
+ * A cookie Better Auth sets: as it goes to the browser, and the value it signed. Set twice in one
+ * answer (a session renewed, then replaced), the last one is what the browser keeps.
+ */
 const signedCookie = (headers: Headers, name: string) => {
-  const set = headers.getSetCookie().find((cookie) => cookie.startsWith(`${name}=`));
+  const set = headers.getSetCookie().findLast((cookie) => cookie.startsWith(`${name}=`));
   const cookie = set?.slice(name.length + 1).split(';')[0];
 
   if (!cookie) throw new Error(`better auth set no ${name} cookie`);

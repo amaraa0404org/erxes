@@ -90,38 +90,6 @@ export const personalSignInRoutes = {
     })
     .input(z.object({ username: Username }))
     .output(z.object({ free: z.boolean() })),
-  password: route
-    .route({
-      method: 'POST',
-      path: '/personal/password',
-      summary: 'Set my password and end other sessions',
-      description:
-        'Prove it is you with the current password, or with a code emailed by `start`: the only way for an account that has none. Every other session ends. 400 WRONG_PASSWORD, WRONG_CODE or SAME_PASSWORD',
-    })
-    .input(
-      z
-        .object({
-          currentPassword: z.string().min(1).max(200).optional(),
-          code: EmailedCode.optional(),
-          newPassword: NewPassword,
-        })
-        .refine(
-          (input) => Boolean(input.currentPassword) !== Boolean(input.code),
-          'the current password or an emailed code',
-        ),
-    )
-    .output(ok),
-  disconnectMethod: route
-    .errors({ LAST_LOGIN: ERRORS.LAST_LOGIN })
-    .route({
-      method: 'POST',
-      path: '/personal/sign-in-methods/disconnect',
-      summary: 'Disconnect a sign-in method',
-      description:
-        'Google, or another method this server offers, stops signing in to this account. 409 LAST_LOGIN when nothing else would',
-    })
-    .input(z.object({ method: z.string().min(1).max(40) }))
-    .output(ok),
   claim: route
     .route({
       method: 'POST',

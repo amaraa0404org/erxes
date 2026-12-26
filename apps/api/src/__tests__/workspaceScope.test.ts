@@ -2,7 +2,7 @@ import { accountCodes, accountMembers, newId, users } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { adminDb, currentToken, useTestDatabase } from './db';
-import { emailedCode } from './people';
+import { confirmByCode, emailedCode } from './people';
 import { PAT_ACME, PAT_GLOBEX, useWorkspaces } from './workspaces.fixture';
 
 describe('working in one of my workspaces (X-Erxes-Org)', () => {
@@ -131,24 +131,30 @@ describe('working in one of my workspaces (X-Erxes-Org)', () => {
     const pat = await t.patEverywhere();
     const globex = pat.inOrg(t.ids.globex);
 
-    await expect(globex.auth.signOutEverywhere({})).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
-    await expect(
-      globex.auth.changePassword({
-        currentPassword: PAT_GLOBEX.password,
-        newPassword: 'Globex-pass-2',
-      }),
-    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    for (const call of [
+      () => globex.auth.security({}),
+      () => globex.auth.activity({}),
+      () => globex.auth.confirm({ way: 'password', value: PAT_GLOBEX.password }),
+      () => globex.auth.changePassword({ newPassword: 'Globex-pass-2' }),
+      () => globex.auth.twoFactorSetup({}),
+      () => globex.auth.signOutOthers({}),
+    ])
+      await expect(call()).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+
     // Nor may an admin there choose the password of someone's own account.
     await expect(
       globexOwner().users.setPassword({ id: t.ids.patGlobex, password: 'Changed-by-admin-1' }),
     ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
   });
 
-  it('ends every tab when the person signs out on every device', async () => {
-    const pat = await t.patEverywhere();
-    const cookie = pat.cookie();
+  it('ends every tab of the other browsers when the person signs out there', async () => {
+    const other = await t.patEverywhere();
+    const cookie = other.cookie();
+    const pat = await t.pat();
 
-    await pat.api.personal.endSessions({});
+    await confirmByCode(pat.api, PAT_ACME.email);
+    await pat.api.personal.signOutOthers({});
+    expect((await pat.inOrg(t.ids.globex).auth.me({})).organization.name).toBe('Globex');
     await expect(t.server.browser(cookie).inOrg(t.ids.globex).auth.me({})).rejects.toMatchObject({
       code: 'UNAUTHORIZED',
     });

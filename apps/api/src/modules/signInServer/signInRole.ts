@@ -1,4 +1,5 @@
 import { escapeIdentifier, escapeLiteral } from 'pg';
+import { APPS_SQL, END_APP_SQL } from '../personal/appsSql';
 
 /** What the sign-in server's `withSystem` acts as (`DbOptions.systemRole`). */
 export const SIGN_IN_SYSTEM_ROLE = 'erxes_sign_in_system';
@@ -7,10 +8,18 @@ export const SIGN_IN_SYSTEM_ROLE = 'erxes_sign_in_system';
 const TABLES = `core_account_sessions, core_account_identities,
     core_account_two_factors, core_account_verifications, core_account_codes`;
 
+const FUNCTIONS = [
+  'core_sign_in_person(text)',
+  'core_sign_in_apps(text)',
+  'core_sign_in_end_app(text, text, text, text, text)',
+];
+
 /**
  * SQL that creates (or updates) the sign-in server's own database role: people's accounts and how
- * they sign in, and no workspace, member or business record. What a workspace has to say about an
- * email (whether it is known, and the name) comes from one function. `roleName` is the login.
+ * they sign in, and no workspace, member or business record. Three functions answer what the
+ * sign-in pages need of the workspaces, for one person at a time: whether an email is known and its
+ * name, the apps they let in (its name, the workspace's name and the date), and ending one of those.
+ * `roleName` is the login.
  */
 export const signInRoleSql = (roleName: string, password?: string) => {
   if (!/^[a-z_][a-z0-9_]{0,62}$/.test(roleName)) {
@@ -55,11 +64,27 @@ export const signInRoleSql = (roleName: string, password?: string) => {
       FROM members
     $$;
 
-    -- It reads members of every workspace as core's own system work does.
+    CREATE OR REPLACE FUNCTION core_sign_in_apps(p_account_id text)
+    RETURNS TABLE (family_id text, client_id text, workspace text, name text, created_at timestamptz)
+    LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+      WITH person AS (SELECT p_account_id AS account_id) ${APPS_SQL}
+    $$;
+
+    CREATE OR REPLACE FUNCTION core_sign_in_end_app(
+      p_account_id text, p_family_id text, p_log_id text, p_ip text, p_user_agent text)
+    RETURNS TABLE (client_id text)
+    LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+      WITH person AS (
+        SELECT p_account_id AS account_id, p_family_id AS family_id,
+          p_log_id AS log_id, p_ip AS ip, p_user_agent AS user_agent
+      ), ${END_APP_SQL}
+    $$;
+
+    -- They reach every workspace as core's own system work does.
     GRANT CREATE ON SCHEMA public TO erxes_core_system;
-    ALTER FUNCTION core_sign_in_person(text) OWNER TO erxes_core_system;
+    ${FUNCTIONS.map((name) => `ALTER FUNCTION ${name} OWNER TO erxes_core_system;`).join('\n')}
     REVOKE CREATE ON SCHEMA public FROM erxes_core_system;
-    REVOKE ALL ON FUNCTION core_sign_in_person(text) FROM PUBLIC;
-    GRANT EXECUTE ON FUNCTION core_sign_in_person(text) TO ${SIGN_IN_SYSTEM_ROLE};
+    REVOKE ALL ON FUNCTION ${FUNCTIONS.join(', ')} FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION ${FUNCTIONS.join(', ')} TO ${SIGN_IN_SYSTEM_ROLE};
   `;
 };

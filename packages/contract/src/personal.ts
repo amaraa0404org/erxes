@@ -1,7 +1,7 @@
 import { PERSONAL_NOTE_KINDS, PERSONAL_MESSAGE_ROLES } from '@erxes/core-db/enums';
 import { z } from 'zod';
 import { base } from './authBase';
-import { personalTwoFactorContract } from './authTwoFactor';
+import { personalSecurityRoutes } from './accountSecurity';
 import { Id, isoDate } from './common';
 import { ERRORS } from './errors';
 import { ServerPage } from './extensions';
@@ -36,8 +36,6 @@ const identity = PersonalProfile.extend({
   organizations: z.array(Workspace),
   /** Workspaces with this email whose member has two-factor sign-in there: `unlock` each once. */
   locked: z.array(z.object({ orgId: Id, name: z.string(), ticket: z.string() })),
-  /** Google and the other services this server signs in with; `email` is the one connected. */
-  methods: z.array(z.object({ id: z.string(), label: z.string(), email: z.string().nullable() })),
 });
 
 export type PersonalIdentity = z.infer<typeof identity>;
@@ -64,7 +62,7 @@ const conversation = thread.extend({
 export type PersonalConversation = z.infer<typeof conversation>;
 
 export const personalContract = {
-  ...personalTwoFactorContract,
+  ...personalSecurityRoutes,
   ...personalSignInRoutes,
   ...personalAccountRoutes,
   get: route

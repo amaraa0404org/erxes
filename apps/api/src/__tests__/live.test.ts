@@ -211,7 +211,7 @@ describe('live updates (/core/v1/stream)', () => {
       const open = await stream(t.ids.member);
 
       await open.next('hello');
-      await t.member().auth.signOutEverywhere();
+      await t.member().auth.signOutOthers({});
       await aMinuteLater();
 
       expect(JSON.parse((await open.next('bye')).data)).toEqual({ reason: 'session-ended' });

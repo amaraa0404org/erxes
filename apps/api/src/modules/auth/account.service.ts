@@ -1,7 +1,7 @@
 import type { coreContract } from '@erxes/core-contract';
-import { auditLogs, type Caller, caller, db, users } from '@erxes/core-db';
+import { type Caller, caller, db, users } from '@erxes/core-db';
 import type { InferContractRouterInputs } from '@orpc/contract';
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { hashPassword, verifyPassword } from '~/lib/crypto';
@@ -19,69 +19,49 @@ export const asMember = (user: { id: string; role: string }): Caller => ({
 });
 
 /**
- * A member changes their own password, proving they know the current one.
- * One who has none yet (they came in another way: a code, Google) sets their
- * first one: being signed in is enough, there is no password to prove.
- * (Managers set others' passwords with `users.setPassword`.)
+ * A member changes their own password, once this browser confirmed it is them. One who has none
+ * yet (they came in another way: a code, Google) sets their first one: being signed in is enough,
+ * there is nothing to confirm with. (Managers set others' passwords with `users.setPassword`.)
  */
-export const changeOwnPassword = async (input: {
-  currentPassword?: string;
-  newPassword: string;
-}) => {
+export const changeOwnPassword = async (newPassword: string) => {
   const { userId, support } = caller('user');
 
   // A password would let erxes support in after the visit.
   if (support) throw fail('NOT_ALLOWED', 'erxes support signs in only through erxes.io');
 
-  const [user] = await db()
+  const tx = db();
+
+  const [user] = await tx
     .select({ email: users.email, passwordHash: users.passwordHash })
     .from(users)
     .where(eq(users.id, userId))
+    // Nobody sets a first password meanwhile.
+    .for('update')
     .limit(1);
 
-  // No password yet: nothing to prove.
-  const first = user?.passwordHash === null;
+  if (!user) throw fail('UNAUTHORIZED', 'Sign in to continue');
 
-  if (
-    !user ||
-    (!first && !(await verifyPassword(input.currentPassword ?? '', user.passwordHash)))
-  ) {
-    throw fail('WRONG_PASSWORD', 'The current password is not right');
-  }
-
-  if (input.currentPassword === input.newPassword && !first) {
+  if (await verifyPassword(newPassword, user.passwordHash)) {
     throw fail('SAME_PASSWORD', 'Choose a password different from the current one');
   }
 
-  const passwordHash = await hashPassword(input.newPassword);
-
-  const tx = db();
-
-  const changed = await tx
+  await tx
     .update(users)
     .set({
-      passwordHash,
+      passwordHash: await hashPassword(newPassword),
       sessionVersion: sql`${users.sessionVersion} + 1`,
       updatedAt: sql`now()`,
     })
-    .where(first ? and(eq(users.id, userId), isNull(users.passwordHash)) : eq(users.id, userId))
-    .returning({ id: users.id });
-
-  // Another request set a first password meanwhile: that one stays.
-  if (!changed.length) throw fail('WRONG_PASSWORD', 'The current password is not right');
-
+    .where(eq(users.id, userId));
   await recordAudit(tx, {
-    action: first ? 'auth.password_set' : 'auth.password_changed',
+    action: user.passwordHash === null ? 'auth.password_set' : 'auth.password_changed',
     targetType: 'user',
     targetId: userId,
     targetLabel: user.email,
   });
-
-  // Every other session ends; the caller re-issues this browser's.
-  return { ok: true as const };
 };
 
-/** Ends every session of the member, on every device (this one included). */
+/** Ends every session of the member; the caller keeps this browser's. */
 export const signOutEverywhere = async () => {
   const { userId } = caller('user');
   const tx = db();
@@ -95,8 +75,6 @@ export const signOutEverywhere = async () => {
     targetType: 'user',
     targetId: userId,
   });
-
-  return { ok: true as const };
 };
 
 /** The member's current session version (to sign a session that survives a change). */
@@ -108,32 +86,6 @@ export const sessionVersionOf = async (userId: string) => {
     .limit(1);
 
   return row?.sessionVersion ?? 1;
-};
-
-/** The member's last sign-ins and failed attempts, from the audit log. */
-export const mySignIns = async () => {
-  const rows = await db()
-    .select({
-      id: auditLogs.id,
-      action: auditLogs.action,
-      ip: auditLogs.ip,
-      userAgent: auditLogs.userAgent,
-      createdAt: auditLogs.createdAt,
-    })
-    .from(auditLogs)
-    .where(
-      and(
-        eq(auditLogs.targetType, 'user'),
-        eq(auditLogs.targetId, caller('user').userId),
-        inArray(auditLogs.action, ['auth.signed_in', 'auth.sign_in_failed']),
-      ),
-    )
-    .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
-    .limit(15);
-
-  return {
-    data: rows.map((row) => ({ ...row, success: row.action === 'auth.signed_in' })),
-  };
 };
 
 /** The member's appearance choices: the fields sent replace the saved ones, the rest stay. */

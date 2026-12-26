@@ -210,7 +210,8 @@ describe('Sign in with erxes (OAuth 2.1 / OpenID Connect)', { timeout: 300_000 }
     const again = pkce();
     const fresh = await granted(exchange((await codeFor(again.challenge)).code, again.verifier));
 
-    await owner.api.auth.signOutEverywhere({});
+    await owner.api.auth.confirm({ way: 'password', value: OWNER.password });
+    await owner.api.auth.signOutOthers({});
     expect((await token(refresh(fresh.refresh_token))).status).toBe(400);
   });
 

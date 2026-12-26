@@ -35,6 +35,8 @@ describe('two-factor sign-in', { timeout: 240_000 }, () => {
 
     await owner.api.auth.signIn(credentials);
 
+    await owner.api.auth.confirm({ way: 'password', value: credentials.password });
+
     const setup = await owner.api.auth.twoFactorSetup({});
 
     expect(setup.uri).toMatch(/^otpauth:\/\/totp\/erxes%3Ao%40acme\.mn\?secret=/);
@@ -88,11 +90,19 @@ describe('two-factor sign-in', { timeout: 240_000 }, () => {
         .api.auth.signInTwoFactor({ challenge: 'not-a-real-challenge', code: '123456' }),
     ).rejects.toMatchObject({ code: 'CHALLENGE_EXPIRED' });
 
-    // Turning it off needs the password.
-    await expect(recovered.api.auth.twoFactorDisable({ password: 'nope' })).rejects.toMatchObject({
-      code: 'WRONG_PASSWORD',
+    // The browser that turned it on confirmed with a password, which isn't enough from now on.
+    expect((await owner.api.auth.security({})).confirm).toEqual({
+      done: false,
+      ways: ['app', 'recovery'],
     });
-    await recovered.api.auth.twoFactorDisable({ password: credentials.password });
+    await expect(recovered.api.auth.twoFactorDisable({})).rejects.toMatchObject({
+      code: 'CONFIRM_FIRST',
+    });
+    await expect(
+      recovered.api.auth.confirm({ way: 'password', value: credentials.password }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    await recovered.api.auth.confirm({ way: 'recovery', value: enabled.recoveryCodes[1] ?? '' });
+    await recovered.api.auth.twoFactorDisable({});
     expect(await adminDb().select().from(secrets)).toEqual([]);
     expect(await server.browser().api.auth.signIn(credentials)).toMatchObject({
       user: { totpEnabledAt: null },
@@ -111,6 +121,7 @@ describe('two-factor sign-in', { timeout: 240_000 }, () => {
     const owner = server.browser();
 
     await owner.api.auth.signIn(globex);
+    await owner.api.auth.confirm({ way: 'password', value: globex.password });
 
     const { secret } = await owner.api.auth.twoFactorSetup({});
 

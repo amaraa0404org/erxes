@@ -28,6 +28,9 @@ export const SIGN_IN_PATH = '/sign-in';
 /** Where people sign in at the server's own address (`setupStatus.signInPage`); core knows it. */
 export const SIGN_IN_START = '/core/v1/sign-in/erxes';
 
+/** Where a person's Password & security page is then, with `back` to where they came from. */
+export const SECURITY_START = '/core/v1/sign-in/security';
+
 /** Stands for this site: an address that resolves off it names another one. */
 const HERE = 'http://here.invalid';
 

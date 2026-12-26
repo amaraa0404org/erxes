@@ -149,7 +149,7 @@ export const IntegrationsPage = ({ person }: { person: PersonalIdentity }) => {
       to={paths.personal.integrations}
       title={t('connections')}
       icon={IconPlug}
-      headerActions={<OnlyYou />}
+      actions={<OnlyYou />}
     >
       <GoogleOAuthBanner />
       <QueryState query={list}>

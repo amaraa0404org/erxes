@@ -63,7 +63,12 @@ export const connectIdentity = async (
   return Boolean(row);
 };
 
-const storePassword = (tx: Transaction, accountId: string, passwordHash: string) =>
+const storePassword = (
+  tx: Transaction,
+  accountId: string,
+  passwordHash: string,
+  updatedAt: SQL = sql`now()`,
+) =>
   tx
     .insert(accountIdentities)
     .values({
@@ -75,7 +80,7 @@ const storePassword = (tx: Transaction, accountId: string, passwordHash: string)
     })
     .onConflictDoUpdate({
       target: [accountIdentities.accountId, accountIdentities.method],
-      set: { passwordHash, updatedAt: sql`now()` },
+      set: { passwordHash, updatedAt },
     });
 
 /** What stays signed in when the rest ends: this browser's sessions, or its pending second step. */
@@ -120,11 +125,13 @@ export const changePassword = async (accountId: string, password: string, kept: 
   });
 };
 
-/** Stores a password again as core hashes them now, or the first one of a new account. */
+/** Stores a password again as core hashes them now: it is as old as it was. Or a new account's first. */
 export const keepPassword = async (accountId: string, password: string) => {
   const passwordHash = await hashPassword(password);
 
-  await withSystem('store account password', (tx) => storePassword(tx, accountId, passwordHash));
+  await withSystem('store account password', (tx) =>
+    storePassword(tx, accountId, passwordHash, sql`${accountIdentities.updatedAt}`),
+  );
 };
 
 interface NewAccount {

@@ -5,11 +5,12 @@ import { type CookieOptions, type Request, type Response, Router } from 'express
 import { z } from 'zod';
 import { config } from '~/config';
 import { signInMethod } from '~/extensions/extensions';
-import { personOfCookie } from '~/http/accountSession';
+import { type Person, personOfCookie } from '~/http/accountSession';
 import { readCookies } from '~/http/readCookies';
 import { fail } from '~/http/errors';
 import { randomToken, safeEqual } from '~/lib/crypto';
 import { signJwt, verifyJwt } from '~/lib/signing';
+import { requireConfirmed } from '../personal/confirm';
 import { connectMethod, enterWithIdentity } from '../personal/methods';
 import { signInMemberWithIdentity } from './memberIdentity';
 import { finishSignIn } from './memberSession';
@@ -81,15 +82,28 @@ const pageWith = (page: string, added: Record<string, string>) => {
 const signInPage = (next: string, fragment: Record<string, string>) =>
   `${pageWith(SIGN_IN_PATH, next === '/' ? {} : { next })}#${new URLSearchParams(fragment).toString()}`;
 
+/** Why a method wasn't connected, for the page they started from to say. */
+const connectProblem = (error: unknown) =>
+  error instanceof ORPCError && error.code === 'TAKEN' ? 'taken' : 'connect';
+
 /** Back where the person started, with why it didn't work. */
 const problemPage = (
   method: RedirectSignIn,
   { next, connect }: Pick<Attempt, 'next' | 'connect'>,
   error: unknown,
 ) =>
-  pageWith(connect ? next : pageWith(SIGN_IN_PATH, next === '/' ? {} : { next }), {
-    problem: problemOf(error, method.label),
-  });
+  connect
+    ? pageWith(next, { problem: connectProblem(error) })
+    : pageWith(pageWith(SIGN_IN_PATH, next === '/' ? {} : { next }), {
+        problem: problemOf(error, method.label),
+      });
+
+/** Another way in is added only once this browser confirmed it is them: null when it did. */
+const refusalOf = (person: Person) =>
+  requireConfirmed(person).then(
+    () => null,
+    (error: unknown) => error,
+  );
 
 const start = async (req: Request, res: Response) => {
   const method = redirectMethod(String(req.params.method));
@@ -106,6 +120,10 @@ const start = async (req: Request, res: Response) => {
     next: ownPage(query.next ?? '/') ?? '/',
     connect: query.connect ? (person?.accountId ?? null) : null,
   };
+
+  const refused = going.connect && person ? await refusalOf(person) : null;
+
+  if (refused) return res.redirect(302, problemPage(method, going, refused));
 
   const state = randomToken(24);
 

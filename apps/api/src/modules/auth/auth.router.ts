@@ -1,12 +1,6 @@
 import { SIGN_IN_START } from '@erxes/core-contract/workspacePaths';
-import { caller, db, requestOrgId, runAs, withOrg, withSystem } from '@erxes/core-db';
-import {
-  completeTwoFactor,
-  disableTwoFactor,
-  enableTwoFactor,
-  regenerateRecoveryCodes,
-  setupTwoFactor,
-} from '~/modules/auth/twoFactor.service';
+import { caller, requestOrgId, runAs, withOrg, withSystem } from '@erxes/core-db';
+import { completeTwoFactor } from '~/modules/auth/twoFactor.service';
 import { acceptInvitation, invitationInfo } from '~/modules/auth/tokens.service';
 import { findWorkspace } from '~/modules/auth/workspace.service';
 import { requestPasswordReset, resetPassword } from '~/modules/auth/passwordReset.service';
@@ -16,12 +10,7 @@ import { sessionClaims } from '~/http/auth';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { sessionCookieOptions } from '~/http/cookies';
 import { SESSION_COOKIE } from '~/http/readCookies';
-import {
-  changeOwnPassword,
-  mySignIns,
-  signOutEverywhere,
-  updateAppearance,
-} from '~/modules/auth/account.service';
+import { updateAppearance } from '~/modules/auth/account.service';
 import { getSession, markOnboarded, signIn, recordSignedIn } from '~/modules/auth/auth.service';
 import { listSignInProviders, signInWithProvider } from '~/modules/auth/providerSignIn.service';
 import { runSetup, setupRequired } from '~/modules/setup/setup.service';
@@ -34,20 +23,10 @@ import { finishWithFactor } from '../personal/secondFactor';
 import { registrationOpen } from '../personal/session';
 import { elsewhere, signInWithPassword } from '../personal/signIn';
 import { readHint } from '../signInServer/hints';
+import { forgetMemberConfirmed } from './memberSecurity';
+import { memberSecurityRoutes } from './memberSecurity.router';
 import { finishSignIn, startMemberSession } from './memberSession';
 import { openOwnersAccount, signInOptions, signInWithMethod } from './signInOptions';
-
-/**
- * After a change that ends the member's other sessions, this browser stays signed in: its cookie
- * is renewed. Bearer callers get a fresh token at their next sign-in.
- */
-const keepThisBrowser = async (context: CoreContext) => {
-  const { req } = httpOf(context);
-
-  if (req.headers.authorization || req.sessionVersion === undefined) return;
-
-  await startMemberSession(context, caller('user').userId, requestOrgId());
-};
 
 /** The member's phone stops getting this session's notifications, and the log says they left. */
 const forgetSession = async (session: { orgId: string; userId: string; sessionId: string }) => {
@@ -74,6 +53,7 @@ const endSession = (context: CoreContext) => {
 };
 
 export const authRouter = {
+  ...memberSecurityRoutes,
   setupStatus: unscoped.auth.setupStatus.handler(async () => ({
     required: await withSystem('setup status', (tx) => setupRequired(tx)),
     multiOrg: config.auth.multiOrg,
@@ -135,31 +115,20 @@ export const authRouter = {
 
     return session;
   }),
-  twoFactorSetup: scoped.auth.twoFactorSetup.handler(() => setupTwoFactor(db())),
-  twoFactorEnable: scoped.auth.twoFactorEnable.handler(async ({ input, context }) => {
-    const result = await enableTwoFactor(db(), input.code);
-
-    // Other sessions ended; this browser stays signed in.
-    await keepThisBrowser(context);
-
-    return result;
-  }),
-  twoFactorDisable: scoped.auth.twoFactorDisable.handler(({ input }) =>
-    disableTwoFactor(db(), input.password),
-  ),
-  twoFactorRecoveryCodes: scoped.auth.twoFactorRecoveryCodes.handler(({ input }) =>
-    regenerateRecoveryCodes(db(), input.password),
-  ),
   signOut: unscoped.auth.signOut.handler(async ({ context }) => {
     const { req, res } = httpOf(context);
     const person = await personOfCookie(req);
+
+    const member = person ? null : await sessionClaims(req, { bearer: true });
+
+    if (member) await forgetMemberConfirmed(member);
 
     const signedIn = person
       ? (await membershipsOf(person.accountId)).map((row) => ({
           ...row,
           sessionId: person.sessionId,
         }))
-      : [await sessionClaims(req, { bearer: true })].flatMap((claims) => claims ?? []);
+      : [member].flatMap((claims) => claims ?? []);
 
     await Promise.all(signedIn.map(forgetSession));
 
@@ -171,14 +140,6 @@ export const authRouter = {
   me: scoped.auth.me.handler(() => getSession(requestOrgId(), caller('user').userId)),
   onboarded: scoped.auth.onboarded.handler(() => markOnboarded()),
   updateAppearance: scoped.auth.updateAppearance.handler(({ input }) => updateAppearance(input)),
-  changePassword: scoped.auth.changePassword.handler(async ({ input, context }) => {
-    const result = await changeOwnPassword(input);
-
-    // Other sessions ended; this browser stays signed in.
-    await keepThisBrowser(context);
-
-    return result;
-  }),
   requestPasswordReset: unscoped.auth.requestPasswordReset.handler(({ input }) =>
     requestPasswordReset(input),
   ),
@@ -197,12 +158,4 @@ export const authRouter = {
 
     return getSession(orgId, userId);
   }),
-  signOutEverywhere: scoped.auth.signOutEverywhere.handler(async ({ context }) => {
-    const result = await signOutEverywhere();
-
-    endSession(context);
-
-    return result;
-  }),
-  signIns: scoped.auth.signIns.handler(() => mySignIns()),
 };

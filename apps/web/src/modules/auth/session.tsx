@@ -102,7 +102,3 @@ const useSignOutHandlers = (onSuccess = () => window.location.assign('/')) => {
 /** Signs out, then goes to sign-in, or does what `after` says. */
 export const useSignOut = (after?: () => void) =>
   useMutation(orpc.auth.signOut.mutationOptions(useSignOutHandlers(after)));
-
-/** Ends every session on every device, this one too. */
-export const useSignOutEverywhere = () =>
-  useMutation(orpc.auth.signOutEverywhere.mutationOptions(useSignOutHandlers()));

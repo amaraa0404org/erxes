@@ -3,6 +3,7 @@ import crypto, {
   createCipheriv,
   createDecipheriv,
   createHmac,
+  createPublicKey,
   hkdfSync,
   randomBytes,
   scrypt,
@@ -70,6 +71,17 @@ export const randomToken = (size: number, encoding: TextEncoding = 'base64url') 
 
 /** A signing secret core shows once, for webhooks and audit streams. */
 export const newSigningSecret = () => `whsec_${randomToken(24)}`;
+
+/** Whether a JWK is a public key: a point of its curve, which one wrong letter makes it not. */
+export const isPublicKey = (key: crypto.webcrypto.JsonWebKey) => {
+  try {
+    createPublicKey({ key, format: 'jwk' });
+
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 // ─── Passwords ──────────────────────────────────────────────────────────────
 

@@ -31,9 +31,9 @@ const ProfileSettingsPage = lazyNamed(
   'ProfileSettingsPage',
 );
 
-const SecuritySettingsPage = lazyNamed(
-  () => import('./profile/SecuritySettingsPage'),
-  'SecuritySettingsPage',
+const MemberSecurityPage = lazyNamed(
+  () => import('~/modules/security/MemberSecurityPage'),
+  'MemberSecurityPage',
 );
 
 const TeamMembersPage = lazyNamed(
@@ -167,7 +167,7 @@ export const SettingsRoutes = () => (
 
       <Route element={<SettingsPage of="profile" />}>
         <Route path="profile" element={<ProfileSettingsPage />} />
-        <Route path="security" element={<SecuritySettingsPage />} />
+        <Route path="security" element={<MemberSecurityPage />} />
         <Route path="notifications" element={<NotificationSettingsPage />} />
         <Route path="appearance" element={<AppearanceSettingsPage />} />
       </Route>

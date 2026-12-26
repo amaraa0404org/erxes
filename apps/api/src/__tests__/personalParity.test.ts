@@ -1,10 +1,10 @@
-import { newId, oauthClients, oauthRefreshTokens, users } from '@erxes/core-db';
+import { auditLogs, newId, oauthClients, oauthRefreshTokens, users } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
 import { sha256 } from '~/lib/crypto';
 import { adminDb, useTestDatabase } from './db';
-import { signUp } from './people';
+import { signUp, verifyEmail } from './people';
 import { SAM_INITECH, useWorkspaces } from './workspaces.fixture';
 
 const TINY_PNG = Buffer.from(
@@ -162,10 +162,8 @@ describe('personal profile parity & cross-org lifecycle', () => {
     ).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
 
     await probe.api.auth.signIn({ email, password: login.password });
-    await probe.api.personal.password({
-      currentPassword: login.password,
-      newPassword: 'Personal-pass-2',
-    });
+    await probe.api.personal.confirm({ way: 'password', value: login.password });
+    await probe.api.personal.changePassword({ newPassword: 'Personal-pass-2' });
 
     const activity = await probe.api.personal.activity({});
     const actions = activity.map((item) => item.action);
@@ -259,18 +257,28 @@ describe('personal profile parity & cross-org lifecycle', () => {
     expect(apps).toHaveLength(1);
     expect(apps[0]).toMatchObject({
       familyId,
-      orgId: t.ids.globex,
-      orgName: 'Globex',
-      clientId,
-      clientName: 'Desktop MCP Client',
-      scope: 'mcp offline_access',
+      name: 'Desktop MCP Client',
+      workspace: 'Globex',
     });
 
-    await pat.api.personal.revokeApp({ organizationId: t.ids.globex, familyId });
+    // Somebody else sees and ends nothing of it.
+    const sam = t.server.browser();
+
+    await verifyEmail(sam.api, 'sam@initech.mn');
+    expect(await sam.api.personal.authorizedApps({})).toEqual([]);
+    await expect(sam.api.personal.revokeApp({ familyId })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+
+    await pat.api.personal.revokeApp({ familyId });
     expect(await pat.api.personal.authorizedApps({})).toEqual([]);
-    await expect(
-      pat.api.personal.revokeApp({ organizationId: t.ids.globex, familyId }),
-    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(pat.api.personal.revokeApp({ familyId })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    // The workspace's own log says who ended it.
+    expect(
+      await adminDb().select().from(auditLogs).where(eq(auditLogs.action, 'auth.app_revoked')),
+    ).toMatchObject([{ orgId: t.ids.globex, actorId: t.ids.patGlobex, targetId: familyId }]);
 
     // Clean up global oauth client row
     await adminDb().delete(oauthClients).where(eq(oauthClients.id, clientId));

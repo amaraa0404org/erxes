@@ -2,14 +2,11 @@ import { newId, personalNotes as notes, personalThreads, withAccount } from '@er
 import { eq, sql } from 'drizzle-orm';
 import { rememberWorkspaces } from '~/http/accountSession';
 import { type CoreContext, httpOf, unscoped } from '~/orpc';
-import { listActivity } from './activity';
 import { completeAvatarUpload, createAvatarUpload, removeAvatar } from './avatar';
 import { history, listThreads, send } from './conversation';
 import { acceptPendingInvitation, declinePendingInvitation, leaveWorkspace } from './invitations';
 import { claimWorkspaces, unlockWorkspace } from './claim';
-import { disconnectMethod } from './connectedMethods';
 import { invitationsFor } from './invitationList';
-import { listAuthorizedApps, revokeAuthorizedApp } from './oauthApps';
 import { identity, updateIdentity } from './profile';
 import { authorize, complete, inspectConnection } from './resources';
 import { securityRoutes } from './security';
@@ -40,9 +37,6 @@ export const personalRouter = {
   ...securityRoutes,
   start: api.start.handler(({ input }) => startWithCode(input.email)),
   verify: api.verify.handler(({ context, input }) => verifyCode(context, input)),
-  disconnectMethod: api.disconnectMethod.handler(({ context, input }) =>
-    done(disconnectMethod(personOf(context), input.method)),
-  ),
   claim: api.claim.handler(({ context, input }) =>
     moving(context, claimWorkspaces(personOf(context), input.email, input.code)),
   ),
@@ -75,13 +69,6 @@ export const personalRouter = {
   ),
   leave: api.leave.handler(({ context, input }) =>
     done(moving(context, leaveWorkspace(personOf(context), input.organizationId))),
-  ),
-  activity: api.activity.handler(({ context }) => listActivity(personOf(context).accountId)),
-  authorizedApps: api.authorizedApps.handler(({ context }) =>
-    listAuthorizedApps(personOf(context)),
-  ),
-  revokeApp: api.revokeApp.handler(({ context, input }) =>
-    done(revokeAuthorizedApp(personOf(context), input)),
   ),
   authorize: api.authorize.handler(({ context }) => authorize(personOf(context).accountId)),
   callback: api.callback.handler(({ context, input }) =>

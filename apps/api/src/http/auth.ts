@@ -55,6 +55,10 @@ const typOf = (token: string) => {
   }
 };
 
+/** How a member signs in, where the account is the member's own (`securityFor('auth')`). */
+const MEMBER_SECURITY =
+  /^\/auth\/(?:security|confirm|password|sign-out-others|activity|2fa\/[^/]+)\/?$/;
+
 /** Calls that set the session cookie, or change what it signs in: only from erxes' own pages. */
 const SIGNS_IN = /^\/(personal\/|auth\/sign-in|x\/)/;
 
@@ -295,12 +299,7 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
             : await resolveMember(req, res, bearer, target);
 
   // The person's account holds their password and second factor, not their member here.
-  if (
-    req.personal &&
-    (req.path === '/auth/password' ||
-      req.path === '/auth/sign-out-everywhere' ||
-      req.path.startsWith('/auth/2fa/'))
-  )
+  if (req.personal && MEMBER_SECURITY.test(req.path))
     throw fail('NOT_ALLOWED', 'Manage account security in Profile');
 
   // Every caller acts in the organisation the request names, or the request fails.

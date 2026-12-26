@@ -3,8 +3,8 @@ import { config } from '~/config';
 import { readCookies } from '~/http/readCookies';
 import { verifyWorkspacesToken, WORKSPACES_COOKIE } from '~/http/workspacesCookie';
 import { useTestDatabase } from './db';
-import { signUp } from './people';
-import { eventsOf, useWorkspaces } from './workspaces.fixture';
+import { confirmByCode, signUp } from './people';
+import { eventsOf, PAT_ACME, useWorkspaces } from './workspaces.fixture';
 
 const NARA = { email: 'nara@example.test', fullName: 'Nara Bat', password: 'Personal-pass-1' };
 
@@ -48,6 +48,10 @@ describe('where a person is signed in', () => {
 
     const phoneId = (await phone.api.personal.sessions({}))[0]?.id ?? '';
 
+    await expect(here.api.personal.endSession({ id: phoneId })).rejects.toMatchObject({
+      code: 'CONFIRM_FIRST',
+    });
+    await here.api.personal.confirm({ way: 'password', value: NARA.password });
     await here.api.personal.endSession({ id: phoneId });
     await expect(phone.api.personal.get({})).rejects.toMatchObject({ status: 401 });
     expect((await tablet.api.personal.get({})).email).toBe(NARA.email);
@@ -72,6 +76,7 @@ describe('where a person is signed in', () => {
     const id = (await nara.api.personal.sessions({}))[0]?.id ?? '';
 
     expect((await pat.api.personal.sessions({})).map((one) => one.id)).not.toContain(id);
+    await confirmByCode(pat.api, PAT_ACME.email);
     await expect(pat.api.personal.endSession({ id })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     expect((await nara.api.personal.get({})).email).toBe(NARA.email);
   });

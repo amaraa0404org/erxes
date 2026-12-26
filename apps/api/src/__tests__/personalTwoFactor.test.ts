@@ -40,9 +40,9 @@ describe('a second step on a person’s account', () => {
 
     await signUp(browser.api, NARA);
 
-    const { secret } = await browser.api.personal.twoFactorSetup({
-      password: NARA.password,
-    });
+    await browser.api.personal.confirm({ way: 'password', value: NARA.password });
+
+    const { secret } = await browser.api.personal.twoFactorSetup({});
 
     const step = currentStep();
 
@@ -112,33 +112,49 @@ describe('a second step on a person’s account', () => {
     const { browser, secret, step, recoveryCodes } = await withFactor();
     const { api } = browser;
 
+    // The password they confirmed with before counts no more.
+    expect(await api.personal.security({})).toMatchObject({
+      twoFactor: { on: true, recoveryCodes: 10 },
+      confirm: { done: false, ways: ['app', 'recovery'] },
+    });
+    await expect(api.personal.twoFactorDisable({})).rejects.toMatchObject({
+      code: 'CONFIRM_FIRST',
+    });
+    await expect(
+      api.personal.confirm({ way: 'password', value: NARA.password }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    await expect(api.personal.confirm({ way: 'app', value: '000000' })).rejects.toMatchObject({
+      code: 'WRONG_CODE',
+    });
+    await api.personal.confirm({ way: 'app', value: codeAt(secret, step) });
     await expect(api.personal.twoFactorSetup({})).rejects.toMatchObject({
       code: 'ALREADY_ENABLED',
     });
-    await expect(api.personal.twoFactorDisable({ code: '000000' })).rejects.toMatchObject({
-      code: 'WRONG_CODE',
-    });
 
-    const renewed = await api.personal.twoFactorRecoveryCodes({ code: codeAt(secret, step) });
+    const renewed = await api.personal.twoFactorRecoveryCodes({});
 
-    // The old recovery codes stop with the new ones.
-    await expect(
-      api.personal.twoFactorDisable({ recoveryCode: recoveryCodes[0] }),
-    ).rejects.toMatchObject({ code: 'WRONG_CODE' });
-    await api.personal.twoFactorDisable({ recoveryCode: renewed.recoveryCodes[0] });
+    // The old recovery codes stop with the new ones, and each works once.
+    const recover = (value = '') => api.personal.confirm({ way: 'recovery', value });
+
+    await expect(recover(recoveryCodes[0])).rejects.toMatchObject({ code: 'WRONG_CODE' });
+    await recover(renewed.recoveryCodes[0]);
+    await expect(recover(renewed.recoveryCodes[0])).rejects.toMatchObject({ code: 'WRONG_CODE' });
+    expect((await api.personal.security({})).twoFactor.recoveryCodes).toBe(9);
+
+    await api.personal.twoFactorDisable({});
     expect(await api.personal.get({})).toMatchObject({ twoFactor: false });
     await expect(
       t.server.browser().api.auth.signIn({ email: NARA.email, password: NARA.password }),
     ).resolves.toEqual({ personal: true });
   });
 
-  it('asks for the password before it is set up', async () => {
+  it('is set up only once they confirm', async () => {
     const { api } = t.server.browser();
 
     await signUp(api, NARA);
-    await expect(api.personal.twoFactorSetup({})).rejects.toMatchObject({ code: 'WRONG_PASSWORD' });
-    await expect(api.personal.twoFactorSetup({ password: 'Not-this-1' })).rejects.toMatchObject({
-      code: 'WRONG_PASSWORD',
+    await expect(api.personal.twoFactorSetup({})).rejects.toMatchObject({ code: 'CONFIRM_FIRST' });
+    await expect(api.personal.twoFactorEnable({ code: '123456' })).rejects.toMatchObject({
+      code: 'CONFIRM_FIRST',
     });
     expect((await api.personal.get({})).twoFactor).toBe(false);
   });
@@ -223,6 +239,9 @@ describe('workspaces of my other emails', () => {
 
   it('ask for the member’s own second step first', async () => {
     const member = await t.patAtGlobex();
+
+    await member.api.auth.confirm({ way: 'password', value: PAT_GLOBEX.password });
+
     const { secret } = await member.api.auth.twoFactorSetup({});
     const step = currentStep();
 
