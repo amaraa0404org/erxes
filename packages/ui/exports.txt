@@ -275,6 +275,7 @@ value Toaster
 value Toggle
 value ToggleGroup
 value Tooltip
+value UnsavedFormContext
 value Upload
 value ViewBar
 value addPluginStyles
@@ -354,6 +355,7 @@ value useFocusFirstField
 value useFormat
 value useHostSession
 value useItemKeys
+value useLeaveConfirm
 value useListDisplay
 value useListFilterParams
 value useListViews
@@ -383,6 +385,7 @@ value useTagOptions
 value useToast
 value useTopBarBranch
 value useUnits
+value useUnsavedForm
 value useUpload
 value workspaceBasePath
 value zoneOffset

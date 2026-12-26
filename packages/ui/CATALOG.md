@@ -102,7 +102,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `PanelExpansionContext` Provided by the host's record panel; erxes-ui's panel parts read it.
 - `<PanelField label icon placeholder htmlFor cell>` A side panel row: icon and label, then the value as a table cell.
 - `<PanelFieldTrigger>` A table cell trigger with the side panel's rounded hover.
-- `<PanelFormLayout onCancel saving saveLabel>` A new record's form in the side panel: its rows, then Cancel and Save.
+- `<PanelFormLayout onCancel saving failed saveLabel kept>` A new record's form in the side panel: its rows, then Cancel and Save.
 - `<PanelFormRow label icon required error hint>` One field of a form in the side panel, laid out like `PanelField`.
 - `<PanelLabel tooltip>` A side panel label cut at two lines, with the full text on hover.
 - `<PanelSection title icon nested>` A plain heading that groups the side panel's rows.
@@ -133,12 +133,14 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `type TContactKind` Which contacts a picker lists: core's customers or its companies.
 - `type UnitChoice { id, name, code, parentId }` A branch or department as pickers show one: core's `Unit` has more.
 - `type UnitQueries { list }` Where branch and department pickers read core's units, a kind at a time.
+- `UnsavedFormContext` The panel a form is in, which asks before dropping it; web provides it.
 - `useCurrentRecord()` The record core's panel shows now: null when it shows none or a draft.
 - `useHostSession()` The signed-in member, organisation and permissions; null outside erxes.
 - `useOpenRecord()` Opens a record, or a new draft, in core's side panel.
 - `usePanelExpanded()` Whether the record shows at full size on its own page.
 - `usePermissionCheck()` Whether the signed-in member may do an action.
 - `useRecordPanel()` The record a slot is in, and what the slot can do to it.
+- `useUnsavedForm(isUnsaved)` Has the side panel ask before it drops this form while `isUnsaved()`.
 
 ## Fields and pickers
 
@@ -396,6 +398,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `useFocusFirstField(ref)` Puts the cursor in the first field under `ref` when the form opens.
 - `useFormat()` Date, number and money formatters in the UI's language, for components.
 - `useItemKeys(length)` Stable React keys for an editable list whose items have no id.
+- `useLeaveConfirm()` Goes on at once, or asks first when a page or form is `unsaved`.
 - `useLoadOnScroll(pages)` Loads a list's next page as its end scrolls into view.
 - `useMediaQuery(query)` Whether a CSS media query matches now, right from the first render.
 - `useMoney()` `formatMoney` in the UI's language.

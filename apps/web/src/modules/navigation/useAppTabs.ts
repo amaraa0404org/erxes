@@ -1,3 +1,4 @@
+import { useLeaveConfirm } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
 import { useEffect, useEffectEvent } from 'react';
 import { hasUnsavedChanges } from '~/lib/useLeaveWarning';
@@ -8,7 +9,6 @@ import { withoutBranch } from '~/modules/branch/branchAddress';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { appOfPath, type NavApp, SETTINGS_APP, useCoreAppLabel, useNavApps } from './apps';
 import { type PersonalTabs, usePersonalTabs } from './useAppTabsState';
-import { useLeaveConfirm } from './useLeaveConfirm';
 
 /** Finds the page of the app the member used last here, else their first app. */
 export const useLastAppPath = () => {

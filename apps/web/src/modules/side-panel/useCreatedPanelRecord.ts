@@ -1,5 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
+import { SidePanelRecordPathContext } from './recordView';
 import { NEW_RECORD_ID } from './sidePanelPaths';
+import { forgetUnsaved } from './unsavedForms';
 import { useSidePanel, useSidePanelDraftOf } from './useSidePanel';
 
 // A save can finish while a related record is open. Replace its draft in the
@@ -9,6 +11,7 @@ import { useSidePanel, useSidePanelDraftOf } from './useSidePanel';
 export const useCreatedPanelRecord = (contentType: string): ((id: string) => void) => {
   const { replaceRecord, back, canGoBack, close } = useSidePanel();
   const onCreated = useSidePanelDraftOf(contentType)?.onCreated;
+  const path = useContext(SidePanelRecordPathContext);
   const mounted = useRef(false);
 
   useEffect(() => {
@@ -24,6 +27,7 @@ export const useCreatedPanelRecord = (contentType: string): ((id: string) => voi
 
     if (onCreated) {
       onCreated(id);
+      forgetUnsaved([path]);
 
       if (canGoBack) back();
       else close();

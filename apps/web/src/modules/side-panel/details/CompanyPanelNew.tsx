@@ -254,7 +254,7 @@ const useCompanySave = (
     }
   };
 
-  return { save, saving: create.isPending || linking };
+  return { save, saving: create.isPending || linking, failed: create.isError };
 };
 
 /**
@@ -272,13 +272,14 @@ export const CompanyPanelNew = () => {
   });
 
   const data = useCreateValues('core.company');
-  const { save, saving } = useCompanySave(form, customerIds, data);
+  const { save, saving, failed } = useCompanySave(form, customerIds, data);
 
   return (
     <NewContactForm
       form={form}
       onSave={save}
       saving={saving}
+      failed={failed}
       saveLabel={t('add.create', 'Create company')}
     >
       <ContactAvatarRow label={t('field.picture', 'Picture')} />

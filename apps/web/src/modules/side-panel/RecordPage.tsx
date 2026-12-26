@@ -11,6 +11,7 @@ import {
 import { useRecordPageNavigation } from './panelNavigation';
 import { type ISidePanelNavigator, SidePanelNavigatorContext } from './recordView';
 import { SidePanelRecord } from './SidePanelLayout';
+import { RECORD_PAGE, useAskBeforeDrop } from './unsavedForms';
 import { useSidePanel } from './useSidePanel';
 
 /**
@@ -25,6 +26,7 @@ export const RecordPageView = ({ contentType, contentId, listPath: pageList }: R
   const { replacePage, backToPanel } = useRecordPageNavigation();
   const [tab, setTab] = useQueryState('tab', { history: 'replace' });
   const { type } = usePanelRecordType(contentType);
+  const askBeforeDrop = useAskBeforeDrop();
   const pagePathOf = useRecordPagePathOf();
   const listPath = pageList ?? type?.listPath(pathname) ?? '/';
   const record = useMemo(() => ({ contentType, contentId }), [contentType, contentId]);
@@ -59,7 +61,9 @@ export const RecordPageView = ({ contentType, contentId, listPath: pageList }: R
         <RecordSidePanel
           expanded
           expandedMode="page"
-          onExpandedChange={() => backToPanel(record, tab ?? '', listPath)}
+          onExpandedChange={() =>
+            askBeforeDrop([RECORD_PAGE], () => backToPanel(record, tab ?? '', listPath))
+          }
         >
           <SidePanelRecord key={contentId} record={record} />
         </RecordSidePanel>

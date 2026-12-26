@@ -57,6 +57,7 @@ export const useKeysForm = (
     lookup,
     complete: ready && named && lookup.isSuccess,
     saving: connect.isPending,
+    failed: connect.isError,
     error: connect.error,
     submit: () => connect.mutate({ key: integration.key, name: name.trim(), scope, keys }),
   };

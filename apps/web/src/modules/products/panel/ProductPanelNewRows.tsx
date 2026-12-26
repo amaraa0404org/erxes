@@ -6,6 +6,9 @@ import {
   IconCheck,
   IconCurrencyDollar,
   IconHash,
+  IconLetterCase,
+  IconPackage,
+  IconRuler,
 } from '@tabler/icons-react';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import {
@@ -86,6 +89,51 @@ export const CategoryRow = () => {
         )}
       />
     </PanelFormRow>
+  );
+};
+
+/** What the product is called and counted in. */
+export const NameRows = () => {
+  const { t } = useTranslation('product');
+  const { control, register } = useFormContext<TNewProduct>();
+  const { errors } = useFormState({ control });
+
+  return (
+    <>
+      <PanelFormRow
+        icon={IconPackage}
+        label={t('fields.name', 'Name')}
+        required
+        error={errors.name?.message}
+      >
+        <Input
+          {...register('name')}
+          placeholder={t('fields.name', 'Name')}
+          variant="bordered"
+          text="sm"
+        />
+      </PanelFormRow>
+      <PanelFormRow
+        icon={IconLetterCase}
+        label={t('fields.short-name', 'Short name')}
+        error={errors.shortName?.message}
+      >
+        <Input
+          {...register('shortName')}
+          placeholder={t('fields.short-name', 'Short name')}
+          variant="bordered"
+          text="sm"
+        />
+      </PanelFormRow>
+      <PanelFormRow
+        icon={IconRuler}
+        label={t('fields.unit', 'Unit')}
+        required
+        error={errors.unit?.message}
+      >
+        <Input {...register('unit')} maxLength={20} variant="bordered" text="sm" />
+      </PanelFormRow>
+    </>
   );
 };
 
