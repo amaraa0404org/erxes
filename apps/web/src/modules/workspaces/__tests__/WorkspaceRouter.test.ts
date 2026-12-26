@@ -4,10 +4,16 @@ import { createRoot, type Root } from 'react-dom/client';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 
-let root: Root | undefined;
+const TOUR = '/o/tuul/tms/tours/new';
 
-beforeAll(() => {
+let root: Root | undefined;
+let WorkspaceRouter: typeof import('../WorkspaceRouter').WorkspaceRouter;
+
+// The app reads its workspace from the address as it loads.
+beforeAll(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  window.history.replaceState(null, '', TOUR);
+  ({ WorkspaceRouter } = await import('../WorkspaceRouter'));
 });
 
 afterEach(() => {
@@ -34,12 +40,10 @@ const Page = ({ to }: { to: string }) => {
   );
 };
 
-/** Workspace `tuul`'s tour page. Its address is read as the app loads, so it loads anew. */
+/** Workspace `tuul`'s tour page. */
 const open = async (to: string) => {
-  vi.resetModules();
-  window.history.replaceState(null, '', '/o/tuul/tms/tours/new');
+  window.history.replaceState(null, '', TOUR);
 
-  const { WorkspaceRouter } = await import('../WorkspaceRouter');
   const container = document.createElement('div');
 
   document.body.append(container);

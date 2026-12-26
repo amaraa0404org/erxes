@@ -34,6 +34,9 @@ if (localTestUrl) process.env.DATA_TEST_URL ??= localTestUrl;
 // create-erxes's end-to-end test, a project of its own.
 const e2e = 'src/__tests__/e2e.test.ts';
 
+// A file's first test may load the whole app, which outlasts vitest's 5 s on a busy machine.
+const patient = { testTimeout: 30_000, hookTimeout: 60_000 };
+
 export default defineConfig({
   run: {
     tasks: {
@@ -120,24 +123,40 @@ export default defineConfig({
       {
         root: 'apps/web',
         resolve: { tsconfigPaths: true },
-        test: { name: 'web', include: ['{src,worker}/**/*.test.ts'], environment: 'node' },
+        test: {
+          ...patient,
+          name: 'web',
+          include: ['{src,worker}/**/*.test.ts'],
+          environment: 'node',
+        },
       },
       {
         root: 'packages/ui',
         resolve: { tsconfigPaths: true },
-        test: { name: 'ui', include: ['src/**/*.test.{ts,tsx}'], environment: 'node' },
+        test: {
+          ...patient,
+          name: 'ui',
+          include: ['src/**/*.test.{ts,tsx}'],
+          environment: 'node',
+        },
       },
       {
         root: 'packages/lint',
-        test: { name: 'lint', include: ['src/**/*.test.ts'], environment: 'node' },
+        test: { ...patient, name: 'lint', include: ['src/**/*.test.ts'], environment: 'node' },
       },
       {
         root: 'packages/plugin-sdk',
-        test: { name: 'plugin-sdk', include: ['src/**/*.test.ts'], environment: 'node' },
+        test: {
+          ...patient,
+          name: 'plugin-sdk',
+          include: ['src/**/*.test.ts'],
+          environment: 'node',
+        },
       },
       {
         root: 'packages/create-erxes',
         test: {
+          ...patient,
           name: 'create-erxes',
           include: ['src/**/*.test.ts'],
           exclude: [...configDefaults.exclude, e2e],
