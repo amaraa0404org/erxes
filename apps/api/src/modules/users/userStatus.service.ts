@@ -3,7 +3,7 @@ import { eq, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
-import { otherActiveOwners, type UserRow } from './userRows';
+import { memberLabel, otherActiveOwners, type UserRow } from './userRows';
 import { manageMember } from './users.service';
 import { asPlugin } from './withoutSignIn.service';
 
@@ -39,7 +39,7 @@ const applyDisabled = async (tx: Db, target: UserRow, disabled: boolean) => {
     action: disabled ? 'user.disabled' : 'user.enabled',
     targetType: 'user',
     targetId: target.id,
-    targetLabel: row.email ?? row.fullName ?? row.id,
+    targetLabel: memberLabel(row),
     changes: { status: [target.status, status] },
   });
 

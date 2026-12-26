@@ -17,6 +17,7 @@ import { claimMembers, ownWorkspaces, workspacesOf } from './membership';
 import { connectedMethods } from './connectedMethods';
 import { type Person, registrationOpen } from './session';
 import { syncWorkspaces } from './syncProfile';
+import { assertNotReserved, giveUsername } from './usernames';
 
 const signInAgain = () => fail('UNAUTHORIZED', 'Sign in again');
 
@@ -45,8 +46,12 @@ export const identity = async (person: Person) => {
     connectedMethods(person.accountId),
   ]);
 
+  const { fullName } = profile;
+
   return {
     ...profile,
+    // An account made before usernames, by a server that didn't know them.
+    username: profile.username ?? (fullName && (await giveUsername({ id: profile.id, fullName }))),
     twoFactor: profile.twoFactorEnabled,
     canCreate: registrationOpen(),
     ...(await withSystem('own workspaces', (tx) => ownWorkspaces(tx, person.accountId))),
@@ -94,6 +99,8 @@ export const updateIdentity = async (person: Person, input: ProfileChange) => {
   if (input.notificationGroups && 'security' in input.notificationGroups) {
     throw fail('NOT_ALLOWED', 'Security notifications are always on');
   }
+
+  assertNotReserved(input.username);
 
   await withAccount(person.accountId, async (tx) => {
     await applyChange(tx, person.accountId, input);

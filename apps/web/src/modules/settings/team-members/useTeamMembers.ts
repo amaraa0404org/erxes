@@ -218,7 +218,7 @@ export const useTeamMemberSetPassword = () => {
 /** What the signed-in member may do to `user` (the API enforces the same rules). */
 export const permissionsFor = (
   me: Pick<User, 'id' | 'role'>,
-  user: Pick<User, 'id' | 'role' | 'canSignIn' | 'kind' | 'status'>,
+  user: Pick<User, 'id' | 'role' | 'canSignIn' | 'kind' | 'status' | 'email'>,
   can: (action: string) => boolean,
 ) => {
   const self = user.id === me.id;
@@ -226,10 +226,12 @@ export const permissionsFor = (
   const manager = manages && user.kind !== 'bot';
   const ownerRights = user.role !== 'owner' || me.role === 'owner';
   const notPerson = user.kind !== 'member';
+  // Invited by their username: their email comes with them when they join.
+  const joinsWithOwnEmail = user.status === 'invited' && user.canSignIn && !user.email;
 
   return {
     canEdit: self || manager,
-    canEditEmail: !notPerson && (self || (manager && ownerRights)),
+    canEditEmail: !notPerson && !joinsWithOwnEmail && (self || (manager && ownerRights)),
     canChangeRole: manager && !self && ownerRights,
     canToggle: manages && !self && ownerRights,
     /** Someone invited who hasn't accepted yet gets the email again. */
@@ -244,7 +246,7 @@ export const permissionsFor = (
 
 /** `permissionsFor` the signed-in member. */
 export const useMemberPermissions = (
-  user: Pick<User, 'id' | 'role' | 'canSignIn' | 'kind' | 'status'> | undefined,
+  user: Pick<User, 'id' | 'role' | 'canSignIn' | 'kind' | 'status' | 'email'> | undefined,
 ) => {
   const { user: me } = useSession();
   const can = useCan();

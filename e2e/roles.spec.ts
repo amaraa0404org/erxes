@@ -84,7 +84,7 @@ test('an inviter only sees roles they can give, even when they can do more', asy
     const dialog = page.getByRole('dialog', { name: 'Invite team members' });
 
     await expectAccessible(page);
-    await dialog.getByRole('combobox').click();
+    await dialog.getByRole('combobox', { name: 'Role' }).click();
     await expect(page.getByRole('option', { name: reader.name })).toBeVisible();
     await expect(page.getByRole('option', { name: editor.name })).toHaveCount(0);
     await expect(page.getByRole('option', { name: 'Admin' })).toHaveCount(0);

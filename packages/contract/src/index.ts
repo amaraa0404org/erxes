@@ -228,6 +228,8 @@ export * from './trash';
 
 export * from './transfer';
 
+export * from './username';
+
 export * from './users';
 
 export * from './values';
@@ -245,6 +247,8 @@ export * from './personalProfile';
 export * from './personalSignIn';
 
 export * from './personal';
+
+export * from './people';
 
 export * from './personalAccount';
 

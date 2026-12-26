@@ -20,16 +20,18 @@ export const TeamMemberEmailField = ({ user }: { user: User }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'team-member' });
   const { id } = user;
   const email = user.email ?? '';
+  // Someone invited by their username shows as that until they join with their email.
+  const address = email || (user.status === 'invited' && user.username && `@${user.username}`);
   const [draft, setDraft] = useState(email);
   const [open, setOpen] = useState(false);
   const edit = useTeamMemberEdit();
   const permissions = useMemberPermissions(user);
 
   // A member who doesn't sign in may have no email at all.
-  const shown = email ? (
+  const shown = address ? (
     <Badge variant="secondary" className="flex">
       <EmailStatus user={user} />
-      {email}
+      {address}
     </Badge>
   ) : (
     <span className="text-muted-foreground">{t('no-email', 'No email')}</span>

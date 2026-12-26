@@ -49,6 +49,10 @@ export const lockTeam = async <T>(tx: Db, fn: () => Promise<T>) => {
   return runAs({ ...me, role: row.role, permissions: row.permissions }, fn);
 };
 
+/** How the audit log names a member. One invited by their account has no email to show yet. */
+export const memberLabel = (row: UserRow) =>
+  row.email ?? row.fullName ?? (row.username && `@${row.username}`) ?? row.id;
+
 export const findUser = async (client: Db, id: string, lock = false) => {
   const query = client.select().from(users).where(eq(users.id, id)).limit(1);
 

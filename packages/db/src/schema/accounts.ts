@@ -37,6 +37,11 @@ export const accounts = pgTable(
     emailVerified: boolean().default(false).notNull(),
     /** Whether signing in also takes a code from their authenticator app. */
     twoFactorEnabled: boolean().default(false).notNull(),
+    /**
+     * The name others find them by, one of a kind on this server and in lower case
+     * (`Username` in the contract). Null until they say who they are.
+     */
+    username: text(),
     /** Null until the person says who they are, right after signing up. */
     fullName: text(),
     firstName: text(),
@@ -80,6 +85,12 @@ export const accounts = pgTable(
   },
   (table) => [
     uniqueIndex('core_accounts_email_key').on(table.email),
+    // Finds the names that start with what was typed too (`like 'bol%'`), whatever the collation.
+    uniqueIndex('core_accounts_username_key').on(table.username.op('text_pattern_ops')),
+    check(
+      'core_accounts_username_check',
+      sql`${table.username} ~ '^[a-z0-9_]+([.][a-z0-9_]+)*$' and char_length(${table.username}) between 3 and 30`,
+    ),
     check('core_accounts_language_check', inList(table.language, LANGUAGES)),
     check('core_accounts_workspace_limit_check', sql`${table.workspaceLimit} >= 0`),
     check('core_accounts_timezone_check', sql`char_length(${table.timezone}) <= 64`),

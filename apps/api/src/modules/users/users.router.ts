@@ -1,5 +1,5 @@
 import { db } from '@erxes/core-db';
-import { resendInvitation } from '~/modules/auth/tokens.service';
+import { resendInvitation } from '~/modules/people/personInvitations';
 import { inviteUser, inviteUsers } from '~/modules/users/invitations.service';
 import {
   getUser,
@@ -15,10 +15,10 @@ import { scoped, unscoped } from '~/orpc';
 export const usersRouter = {
   list: scoped.users.list.handler(({ input }) => listUsers(db(), input)),
   get: scoped.users.get.handler(({ input }) => getUser(db(), input.id)),
-  invite: scoped.users.invite.handler(({ input }) => inviteUser(db(), input)),
-  inviteMany: scoped.users.inviteMany.handler(({ input }) => inviteUsers(input.entries)),
-  resendInvitation: scoped.users.resendInvitation.handler(({ input }) =>
-    resendInvitation(db(), input.id),
+  invite: unscoped.users.invite.handler(({ input }) => inviteUser(input)),
+  inviteMany: unscoped.users.inviteMany.handler(({ input }) => inviteUsers(input.entries)),
+  resendInvitation: unscoped.users.resendInvitation.handler(({ input }) =>
+    resendInvitation(input.id),
   ),
   add: scoped.users.add.handler(({ input }) => addMember(db(), input)),
   allowSignIn: scoped.users.allowSignIn.handler(({ input }) =>

@@ -1,7 +1,7 @@
 import { TZDate } from '@date-fns/tz';
 import { timeZones } from '@erxes/core-contract';
 import { format } from 'date-fns';
-import { zoneOffset } from 'erxes-ui';
+import { localTimeZone, zoneOffset } from 'erxes-ui';
 import type { RegionOption } from './region';
 
 /** "UTC+8" for a zone, "UTC+0" for one on UTC. */
@@ -22,9 +22,12 @@ export const zoneLabel = (zone: string) => {
   return offset ? `${city}, ${offset}` : city;
 };
 
-/** Every zone the browser knows, as "Asia/Ulaanbaatar (UTC+8)", `current` among them when set. */
+/**
+ * Every zone the browser knows, as "Asia/Ulaanbaatar (UTC+8)", with `current` when set and the
+ * browser's own: it may go by an older name (`Asia/Calcutta`) than the list has.
+ */
 export const timeZoneOptions = (current: string): RegionOption[] =>
-  [...new Set([...timeZones(), ...(current ? [current] : [])])].map((zone) => ({
+  [...new Set([...timeZones(), localTimeZone() ?? '', current])].filter(Boolean).map((zone) => ({
     value: zone,
     label: zone === 'UTC' ? 'UTC' : `${zone.replace(/_/g, ' ')} (${offsetOf(zone)})`,
   }));

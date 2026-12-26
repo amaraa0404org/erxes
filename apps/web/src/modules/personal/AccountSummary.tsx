@@ -9,7 +9,7 @@ import { workspaceHref } from '~/modules/workspaces/workspaces';
 import { AvatarUploader } from './AvatarUploader';
 import { PROFILE_SURFACE, ProfileRow } from './ProfileSection';
 
-/** Who the page is about: their photo, their name and the email they sign in with. */
+/** Who the page is about: their photo, name, username and the email they sign in with. */
 export const IdentityHero = ({ person }: { person: PersonalIdentity }) => (
   <div className="flex items-center gap-5 sm:gap-6">
     <AvatarUploader person={person} />
@@ -17,7 +17,8 @@ export const IdentityHero = ({ person }: { person: PersonalIdentity }) => (
       <h1 className="truncate text-2xl font-semibold tracking-tight sm:text-3xl">
         {person.fullName || person.email}
       </h1>
-      <p className="truncate text-sm text-muted-foreground sm:text-base">{person.email}</p>
+      {person.username && <p className="truncate text-sm sm:text-base">@{person.username}</p>}
+      <p className="truncate text-sm text-muted-foreground">{person.email}</p>
     </div>
   </div>
 );

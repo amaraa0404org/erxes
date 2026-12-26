@@ -1,8 +1,10 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSetAtom } from 'jotai';
 import { type SubmitEvent, useState } from 'react';
+import { useDebounce } from 'use-debounce';
+import { useUsername } from '~/modules/personal/useUsername';
 import {
   AuthField,
   AuthForm,
@@ -20,7 +22,23 @@ import { useSignOut } from './session';
 import { SignUpProgress } from './SignUpProgress';
 import { useAuthWords } from './useAuthWords';
 
-/** Right after signing up: the person's name, and a password if they want one. */
+/** A username nobody has for a name, as it is typed. */
+const useSuggestedUsername = (name: string) => {
+  const [fullName] = useDebounce(name.trim(), 300);
+
+  const suggested = useQuery(
+    orpc.personal.suggestUsername.queryOptions({
+      input: { fullName },
+      enabled: fullName !== '',
+      placeholderData: keepPreviousData,
+      retry: false,
+    }),
+  );
+
+  return fullName ? (suggested.data?.username ?? '') : '';
+};
+
+/** Right after signing up: the person's name and username, and a password if they want one. */
 export const IntroducePage = ({ person }: { person: PersonalIdentity }) => {
   const { t } = useAuthWords();
   const client = useQueryClient();
@@ -28,6 +46,10 @@ export const IntroducePage = ({ person }: { person: PersonalIdentity }) => {
   const rule = usePasswordRule();
   const setPreview = useSetAtom(previewNamesState);
   const [fullName, setFullName] = useState('');
+  const [chosen, setChosen] = useState<string | null>(null);
+  const suggested = useSuggestedUsername(fullName);
+  const wanted = chosen ?? suggested;
+  const { username, error: usernameError } = useUsername(wanted, null);
   const [password, setPassword] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const weak = password !== '' && !isStrongPassword(password);
@@ -42,9 +64,14 @@ export const IntroducePage = ({ person }: { person: PersonalIdentity }) => {
     event.preventDefault();
     setSubmitted(true);
 
-    if (!fullName.trim() || weak) return;
+    if (!fullName.trim() || weak || (wanted && usernameError)) return;
 
-    introduce.mutate({ fullName: fullName.trim(), password: password || undefined });
+    introduce.mutate({
+      fullName: fullName.trim(),
+      // Sent before one was suggested: the server makes one.
+      username: username ?? undefined,
+      password: password || undefined,
+    });
   };
 
   return (
@@ -61,6 +88,13 @@ export const IntroducePage = ({ person }: { person: PersonalIdentity }) => {
             setPreview((names) => ({ ...names, person: value }));
           }}
           error={submitted && !fullName.trim() && t('full-name-required', 'Enter your name')}
+        />
+        <AuthField
+          label={t('username')}
+          autoComplete="off"
+          value={wanted}
+          onChange={setChosen}
+          error={wanted !== '' && usernameError}
         />
         {!person.hasPassword && (
           <NewPasswordField

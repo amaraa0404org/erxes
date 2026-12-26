@@ -28,6 +28,7 @@ const SIGN_IN_GROUPS = new Set([
   'workspaces',
   'profile',
   'personal',
+  'people',
 ]);
 
 /** Where people act themselves when nobody approves an agent's writes (`needsPerson`). */

@@ -77,7 +77,16 @@ export { Label } from './components/label';
 
 export { PasswordInput, PasswordStrength } from './components/password-input';
 
-export { Calendar, MultipleSelector, OtpInput, Resizable, Slider } from './components/on-demand';
+export {
+  Calendar,
+  MultipleSelector,
+  OtpInput,
+  PeopleInput,
+  Resizable,
+  Slider,
+} from './components/on-demand';
+
+export { type PersonOption } from './components/people-input';
 
 export { type MultiSelectOption } from './components/multiselect';
 
@@ -234,6 +243,7 @@ export {
   type MemberQueries,
   meFirst,
   memberName,
+  memberSearchText,
   useMeId,
   useMembersById,
 } from './modules/pickers/members';

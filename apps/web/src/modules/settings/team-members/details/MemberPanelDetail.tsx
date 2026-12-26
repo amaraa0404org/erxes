@@ -10,8 +10,16 @@ import {
   IconShieldHalf,
   IconUser,
 } from '@tabler/icons-react';
-import { FullNameField, FullNameValue, ScrollArea, PanelField, PanelFieldTrigger } from 'erxes-ui';
+import {
+  FullNameField,
+  FullNameValue,
+  memberName,
+  PanelField,
+  PanelFieldTrigger,
+  ScrollArea,
+} from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { nameParts } from '../record/TeamMemberColumns';
 import { TeamMemberRoleSelect } from '../record/TeamMemberRoleSelect';
 import { useMemberPermissions, useTeamMemberEdit } from '../useTeamMembers';
@@ -46,7 +54,7 @@ export const MemberPanelName = ({ user }: { user: User }) => {
       }}
     >
       <PanelFieldTrigger variant="title">
-        <FullNameValue empty={user.email} />
+        <FullNameValue empty={memberName(user)} />
       </PanelFieldTrigger>
     </FullNameField>
   );
@@ -57,6 +65,7 @@ const MemberContactFields = ({ user }: { user: User }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'team-member' });
   const edit = useTeamMemberEdit();
   const permissions = useMemberPermissions(user);
+  const personal = useWorkspaces()?.personal === true;
   const { id } = user;
   const readOnly = !permissions?.canEdit;
 
@@ -99,7 +108,8 @@ const MemberContactFields = ({ user }: { user: User }) => {
           scope={`${id}.username`}
           value={user.username ?? ''}
           placeholder={t('username')}
-          disabled={readOnly}
+          // People with an account choose their own, in their profile.
+          disabled={readOnly || (personal && user.canSignIn)}
           onSave={(username) => username.trim() && edit.mutate({ id, username: username.trim() })}
         />
       </PanelField>

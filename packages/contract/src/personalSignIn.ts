@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { base } from './authBase';
 import { Id } from './common';
 import { ERRORS } from './errors';
+import { Username } from './username';
 import { NewPassword } from './values';
 
 const route = base.errors({
@@ -60,10 +61,35 @@ export const personalSignInRoutes = {
       path: '/personal/introduce',
       summary: 'Say who I am, after signing up',
       description:
-        'The name of an account an emailed code just made (`get` answers `fullName: null`), and a password if they want one. Without a password, they sign in with emailed codes or a connected service. Once: 403 NOT_ALLOWED when the account has a name',
+        'The name of an account an emailed code just made (`get` answers `fullName: null`), their username (else one made from the name), and a password if they want one. Without a password, they sign in with emailed codes or a connected service. 409 TAKEN when someone has the username. Once: 403 NOT_ALLOWED when the account has a name',
     })
-    .input(z.object({ fullName: FullName, password: NewPassword.optional() }))
+    .input(
+      z.object({
+        fullName: FullName,
+        username: Username.optional(),
+        password: NewPassword.optional(),
+      }),
+    )
     .output(ok),
+  suggestUsername: route
+    .route({
+      method: 'GET',
+      path: '/personal/username',
+      summary: 'Suggest a username',
+      description: 'A username made from a full name that nobody has',
+    })
+    .input(z.object({ fullName: FullName }))
+    .output(z.object({ username: Username })),
+  checkUsername: route
+    .route({
+      method: 'GET',
+      path: '/personal/username/check',
+      summary: 'Check a username',
+      description:
+        'Whether I may take this username: nobody else on the server has it, and it isn’t reserved',
+    })
+    .input(z.object({ username: Username }))
+    .output(z.object({ free: z.boolean() })),
   password: route
     .route({
       method: 'POST',

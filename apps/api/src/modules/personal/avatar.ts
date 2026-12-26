@@ -33,6 +33,32 @@ const signUploadToken = (grant: AvatarUploadGrant) => {
   return `${payload}.${sign(payload)}`;
 };
 
+const HOUR = 3_600_000;
+
+const previewSignature = (accountId: string, until: string) =>
+  sign(`preview:${accountId}:${until}`);
+
+/**
+ * A person's picture as someone who isn't their teammate may see it, for an hour or two: what a
+ * people search shows. Pictures from elsewhere pass as they are.
+ */
+export const previewAvatar = (accountId: string, avatarUrl: string | null) => {
+  if (!avatarUrl?.startsWith(AVATAR_PREFIX)) return avatarUrl;
+
+  const until = String((Math.floor(Date.now() / HOUR) + 2) * HOUR);
+
+  return `${avatarUrl}${avatarUrl.includes('?') ? '&' : '?'}preview=${until}.${previewSignature(accountId, until)}`;
+};
+
+/** Whether `previewAvatar` made this `preview` for the account, and it still holds. */
+export const isPreview = (accountId: string, preview: unknown) => {
+  if (typeof preview !== 'string') return false;
+
+  const [until = '', signature = ''] = preview.split('.');
+
+  return Number(until) > Date.now() && safeEqual(previewSignature(accountId, until), signature);
+};
+
 const readUploadToken = (token: string): AvatarUploadGrant | null => {
   const [payload, signature] = token.split('.');
 

@@ -39,6 +39,9 @@ export const newestFirst = (createdAt: KeysetSource['createdAt'], id: KeysetSour
 /** `%value%` for ILIKE, with the user's own `%`, `_` and `\` taken literally. */
 export const containsPattern = (value: string) => `%${escapeLike(value)}%`;
 
+/** `value%` for LIKE: what starts with `value`, whose own wildcards are taken literally. */
+export const startsWithPattern = (value: string) => `${escapeLike(value)}%`;
+
 /**
  * A small config list read whole (`listOf` in the contract): `fetch` gets a
  * limit of `LIST_MAX + 1`, and a list past `LIST_MAX` throws, so one that

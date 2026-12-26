@@ -8,6 +8,7 @@ import { splitFullName } from '../users/userProfile';
 import { recordAccountEvent } from './activity';
 import { isKnownEmail, membersWithEmail } from './membership';
 import { registrationOpen } from './session';
+import { giveUsername } from './usernames';
 
 /**
  * Whether a person with a proved email may have an account: an extension's word first, then
@@ -65,6 +66,10 @@ export const accountCreated = async (accountId: string, method: string | null) =
   });
 
   if (!row) return;
+
+  const { id, fullName } = row;
+
+  if (fullName) await giveUsername({ id, fullName });
 
   await inTurn(extensions(), (extension) => extension.accounts?.created?.(row));
 };

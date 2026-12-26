@@ -145,6 +145,8 @@ const CONSTRAINTS: Record<string, { field: string; message: string }> = {
     message: 'Another category has this code',
   },
   core_products_org_code_key: { field: 'code', message: 'Another product has this code' },
+  core_accounts_username_key: { field: 'username', message: 'This username is taken' },
+  core_users_invited_account_key: { field: 'accountId', message: 'They are already invited' },
   core_users_org_email_key: {
     field: 'email',
     message: 'A team member with this email already exists',

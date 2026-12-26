@@ -8,6 +8,7 @@ import { Appearance, AppearanceChange } from './authAppearance';
 import { DESCRIPTION_MAX, ImageAddress, isoDate, PhoneNumber } from './common';
 import { TimeZone } from './money';
 import { NotificationDelivery } from './notificationGroups';
+import { Username } from './username';
 import { UserLinkName } from './values';
 
 /** A person's own profile and preferences, the same in every workspace. An unset choice reads as its default. */
@@ -18,6 +19,7 @@ export const PersonalProfile = createSelectSchema(accounts, {
   createdAt: isoDate,
   updatedAt: isoDate,
 }).pick({
+  username: true,
   fullName: true,
   firstName: true,
   lastName: true,
@@ -45,6 +47,7 @@ const Name = z.string().trim().max(200).nullable();
 /** A change to the profile: fields left out stay, null clears a name, zone, language or model. */
 export const ProfileChange = z
   .object({
+    username: Username.optional(),
     fullName: Name.optional(),
     firstName: Name.optional(),
     lastName: Name.optional(),

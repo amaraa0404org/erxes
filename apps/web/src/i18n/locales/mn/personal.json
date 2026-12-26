@@ -199,5 +199,9 @@
   "removeLink": "{{name}} хасах",
   "connectName": "{{name}} холбох",
   "getKey": "Түлхүүр авах",
-  "makeDefault": "Үндсэн болгох"
+  "makeDefault": "Үндсэн болгох",
+  "username": "Хэрэглэгчийн нэр",
+  "usernameTaken": "Энэ нэрийг өөр хүн авсан",
+  "usernameInvalid": "3–30 латин үсэг, тоо, цэг, доогуур зураас ашиглана уу",
+  "usernameFree": "Боломжтой"
 }

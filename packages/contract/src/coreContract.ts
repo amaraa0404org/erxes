@@ -55,6 +55,7 @@ import { stockMovesContract } from './stockMoves';
 import { tagsContract } from './tags';
 import { trashContract } from './trash';
 import { unitTypesContract, unitsContract } from './units';
+import { peopleContract } from './people';
 import { usersContract } from './users';
 import { webhooksContract } from './webhooks';
 import { portalAuthContract } from './portalKeys';
@@ -141,6 +142,7 @@ export type CoreContract = {
   trash: typeof trashContract;
   transfer: typeof transferContract;
   users: typeof usersContract;
+  people: typeof peopleContract;
   views: typeof viewsContract;
   webhooks: typeof webhooksContract;
   workspaces: typeof workspacesContract;
@@ -219,6 +221,7 @@ export const coreContract: CoreContract = {
   trash: trashContract,
   transfer: transferContract,
   users: usersContract,
+  people: peopleContract,
   views: viewsContract,
   webhooks: webhooksContract,
   workspaces: workspacesContract,

@@ -24,15 +24,16 @@ const usernameFor = (user: Member, fullName: string) =>
 
 const tidy = (name: string) => name.trim().replace(/\s+/g, ' ');
 
-export const profileChanges = (user: Member, name: string) => {
+/** What the profile step saves. With an account (`personal`), the person has a username already. */
+export const profileChanges = (user: Member, name: string, personal: boolean) => {
   const fullName = tidy(name);
   const renamed = fullName !== '' && fullName !== user.fullName;
 
-  if (!fullName || (!renamed && user.username)) return null;
+  if (!fullName || (!renamed && (personal || user.username))) return null;
 
   return {
     id: user.id,
     ...(renamed ? { fullName } : {}),
-    ...(user.username ? {} : { username: usernameFor(user, fullName) }),
+    ...(personal || user.username ? {} : { username: usernameFor(user, fullName) }),
   };
 };
