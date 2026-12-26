@@ -1,5 +1,5 @@
 import { pluginModuleFederation } from '@module-federation/rsbuild-plugin';
-import { defineConfig } from '@rsbuild/core';
+import { defineConfig, rspack } from '@rsbuild/core';
 // Plugin UIs declare the same list with `import: false`, so the host provides every one.
 import { SHARED } from 'erxes-ui/federation';
 import tabler from '@tabler/icons-react/package.json' with { type: 'json' };
@@ -7,6 +7,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pluginBundleBudget } from './bundleBudget';
 import { base, plugins } from './rsbuild.base';
+import { askForOpenPluginFiles, PLUGIN_FILES } from './src/start/openPluginFiles';
 
 // Scalar's prebuilt browser build, served as is under /static/scalar (Settings › API reference):
 // bundled, its Vue graph would share chunks with ours and move kilobytes into every route.
@@ -21,6 +22,12 @@ const scalar = resolve(
 const icons = dirname(fileURLToPath(import.meta.resolve('@tabler/icons/outline/apps.svg')));
 
 const iconsAt = `/static/icons/${tabler.version.replaceAll('.', '-')}`;
+
+// What the page does before any script of ours has come.
+const start = rspack.experiments.swc.minifySync(
+  `(${askForOpenPluginFiles.toString()})(${JSON.stringify(PLUGIN_FILES)})`,
+  { compress: true, mangle: true },
+);
 
 // The dev server's port and API address come from the shell.
 const { WEB_PORT, CORE_API_URL } = process.env;
@@ -53,6 +60,7 @@ export default defineConfig({
     entry: { index: './src/main.tsx' },
     define: { 'import.meta.env.PUBLIC_ICONS': JSON.stringify(iconsAt) },
   },
+  html: { ...base.html, tags: [{ tag: 'script', append: false, children: start.code }] },
   output: {
     copy: [
       {
