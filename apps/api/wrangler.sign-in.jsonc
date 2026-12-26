@@ -16,6 +16,7 @@
   "routes": [{ "pattern": "id.amartuvshin.com", "custom_domain": true }],
   "durable_objects": { "bindings": [{ "name": "SIGN_IN", "class_name": "SignIn" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SignIn"] }],
+  "version_metadata": { "binding": "VERSION" },
   "send_email": [{ "name": "EMAIL" }],
   // Postgres through the tunnel, as core's Worker, with a role of its own (`pnpm db:sign-in-role`).
   "vpc_services": [{ "binding": "POSTGRES", "service_id": "01a2a767-77f4-7a21-8773-2a67f2d764d7" }],

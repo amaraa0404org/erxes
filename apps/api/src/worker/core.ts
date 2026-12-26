@@ -1,8 +1,8 @@
-import { handleAsNodeRequest } from 'cloudflare:node';
 import { DurableObject, env } from 'cloudflare:workers';
 import { type Host, runInHost } from '@erxes/core-db/host';
 import type { Conversation } from '~/modules/agents/recovery';
 import type { RunningJob } from '~/modules/jobs/jobs';
+import { askServer } from './askServer';
 import type { Relay } from './liveRelay';
 import { BACKGROUND } from './route';
 import type { Server } from './server';
@@ -137,7 +137,7 @@ export class Core extends DurableObject {
   }
 
   override fetch(request: Request) {
-    return this.serve((server) => handleAsNodeRequest(server.PORT, request));
+    return this.serve((server) => askServer(server.PORT, request));
   }
 
   /** The tick: Cloudflare calls it at the time `setAlarm` was given. */

@@ -61,7 +61,11 @@ describe('the sign-in server on Cloudflare Workers', { timeout: 120_000 }, () =>
   const typePassword = (password: string, address = '') =>
     fetch(`${started.base}/core/v1/auth/sign-in`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-forwarded-for': address },
+      headers: {
+        'content-type': 'application/json',
+        'user-agent': 'Mozilla/5.0 (X11) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0',
+        'x-forwarded-for': address,
+      },
       body: JSON.stringify({ email: PAT_ACME.email, password }),
     });
 
@@ -76,11 +80,13 @@ describe('the sign-in server on Cloudflare Workers', { timeout: 120_000 }, () =>
       /^__Host-erxes_id=.*HttpOnly.*Secure|^__Host-erxes_id=.*Secure.*HttpOnly/i,
     );
 
-    const me = await fetch(`${started.base}/core/v1/personal/me`, {
-      headers: { cookie: cookie.split(';')[0] ?? '' },
-    });
+    const ask = (path: string) =>
+      fetch(`${started.base}/core/v1/personal/${path}`, {
+        headers: { cookie: cookie.split(';')[0] ?? '' },
+      }).then((response) => response.json());
 
-    expect(await me.json()).toMatchObject({ email: PAT_ACME.email });
+    expect(await ask('me')).toMatchObject({ email: PAT_ACME.email });
+    expect(JSON.stringify(await ask('sessions'))).toContain('Chrome/143.0');
   });
 
   it('serves its page at every address of its own, in nobody’s frame', async () => {

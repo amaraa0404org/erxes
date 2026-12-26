@@ -1,6 +1,6 @@
-import { handleAsNodeRequest } from 'cloudflare:node';
 import { DurableObject, env } from 'cloudflare:workers';
 import { type Host, runInHost } from '@erxes/core-db/host';
+import { askServer } from '../askServer';
 import { publicCore } from '../route';
 
 /** What it is bound to, as wrangler.sign-in.jsonc names it, besides what core's Worker has. */
@@ -8,6 +8,8 @@ interface SignInEnv {
   SIGN_IN: { getByName: (name: string, options?: { locationHint?: string }) => SignIn };
   /** The build of the pages (apps/web/rsbuild.sign-in.config.ts). */
   ASSETS: { fetch: (url: URL) => Promise<Response> };
+  /** The deploy this is. */
+  VERSION: { id: string };
 }
 
 /** One running sign-in server, near Postgres, which one request asks several times. */
@@ -33,7 +35,7 @@ export class SignIn extends DurableObject {
         throw error;
       });
 
-      return handleAsNodeRequest(await this.started, request);
+      return askServer(await this.started, request);
     });
   }
 }
@@ -42,10 +44,13 @@ export class SignIn extends DurableObject {
 const isServed = (path: string) =>
   /^\/(?:core|apps)\//.test(path) || ['/authorize', '/bridge', '/enter', '/home'].includes(path);
 
-/** Visitors share a few of them, as signed-out ones do core's: each has its own connections. */
+/**
+ * Visitors share a few of them, as signed-out ones do core's: each has its own connections. Every
+ * deploy starts its own, because one that runs already can keep the code it started with.
+ */
 const serverFor = (bound: SignInEnv, address: string) =>
   bound.SIGN_IN.getByName(
-    publicCore(address),
+    `${bound.VERSION.id}:${publicCore(address)}`,
     env.CORE_LOCATION ? { locationHint: env.CORE_LOCATION } : {},
   );
 
