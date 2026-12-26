@@ -130,6 +130,7 @@ export {
   emailAddresses,
   emailRamps,
   fileBuckets,
+  pluginAudience,
   pluginInstallations,
   pluginIntegrationStates,
   productBarcodes,

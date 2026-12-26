@@ -44,6 +44,7 @@ export const membershipsOf = (accountId: string, orgId?: string) => {
         name: organizations.name,
         logoUrl: organizations.logoUrl,
         role: roles.name,
+        roleKey: roles.key,
         userId: users.id,
         version: users.sessionVersion,
       })
@@ -56,6 +57,12 @@ export const membershipsOf = (accountId: string, orgId?: string) => {
 
   return orgId ? withOrg(orgId, read) : withSystem('a person’s workspaces', read);
 };
+
+/** The workspaces the person owns at this moment. */
+export const workspacesOwnedBy = async (accountId: string) =>
+  (await membershipsOf(accountId))
+    .filter((row) => row.roleKey === 'owner')
+    .map(({ orgId, name }) => ({ orgId, name }));
 
 /** How many workspaces the person owns, of how many they may; ones they were invited to are free. */
 export const ownWorkspaces = async (tx: Transaction, accountId: string) => {

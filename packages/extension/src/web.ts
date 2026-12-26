@@ -2,6 +2,8 @@ import type { Store } from './store';
 
 /** Who opened an extension's page or called its address: a signed-in person, checked by core. */
 export interface Visitor {
+  /** Their account, which stays when the email changes; null for a member without one. */
+  accountId: string | null;
   email: string;
   fullName: string | null;
   /** The workspace they are in; null on the server's own pages. */

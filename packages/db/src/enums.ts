@@ -337,6 +337,9 @@ export const ORGANIZATION_STATUSES = ['active', 'suspended', 'inactive'] as cons
 export const PLUGIN_TIERS = ['free', 'starter', 'plus', 'pro'] as const;
 export const PLUGIN_STATUSES = ['active', 'disabled'] as const;
 
+/** Who may see and install a plugin: every workspace, or the people and workspaces listed for it. */
+export const PLUGIN_AUDIENCES = ['all', 'listed'] as const;
+
 /**
  * What a plugin may do in core, granted per organisation when it is
  * installed. A plugin only ever gets the scopes it asked for in its manifest.

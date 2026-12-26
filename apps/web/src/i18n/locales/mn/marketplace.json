@@ -12,6 +12,7 @@
   "uninstall-help": "Өгөгдөл нь үлдэнэ.",
   "access": "Эрх",
   "new-scope": "(шинэ, зөвшөөрөл хэрэгтэй)",
+  "sends-to": "{{site}} руу өгөгдөл илгээдэг",
   "empty": "Плагин алга",
   "scope": {
     "reads": "{{plugin}}-с {{permission}} унших: {{reason}}",

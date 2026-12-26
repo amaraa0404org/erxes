@@ -1,5 +1,5 @@
 import { type Db, pluginInstallations, plugins, withSystem } from '@erxes/core-db';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { randomToken, safeEqual, sha256 } from '~/lib/crypto';
@@ -55,7 +55,7 @@ const pluginClient = async (clientId: string) => {
     tx
       .select({ name: plugins.name, status: plugins.status, manifest: plugins.manifest })
       .from(plugins)
-      .where(eq(plugins.name, clientId))
+      .where(and(eq(plugins.name, clientId), isNull(plugins.publisher)))
       .limit(1),
   );
 

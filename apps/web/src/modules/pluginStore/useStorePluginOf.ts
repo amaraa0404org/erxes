@@ -54,6 +54,8 @@ export const useStorePluginOf = (plan: SubscriptionInfo, prices?: Map<string, Pl
       countries: manifest?.countries ?? [],
       installed,
       needsApproval: plugin.needsApproval,
+      isPrivate: plugin.publisher !== null,
+      sites: manifest?.network ?? [],
       problem: installation?.statusReason ?? null,
       plan: plan.plugins.find((item) => item.code === name) ?? null,
       price: prices?.get(name) ?? null,

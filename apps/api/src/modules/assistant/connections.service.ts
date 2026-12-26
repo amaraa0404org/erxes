@@ -134,7 +134,7 @@ export const modelKey = async (client: Db, asked: Asked = {}) => {
   if (!picked) {
     throw fail(
       'ASSISTANT_NO_CONNECTION',
-      `Pick a ${providerLabel(key.provider)} model in Settings › Assistant`,
+      `Pick a ${providerLabel(key.provider)} model in Settings › AI`,
     );
   }
 

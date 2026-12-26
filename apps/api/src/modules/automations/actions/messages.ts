@@ -128,7 +128,7 @@ export const MESSAGE_ACTIONS: CoreAction[] = [
         type: 'mail_connection',
         required: false,
         description:
-          'A Mail service connection in Settings › Integrations, from its address; empty: Organization email',
+          'A Mail service connection in Settings › Integrations, from its address; empty: Workspace email',
       },
       {
         key: 'fromEmail',
@@ -136,7 +136,7 @@ export const MESSAGE_ACTIONS: CoreAction[] = [
         type: 'from_address',
         required: false,
         description:
-          'Through Organization email: any address on a domain your email provider verified; empty: the address in Settings › Organization email',
+          'Through Workspace email: any address on a domain your email provider verified; empty: the address in Settings › Email',
       },
       {
         key: 'replyTo',

@@ -1,5 +1,5 @@
 import { organizations, plugins, serverLicense, users, withOrg, withSystem } from '@erxes/core-db';
-import { count, eq } from 'drizzle-orm';
+import { count, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { config } from '~/config';
 import { planSource } from '~/extensions/extensions';
@@ -18,9 +18,9 @@ const IssuerAnswer = z.object({ license: z.string().min(1).nullable() });
 const usageReport = async () => {
   const { orgIds, registered } = await withSystem('erxes license usage', async (tx) => ({
     orgIds: (await tx.select({ id: organizations.id }).from(organizations)).map((org) => org.id),
-    registered: (await tx.select({ name: plugins.name }).from(plugins)).map(
-      (plugin) => plugin.name,
-    ),
+    registered: (
+      await tx.select({ name: plugins.name }).from(plugins).where(isNull(plugins.publisher))
+    ).map((plugin) => plugin.name),
   }));
 
   let members = 0;

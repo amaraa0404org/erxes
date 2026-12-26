@@ -4,13 +4,15 @@ import { Badge, Button, buttonVariants, Collapsible, Empty } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
-const Access = ({ access }: Pick<StorePlugin, 'access'>) => {
+/** What the plugin may do. Open for someone else's before it is installed, and for new access. */
+const Access = ({ item }: { item: StorePlugin }) => {
+  const { access, sites, isPrivate, installed } = item;
   const { t } = useTranslation('marketplace');
 
-  if (!access.length) return null;
+  if (!access.length && !sites.length) return null;
 
   return (
-    <Collapsible defaultOpen={access.some(({ isNew }) => isNew)}>
+    <Collapsible defaultOpen={(isPrivate && !installed) || access.some(({ isNew }) => isNew)}>
       <Collapsible.Trigger>
         <span className="flex items-center gap-2 text-sm font-medium">
           <Collapsible.TriggerIcon className="size-3" />
@@ -24,6 +26,9 @@ const Access = ({ access }: Pick<StorePlugin, 'access'>) => {
               {label}
               {isNew && ` ${t('new-scope')}`}
             </li>
+          ))}
+          {sites.map((site) => (
+            <li key={site}>{t('sends-to', { site })}</li>
           ))}
         </ul>
       </Collapsible.Panel>
@@ -63,7 +68,7 @@ const Actions = ({ item, store }: { item: StorePlugin; store: Store }) => {
 
 const Row = ({ item, store }: { item: StorePlugin; store: Store }) => {
   const { t } = useTranslation('marketplace');
-  const { title, description, icon: Icon, installed, problem, access } = item;
+  const { title, description, icon: Icon, installed, problem } = item;
 
   return (
     <li className="space-y-3 p-4">
@@ -79,7 +84,7 @@ const Row = ({ item, store }: { item: StorePlugin; store: Store }) => {
         </div>
         <Actions item={item} store={store} />
       </div>
-      <Access access={access} />
+      <Access item={item} />
     </li>
   );
 };

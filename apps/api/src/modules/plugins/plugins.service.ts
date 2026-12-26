@@ -11,7 +11,7 @@ import {
   withSystem,
 } from '@erxes/core-db';
 import { textArray } from '@erxes/plugin-sdk/filter';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { config } from '~/config';
 import { planSource } from '~/extensions/extensions';
 import { PLUGIN_TOKEN } from '~/http/pluginToken';
@@ -36,6 +36,9 @@ const PLUGIN_TOKEN_TTL_SECONDS = 15 * 60;
 /** After rotation, the previous secret keeps working this long. */
 const SECRET_OVERLAP_HOURS = 24;
 
+/** The server's own plugins: an extension keeps the others, for the people it lists. */
+const ownPlugins = isNull(plugins.publisher);
+
 /**
  * With auto-install the deployment decides the plugins, and with plans the plan does, so a newer
  * version's scopes are granted where it is installed, as an owner approving them on
@@ -43,6 +46,14 @@ const SECRET_OVERLAP_HOURS = 24;
  */
 const approveNewScopes = async (tx: Db, plugin: string, manifest: PluginManifest) => {
   if (!config.plugins.autoInstall && !planSource()) return [];
+
+  const [own] = await tx
+    .select({ name: plugins.name })
+    .from(plugins)
+    .where(and(eq(plugins.name, plugin), ownPlugins))
+    .limit(1);
+
+  if (!own) return [];
 
   const scopes = requestedScopes({ manifest });
 
@@ -122,6 +133,12 @@ const installAll = async (
   );
 };
 
+/** Takes the plugin off the server: its installations, listings and schedules go with it. */
+export const deletePlugin = async (tx: Db, name: string) => {
+  await schedulePluginJobs(tx, name, []);
+  await tx.delete(plugins).where(eq(plugins.name, name));
+};
+
 /**
  * Makes `hash` the plugin's secret. A new plugin is registered (and, with
  * auto-install, installed in every organisation once: a system scope); a
@@ -129,12 +146,17 @@ const installAll = async (
  */
 const storeSecret = (name: string, hash: string) =>
   withSystem('plugin registry', async (tx) => {
-    const [existing] = await tx
+    const [found] = await tx
       .select()
       .from(plugins)
       .where(eq(plugins.name, name))
       .for('update')
       .limit(1);
+
+    // The server's own plugin takes its name back, with nothing of the other's left on it.
+    if (found?.publisher) await deletePlugin(tx, name);
+
+    const existing = found?.publisher ? undefined : found;
 
     if (!existing) {
       const row = oneRow(
@@ -172,7 +194,7 @@ const storeSecret = (name: string, hash: string) =>
   });
 
 /** A plugin named after a core area would declare core's permissions as its own. */
-const reservedName = (name: string) => CORE_PERMISSION_AREAS.has(name);
+export const reservedName = (name: string) => CORE_PERMISSION_AREAS.has(name);
 
 /** Brings the registry in line with `CORE_PLUGIN_KEYS` (`name:secret`) at startup. */
 export const syncPluginSecrets = async () => {
@@ -217,7 +239,10 @@ export const installPluginsForNewOrganization = async (tx: Db, orgId: string) =>
   // Where there are plans, they decide (`reconcilePlugins`), not the deployment.
   if (!config.plugins.autoInstall || planSource()) return;
 
-  const rows = await tx.select().from(plugins).where(eq(plugins.status, 'active'));
+  const rows = await tx
+    .select()
+    .from(plugins)
+    .where(and(eq(plugins.status, 'active'), ownPlugins));
 
   await installAll(tx, [orgId], rows);
   await withOrg(orgId, (scoped) =>
@@ -267,6 +292,9 @@ export const issuePluginToken = async (input: {
 
   if (!row || row.status !== 'active') throw invalidClient();
 
+  // Its publisher's extension writes its manifest, so it gets a token for a workspace only.
+  if (row.publisher && !input.org) throw invalidClient();
+
   const current = row.secretHash !== null && safeEqual(row.secretHash, hash);
 
   const previous =
@@ -302,6 +330,24 @@ export const issuePluginToken = async (input: {
   };
 };
 
+/** Writes the plugin's new version, and brings what it has everywhere in line with it. */
+export const storeManifest = async (
+  tx: Db,
+  plugin: string,
+  before: StoredPluginManifest | null | undefined,
+  manifest: PluginManifest,
+) => {
+  await tx
+    .update(plugins)
+    .set({ manifest: manifest satisfies StoredPluginManifest, updatedAt: sql`now()` })
+    .where(eq(plugins.name, plugin));
+  await schedulePluginJobs(tx, plugin, manifest.jobs);
+  await queueVersionJobs(tx, plugin, before, manifest);
+  // Every organisation that has it gets the manifest's fields, and what its sets newly give.
+  await syncPluginDataFields(tx, plugin, manifest.fields);
+  await grantDefaultPermissions(tx, plugin, manifest.permissionSets, before?.permissionSets);
+};
+
 /** The plugin's own manifest (deployment-wide token). */
 export const registerManifest = async (manifest: PluginManifest) => {
   const { plugin } = caller('plugin');
@@ -311,29 +357,22 @@ export const registerManifest = async (manifest: PluginManifest) => {
     throw fail('NAMESPACE_REQUIRED', `"${plugin}" is a core area: rename the plugin`);
   }
 
+  if (manifest.frame) {
+    throw fail('NOT_ALLOWED', 'Framed screens are for plugins an extension keeps: use ui');
+  }
+
   checkManifest(plugin, manifest);
 
   await withSystem('plugin manifest', async (tx) => {
     const [before] = await tx
-      .select({ manifest: plugins.manifest })
+      .select({ manifest: plugins.manifest, publisher: plugins.publisher })
       .from(plugins)
       .where(eq(plugins.name, plugin))
       .for('update');
 
-    await tx
-      .update(plugins)
-      .set({ manifest: manifest satisfies StoredPluginManifest, updatedAt: sql`now()` })
-      .where(eq(plugins.name, plugin));
-    await schedulePluginJobs(tx, plugin, manifest.jobs);
-    await queueVersionJobs(tx, plugin, before?.manifest, manifest);
-    // Every organisation that has it gets the manifest's fields, and what its sets newly give.
-    await syncPluginDataFields(tx, plugin, manifest.fields);
-    await grantDefaultPermissions(
-      tx,
-      plugin,
-      manifest.permissionSets,
-      before?.manifest?.permissionSets,
-    );
+    if (before?.publisher) throw fail('NOT_ALLOWED', 'Its publisher writes this manifest');
+
+    await storeManifest(tx, plugin, before?.manifest, manifest);
   });
 
   return {

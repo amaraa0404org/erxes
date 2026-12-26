@@ -8,7 +8,7 @@ import {
   scopedOrgId,
   withOrg,
 } from '@erxes/core-db';
-import { eq } from 'drizzle-orm';
+import { eq, isNull } from 'drizzle-orm';
 import { config } from '~/config';
 import { planSource } from '~/extensions/extensions';
 import { fail } from '~/http/errors';
@@ -50,7 +50,7 @@ const refusalOf = (req: GuardedRequest, row: EntitlementRow | null) => {
 
   if (who.type !== 'plugin') return null;
 
-  const access = accessOf(row, who.plugin);
+  const access = who.managed ? 'full' : accessOf(row, who.plugin);
 
   if (access === 'off')
     return fail('NOT_IN_PLAN', `${who.plugin} is not in this organisation's plan`);
@@ -85,7 +85,8 @@ export const standingGuard = async (
 const pluginRows = async (client: Db) => {
   const registered = await client
     .select({ name: plugins.name, manifest: plugins.manifest })
-    .from(plugins);
+    .from(plugins)
+    .where(isNull(plugins.publisher));
 
   const active = await client
     .select({ plugin: pluginInstallations.plugin })
@@ -142,10 +143,10 @@ export const subscriptionInfo = async (): Promise<SubscriptionInfo> => {
 };
 
 export const pluginPlan = async (): Promise<PluginPlan> => {
-  const { plugin } = caller('plugin');
+  const { plugin, managed } = caller('plugin');
   const row = await entitlementsOf(requestOrgId());
   const plan = planOfPlugin(row, plugin);
-  const access = accessOf(row, plugin);
+  const access = managed ? 'full' : accessOf(row, plugin);
 
   return {
     ...plan,

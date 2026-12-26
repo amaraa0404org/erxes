@@ -52,7 +52,7 @@ export const setUserDisabled = async (id: string, disabled: boolean) => {
   if (caller().type === 'plugin')
     return asPlugin(id, (target) => {
       if (target.plugin && !disabled)
-        throw fail('NOT_ALLOWED', 'A person switches a bot back on, in Settings › Team members');
+        throw fail('NOT_ALLOWED', 'A person switches a bot back on, in Settings › Team');
 
       return applyDisabled(tx, target, disabled);
     });

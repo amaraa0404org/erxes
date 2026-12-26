@@ -145,7 +145,7 @@ const noticeOf = (
     heading: data.title,
     lines: [
       ...body,
-      `${data.organization} on erxes · change what you get by email in Settings › Notifications.`,
+      `${data.organization} on erxes · change what you get by email in Profile › Notifications.`,
     ],
     button: { label: 'Open in erxes', link: email.data.link },
   };

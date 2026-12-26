@@ -152,7 +152,7 @@ export const OWNER_RULES: Record<string, OwnerRule> = {
   'support.entered': (label, entry) => ({
     title: `erxes support entered your workspace: ${label}`,
     body: () =>
-      `Reason: ${SupportVisitEntry.safeParse(entry.metadata).data?.reason ?? 'not given'}. They act as an owner for ${SUPPORT_VISIT_HOURS} hours; see or end the visit in Settings › Support access.`,
+      `Reason: ${SupportVisitEntry.safeParse(entry.metadata).data?.reason ?? 'not given'}. They act as an owner for ${SUPPORT_VISIT_HOURS} hours; see or end the visit in Settings › General › Support access.`,
     link: '/settings/support-access',
     email: true,
   }),

@@ -18,6 +18,10 @@ export interface StorePlugin {
   problem: string | null;
   /** Its first page, once it is installed and has one. */
   opens: string | null;
+  /** Kept by an extension, for these people only: no plan sells it. */
+  isPrivate: boolean;
+  /** Sites its server sends data to. */
+  sites: string[];
   /** What it may do here. New: nobody approved it yet. */
   access: { scope: string; label: string; isNew: boolean }[];
   /** Its line in the workspace's plan; null where it has none. */

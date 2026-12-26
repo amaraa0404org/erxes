@@ -42,7 +42,7 @@ export const resolvePlugin = async (
   if (!claims) throw fail('UNAUTHORIZED', 'Sign in to continue');
 
   const [plugin] = await db()
-    .select({ status: plugins.status })
+    .select({ status: plugins.status, publisher: plugins.publisher })
     .from(plugins)
     .where(eq(plugins.name, claims.sub))
     .limit(1);
@@ -52,6 +52,9 @@ export const resolvePlugin = async (
   const { org } = claims;
 
   if (!org) {
+    // Its publisher's extension writes its manifest, so it gets no token of its own.
+    if (plugin.publisher) throw fail('UNAUTHORIZED', 'Sign in to continue');
+
     req.log.setBindings({ actorId: claims.sub });
 
     return { caller: { type: 'plugin', plugin: claims.sub, scopes: [] }, orgId: null };
@@ -81,6 +84,7 @@ export const resolvePlugin = async (
       type: 'plugin',
       plugin: claims.sub,
       scopes: [...carried, ...since],
+      ...(plugin.publisher ? { managed: true as const } : {}),
     },
     orgId: org,
   };

@@ -1,3 +1,6 @@
+import { once } from 'node:events';
+import { get, IncomingMessage } from 'node:http';
+import { accounts } from '@erxes/core-db';
 import type { Extension, ExtensionTools, Visitor } from '@erxes/extension';
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
@@ -5,7 +8,7 @@ import { extensionTools } from '~/extensions/tools';
 import { useExtensions } from '~/extensions/extensions';
 import { allWorkspaces } from '~/modules/organizations/workspaces.service';
 import { READ_CONTACTS } from './apiKeySupport';
-import { useTestDatabase } from './db';
+import { adminDb, useTestDatabase } from './db';
 import { HR_SECRET } from './plugin';
 import { useWorkspaces } from './workspaces.fixture';
 
@@ -57,6 +60,22 @@ const desk: Extension = {
   },
 };
 
+/** Asks as a browser does. `fetch` sets Sec-Fetch-Mode itself, so this one is node's own. */
+const openAs = async (mode: string, address: string) => {
+  const request = get(address, { headers: { 'sec-fetch-mode': mode } });
+
+  const [response] = z
+    .tuple([z.instanceof(IncomingMessage)])
+    .parse(await once(request, 'response'));
+
+  response.resume();
+
+  return response;
+};
+
+/** Pat's account: the only one there is. */
+const accountOf = async () => (await adminDb().select().from(accounts))[0]?.id;
+
 describe('what an extension adds to erxes', { timeout: 120_000 }, () => {
   useTestDatabase();
 
@@ -97,6 +116,7 @@ describe('what an extension adds to erxes', { timeout: 120_000 }, () => {
     // What signs the person in stays with core.
     expect(Object.keys(seen?.headers ?? {})).not.toEqual(expect.arrayContaining(['cookie']));
     expect(seen?.visitor).toEqual({
+      accountId: await accountOf(),
       email: 'pat@acme.mn',
       fullName: null,
       workspace: {
@@ -120,11 +140,25 @@ describe('what an extension adds to erxes', { timeout: 120_000 }, () => {
     const pat = await t.pat();
 
     expect((await call('desk', { headers: signedIn(pat.cookie()) })).seen?.visitor).toEqual({
+      accountId: await accountOf(),
       email: 'pat@acme.mn',
       fullName: null,
       workspace: null,
     });
     expect(await statusOf('desk', { headers: signedIn(pat.cookie(), t.ids.initech) })).toBe(403);
+  });
+
+  it('has someone signed out who opened an address sign in, and brings them back', async () => {
+    const page = await openAs('navigate', t.server.url('/core/v1/x/desk/seats?count=2'));
+
+    expect(page.statusCode).toBe(302);
+    expect(page.headers.location).toBe(
+      `/sign-in?next=${encodeURIComponent('/core/v1/x/desk/seats?count=2')}`,
+    );
+    // A script's request is told, not sent on.
+    expect((await openAs('cors', t.server.url('/core/v1/x/desk/seats?count=2'))).statusCode).toBe(
+      401,
+    );
   });
 
   it('refuses strangers, other sites, API keys and plugins', async () => {

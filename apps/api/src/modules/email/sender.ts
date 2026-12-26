@@ -116,7 +116,7 @@ export const requireFromAddress = async (
 ) => {
   if (!address || (await isAllowedFrom(client, address))) return;
 
-  const message = `${domainOf(address)} isn't a domain your email provider verified: verify it there, then check again in Settings › Workspace email`;
+  const message = `${domainOf(address)} isn't a domain your email provider verified: verify it there, then check again in Settings › Email`;
 
   throw fail('INVALID_INPUT', message, { issues: [{ path, message }] });
 };
@@ -160,6 +160,6 @@ export const requireDelivery = async (client: Db) => {
 
   throw fail(
     'EMAIL_NOT_CONFIGURED',
-    'Workspace email isn’t set up: set it up in Settings › Workspace email, or pick a Mail service connection',
+    'Workspace email isn’t set up: set it up in Settings › Email, or pick a Mail service connection',
   );
 };

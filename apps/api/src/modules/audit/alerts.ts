@@ -159,7 +159,7 @@ const newDevice = async (client: Db, entry: AuditInput) => {
   await securityAlert(client, {
     key: `new-sign-in:${entry.targetId}:${entry.ip ?? ''}:${entry.userAgent ?? ''}`,
     title: `New sign-in to your account from ${describeDevice(entry.userAgent)}`,
-    body: `${entry.ip ? `Address ${entry.ip}. ` : ''}If it was you, there's nothing to do. If not, change your password and sign out everywhere (Settings › Security).`,
+    body: `${entry.ip ? `Address ${entry.ip}. ` : ''}If it was you, there's nothing to do. If not, change your password and sign out everywhere (Profile › Password & security).`,
     link: '/settings/security',
     userIds: [entry.targetId],
     email: true,

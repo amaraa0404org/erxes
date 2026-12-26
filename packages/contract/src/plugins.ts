@@ -12,12 +12,14 @@ import { EventType } from './platform';
 import { PluginName } from './values';
 import { PluginAssistant } from './pluginAssistant';
 import { PluginFields } from './dataPluginFields';
+import { PluginFrame, PluginNetwork } from './pluginFrame';
 import { PluginConnectionUse } from './connectionUse';
 import { PluginIntegrations } from './pluginIntegrations';
 import { PluginAgents } from './pluginAgents';
 import { PluginRelations } from './pluginRelations';
 import { PluginJobs } from './pluginJobs';
 import { PluginTransfers } from './pluginTransfer';
+import { PluginOAuth } from './pluginOAuth';
 import { PluginObjects } from './recordTypes';
 import { ManifestPermissionSet } from './roles';
 import { PluginTimeline } from './timelines';
@@ -87,25 +89,7 @@ export const PluginManifest = z.object({
     .optional(),
   /** The plugin API's public address (plugin UIs call it with a session token), and its documents. */
   api: z.object({ url: HttpsUrl, docs: PluginApiDocs.optional() }).optional(),
-  /**
-   * "Sign in with erxes" for the plugin's own app (OAuth 2.1 + PKCE): the
-   * exact addresses codes may be sent to; `{subdomain}` stands for the
-   * organisation's (`https://{subdomain}.hr.erxes.io/auth/callback`).
-   */
-  oauth: z
-    .object({
-      redirectUris: z
-        .array(
-          z
-            .string()
-            .trim()
-            .max(500)
-            .regex(/^https?:\/\/[^\s#]+$/, 'an http(s) address without a fragment'),
-        )
-        .min(1)
-        .max(20),
-    })
-    .optional(),
+  oauth: PluginOAuth.optional(),
   /**
    * Routes for callers outside erxes that can't sign in (a GitHub webhook, an app install's
    * redirect). Core serves `/core/v1/plugins/<name>/public/<orgId>/<path>` and forwards a call
@@ -242,6 +226,8 @@ export const PluginManifest = z.object({
     .max(500)
     .optional(),
   assistant: PluginAssistant.optional(),
+  frame: PluginFrame.optional(),
+  network: PluginNetwork.optional(),
   /**
    * The kinds of agent it runs on core's engine (`PluginAgent`), with the organisation's AI
    * provider, through `agents.pluginSubmit` and `agents.pluginAsk` (scope `agents:run`). Core
@@ -279,9 +265,12 @@ export const Plugin = createSelectSchema(plugins, {
       pluginReads: true,
       connections: true,
       agents: true,
+      frame: true,
+      network: true,
     }),
 })
-  .pick({ name: true, manifest: true })
+  /** `publisher`: the extension that keeps it; null for the server's own. */
+  .pick({ name: true, publisher: true, manifest: true })
   .extend({
     /** Never installed here: null. */
     installation: PluginInstallation.nullable(),
@@ -384,9 +373,10 @@ export const pluginsContract = {
       method: 'POST',
       path: '/plugins/{name}/install',
       summary: 'Install a plugin',
-      description: 'Install (or approve the new scopes of) a plugin (owners)',
+      description:
+        'Install (or approve the new scopes of) a plugin (owners). `scopes`: what the person was shown; any other the plugin asks for waits for approval',
     })
-    .input(z.object({ name: PluginName }))
+    .input(z.object({ name: PluginName, scopes: z.array(z.string().max(200)).max(500).optional() }))
     .output(Plugin),
   uninstall: base
     .route({

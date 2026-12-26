@@ -2,16 +2,17 @@ import { caller, organizations, requestOrgId, users, withOrg } from '@erxes/core
 import type { Visitor } from '@erxes/extension';
 import { eq } from 'drizzle-orm';
 import type { Request } from 'express';
+import { fromBrowser } from '~/http/access';
 import { fail } from '~/http/errors';
 import { seatCount } from '~/modules/organizations/workspaces.service';
 import { profileOf } from '~/modules/personal/profile';
 import { requestedOrg } from '~/http/requestedOrg';
 
 /** The member in their workspace: a browser's session only, not a key, an app or an agent. */
-const memberVisitor = async (): Promise<Visitor> => {
+const memberVisitor = async (accountId: string | null): Promise<Visitor> => {
   const who = caller();
 
-  if (who.type !== 'user' || who.apiKeyId || who.via || who.onBehalfOf) {
+  if (who.type !== 'user' || !fromBrowser(who)) {
     throw fail('NOT_ALLOWED', 'This needs a member signed in to erxes');
   }
 
@@ -28,6 +29,7 @@ const memberVisitor = async (): Promise<Visitor> => {
     if (!row) throw fail('UNAUTHORIZED', 'Sign in to continue');
 
     return {
+      accountId,
       email: row.email ?? '',
       fullName: row.fullName,
       workspace: {
@@ -44,9 +46,9 @@ const memberVisitor = async (): Promise<Visitor> => {
 
 /** Who opened an extension's address: the member, or the person when no workspace is named. */
 export const visitorOf = async (req: Request): Promise<Visitor> => {
-  if (!req.personal || requestedOrg(req)) return memberVisitor();
+  if (!req.personal || requestedOrg(req)) return memberVisitor(req.personal?.accountId ?? null);
 
   const { email, fullName } = await profileOf(req.personal);
 
-  return { email, fullName, workspace: null };
+  return { accountId: req.personal.accountId, email, fullName, workspace: null };
 };

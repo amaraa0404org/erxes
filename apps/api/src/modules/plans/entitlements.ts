@@ -17,7 +17,7 @@ import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { notDeleted } from '~/modules/organizations/live';
-import { accessOf, type EntitlementRow } from './access';
+import { accessOfPlugin, type EntitlementRow } from './access';
 import { reconcilePlugins } from './reconcile';
 
 const log = logger.child({ component: 'plans' });
@@ -238,10 +238,13 @@ export const refreshAllEntitlements = async () => {
 };
 
 /** Before installing: only plugins in the plan (402; the Marketplace sells the rest). */
-export const assertPluginInPlan = async (orgId: string, name: string) => {
-  const access = accessOf(await entitlementsOf(orgId), name);
+export const assertPluginInPlan = async (
+  orgId: string,
+  plugin: { name: string; publisher: string | null },
+) => {
+  const access = accessOfPlugin(await entitlementsOf(orgId), plugin);
 
   if (access === 'off' || access === 'read_only') {
-    throw fail('NOT_IN_PLAN', `${name} is not in your plan`);
+    throw fail('NOT_IN_PLAN', `${plugin.name} is not in your plan`);
   }
 };

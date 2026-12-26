@@ -161,7 +161,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `<FieldTypeIcon field>` A field's icon on pickers and chips: its own, else its type's.
 - `<FullNameField firstName lastName onValueChange scope>` First and last name inputs in a popover, saved when it closes.
 - `<FullNameValue empty>` The name `FullNameField` is editing, or `empty` when it has none.
-- `<IconComponent name>` A Tabler icon by its name, such as one stored on a record.
+- `<IconComponent name fallback>` A Tabler icon by its name, such as one stored on a record.
 - `<IconPicker value onValueChange>` A button that picks a Tabler icon from a searchable list in a popover.
 - `<IconsProvider>` Loads the Tabler icon set in the background for `IconComponent`.
 - `isAiMember(member)` An agent or a plugin's bot on the team: an AI employee, not a person.

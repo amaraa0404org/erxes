@@ -12,7 +12,7 @@ import {
 import { and, eq, ne, type SQL, sql } from 'drizzle-orm';
 import { wholeList } from '~/lib/keyset';
 import { oneRow } from '~/lib/rows';
-import { can, refuseKeyCall } from '~/http/access';
+import { can, fromBrowser, refuseKeyCall } from '~/http/access';
 import { fail } from '~/http/errors';
 import { decidePluginKey } from '~/http/keyRules';
 import { signJwt } from '~/lib/signing';
@@ -20,9 +20,10 @@ import { recordAudit } from '~/modules/audit/audit.service';
 import { syncPluginDataFields } from '~/modules/dataExtensions/pluginFieldSync';
 import { grantDefaultPermissions } from '~/modules/roles/defaultGrants';
 import { licenseAccess, stricter } from '~/modules/license/license';
-import { accessOf, planClaimsOf } from '~/modules/plans/access';
+import { accessOfPlugin, planClaimsOf } from '~/modules/plans/access';
 import { assertPluginInPlan, entitlementsOf } from '~/modules/plans/entitlements';
 import { textArray } from '@erxes/plugin-sdk/filter';
+import { visiblePlugins } from './pluginAudience';
 import { installedPlugin } from './installedPlugin';
 import { installJobs, queueInstallJobs } from './pluginJobs';
 import { requestedScopes } from './requestedScopes';
@@ -46,6 +47,7 @@ const selectPlugins = (client: Db, where?: SQL) =>
   client
     .select({
       name: plugins.name,
+      publisher: plugins.publisher,
       manifest: plugins.manifest,
       installation: {
         status: pluginInstallations.status,
@@ -65,30 +67,57 @@ const shownPlugin = async (client: Db, name: string) =>
   oneRow(await selectPlugins(client, eq(plugins.name, name)).limit(1));
 
 export const listPlugins = async () => ({
-  data: await wholeList((limit) => selectPlugins(db()).orderBy(plugins.name).limit(limit)),
+  data: await wholeList((limit) =>
+    selectPlugins(db(), visiblePlugins(db())).orderBy(plugins.name).limit(limit),
+  ),
 });
 
 const pluginOrThrow = async (client: Db, name: string) => {
-  const [row] = await client
-    .select()
+  const [found] = await client
+    .select({ plugin: plugins })
     .from(plugins)
-    .where(and(eq(plugins.name, name), eq(plugins.status, 'active')))
+    .leftJoin(pluginInstallations, eq(pluginInstallations.plugin, plugins.name))
+    .where(and(eq(plugins.name, name), eq(plugins.status, 'active'), visiblePlugins(client)))
     .limit(1);
+
+  const row = found?.plugin;
 
   if (!row) throw fail('PLUGIN_NOT_FOUND', 'No such plugin');
 
   return row;
 };
 
-/** Installs a plugin, or grants the scopes a newer version asks for. */
-export const installPlugin = async (name: string) => {
-  await assertPluginInPlan(requestOrgId(), name);
+/**
+ * The scopes an install grants: those the plugin asks for, and of these only the ones the person
+ * saw (`seen`), so a version that arrives in between gets nothing they didn't say yes to. A plugin
+ * of somebody else's needs a person who saw them, not a key or an agent.
+ */
+const scopesToGrant = (row: typeof plugins.$inferSelect, seen: string[] | undefined) => {
+  const scopes = requestedScopes(row);
 
+  if (row.publisher && !(seen && fromBrowser(caller('user')))) {
+    throw fail('NOT_ALLOWED', 'Install this plugin on the Marketplace');
+  }
+
+  return seen ? scopes.filter((scope) => seen.includes(scope)) : scopes;
+};
+
+/** Installs a plugin, or grants the scopes a newer version asks for. */
+export const installPlugin = async ({
+  name,
+  scopes: seen,
+}: {
+  name: string;
+  scopes?: string[];
+}) => {
   const { userId } = caller('user');
   const tx = db();
 
   const row = await pluginOrThrow(tx, name);
-  const scopes = requestedScopes(row);
+
+  await assertPluginInPlan(requestOrgId(), row);
+
+  const scopes = scopesToGrant(row, seen);
 
   const [before] = await tx
     .select()
@@ -141,19 +170,22 @@ export const installPlugin = async (name: string) => {
   return shownPlugin(tx, name);
 };
 
-/** Uninstalls: tokens stop working on the next request. Data stays in the plugin. */
-export const uninstallPlugin = async (name: string) => {
-  const tx = db();
-
-  const row = await pluginOrThrow(tx, name);
-
+/**
+ * Turns the plugin off in this organisation, its bots too, and records it; false when it was
+ * never installed. Its tokens stop working on the next request.
+ */
+export const turnOff = async (
+  tx: Db,
+  row: Pick<typeof plugins.$inferSelect, 'name' | 'manifest'>,
+  statusReason?: string,
+) => {
   const [installation] = await tx
     .update(pluginInstallations)
-    .set({ status: 'disabled', updatedAt: sql`now()` })
-    .where(eq(pluginInstallations.plugin, name))
+    .set({ status: 'disabled', ...(statusReason && { statusReason }), updatedAt: sql`now()` })
+    .where(eq(pluginInstallations.plugin, row.name))
     .returning();
 
-  if (!installation) throw fail('NOT_INSTALLED', `${name} is not installed`);
+  if (!installation) return false;
 
   const bots = await tx
     .update(users)
@@ -163,16 +195,27 @@ export const uninstallPlugin = async (name: string) => {
       sessionVersion: sql`${users.sessionVersion} + 1`,
       updatedAt: sql`now()`,
     })
-    .where(and(eq(users.plugin, name), ne(users.status, 'disabled')))
+    .where(and(eq(users.plugin, row.name), ne(users.status, 'disabled')))
     .returning({ id: users.id });
 
   await recordAudit(tx, {
     action: 'plugin.uninstalled',
     targetType: 'plugin',
-    targetId: name,
-    targetLabel: row.manifest?.title ?? name,
+    targetId: row.name,
+    targetLabel: row.manifest?.title ?? row.name,
     ...(bots.length ? { metadata: { botsDisabled: bots.map((bot) => bot.id) } } : {}),
   });
+
+  return true;
+};
+
+/** Uninstalls: tokens stop working on the next request. Data stays in the plugin. */
+export const uninstallPlugin = async (name: string) => {
+  const tx = db();
+
+  const row = await pluginOrThrow(tx, name);
+
+  if (!(await turnOff(tx, row))) throw fail('NOT_INSTALLED', `${name} is not installed`);
 
   return shownPlugin(tx, name);
 };
@@ -210,7 +253,7 @@ export const pluginSession = async (name: string) => {
 
   // On a plan: the plugin's tier and bundles here (gate Plus/Pro features) and whether it may change anything.
   const plan = await entitlementsOf(orgId);
-  const planAccess = accessOf(plan, name);
+  const planAccess = accessOfPlugin(plan, plugin);
 
   if (planAccess === 'off') throw fail('NOT_IN_PLAN', `${name} is not in your plan`);
 

@@ -124,13 +124,56 @@ plugin's own sheet, where it is given the plugin's name. `billing` is Settings �
 ## Answer calls
 
 - `/core/v1/x/<name>/…` reaches `fetch` with the `Visitor`: who it is, and their workspace. Only a
-  signed-in browser gets there, and a suspended workspace still does, so it can pay.
+  signed-in browser gets there, and a suspended workspace still does, so it can pay. Someone signed
+  out who opens such an address signs in first and comes back to it.
 - `/core/v1/x/<name>/public/…` reaches `publicFetch` for anyone, with a rate limit. Check the
   signature of what calls.
 
+## Keep plugins for some people
+
+The server's own plugins come from `CORE_PLUGIN_KEYS`, and every workspace sees them. An extension can
+keep others, for people and workspaces it lists:
+
+```ts
+await plugins.put({
+  name: 'visits',
+  publisher: 'company',
+  secretHash, // SHA-256 of its client secret, in hex
+  manifest: {
+    title: 'Visits',
+    version: '3',
+    api: { url: 'https://visits.example.com' },
+    scopes: ['customers:read'],
+    network: ['maps.example.com'],
+    frame: {
+      url: 'https://visits.example.com/ui/3/',
+      pages: [{ path: 'today', title: 'Today', icon: 'map-pin' }],
+    },
+  },
+  audience: [{ orgId, accountId }],
+  disabled: false,
+});
+```
+
+- `put` replaces it whole, so say everything each time. A workspace that left `audience` loses the
+  plugin at once. `withdraw` takes it from some workspaces, `remove` from all.
+- Only the listed person sees it on the Marketplace and may install it, in the listed workspace, when
+  their role lets them install plugins. Once installed, its members use it.
+- It gets the scopes that person was shown. What a new version asks for waits for them.
+- Its manifest has the parts above, `description`, `translations`, `subscriptions`, `jobs` and
+  `publicPaths`, and only scopes about a workspace's own records. Anything else is refused.
+- Its screens open in a sandboxed `iframe` without an origin, which gets a 5-minute token for the
+  plugin and nothing of erxes. Set `PLUGIN_FRAMES` of the web Worker to where they are served, so a
+  screen can't move its frame to another site.
+- Plans neither sell it nor turn it off, and auto-install leaves it alone.
+- `CORE_PLUGIN_KEYS` wins: a plugin of the server's own takes the name, and the kept one goes.
+
+`people.workspacesOwnedBy(accountId)` says which workspaces a person owns at that moment.
+
 ## Keep something
 
-`store(name)` keeps small values in core's database. `workspaces` lists, creates, suspends, removes
+`store(name)` keeps small values in core's database; `take` reads one and removes it in the same step,
+for what may be used once. `workspaces` lists, creates, suspends, removes
 and restores every workspace on the server. An extension with more data than that has its own
 database, or calls a service of its own.
 

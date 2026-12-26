@@ -1,5 +1,5 @@
 import { type Db, pluginInstallations, plugins } from '@erxes/core-db';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { inOrder } from '~/lib/sequence';
 import { syncPluginDataFields } from '~/modules/dataExtensions/pluginFieldSync';
 import { installJobs, queueInstallJobs } from '~/modules/plugins/pluginJobs';
@@ -50,13 +50,13 @@ const setStatus = async (
  * (with the scopes they ask for); `off` → turned off with `NOT_IN_PLAN`
  * (data kept, tokens refused); bought again → on again. Read-only plugins
  * stay installed (their tokens can still read). Ones the owner uninstalled
- * stay uninstalled.
+ * stay uninstalled. Plugins an extension keeps are in no plan: left as they are.
  */
 export const reconcilePlugins = async (tx: Db, row: EntitlementRow, now = new Date()) => {
   const registered = await tx
     .select({ name: plugins.name, manifest: plugins.manifest })
     .from(plugins)
-    .where(eq(plugins.status, 'active'));
+    .where(and(eq(plugins.status, 'active'), isNull(plugins.publisher)));
 
   const installed = new Map(
     (await tx.select().from(pluginInstallations)).map((item) => [item.plugin, item]),

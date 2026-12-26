@@ -1,0 +1,194 @@
+// @vitest-environment happy-dom
+import { act, createElement } from 'react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import type { Plugin } from '@erxes/core-contract';
+import { createRoot, type Root } from 'react-dom/client';
+import { hostedPlugin } from '../hostedPlugin';
+import { HostedFrame } from '../HostedFrame';
+import { HELLO } from '../hostedFrameMessages';
+
+const FRAME = {
+  url: 'https://runtime.test/ui/visits/abc/',
+  pages: [
+    { path: 'all', title: 'Visits', icon: 'map-pin' },
+    { path: 'plan', title: 'Plan', icon: 'calendar' },
+  ],
+};
+
+const plugin = (
+  more: Partial<Plugin> = {},
+  manifest: Partial<Plugin['manifest']> = {},
+): Plugin => ({
+  name: 'visits',
+  publisher: 'dev',
+  requestedScopes: [],
+  needsApproval: false,
+  installation: {
+    status: 'active',
+    statusReason: null,
+    grantedScopes: [],
+    installedAt: '2026-12-26T00:00:00.000Z',
+  },
+  manifest: { title: 'Visits', version: '1', frame: FRAME, ...manifest },
+  ...more,
+});
+
+let root: Root | undefined;
+
+beforeAll(() => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+});
+
+afterEach(() => {
+  act(() => root?.unmount());
+  document.body.innerHTML = '';
+});
+
+/** The frame as erxes draws it, and the end of the port the plugin would get. */
+const openFrame = async (getSession = async () => ({ token: 't', expiresAt: 'soon' })) => {
+  const container = document.createElement('div');
+  const did: unknown[] = [];
+  const told: unknown[] = [];
+
+  document.body.append(container);
+  root = createRoot(container);
+
+  const draw = (page: string) =>
+    act(async () =>
+      root?.render(
+        createElement(HostedFrame, {
+          title: 'Visits',
+          src: 'about:blank',
+          context: { page, theme: 'light', language: 'en' },
+          pages: ['all', 'plan'],
+          getSession,
+          onNavigate: (to) => did.push(`to ${to}`),
+          onToast: ({ tone, text }) => did.push(`${tone} ${text}`),
+          onLeft: () => did.push('left'),
+        }),
+      ),
+    );
+
+  await draw('all');
+
+  const frame = container.querySelector('iframe');
+
+  if (!frame) throw new Error('no frame');
+
+  let port: MessagePort | undefined;
+
+  Object.defineProperty(frame, 'contentWindow', {
+    value: {
+      postMessage: (hello: unknown, _to: string, [given]: MessagePort[]) => {
+        told.push(hello);
+        port = given;
+        given?.addEventListener('message', ({ data }) => told.push(data));
+        given?.start();
+      },
+    },
+  });
+
+  const load = () => act(async () => void frame.dispatchEvent(new Event('load')));
+
+  return {
+    container,
+    frame,
+    did,
+    told,
+    draw,
+    load,
+    say: (data: unknown) => port?.postMessage(data),
+  };
+};
+
+describe('a plugin whose screens run in a closed frame', () => {
+  it('joins the apps by its manifest alone, under its own name', () => {
+    expect(hostedPlugin(plugin())).toMatchObject([
+      {
+        remote: 'frame:visits',
+        plugin: 'visits',
+        title: 'Visits',
+        config: { name: 'visits', path: 'visits', recordSections: [], settings: [] },
+        frame: FRAME,
+      },
+    ]);
+  });
+
+  it('is no app where it isn’t installed, has no screens or is the server’s own', () => {
+    expect(hostedPlugin(plugin({ installation: null }))).toEqual([]);
+    expect(hostedPlugin(plugin({}, { frame: undefined }))).toEqual([]);
+    expect(hostedPlugin(plugin({ publisher: null }))).toEqual([]);
+  });
+
+  it('is sandboxed without an origin, and hears erxes only through its port', async () => {
+    const { frame, told, draw, load } = await openFrame();
+
+    expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-forms');
+    expect(frame.getAttribute('referrerpolicy')).toBe('no-referrer');
+
+    await load();
+    await vi.waitFor(() =>
+      expect(told).toEqual([
+        HELLO,
+        { type: 'context', context: { page: 'all', theme: 'light', language: 'en' } },
+      ]),
+    );
+    await draw('plan');
+    await vi.waitFor(() =>
+      expect(told.at(-1)).toEqual({
+        type: 'context',
+        context: { page: 'plan', theme: 'light', language: 'en' },
+      }),
+    );
+  });
+
+  it('may go to its own pages, say short things and ask for its token, and nothing else', async () => {
+    const { did, told, load, say } = await openFrame();
+
+    await load();
+
+    for (const odd of [
+      null,
+      7,
+      'navigate',
+      { type: 'signOut' },
+      { type: 'navigate', page: '../settings' },
+      { type: 'navigate', page: 'https://evil.test' },
+      { type: 'toast', text: { toString: 1 } },
+      { type: 'session', id: 'x' },
+    ]) {
+      say(odd);
+    }
+
+    say({ type: 'navigate', page: 'plan' });
+    say({ type: 'toast', tone: 'odd', text: 'x'.repeat(5000) });
+    say({ type: 'toast', text: 'saved' });
+    say({ type: 'session', id: 3 });
+
+    await vi.waitFor(() =>
+      expect(told.at(-1)).toEqual({
+        type: 'session',
+        id: 3,
+        session: { token: 't', expiresAt: 'soon' },
+      }),
+    );
+    expect(did).toEqual(['to plan', `success ${'x'.repeat(200)}`, 'success saved']);
+  });
+
+  it('is told when it gets no token', async () => {
+    const { told, load, say } = await openFrame(() => Promise.reject(new Error('uninstalled')));
+
+    await load();
+    say({ type: 'session', id: 1 });
+    await vi.waitFor(() => expect(told.at(-1)).toEqual({ type: 'session', id: 1, session: null }));
+  });
+
+  it('is closed when it opens another page', async () => {
+    const { container, did, load } = await openFrame();
+
+    await load();
+    await load();
+    expect(did).toEqual(['left']);
+    expect(container.querySelector('iframe')).toBeNull();
+  });
+});
