@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 
 export const MemberPanelBreadcrumb = ({ title }: { title: ReactNode }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'settings-menu' });
+  const { t } = useTranslation('settings', { keyPrefix: 'menu' });
 
   return (
     // Room for the app sidebar's expand button while the sidebar is collapsed.
