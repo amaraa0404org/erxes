@@ -13,7 +13,7 @@ const api = resolve(import.meta.dirname, '../..');
 export const WORKER_MODEL_KEY = 'fake-kimi-key-for-tests-0022';
 
 /** The settings core's Worker deploys with, on the test's entry and database. */
-const coreWorker = (modelUrl: string) => {
+const coreWorker = (modelUrl: string, vars: Record<string, string>) => {
   const { vpc_services: _tunnel, ...raw } = experimental_readRawConfig({
     config: resolve(api, 'wrangler.jsonc'),
   }).rawConfig;
@@ -33,12 +33,16 @@ const coreWorker = (modelUrl: string) => {
       // One installation's settings: at many workspaces the assistant is each person's own.
       CORE_MULTI_ORG: 'false',
       CORE_ACCOUNT_REGISTRATION: 'false',
+      ...vars,
     },
   };
 };
 
-/** Core and the compute runner in Cloudflare's own runtime (workerd), on the file's database. */
-export const useWorkers = (t: ReturnType<typeof useTwoOrgs>) => {
+/**
+ * Core and the compute runner in Cloudflare's own runtime (workerd), on the file's database, with
+ * `vars` over the settings core's Worker has here.
+ */
+export const useWorkerd = (vars: Record<string, string> = {}) => {
   const harness = createTestHarness();
   const started: { base: string; model?: Awaited<ReturnType<typeof fakeModel>> } = { base: '' };
   const worker = clientsOf(() => started.base);
@@ -48,7 +52,7 @@ export const useWorkers = (t: ReturnType<typeof useTwoOrgs>) => {
     await harness.update({
       root: api,
       workers: [
-        { config: coreWorker(started.model.url) },
+        { config: coreWorker(started.model.url, vars) },
         { configPath: resolve(api, 'wrangler.compute.jsonc') },
       ],
     });
@@ -68,9 +72,18 @@ export const useWorkers = (t: ReturnType<typeof useTwoOrgs>) => {
 
       return started.model;
     },
-    owner: () => worker.client({ user: t.ids.owner, org: t.ids.org }),
-    other: () => worker.client({ user: t.ids.otherOwner, org: t.ids.otherOrg }),
     /** Ends an organisation's core as a crash does (`./worker.entry.ts`). */
     crash: (orgId: string) => fetch(`${started.base}/__crash?org=${orgId}`),
+  };
+};
+
+/** `useWorkerd`, with clients for the owners of two organisations. */
+export const useWorkers = (t: ReturnType<typeof useTwoOrgs>) => {
+  const workers = useWorkerd();
+
+  return {
+    ...workers,
+    owner: () => workers.worker.client({ user: t.ids.owner, org: t.ids.org }),
+    other: () => workers.worker.client({ user: t.ids.otherOwner, org: t.ids.otherOrg }),
   };
 };

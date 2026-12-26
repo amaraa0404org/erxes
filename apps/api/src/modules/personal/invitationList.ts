@@ -1,8 +1,11 @@
-import { authTokens, organizations, users, withOrg, withSystem } from '@erxes/core-db';
+import { authTokens, organizations, roles, users, withSystem } from '@erxes/core-db';
 import { and, desc, eq, gt, isNull, or, type SQL, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { Person } from './session';
 
 type Invitee = Pick<Person, 'accountId' | 'email'>;
+
+const inviters = alias(users, 'inviters');
 
 /** A live invitation: the member still invited, its link unused and in time. */
 export const liveInvitation = and(
@@ -26,8 +29,9 @@ export const invitationsFor = async (person: Invitee) => {
       .select({
         orgId: organizations.id,
         organization: organizations.name,
-        role: users.role,
-        invitedBy: users.invitedBy,
+        logoUrl: organizations.logoUrl,
+        role: roles.name,
+        inviter: sql<string | null>`coalesce(nullif(${inviters.fullName}, ''), ${inviters.email})`,
         expiresAt: authTokens.expiresAt,
       })
       .from(users)
@@ -35,41 +39,18 @@ export const invitationsFor = async (person: Invitee) => {
         organizations,
         and(eq(organizations.id, users.orgId), isNull(organizations.deletedAt)),
       )
+      .innerJoin(roles, and(eq(roles.orgId, users.orgId), eq(roles.key, users.role)))
       .innerJoin(
         authTokens,
         and(eq(authTokens.orgId, users.orgId), eq(authTokens.userId, users.id), liveInvitation),
       )
+      .leftJoin(inviters, and(eq(inviters.orgId, users.orgId), eq(inviters.id, users.invitedBy)))
       .where(invitedAs(person))
-      .orderBy(desc(authTokens.expiresAt)),
+      .orderBy(desc(authTokens.expiresAt), desc(authTokens.id)),
   );
 
-  const unique = new Map<string, (typeof rows)[number]>();
-
-  for (const row of rows) {
-    if (!unique.has(row.orgId)) unique.set(row.orgId, row);
-  }
-
-  return Promise.all(
-    [...unique.values()].map(async (row) => {
-      const inviterId = row.invitedBy;
-
-      const [inviter] = inviterId
-        ? await withOrg(row.orgId, (tx) =>
-            tx
-              .select({ fullName: users.fullName, email: users.email })
-              .from(users)
-              .where(eq(users.id, inviterId))
-              .limit(1),
-          )
-        : [];
-
-      return {
-        orgId: row.orgId,
-        organization: row.organization,
-        role: row.role,
-        inviter: inviter?.fullName || inviter?.email || null,
-        expiresAt: row.expiresAt,
-      };
-    }),
+  // One per workspace, its latest link.
+  return rows.filter(
+    (row, index) => rows.findIndex((first) => first.orgId === row.orgId) === index,
   );
 };

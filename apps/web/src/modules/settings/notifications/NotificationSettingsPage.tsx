@@ -11,7 +11,7 @@ import {
   NOTIFICATION_GROUP_HINTS,
   NotificationDeliveryRow,
 } from '~/modules/notifications/NotificationDeliveryRow';
-import { useNotificationSettings } from '~/modules/notifications/useNotifications';
+import { useNotificationSettings } from '~/modules/notifications/useNotificationSettings';
 
 type Group = NotificationSettings['groups'][number];
 

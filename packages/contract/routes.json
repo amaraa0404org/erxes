@@ -6250,6 +6250,56 @@
         }
       }
     },
+    "inbox": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/personal/inbox"
+        }
+      }
+    },
+    "notifications": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/personal/notifications"
+        }
+      }
+    },
+    "notificationSources": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/personal/notifications/sources"
+        }
+      }
+    },
+    "readNotifications": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/notifications/read"
+        }
+      }
+    },
+    "removeNotification": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/notifications/remove"
+        }
+      }
+    },
     "get": {
       "~orpc": {
         "errorMap": {},

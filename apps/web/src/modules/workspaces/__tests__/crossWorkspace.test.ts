@@ -123,28 +123,24 @@ describe('the organisations the top bar reaches', () => {
   it('forgets cached answers of an organisation or member the session lost', async () => {
     const { cross, client, QueryClient } = await pageAt('/o/tuul/');
     const queries = new QueryClient();
-    const [here, other] = cross.workspaceTargetsOf(stateOf(HOME)) ?? [];
+    const [, other] = cross.workspaceTargetsOf(stateOf(HOME)) ?? [];
 
-    if (!here || !other) throw new Error('Expected two organisations');
+    if (!other) throw new Error('Expected two organisations');
 
     const relinked = client.workspaceOrpc('northwind', 'someone-else');
-    const merged = cross.crossWorkspaceKey('inbox', [here, other]);
 
     queries.setQueryData(client.orpc.favorites.list.queryKey(), { data: [] });
     queries.setQueryData(other.api.favorites.list.queryKey(), { data: [] });
     queries.setQueryData(relinked.favorites.list.queryKey(), { data: [] });
-    queries.setQueryData([merged, {}], { pages: [] });
 
     cross.forgetUnlistedWorkspaces(queries, stateOf(HOME));
 
     expect(queries.getQueryData(other.api.favorites.list.queryKey())).toEqual({ data: [] });
     expect(queries.getQueryData(relinked.favorites.list.queryKey())).toBeUndefined();
-    expect(queries.getQueryData([merged, {}])).toEqual({ pages: [] });
 
     cross.forgetUnlistedWorkspaces(queries, stateOf(HOME, [HOME]));
 
     expect(queries.getQueryData(other.api.favorites.list.queryKey())).toBeUndefined();
-    expect(queries.getQueryData([merged, {}])).toBeUndefined();
     // This tab's own answers stay: core still lets this page in.
     expect(queries.getQueryData(client.orpc.favorites.list.queryKey())).toEqual({ data: [] });
   });

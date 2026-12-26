@@ -17,32 +17,38 @@ const kindFilter = (kind: string) =>
     ? like(notifications.kind, `${escapeLike(kind.replace(/\*$/, ''))}%`)
     : eq(notifications.kind, kind);
 
-export const listNotifications = async (
-  client: Db,
-  query: CursorQuery & {
-    unread?: boolean;
-    source?: string;
-    priority?: Notification['priority'];
-    kind?: string;
-  },
-) => {
-  const filters = and(
-    query.unread === true ? isNull(notifications.readAt) : undefined,
-    query.unread === false ? isNotNull(notifications.readAt) : undefined,
-    query.source ? eq(notifications.source, query.source) : undefined,
-    query.priority ? eq(notifications.priority, query.priority) : undefined,
-    query.kind ? kindFilter(query.kind) : undefined,
+interface Filters {
+  unread?: boolean;
+  source?: string;
+  priority?: Notification['priority'];
+  kind?: string;
+}
+
+export const matching = ({ unread, source, priority, kind }: Filters) =>
+  and(
+    unread === true ? isNull(notifications.readAt) : undefined,
+    unread === false ? isNotNull(notifications.readAt) : undefined,
+    source ? eq(notifications.source, source) : undefined,
+    priority ? eq(notifications.priority, priority) : undefined,
+    kind ? kindFilter(kind) : undefined,
   );
 
-  return keysetPage(
+/** The member's notifications, newest first; with `countCap`, counted up to that many. */
+export const listNotifications = async (
+  client: Db,
+  query: CursorQuery & Filters,
+  countCap?: number,
+) =>
+  keysetPage(
     client,
     {
       table: notifications,
       id: notifications.id,
       createdAt: notifications.createdAt,
       scope: mine(),
+      countCap,
     },
-    filters,
+    matching(query),
     query,
     (where, orderBy, limit) =>
       client
@@ -52,7 +58,6 @@ export const listNotifications = async (
         .orderBy(...orderBy)
         .limit(limit),
   );
-};
 
 /**
  * Unread notifications, in total and per inbox (`core` and each plugin);
@@ -76,8 +81,8 @@ export const unreadCount = async (client: Db, source?: string) => {
   return { count: rows.reduce((total, row) => total + row.count, 0), bySource };
 };
 
-/** Marks the given (or all) of the member's notifications read or unread. */
-export const markRead = async (client: Db, input: MarkReadInput) => {
+/** Marks the given (or all) of the member's notifications, or of `whose`, read or unread. */
+export const markRead = async (client: Db, input: MarkReadInput, whose = mine()) => {
   if (input.ids && !input.ids.length) {
     return { updated: 0 };
   }
@@ -87,7 +92,7 @@ export const markRead = async (client: Db, input: MarkReadInput) => {
     .set({ readAt: input.read ? sql`now()` : null })
     .where(
       and(
-        mine(),
+        whose,
         input.ids ? inArray(notifications.id, unique(input.ids)) : undefined,
         input.source ? eq(notifications.source, input.source) : undefined,
         input.read ? isNull(notifications.readAt) : isNotNull(notifications.readAt),

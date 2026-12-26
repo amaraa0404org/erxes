@@ -47,7 +47,7 @@ in another tab leaves the first tab alone.
   target for a new action. Changing it keeps your Profile and personal assistant open.
 - Favorites, tabs and recent destinations retain the organization ID with each link.
   Search and notifications can show all accessible workspaces or one selected workspace.
-  Each result shows its organization and opens there. Apps and actions still depend on
+  Notifications belong to the person: one bell everywhere, with invitations to join in it. Each result shows its organization and opens there. Apps and actions still depend on
   installation, membership, permissions and plan in that organization.
 - The personal assistant has one history. A conversation can reference more than one
   workspace. Show the sources and the selected destination for each action. If two

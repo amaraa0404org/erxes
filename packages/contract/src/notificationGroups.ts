@@ -1,8 +1,14 @@
 import { NOTIFICATION_DELIVERIES } from '@erxes/core-db/enums';
 import { z } from 'zod';
 
-// Which notifications a member can choose about, and how. Values only (no
+// Which notifications a member can choose about, and how, and the inbox's limits. Values only (no
 // table), so the browser imports them at runtime like `values.ts`.
+
+/** Unread counts stop here: this many reads "99+". */
+export const UNREAD_MAX = 100;
+
+/** How many of a workspace's notifications the inbox starts with. */
+export const INBOX_NEWEST = 10;
 
 /** What the email sending ramp tells admins as it happens; all but `resumed` are important. */
 export const EMAIL_NOTIFICATION_KINDS = [

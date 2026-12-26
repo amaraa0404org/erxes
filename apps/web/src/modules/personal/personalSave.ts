@@ -4,14 +4,21 @@ import { LANGUAGES, useToast } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
 
-/** Saves the person's own preferences (`personal.update`), read again after; a failure toasts. */
+/**
+ * Saves the person's own preferences (`personal.update`), read again after, with the switch for
+ * desktop alerts the inbox carries; a failure toasts.
+ */
 export const usePersonalSave = () => {
   const client = useQueryClient();
   const { toast } = useToast();
 
   return useMutation(
     orpc.personal.update.mutationOptions({
-      onSuccess: () => client.invalidateQueries({ queryKey: orpc.personal.get.key() }),
+      onSuccess: () =>
+        Promise.all([
+          client.invalidateQueries({ queryKey: orpc.personal.get.key() }),
+          client.invalidateQueries({ queryKey: orpc.personal.inbox.key() }),
+        ]),
       onError: (error) => toast({ variant: 'destructive', title: messageOf(error) }),
     }),
   );

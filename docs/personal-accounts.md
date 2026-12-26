@@ -103,6 +103,12 @@ email or a workspace, 6 people at most, 60 searches a minute.
 (`core_users.invited_account_id` says who it is) and the server itself sends the invitation, so the
 team list, the audit log and the workspace's email log never show the address.
 
+## Notifications
+
+The bell is the person's, the same in every workspace and in Profile: their notifications from every
+workspace they can open, by workspace, and above them the invitations to their email, with **Join**
+and **Decline**. A change in any of them arrives at once over one stream (`/personal/stream`).
+
 ## What proves what
 
 - Only a code sent to an email, or a provider that checked it, proves the email. Knowing a

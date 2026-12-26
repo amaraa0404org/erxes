@@ -18,7 +18,11 @@ export const AvatarContentType = z.enum(AVATAR_CONTENT_TYPES);
 export const PendingInvitation = z.object({
   orgId: Id,
   organization: z.string(),
+  /** Its logo's address, open to anyone; null when it has none. */
+  logoUrl: z.string().nullable(),
+  /** The role they would have, by its name. */
   role: z.string(),
+  /** Who invites: their name, or their email without one. */
   inviter: z.string().nullable(),
   expiresAt: isoDate(),
 });

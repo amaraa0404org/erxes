@@ -3,7 +3,13 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { liveOptions, pluginLive, useLiveUpdates } from '../live';
+import {
+  liveOptions,
+  personLiveOptions,
+  pluginLive,
+  useLiveUpdates,
+  usePersonUpdates,
+} from '../live';
 
 class Stream {
   static last: Stream | null = null;
@@ -104,6 +110,47 @@ describe('queries kept fresh by the live stream', () => {
     await settle();
 
     expect(fetches).toEqual({ a: before.a + 1, b: before.b + 1 });
+  });
+
+  it('keeps the person’s own queries by their own stream, apart from the workspace’s', async () => {
+    const ofWorkspace = stream();
+    let reads = 0;
+
+    const Person = () => {
+      usePersonUpdates();
+      useQuery({
+        queryKey: ['invitations'],
+        queryFn: () => ++reads,
+        ...personLiveOptions(['invitations']),
+      });
+
+      return null;
+    };
+
+    const container = document.createElement('div');
+    const own = createRoot(container);
+
+    act(() =>
+      own.render(
+        createElement(QueryClientProvider, { client: new QueryClient() }, createElement(Person)),
+      ),
+    );
+    await settle();
+    expect(stream()).not.toBe(ofWorkspace);
+    stream().send('hello', { mode: 'live' });
+    await settle();
+
+    const before = { ...fetches, reads };
+
+    ofWorkspace.send('changed', { topics: ['invitations'] });
+    stream().send('changed', { topics: ['automations.runs:a'] });
+    await settle();
+    expect({ ...fetches, reads }).toEqual(before);
+
+    stream().send('changed', { topics: ['invitations'] });
+    await settle();
+    expect(reads).toBe(before.reads + 1);
+    act(() => own.unmount());
   });
 
   it('hands a plugin its own topics, grouped by plugin, and nothing of core’s', async () => {

@@ -2,6 +2,7 @@ import { IconCheck, IconPlus } from '@tabler/icons-react';
 import { Badge, DropdownMenu } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
+import { shownCount } from '~/modules/notifications/useInbox';
 import { WorkspaceBadge } from './WorkspaceBadge';
 import { switchTarget, type Workspace, workspaceHref, type WorkspaceState } from './workspaces';
 
@@ -40,7 +41,7 @@ const Row = ({
             {signIn ? `${role} · ${t('signs-in-with', { label: signIn.label })}` : role}
           </span>
         </span>
-        {unread > 0 && <Badge size="sm">{unread > 99 ? '99+' : unread}</Badge>}
+        {unread > 0 && <Badge size="sm">{shownCount(unread)}</Badge>}
         {current && <IconCheck className="size-4 shrink-0 text-primary-text" />}
       </span>
     </DropdownMenu.LinkItem>

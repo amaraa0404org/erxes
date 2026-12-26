@@ -44,7 +44,9 @@ curl -fsS "$BASE/core/v1/customers?limit=2&q=a%20b" | grep -qx 'api-1 /core/v1/c
   fail "$(curl -sS "$BASE/core/v1/customers?limit=2&q=a%20b")"
 curl -fsS "$BASE/gateway/pl:core/core-login?token=t" | grep -qx 'api-1 /gateway/pl:core/core-login?token=t xfp=http' ||
   fail "erxes.io's login link"
-curl -fsS "$BASE/core/v1/stream" | grep -q '^api-1 /core/v1/stream' || fail "the live stream"
+for path in /core/v1/stream /core/v1/personal/stream; do
+  curl -fsS "$BASE$path" | grep -q "^api-1 $path " || fail "the live stream $path"
+done
 curl -fsS "$BASE/.well-known/oauth-protected-resource/core/v1/mcp" |
   grep -q '^api-1 /.well-known/oauth-protected-resource/core/v1/mcp' || fail "MCP's OAuth discovery"
 

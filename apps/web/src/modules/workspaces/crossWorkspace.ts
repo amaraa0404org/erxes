@@ -77,37 +77,16 @@ export const workspaceTargetsOf = (state: WorkspaceState | null): WorkspaceTarge
   });
 };
 
-/** The first part of a query that reads several organisations at once (`crossWorkspaceKey`). */
-export const CROSS_KEY = 'cross-workspace';
-
-/**
- * The key of a query `name` that reads every one of `targets`: each organisation and member is
- * in it, so the cache is dropped with any of them.
- */
-export const crossWorkspaceKey = (name: string, targets: WorkspaceTarget[]) => [
-  CROSS_KEY,
-  name,
-  ...targets.map(({ orgId, userId }) => [orgId, userId]),
-];
-
-const isText = (value: unknown): value is string => typeof value === 'string';
-
-/** The organisations and members a cached query read, as `workspaceOrpc` and `crossWorkspaceKey` key them. */
-const pair = (orgId: unknown, userId: unknown) =>
-  isText(orgId) && isText(userId) ? [{ orgId, userId }] : [];
-
-const workspacesOfKey = (key: Query['queryKey']) => {
-  const [path] = key;
-
-  if (!Array.isArray(path)) return [];
+/** The organisation and member a cached query read, as `workspaceOrpc` keys them; null for others. */
+const workspaceOfKey = ([path]: Query['queryKey']) => {
+  if (!Array.isArray(path)) return null;
 
   const parts: unknown[] = path;
+  const [first, orgId, userId] = parts;
 
-  if (parts[0] === WORKSPACE_KEY) return pair(parts[1], parts[2]);
-
-  if (parts[0] !== CROSS_KEY) return [];
-
-  return parts.slice(2).flatMap((each) => (Array.isArray(each) ? pair(each[0], each[1]) : []));
+  return first === WORKSPACE_KEY && typeof orgId === 'string' && typeof userId === 'string'
+    ? { orgId, userId }
+    : null;
 };
 
 /**
@@ -122,10 +101,11 @@ export const forgetUnlistedWorkspaces = (client: QueryClient, state: WorkspaceSt
   );
 
   client.removeQueries({
-    predicate: ({ queryKey }) =>
-      workspacesOfKey(queryKey).some(
-        ({ orgId, userId }) => !allowed.has(JSON.stringify([orgId, userId])),
-      ),
+    predicate: ({ queryKey }) => {
+      const read = workspaceOfKey(queryKey);
+
+      return read !== null && !allowed.has(JSON.stringify([read.orgId, read.userId]));
+    },
   });
 };
 
@@ -135,7 +115,7 @@ export const forgetUnlistedWorkspaces = (client: QueryClient, state: WorkspaceSt
  */
 const dropWorkspace = (client: QueryClient, orgId: string) => {
   client.removeQueries({
-    predicate: ({ queryKey }) => workspacesOfKey(queryKey).some((each) => each.orgId === orgId),
+    predicate: ({ queryKey }) => workspaceOfKey(queryKey)?.orgId === orgId,
   });
   void client.invalidateQueries({ queryKey: workspacesQuery.queryKey });
 };

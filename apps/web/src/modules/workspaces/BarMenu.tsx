@@ -6,8 +6,7 @@ import { lazyNamed } from '~/lib/lazyNamed';
 import { useCoreTabSide, useCoreTabVertical } from '~/modules/navigation/coreTabSide';
 import { BarButton } from '~/modules/navigation/CoreTabControls';
 import { CoreTabTooltip } from '~/modules/navigation/CoreTabTooltip';
-import { useWorkspaceUnreadCounts } from '~/modules/notifications/workspaceNotifications';
-import { useWorkspaceTargets } from './useWorkspaceTargets';
+import { useUnread } from '~/modules/notifications/useInbox';
 import { useWorkspaces } from './workspaces';
 
 // Loaded when a menu first opens: the top bar is in every page's shell.
@@ -72,13 +71,13 @@ export const BarMenu = ({
 }) => {
   const { t } = useTranslation('workspace', { keyPrefix: 'workspaces' });
   const workspaces = useWorkspaces();
-  const { byOrg } = useWorkspaceUnreadCounts(useWorkspaceTargets());
+  const { byOrg } = useUnread();
   const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const vertical = useCoreTabVertical();
   const side = useCoreTabSide();
 
-  const elsewhere = Object.entries(byOrg).reduce(
+  const elsewhere = (workspaces?.personal ? Object.entries(byOrg) : []).reduce(
     (sum, [orgId, count]) => (orgId === workspaces?.current?.orgId ? sum : sum + count),
     0,
   );

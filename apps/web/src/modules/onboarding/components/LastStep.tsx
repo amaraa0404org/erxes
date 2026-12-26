@@ -8,7 +8,7 @@ import { lazyNamed } from '~/lib/lazyNamed';
 import { hasAiProvider, useAssistantProviders } from '~/modules/assistant/providers';
 import { useAskAssistant } from '~/modules/assistant/useAskAssistant';
 import { useSession } from '~/modules/auth/session';
-import { useNotificationSettings } from '~/modules/notifications/useNotifications';
+import { useNotificationSettings } from '~/modules/notifications/useNotificationSettings';
 import { ONBOARDING_NS } from '../i18n';
 import { described } from '../setup/basicsChoices';
 import { isConcrete, useGoalChoice } from '../setup/goalChoices';

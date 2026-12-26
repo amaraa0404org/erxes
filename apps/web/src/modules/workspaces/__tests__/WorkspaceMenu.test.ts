@@ -51,13 +51,18 @@ afterEach(() => {
 const render = async (state: WorkspaceState) => {
   vi.stubGlobal(
     'fetch',
-    vi.fn((request: Request) =>
-      Promise.resolve(
-        Response.json({
-          count: request.headers.get('X-Erxes-Org') === NORTHWIND.orgId ? 3 : 0,
-          bySource: [],
-        }),
-      ),
+    vi.fn(async () =>
+      Response.json({
+        workspaces: state.organizations.map(({ orgId, name, logoUrl }) => ({
+          orgId,
+          name,
+          logoUrl,
+          unread: orgId === NORTHWIND.orgId ? 3 : 0,
+          notifications: [],
+        })),
+        invitations: [],
+        browser: false,
+      }),
     ),
   );
 

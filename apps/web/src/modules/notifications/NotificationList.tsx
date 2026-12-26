@@ -1,190 +1,147 @@
-import { IconBell } from '@tabler/icons-react';
-import { memberQueries, memberQueriesOf, messageOf } from '@erxes/core-contract/client';
-import { Empty, formatter, type Member, Spinner, useLoadOnScroll, useMembersById } from 'erxes-ui';
+import type { InboxWorkspace, PersonalNotification } from '@erxes/core-contract';
+import { messageOf } from '@erxes/core-contract/client';
+import { IconBell, IconBellCheck } from '@tabler/icons-react';
+import { Button, Empty, formatter, Spinner, useLoadOnScroll } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { useActorLabel } from '~/modules/activity/useActorLabel';
-import type { WorkspaceTarget } from '~/modules/workspaces/crossWorkspace';
-import { NotificationItem } from './NotificationItem';
-import type { Inbox } from './useNotifications';
-import type { ListedNotification } from './workspaceNotifications';
+import type { Show } from './feed';
+import { NotificationRow } from './NotificationRow';
+import { useNotificationPages } from './useInbox';
+import { useMovingRows } from './useMovingRows';
 
-const dayLabel = (iso: string, t: (key: string, fallback: string) => string, language: string) => {
-  const date = new Date(iso);
-  const today = new Date();
-  const yesterday = new Date();
-
-  yesterday.setDate(today.getDate() - 1);
-
-  if (date.toDateString() === today.toDateString()) return t('today', 'Today');
-
-  if (date.toDateString() === yesterday.toDateString()) return t('yesterday', 'Yesterday');
-
-  return formatter(language).date(
-    date,
-    date.getFullYear() === today.getFullYear() ? 'MMMM d' : 'PPP',
-  );
-};
-
-/** Consecutive notifications of one day, under that day's label. */
-const groupByDay = (notifications: ListedNotification[], label: (iso: string) => string) => {
-  const groups: { day: string; items: ListedNotification[] }[] = [];
-
-  for (const notification of notifications) {
-    const day = label(notification.createdAt);
-    const last = groups.at(-1);
-
-    if (last?.day === day) last.items.push(notification);
-    else groups.push({ day, items: [notification] });
-  }
-
-  return groups;
-};
-
-const NotificationsEmpty = ({ unreadOnly }: { unreadOnly: boolean }) => {
+/** Nothing to show: nothing yet, or nothing left. */
+export const InboxEmpty = ({ show }: { show: Show }) => {
   const { t } = useTranslation('common', { keyPrefix: 'notifications' });
+  const isRead = show === 'unread';
 
   return (
     <Empty>
       <Empty.Header>
-        <Empty.Media variant="icon">
-          <IconBell />
-        </Empty.Media>
+        <Empty.Media variant="icon">{isRead ? <IconBellCheck /> : <IconBell />}</Empty.Media>
         <Empty.Title>
-          {unreadOnly ? t('all-read', 'You’re all caught up') : t('empty', 'No notifications yet')}
+          {isRead ? t('all-read', 'You’re all caught up') : t('empty', 'No notifications')}
         </Empty.Title>
-        <Empty.Description>
-          {t('empty-description', 'Updates from erxes and your plugins show up here.')}
-        </Empty.Description>
       </Empty.Header>
     </Empty>
   );
 };
 
-interface ItemProps {
-  notification: ListedNotification;
-  inbox?: Inbox;
-  onOpen?: () => void;
-  compact?: boolean;
-}
-
-/** A notification with its sender, named from `members`. */
-const SentItem = ({ members, ...props }: ItemProps & { members: Map<string, Member> }) => {
-  const actorLabel = useActorLabel();
-  const { actorType, actorId } = props.notification;
-
-  return (
-    <NotificationItem
-      {...props}
-      sender={actorLabel(actorType, actorId, members)}
-      senderAvatar={actorType === 'user' && actorId ? members.get(actorId)?.avatarUrl : undefined}
-    />
-  );
-};
-
-/** Another organisation's notification: its sender is a member there, looked up there. */
-const ElsewhereItem = ({ workspace, ...props }: ItemProps & { workspace: WorkspaceTarget }) => {
-  const { actorType, actorId } = props.notification;
-
-  const members = useMembersById(
-    [actorType === 'user' ? actorId : null],
-    memberQueriesOf(workspace.api),
-  );
-
-  return <SentItem {...props} members={members} />;
-};
-
-interface NotificationListProps {
-  notifications: ListedNotification[];
-  loading: boolean;
-  error: Error | null;
-  hasMore: boolean;
-  loadingMore: boolean;
-  loadMore: () => void;
-  unreadOnly: boolean;
-  inboxes?: Inbox[];
-  onOpen?: () => void;
-  compact?: boolean;
-}
-
-/**
- * Notifications grouped by day, with their senders, inboxes and (from several organisations)
- * organisations; the next 20 load as you scroll.
- */
-const isHere = ({ workspace }: ListedNotification) => !workspace || workspace.current;
-
-export const NotificationList = ({
-  notifications,
-  loading,
-  error,
-  hasMore,
-  loadingMore,
-  loadMore,
-  unreadOnly,
-  inboxes = [],
-  onOpen,
-  compact,
-}: NotificationListProps) => {
+const useDayOf = () => {
   const { t, i18n } = useTranslation('common', { keyPrefix: 'notifications' });
 
-  const members = useMembersById(
-    notifications.map((item) => (item.actorType === 'user' && isHere(item) ? item.actorId : null)),
-    memberQueries,
+  return (iso: string) => {
+    const date = new Date(iso);
+    const today = new Date();
+    const yesterday = new Date();
+
+    yesterday.setDate(today.getDate() - 1);
+
+    if (date.toDateString() === today.toDateString()) return t('today', 'Today');
+
+    if (date.toDateString() === yesterday.toDateString()) return t('yesterday', 'Yesterday');
+
+    return formatter(i18n.language).date(
+      date,
+      date.getFullYear() === today.getFullYear() ? 'MMMM d' : 'PPP',
+    );
+  };
+};
+
+/** Notifications in the order given; with `days`, each day's under its name. */
+export const NotificationRows = ({
+  notifications,
+  days,
+  compact,
+  onOpen,
+}: {
+  notifications: PersonalNotification[];
+  days?: boolean;
+  compact?: boolean;
+  onOpen?: () => void;
+}) => {
+  const dayOf = useDayOf();
+  const rows = useMovingRows(notifications);
+
+  return (
+    <ul>
+      {rows.map(({ item, arriving, leaving }, index) => {
+        const before = rows[index - 1]?.item;
+        const day = dayOf(item.createdAt);
+
+        return (
+          <li
+            key={item.id}
+            className="moving-row"
+            data-arriving={arriving || undefined}
+            data-leaving={leaving || undefined}
+          >
+            <div>
+              {days && (!before || dayOf(before.createdAt) !== day) && (
+                <h3 className="px-3 pt-4 pb-1 text-xs font-medium text-muted-foreground">{day}</h3>
+              )}
+              <NotificationRow notification={item} compact={compact} onOpen={onOpen} />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
+
+/** Every notification of one workspace, or of one inbox in it; the next ones load on the way down. */
+export const WorkspaceNotifications = ({
+  workspace,
+  source,
+  show,
+  compact,
+  onOpen,
+}: {
+  workspace: InboxWorkspace;
+  source?: string;
+  show: Show;
+  compact?: boolean;
+  onOpen?: () => void;
+}) => {
+  const { t } = useTranslation('common', { keyPrefix: 'query-state' });
+
+  const pages = useNotificationPages(
+    { orgId: workspace.orgId, source },
+    show,
+    source ? undefined : workspace.notifications,
   );
 
-  const sentinel = useLoadOnScroll({
-    hasNextPage: hasMore,
-    isFetchingNextPage: loadingMore,
-    fetchNextPage: loadMore,
-  });
+  const sentinel = useLoadOnScroll(pages);
 
-  const inboxBySource = new Map(inboxes.map((inbox) => [inbox.source, inbox]));
+  if (pages.isPending) return <Spinner area="lg" />;
 
-  if (loading) return <Spinner area="lg" />;
-
-  if (error) {
+  // One that fails while rows are on screen leaves them: the next signal reads them again.
+  if (pages.isLoadingError) {
     return (
-      <p className="px-4 py-10 text-center text-sm text-destructive-text">{messageOf(error)}</p>
+      <div role="alert" className="flex flex-col items-center gap-2 px-4 py-10 text-center text-sm">
+        <p className="text-destructive-text">{messageOf(pages.error)}</p>
+        <Button variant="outline" size="sm" onClick={() => void pages.refetch()}>
+          {t('retry')}
+        </Button>
+      </div>
     );
   }
 
-  if (!notifications.length) return <NotificationsEmpty unreadOnly={unreadOnly} />;
+  const notifications = pages.data.pages.flatMap((page) => page.data);
 
-  const groups = groupByDay(notifications, (iso) => dayLabel(iso, t, i18n.language));
+  if (!notifications.length) return <InboxEmpty show={show} />;
 
   return (
-    <div className="p-1">
-      {groups.map((group) => (
-        <section key={group.day}>
-          {!compact && (
-            <h3 className="sticky top-0 z-10 bg-background/95 px-3 pt-3 pb-1 text-xs font-semibold text-muted-foreground uppercase backdrop-blur">
-              {group.day}
-            </h3>
-          )}
-          <ul className="flex flex-col gap-0.5">
-            {group.items.map((notification) => {
-              const props = {
-                notification,
-                inbox: inboxBySource.get(notification.source),
-                onOpen,
-                compact,
-              };
-
-              const key = `${notification.workspace?.orgId ?? ''}:${notification.id}`;
-
-              return notification.workspace && !notification.workspace.current ? (
-                <ElsewhereItem key={key} {...props} workspace={notification.workspace} />
-              ) : (
-                <SentItem key={key} {...props} members={members} />
-              );
-            })}
-          </ul>
-        </section>
-      ))}
-      {hasMore && (
-        <div ref={sentinel} className="flex h-8 items-center justify-center">
-          {loadingMore && <Spinner size="sm" />}
+    <>
+      <NotificationRows
+        notifications={notifications}
+        days={!compact}
+        compact={compact}
+        onOpen={onOpen}
+      />
+      {pages.hasNextPage && (
+        <div ref={sentinel} className="flex h-10 items-center justify-center">
+          {pages.isFetchingNextPage && <Spinner size="sm" />}
         </div>
       )}
-    </div>
+    </>
   );
 };

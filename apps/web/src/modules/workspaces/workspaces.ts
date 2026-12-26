@@ -12,10 +12,11 @@ export type Workspaces = Awaited<ReturnType<typeof orpc.workspaces.list.call>>;
 
 export type Workspace = Workspaces['organizations'][number];
 
-/** The session's organisations, read from its home session in any tab. */
+/** The session's organisations, read from its home session in any tab, and again when they change. */
 export const workspacesQuery = orpc.workspaces.list.queryOptions({
   staleTime: 60_000,
   retry: false,
+  meta: { person: ['workspaces'] },
 });
 
 export const useWorkspacesQuery = () => useQuery(workspacesQuery);

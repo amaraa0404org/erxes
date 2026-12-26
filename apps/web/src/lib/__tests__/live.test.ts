@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { LiveClient, type LiveMessage } from '../liveClient';
+import { LiveClient, type LiveMessage, PERSON_STREAM, workspaceStream } from '../liveClient';
 
 /** EventSource stand-in: the test drives `emit`, `fail` and `close`. */
 class FakeEventSource {
@@ -88,6 +88,9 @@ const fakeLocks = () => {
   };
 };
 
+/** The stream of a server with one organisation. */
+const alone = workspaceStream(null);
+
 const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 describe('LiveClient (one stream per browser)', () => {
@@ -104,8 +107,8 @@ describe('LiveClient (one stream per browser)', () => {
   });
 
   it('opens one stream for all tabs and relays its messages to the others', async () => {
-    const leader = new LiveClient();
-    const follower = new LiveClient();
+    const leader = new LiveClient(alone);
+    const follower = new LiveClient(alone);
     const seen: LiveMessage[] = [];
 
     leader.start();
@@ -133,8 +136,8 @@ describe('LiveClient (one stream per browser)', () => {
   });
 
   it('keeps a stream per organisation, so tabs in two organisations never share signals', async () => {
-    const northwind = new LiveClient('org-a');
-    const tuul = new LiveClient('org-b');
+    const northwind = new LiveClient(workspaceStream('org-a'));
+    const tuul = new LiveClient(workspaceStream('org-b'));
     const seenByTuul: LiveMessage[] = [];
 
     northwind.start();
@@ -160,9 +163,33 @@ describe('LiveClient (one stream per browser)', () => {
     tuul.stop();
   });
 
+  it('shares the person’s own stream, of no organisation, apart from the organisation’s', async () => {
+    const here = new LiveClient(workspaceStream('org-a'));
+    const [person, elsewhere] = [new LiveClient(PERSON_STREAM), new LiveClient(PERSON_STREAM)];
+    const seen: LiveMessage[] = [];
+
+    for (const client of [here, person, elsewhere]) client.start();
+    elsewhere.subscribe((message) => seen.push(message));
+    await tick();
+
+    const open = FakeEventSource.open();
+
+    expect(open.map((source) => source.url).toSorted()).toEqual([
+      '/core/v1/personal/stream',
+      '/core/v1/stream?erxesOrg=org-a',
+    ]);
+
+    for (const source of open) source.emit('changed', { topics: ['inbox'] });
+    await tick();
+
+    expect(seen).toEqual([{ event: 'changed', data: { topics: ['inbox'] } }]);
+
+    for (const client of [here, person, elsewhere]) client.stop();
+  });
+
   it('hands the stream to another tab when the leader closes', async () => {
-    const first = new LiveClient();
-    const second = new LiveClient();
+    const first = new LiveClient(alone);
+    const second = new LiveClient(alone);
 
     first.start();
     second.start();
@@ -181,7 +208,7 @@ describe('LiveClient (one stream per browser)', () => {
   });
 
   it('falls back to polling and reopens a stream the browser gave up on, with backoff', async () => {
-    const client = new LiveClient();
+    const client = new LiveClient(alone);
 
     client.start();
     await tick();
@@ -206,7 +233,7 @@ describe('LiveClient (one stream per browser)', () => {
   });
 
   it('stops for good when the server says the session ended', async () => {
-    const client = new LiveClient();
+    const client = new LiveClient(alone);
 
     client.start();
     await tick();

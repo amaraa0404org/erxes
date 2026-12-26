@@ -432,6 +432,9 @@ export const LIVE_MODES = ['live', 'polling'] as const;
 
 export const STREAM_TOPICS = ['inbox', 'assistant', 'automations.catalog', 'chat'] as const;
 
+/** What changes for a person rather than in one organisation (`core_live_person`). */
+export const PERSON_TOPICS = ['invitations', 'workspaces'] as const;
+
 export const NOTIFICATION_PRIORITIES = ['normal', 'high'] as const;
 
 export const AUDIT_STREAM_FORMATS = ['erxes', 'datadog', 'splunk'] as const;
