@@ -12,6 +12,11 @@ export interface TunnelConnection {
   close: () => Promise<void>;
 }
 
+/** An address on Postgres's network, behind the tunnel (`vpc_services`). */
+export interface TunnelService {
+  connect: (address: string) => TunnelConnection;
+}
+
 /** What wrangler.jsonc binds to core's Worker. */
 export interface CoreEnv {
   CORE: { getByName: (name: string, options?: { locationHint?: string }) => Core };
@@ -19,8 +24,10 @@ export interface CoreEnv {
   CORE_LOCATION?: string;
   /** `src/compute/worker.ts`, in a Worker of its own. */
   RUNNER: { newUniqueId: () => WeakKey; get: (id: WeakKey) => ComputeRunner };
-  /** Postgres, through the tunnel beside it. */
-  POSTGRES: { connect: (address: string) => TunnelConnection };
+  /** Postgres itself. */
+  POSTGRES: TunnelService;
+  /** A transaction pooler in front of it, for the cores of organisations (deploy/README.md). */
+  POOLER?: TunnelService;
   FILES: FileBucket;
   /** Cloudflare's email sending, for the domain `EMAIL_FROM` is on. */
   EMAIL: { send: (message: EmailMessage) => Promise<unknown> };
