@@ -1,6 +1,7 @@
 import { accountMembers, pluginInstallations } from '@erxes/core-db';
 import type { ManagedPlugin } from '@erxes/extension';
 import { and, eq } from 'drizzle-orm';
+import { decodeJwt } from 'jose';
 import { afterEach, beforeEach } from 'vite-plus/test';
 import { extensionTools } from '~/extensions/tools';
 import { sha256 } from '~/lib/crypto';
@@ -42,8 +43,18 @@ export const manifestWith = (part: Record<string, unknown>) => ({
   manifest: { ...MANIFEST, ...part },
 });
 
-export const install = (api: CoreClient, scopes = MANIFEST.scopes) =>
-  api.plugins.install({ name: 'visits', scopes });
+export const install = (
+  api: CoreClient,
+  scopes: string[] = MANIFEST.scopes,
+  sites: string[] = MANIFEST.network,
+) => api.plugins.install({ name: 'visits', scopes, sites });
+
+/** What core tells the plugin's server when a member opens it: which version, with which sites. */
+export const runs = async (api: CoreClient) => {
+  const { version, sites } = decodeJwt((await api.plugins.session({ name: 'visits' })).token);
+
+  return { version, sites };
+};
 
 export const listed = async (api: CoreClient) =>
   (await api.plugins.list({})).data.find((plugin) => plugin.name === 'visits');

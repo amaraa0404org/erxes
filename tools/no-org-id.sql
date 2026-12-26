@@ -11,6 +11,7 @@ insert into no_org_id (table_name, tenant_key, reason) values
   ('core_personal_notes', null, 'Private memory and skills protected by account RLS.'),
   ('core_personal_threads', null, 'Personal chats protected by account RLS.'),
   ('core_organizations', 'id', 'The organisations themselves: their policy keys on id.'),
+  ('core_plugin_versions', null, 'The versions of plugins an extension keeps. Which one an organisation runs is in core_plugin_installations.'),
   ('core_plugins', null, 'The deployment''s plugin registry. Installations per organisation are core_plugin_installations.'),
   ('core_used_tokens', null, 'Ids of used single-use sign-in links, unique across the deployment.'),
   ('core_extension_values', null, 'What the server''s own extensions keep, each under its name: they serve every organisation.'),

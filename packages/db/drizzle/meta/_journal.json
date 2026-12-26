@@ -1618,6 +1618,13 @@
       "when": 1798283491861,
       "tag": "0230_invitation_declines",
       "breakpoints": true
+    },
+    {
+      "idx": 231,
+      "version": "7",
+      "when": 1798284934340,
+      "tag": "0231_plugin_versions",
+      "breakpoints": true
     }
   ]
 }

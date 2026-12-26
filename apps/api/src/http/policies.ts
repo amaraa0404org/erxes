@@ -186,6 +186,7 @@ export const ACCESS = {
   'plugins.token': PUBLIC,
   'plugins.registerManifest': { plugin: 'manifest' },
   'plugins.list': MEMBER,
+  'plugins.get': MEMBER,
   'plugins.install': needs('plugins.manage'),
   'plugins.uninstall': needs('plugins.manage'),
   'plugins.session': MEMBER,

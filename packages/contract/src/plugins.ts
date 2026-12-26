@@ -27,6 +27,7 @@ import { PluginTranslations } from './pluginTranslations';
 import { PluginApiDocs } from './pluginApiDocs';
 import { PluginSearchSource } from './search';
 import { pluginMemberChatContract } from './pluginMemberChat';
+import { pluginTokenContract } from './pluginToken';
 import { PluginRead, pluginReadsContract } from './pluginReads';
 
 export { PLUGIN_SCOPES };
@@ -246,6 +247,8 @@ export const PluginInstallation = createSelectSchema(pluginInstallations, {
   /** Why it is off here (`Suspended: 600 deletions in a few minutes`). */
   statusReason: true,
   grantedScopes: true,
+  /** The sites its server may call from here, for one an extension keeps. */
+  grantedSites: true,
   installedAt: true,
 });
 
@@ -274,22 +277,22 @@ export const Plugin = createSelectSchema(plugins, {
   .extend({
     /** Never installed here: null. */
     installation: PluginInstallation.nullable(),
-    /** The manifest's scopes, or (before it sent one) what plugins could always do. */
+    /**
+     * The manifest's scopes, or (before it sent one) what plugins could always do. Of a newer
+     * version than `manifest` while that one waits for the owner's yes.
+     */
     requestedScopes: z.array(z.string()),
-    /** Installed, and asks for scopes the owner hasn't granted yet (a newer version). */
+    /** The sites it names, in the same version. */
+    requestedSites: z.array(z.string()),
+    /** Installed, and asks for scopes or sites the owner hasn't granted yet (a newer version). */
     needsApproval: z.boolean(),
     /** Installed, and off everywhere: the extension that keeps it stopped it. Its place stays. */
     stopped: z.boolean(),
+    /** Found by its link only: keep it out of lists where it isn't installed. */
+    byLink: z.boolean(),
   });
 
 export type Plugin = z.infer<typeof Plugin>;
-
-export const TokenResponse = z.object({
-  access_token: z.string(),
-  token_type: z.literal('Bearer'),
-  expires_in: z.int(),
-  scope: z.string(),
-});
 
 /**
  * Plugins: the registry (manifests), per-organisation installations with
@@ -300,7 +303,6 @@ export const TokenResponse = z.object({
 const {
   CROSS_SITE,
   DUPLICATE_PERMISSION_SET,
-  INVALID_CLIENT,
   INVALID_SCHEDULE,
   LIMIT_EXCEEDED,
   NAMESPACE_REQUIRED,
@@ -315,7 +317,6 @@ const base = oc.errors({
   ...COMMON_ERRORS,
   CROSS_SITE,
   DUPLICATE_PERMISSION_SET,
-  INVALID_CLIENT,
   INVALID_SCHEDULE,
   LIMIT_EXCEEDED,
   NAMESPACE_REQUIRED,
@@ -326,23 +327,7 @@ const base = oc.errors({
 });
 
 export const pluginsContract = {
-  token: base
-    .route({
-      method: 'POST',
-      path: '/plugins/token',
-      summary: 'Get a plugin token',
-      description:
-        'Client credentials → a 15-minute token (ES256). With `org`: to act in an organisation that installed the plugin; without: to update the manifest',
-    })
-    .input(
-      z.object({
-        grant_type: z.literal('client_credentials'),
-        client_id: PluginName,
-        client_secret: z.string().min(32).max(200),
-        org: Id.optional(),
-      }),
-    )
-    .output(TokenResponse),
+  ...pluginTokenContract,
   registerManifest: base
     .route({
       method: 'PUT',
@@ -370,15 +355,30 @@ export const pluginsContract = {
       description: 'Plugins of this deployment, and which are installed here',
     })
     .output(listOf(Plugin)),
+  get: base
+    .route({
+      method: 'GET',
+      path: '/plugins/{name}',
+      summary: 'Get a plugin',
+      description: 'One plugin, also one that is in no list and found only by its link',
+    })
+    .input(z.object({ name: PluginName }))
+    .output(Plugin),
   install: base
     .route({
       method: 'POST',
       path: '/plugins/{name}/install',
       summary: 'Install a plugin',
       description:
-        'Install (or approve the new scopes of) a plugin (owners). `scopes`: what the person was shown; any other the plugin asks for waits for approval',
+        'Install (or approve the new version of) a plugin (owners). `scopes` and `sites`: what the person was shown; any other the plugin asks for waits for approval',
     })
-    .input(z.object({ name: PluginName, scopes: z.array(z.string().max(200)).max(500).optional() }))
+    .input(
+      z.object({
+        name: PluginName,
+        scopes: z.array(z.string().max(200)).max(500).optional(),
+        sites: z.array(z.string().max(253)).max(100).optional(),
+      }),
+    )
     .output(Plugin),
   uninstall: base
     .route({

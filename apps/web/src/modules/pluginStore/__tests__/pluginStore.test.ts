@@ -4,6 +4,7 @@ import { unmount } from '~/modules/settings/__tests__/settingsHarness';
 import {
   button,
   click,
+  INSTALLED,
   menu,
   open,
   plugin,
@@ -51,14 +52,42 @@ describe('the plugins of a server', { timeout: 20_000 }, () => {
 
   it('names the sites a plugin sends data to, and installs with the access it showed', async () => {
     state.plugins = [
-      plugin('visits', 'Visits', { publisher: 'dev', manifest: { network: ['api.example.com'] } }),
+      plugin('visits', 'Visits', { publisher: 'dev', requestedSites: ['api.example.com'] }),
     ];
     await open('Visits');
     expect(text()).toContain('Sends data to api.example.com');
 
     await click('Install');
     await vi.waitFor(() => expect(text()).toContain('Visits is ready'));
-    expect(state.sent).toEqual({ scopes: ['customers:read'] });
+    expect(state.sent).toEqual({ scopes: ['customers:read'], sites: ['api.example.com'] });
+  });
+
+  it('marks a site a new version adds, and approves it', async () => {
+    state.plugins = [
+      plugin('visits', 'Visits', {
+        publisher: 'dev',
+        installation: { ...INSTALLED, grantedScopes: ['customers:read'], grantedSites: ['a.mn'] },
+        requestedSites: ['a.mn', 'b.mn'],
+        needsApproval: true,
+      }),
+    ];
+    await open('Visits');
+    expect(text()).toContain('Sends data to b.mn (new, needs approval)');
+    expect(text()).not.toContain('a.mn (new');
+
+    await click('Approve access');
+    await vi.waitFor(() => expect(text()).not.toContain('needs approval'));
+    expect(state.sent).toEqual({ scopes: ['customers:read'], sites: ['a.mn', 'b.mn'] });
+  });
+
+  it('shows one that is found only by its link to whoever has it', async () => {
+    state.linked = plugin('visits', 'Visits', { publisher: 'dev', byLink: true });
+    await open();
+    expect(text()).not.toContain('Visits');
+    unmount();
+
+    await open('Visits', '?plugin=visits');
+    expect(text()).toContain('Sales');
   });
 
   it('says why a change failed and leaves the plugin as it was', async () => {

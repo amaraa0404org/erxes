@@ -1,10 +1,11 @@
 import { newId, withOrg } from '@erxes/core-db';
-import express, { type Request, type RequestHandler, Router } from 'express';
+import express, { type Request, type RequestHandler, type Response, Router } from 'express';
 import { fail } from '~/http/errors';
 import { forwardedHeaders, SANDBOXED_ANSWER } from '~/http/forwarded';
 import { sha256 } from '~/lib/crypto';
 import { requestOutbound } from '~/lib/outbound';
 import { signJwt } from '~/lib/signing';
+import type { PluginRun } from './installedVersion';
 import { activeInstallation } from './pluginDelivery';
 
 /** The token's `typ` on a call core forwards to a plugin's `/public` route. */
@@ -55,17 +56,21 @@ const findRoute: RequestHandler = async (req, res, next) => {
   if (!apiUrl || !isPublic(installation.manifest?.publicPaths, path)) throw notFound();
 
   res.locals.target = `${apiUrl.replace(/\/+$/, '')}/public${path}`;
+  res.locals.run = installation.run;
   next();
 };
 
-const forward: RequestHandler = async (req, res) => {
+const forward = async (
+  req: Request,
+  res: Response<unknown, { target: string; run: PluginRun | null }>,
+) => {
   const { name, orgId } = routeOf(req);
-  const target = String(res.locals.target);
+  const { target, run } = res.locals;
   const body = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
   const id = newId();
 
   const token = await signJwt(
-    { org: orgId, public: id, sha: sha256(body, 'base64url') },
+    { org: orgId, public: id, sha: sha256(body, 'base64url'), ...run },
     { typ: PUBLIC_CALL_TYP, audience: name, subject: `public:${id}`, expiresInSeconds: 60 },
   );
 

@@ -3,6 +3,7 @@ import {
   type Db,
   pluginInstallations,
   plugins,
+  pluginVersions,
   type StoredPluginManifest,
   withOrg,
   withSystem,
@@ -10,6 +11,7 @@ import {
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
+import { sha256 } from '~/lib/crypto';
 import { traced } from '~/logger';
 import {
   defineJob,
@@ -20,6 +22,7 @@ import {
   queueOptions,
   type RunningJob,
 } from '~/modules/jobs/jobs';
+import { installedManifest, itsVersion } from './installedVersion';
 import { activeInstallation, deliverToPlugin, installedWhere } from './pluginDelivery';
 
 const CORE_JOB_TYP = 'erxes-core-job+jwt';
@@ -29,12 +32,15 @@ const CRON_QUEUE = 'plugin.cron';
 
 type ManifestJob = NonNullable<StoredPluginManifest['jobs']>[number];
 
-/** The plugin's API address while it is installed here and still declares the job. */
-const targetUrl = (orgId: string, plugin: string, name: string) =>
+/** Where the job goes and what runs it, while the plugin is installed here and still declares it. */
+const targetOf = (orgId: string, plugin: string, name: string) =>
   withOrg(orgId, async (tx) => {
-    const manifest = (await activeInstallation(tx, plugin))?.manifest;
+    const installation = await activeInstallation(tx, plugin);
+    const url = installation?.manifest?.api?.url;
 
-    return manifest?.jobs?.some((job) => job.name === name) ? manifest.api?.url : undefined;
+    return url && installation.manifest?.jobs?.some((job) => job.name === name)
+      ? { url, run: installation.run }
+      : null;
   });
 
 /**
@@ -56,13 +62,13 @@ export const pluginJob = defineJob({
   }),
   async handle(job) {
     const { plugin, name } = job.payload;
-    const url = await targetUrl(job.orgId, plugin, name);
+    const target = await targetOf(job.orgId, plugin, name);
 
-    if (!url) return;
+    if (!target) return;
 
     await deliverToPlugin({
+      ...target,
       plugin,
-      url,
       path: `/jobs/${name}`,
       orgId: job.orgId,
       kind: 'job',
@@ -83,7 +89,12 @@ export const pluginJob = defineJob({
   },
 });
 
-const CronData = z.object({ plugin: z.string(), name: z.string() });
+const CronData = z.object({
+  plugin: z.string(),
+  name: z.string(),
+  /** Only where the version installed keeps this time: two in use may differ. */
+  cron: z.string().optional(),
+});
 
 /**
  * One occurrence of a job's `cron`: a job for each organisation that has the
@@ -92,23 +103,24 @@ const CronData = z.object({ plugin: z.string(), name: z.string() });
  */
 const fanOut = (raw: RunningJob) =>
   withSystem('plugin job schedule', async (tx) => {
-    const { plugin, name } = CronData.parse(raw.data);
+    const { plugin, ...job } = CronData.parse(raw.data);
 
     await tx
       .select({
-        id: sql`core_plugin_job(${plugin}, ${pluginInstallations.orgId}, ${name}, '{}'::jsonb, null, ${`cron:${raw.id}`})`,
+        id: sql`core_plugin_job(${plugin}, ${pluginInstallations.orgId}, ${job.name}, '{}'::jsonb, null, ${`cron:${raw.id}`})`,
       })
       .from(pluginInstallations)
       .innerJoin(plugins, eq(plugins.name, pluginInstallations.plugin))
+      .leftJoin(pluginVersions, itsVersion)
       .where(
         and(
           installedWhere(plugin),
-          sql`${plugins.manifest}->'jobs' @> ${JSON.stringify([{ name }])}::jsonb`,
+          sql`${installedManifest}->'jobs' @> ${JSON.stringify([job])}::jsonb`,
         ),
       );
   });
 
-/** The queue pg-boss's cron pass fills: one schedule per plugin job with a `cron`, keyed `<plugin>/<job>`. */
+/** The queue pg-boss's cron pass fills: one schedule per plugin job with a `cron`, keyed by `scheduleKeys`. */
 export const pluginJobSchedules = {
   queues: [
     {
@@ -161,8 +173,24 @@ export const queueInstallJobs = async (
   );
 };
 
-/** pg-boss allows letters, digits and `_-./` in a key; plugin names have no `/`. */
-const scheduleKey = (plugin: string, name: string) => `${plugin}/${name}`;
+/**
+ * Each timed job by its key, `<plugin>/<job>`. Versions in use at once may time a job differently:
+ * the second time gets a key of its own. pg-boss allows letters, digits and `_-./` in one; plugin
+ * and job names have no `/`.
+ */
+const scheduleKeys = (plugin: string, jobs: (ManifestJob & { cron: string })[]) => {
+  const keys = new Map<string, ManifestJob & { cron: string }>();
+
+  for (const job of jobs) {
+    const key = `${plugin}/${job.name}`;
+    const taken = keys.get(key);
+
+    if (!taken) keys.set(key, job);
+    else if (taken.cron !== job.cron) keys.set(`${key}/${sha256(job.cron).slice(0, 12)}`, job);
+  }
+
+  return keys;
+};
 
 /** pg-boss reads the expression: a 5-field cron, or what else it accepts. */
 const assertSchedule = (job: ManifestJob & { cron: string }) => {
@@ -177,31 +205,30 @@ const assertSchedule = (job: ManifestJob & { cron: string }) => {
 };
 
 /**
- * Brings the plugin's schedules in line with its manifest's `jobs`, in the
- * caller's transaction: one per job with a `cron`, none for the rest.
+ * Brings the plugin's schedules in line with the `jobs` of its manifest (or of every version in
+ * use, the released one first), in the caller's transaction: one per job with a `cron`, none for
+ * the rest.
  */
 export const schedulePluginJobs = async (tx: Db, plugin: string, jobs: ManifestJob[] = []) => {
   const timed = jobs.flatMap((job) => (job.cron ? [{ ...job, cron: job.cron }] : []));
 
   for (const job of timed) assertSchedule(job);
 
-  const keys = new Set(timed.map((job) => scheduleKey(plugin, job.name)));
+  const keys = scheduleKeys(plugin, timed);
   const existing = await queue().getSchedules(CRON_QUEUE);
 
   await Promise.all([
     ...existing
       .filter((schedule) => schedule.key.startsWith(`${plugin}/`) && !keys.has(schedule.key))
       .map((schedule) => queue().unschedule(CRON_QUEUE, schedule.key, inTransaction(tx))),
-    ...timed.map((job) => {
-      const key = scheduleKey(plugin, job.name);
-
-      // One fan-out per job at a time: an exclusive queue's jobs need a key of their own.
-      return queue().schedule(
+    // One fan-out per job at a time: an exclusive queue's jobs need a key of their own.
+    ...Array.from(keys, ([key, { name, cron }]) =>
+      queue().schedule(
         CRON_QUEUE,
-        job.cron,
-        { plugin, name: job.name },
+        cron,
+        { plugin, name, cron },
         { key, singletonKey: key, tz: 'UTC', ...inTransaction(tx) },
-      );
-    }),
+      ),
+    ),
   ]);
 };

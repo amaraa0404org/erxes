@@ -11,9 +11,24 @@ export interface ManagedPlugin {
   publisher: string;
   /** SHA-256 of its client secret, in hex. */
   secretHash: string;
-  /** Checked like any manifest, and refused when it has more than such a plugin may. */
+  /**
+   * Its newest version, which the workspaces in `audience` run. Checked like any manifest, and
+   * refused when it has more than such a plugin may.
+   */
   manifest: unknown;
+  /** Who sees it before anybody else may; at most 1,000. */
   audience: PluginReader[];
+  /**
+   * Versions that only these workspaces run, such as one somebody looks at before it is released.
+   * They count in `audience`'s 1,000, and this version is theirs when they are in both.
+   */
+  trials?: { manifest: unknown; audience: PluginReader[] }[];
+  /**
+   * The version every other workspace gets, and who may install it: `all`, `link` (in no list,
+   * found by its name) or `listed` (nobody new; it stays where it is). Without one, only
+   * `audience` has the plugin.
+   */
+  released?: { manifest: unknown; audience: 'all' | 'link' | 'listed' } | null;
   /** Off everywhere, still installed: it keeps its place, and its frame says that it is stopped. */
   disabled: boolean;
 }
@@ -21,8 +36,10 @@ export interface ManagedPlugin {
 /** Plugins kept by an extension, not by the server's `CORE_PLUGIN_KEYS`. */
 export interface ManagedPlugins {
   /**
-   * Makes it, or replaces it whole. A workspace that left the audience loses it at once. New
-   * scopes wait for whoever installed it.
+   * Makes it, or replaces it whole. A workspace that left the audience gets the released version,
+   * or loses the plugin at once when there is none. A new version reaches the workspaces in
+   * `audience` at once, without the scopes and sites their owner hasn't said yes to. In any other,
+   * one that asks for more waits for that yes, and the version it has keeps running.
    */
   put: (plugin: ManagedPlugin) => Promise<void>;
   /** Removes it from every workspace; false when the publisher has none by that name. */
@@ -33,4 +50,9 @@ export interface ManagedPlugins {
   withdraw: (publisher: string, name: string, orgIds: string[]) => Promise<void>;
   /** The workspaces it is installed and running in. */
   installedIn: (publisher: string, name: string) => Promise<string[]>;
+  /** How many workspaces run each of its versions. */
+  versionsIn: (
+    publisher: string,
+    name: string,
+  ) => Promise<{ version: string; workspaces: number }[]>;
 }

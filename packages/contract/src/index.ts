@@ -174,6 +174,8 @@ export * from './pluginTranslations';
 
 export * from './pluginMemberChat';
 
+export * from './pluginToken';
+
 export * from './pluginReads';
 
 export * from './pluginTransfer';

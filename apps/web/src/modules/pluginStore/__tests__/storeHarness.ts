@@ -6,11 +6,12 @@ import { act, type ComponentType, createElement } from 'react';
 import { expect, vi } from 'vite-plus/test';
 import { mount } from '~/modules/settings/__tests__/settingsHarness';
 
-const INSTALLED = {
-  status: 'active',
+export const INSTALLED = {
+  status: 'active' as const,
   statusReason: null,
+  grantedSites: [] as string[],
   installedAt: '2026-11-01T00:00:00.000Z',
-} as const;
+} satisfies Partial<Plugin['installation']>;
 
 export const plugin = (
   name: string,
@@ -20,6 +21,8 @@ export const plugin = (
   name,
   publisher: null,
   requestedScopes: ['customers:read'],
+  requestedSites: [],
+  byLink: false,
   needsApproval: false,
   stopped: false,
   installation: null,
@@ -54,6 +57,8 @@ const module = (name: string) => ({
 
 const fresh = () => ({
   plugins: [SALES, TASKS] as Plugin[],
+  /** One that is in no list. */
+  linked: null as Plugin | null,
   plan: NO_PLANS,
   /** An extension draws the page. */
   draws: false,
@@ -134,6 +139,7 @@ const change = (path: string) => {
       ...INSTALLED,
       status: action === 'install' ? 'active' : 'disabled',
       grantedScopes: found.requestedScopes,
+      grantedSites: found.requestedSites,
     },
   };
 
@@ -148,6 +154,9 @@ export const setUp = async () => {
     const { pathname } = new URL(request.url);
 
     if (pathname === '/core/v1/plugins') return Response.json({ data: state.plugins });
+
+    if (state.linked && pathname === `/core/v1/plugins/${state.linked.name}`)
+      return Response.json(state.linked);
 
     if (pathname === '/core/v1/auth/me') return Response.json({ permissions: permissions() });
 
@@ -175,11 +184,11 @@ export const setUp = async () => {
 };
 
 /** The page, once `shown` is on it. */
-export const open = async (shown = 'Sales') => {
+export const open = async (shown = 'Sales', search = '') => {
   const { PluginStorePage } = await import('../PluginStorePage');
   const { Toaster } = await import('erxes-ui');
 
-  return mount('/marketplace', shown, [
+  return mount(`/marketplace${search}`, shown, [
     createElement(App, { key: 'app' }),
     createElement(PluginStorePage, { key: 'page' }),
     createElement(Toaster, { key: 'toasts' }),

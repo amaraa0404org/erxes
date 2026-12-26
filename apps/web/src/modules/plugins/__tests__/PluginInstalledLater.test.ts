@@ -27,12 +27,16 @@ vi.mock('@module-federation/enhanced/runtime', () => {
 const installed = (name: string) => ({
   name,
   requestedScopes: [],
+  requestedSites: [],
   needsApproval: false,
+  stopped: false,
+  byLink: false,
   installation: {
     status: 'active',
     statusReason: null,
     installedAt: '2026-12-26T00:00:00.000Z',
     grantedScopes: [],
+    grantedSites: [],
   },
   manifest: {
     title: name,

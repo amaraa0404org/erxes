@@ -3,6 +3,7 @@ import {
   accounts,
   type Db,
   organizations,
+  PLUGIN_AUDIENCES,
   pluginAudience,
   pluginInstallations,
   plugins,
@@ -12,7 +13,7 @@ import {
   withSystem,
 } from '@erxes/core-db';
 import type { ManagedPlugin, ManagedPlugins, PluginReader } from '@erxes/extension';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, count, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
@@ -20,7 +21,8 @@ import { oneRow } from '~/lib/rows';
 import { inOrder } from '~/lib/sequence';
 import { turnOff } from './installations.service';
 import { checkManifest } from './manifestChecks';
-import { deletePlugin, reservedName, storeManifest } from './plugins.service';
+import { deletePlugin, reservedName } from './plugins.service';
+import { settleVersions, storeVersions } from './pluginVersions';
 
 /** Why it is off in a workspace whose listing ended. */
 const NOT_LISTED = 'No longer shared with this workspace';
@@ -90,12 +92,22 @@ const WEB_NAMES = new Set(
   translation ui views welcome workspace`.split(/\s+/),
 );
 
+const Readers = z.array(z.object({ orgId: z.string(), accountId: z.string() })).max(1000);
+
 const Put = z.object({
   name: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/),
   publisher: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/),
   secretHash: z.string().regex(/^[0-9a-f]{64}$/),
   manifest: ManagedManifest,
-  audience: z.array(z.object({ orgId: z.string(), accountId: z.string() })).max(1000),
+  audience: Readers,
+  trials: z
+    .array(z.object({ manifest: ManagedManifest, audience: Readers }))
+    .max(20)
+    .default([]),
+  released: z
+    .object({ manifest: ManagedManifest, audience: z.enum(PLUGIN_AUDIENCES) })
+    .nullish()
+    .transform((released) => released ?? null),
   disabled: z.boolean(),
 });
 
@@ -134,11 +146,14 @@ const claimRow = async (tx: Db, { name, publisher }: { name: string; publisher: 
   return row;
 };
 
-/** Ends the plugin's listing in these workspaces, and turns it off where it runs. */
+/** Ends the plugin's listing in these workspaces, and turns it off there. */
 const leave = (row: typeof plugins.$inferSelect, orgIds: string[]) =>
   inOrder(orgIds, (orgId) =>
     withOrg(orgId, async (scoped) => {
       await scoped.delete(pluginAudience).where(eq(pluginAudience.plugin, row.name));
+
+      // Released, it stays: `settleVersions` gives it the released version.
+      if (row.latest) return;
 
       const [running] = await scoped
         .select({ plugin: pluginInstallations.plugin })
@@ -155,7 +170,11 @@ const leave = (row: typeof plugins.$inferSelect, orgIds: string[]) =>
   );
 
 /** Lists the plugin for exactly these people, in workspaces that still exist. */
-const setAudience = async (tx: Db, row: typeof plugins.$inferSelect, wanted: PluginReader[]) => {
+const setAudience = async (
+  tx: Db,
+  row: typeof plugins.$inferSelect,
+  wanted: (PluginReader & { version: string | null })[],
+) => {
   const [orgs, people, listed] = await Promise.all([
     tx
       .select({ id: organizations.id })
@@ -187,11 +206,13 @@ const setAudience = async (tx: Db, row: typeof plugins.$inferSelect, wanted: Plu
       .map((reader) => [reader.orgId, reader]),
   );
 
-  // Also where it was installed and the listing went another way.
-  const installed = await tx
-    .select({ orgId: pluginInstallations.orgId })
-    .from(pluginInstallations)
-    .where(eq(pluginInstallations.plugin, row.name));
+  // Unless it is released, also where it was installed and the listing went another way.
+  const installed = row.latest
+    ? []
+    : await tx
+        .select({ orgId: pluginInstallations.orgId })
+        .from(pluginInstallations)
+        .where(eq(pluginInstallations.plugin, row.name));
 
   const before = new Set([...listed, ...installed].map((entry) => entry.orgId));
 
@@ -209,10 +230,26 @@ const setAudience = async (tx: Db, row: typeof plugins.$inferSelect, wanted: Plu
     .values([...readers.values()].map((reader) => ({ ...reader, plugin: row.name })));
 };
 
-const put = async (plugin: ManagedPlugin) => {
-  const { name, publisher, secretHash, manifest, audience, disabled } = readPut(plugin);
+/** The versions to keep even while nobody runs them: the released one, then the newest. */
+const keptVersions = ({
+  manifest,
+  latest,
+}: Pick<typeof plugins.$inferSelect, 'manifest' | 'latest'>) =>
+  [manifest?.version, latest].filter((version) => version != null);
 
-  checkManifest(name, manifest);
+const put = async (plugin: ManagedPlugin) => {
+  const { name, publisher, secretHash, manifest, audience, trials, released, disabled } =
+    readPut(plugin);
+
+  const listed = [manifest, ...trials.map((trial) => trial.manifest)];
+
+  for (const one of [...listed, ...(released ? [released.manifest] : [])]) checkManifest(name, one);
+
+  /** `manifest` is everybody's, and what a server of an earlier release would run. */
+  const versions = {
+    manifest: released?.manifest ?? manifest,
+    latest: released && manifest.version,
+  };
 
   await withSystem('managed plugin', async (tx) => {
     const row = await claimRow(tx, { name, publisher });
@@ -224,14 +261,22 @@ const put = async (plugin: ManagedPlugin) => {
         secretHash,
         previousSecretHash: null,
         previousSecretExpiresAt: null,
-        audience: 'listed',
+        audience: released?.audience ?? 'listed',
         status: disabled ? 'disabled' : 'active',
+        ...versions,
+        updatedAt: sql`now()`,
       })
       .where(eq(plugins.name, name));
 
-    // Before the manifest: a workspace that leaves gets none of the new version's jobs.
-    await setAudience(tx, { ...row, manifest }, audience);
-    await storeManifest(tx, name, row.manifest, manifest);
+    // First, so a workspace that leaves gets none of the new version's jobs.
+    await setAudience(tx, { ...row, ...versions }, [
+      ...audience.map((reader) => ({ ...reader, version: null })),
+      ...trials.flatMap((trial) =>
+        trial.audience.map((reader) => ({ ...reader, version: trial.manifest.version })),
+      ),
+    ]);
+    await storeVersions(tx, name, { listed, released: released?.manifest ?? null });
+    await settleVersions(tx, name, keptVersions(versions));
   });
 };
 
@@ -262,7 +307,10 @@ export const managedPlugins: ManagedPlugins = {
     withSystem('managed plugin', async (tx) => {
       const [row] = await tx.select().from(plugins).where(theirs(publisher, name)).for('update');
 
-      if (row) await leave(row, orgIds);
+      if (!row) return;
+
+      await leave(row, orgIds);
+      await settleVersions(tx, name, keptVersions(row));
     }),
   installedIn: (publisher, name) =>
     withSystem('managed plugin', async (tx) => {
@@ -273,5 +321,16 @@ export const managedPlugins: ManagedPlugins = {
         .where(and(theirs(publisher, name), eq(pluginInstallations.status, 'active')));
 
       return rows.map((entry) => entry.orgId);
+    }),
+  versionsIn: (publisher, name) =>
+    withSystem('managed plugin', async (tx) => {
+      const rows = await tx
+        .select({ version: pluginInstallations.version, workspaces: count() })
+        .from(pluginInstallations)
+        .innerJoin(plugins, eq(plugins.name, pluginInstallations.plugin))
+        .where(and(theirs(publisher, name), eq(pluginInstallations.status, 'active')))
+        .groupBy(pluginInstallations.version);
+
+      return rows.flatMap(({ version, workspaces }) => (version ? [{ version, workspaces }] : []));
     }),
 };
