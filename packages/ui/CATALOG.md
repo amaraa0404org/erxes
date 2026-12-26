@@ -349,7 +349,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `type CurrencyCode` An ISO 4217 code `CURRENCY_CODES` lists (`'MNT'`, `'USD'`).
 - `displayNum(value, p)` A number with separators and exactly `p` decimals (2 by default).
 - `type DraftExtensionsProps { contentType, defaults, contacts, onSave }` What the host component of a draft's extensions is given.
-- `endWithPerson(members)` Forgets here too once another tab signs these `members` out.
+- `endWithPerson(members, onEnd)` Forgets here too once another tab signs these `members` out.
 - `fixNum(value, p)` A number, or "1,234.5" text, rounded to `p` decimals (4 by default).
 - `forgetPerson()` Leaves only the views (`view`) in the browser, for a sign-out.
 - `forgetWorkspaceStorage(orgId)` Drops what the browser keeps for one organisation.
