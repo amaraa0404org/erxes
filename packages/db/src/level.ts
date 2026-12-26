@@ -52,7 +52,7 @@ export const through = (
 const refused = () =>
   Promise.reject(new Error('This transaction has ended, and takes no more statements'));
 
-/** How long work waits for the savepoint beside it. */
+/** How long work waits for the savepoint beside it while Postgres is asked nothing. */
 const TURN_MS = 30_000;
 
 /** Work that waits for the savepoint beside it to end. */
@@ -66,8 +66,12 @@ interface Connection {
   client: PoolClient;
   way: Way;
   unanswered: Set<Answer>;
+  /** When the last answer came. */
+  answeredAt: number;
   /** Each gets a name of its own: Postgres keeps one that was rolled back to. */
   savepoints: number;
+  /** The transaction is over: whatever is asked of it is refused. */
+  over: boolean;
 }
 
 /** The level that asks: the transaction or savepoint whose work is running. */
@@ -91,7 +95,7 @@ export class Level {
   private readonly connection: Connection;
   private readonly around: Level | null;
   /** The level whose work opened this one, maybe of another transaction. */
-  private readonly asker = working.getStore();
+  private asker = Level.living(working.getStore());
   private readonly waiting = new Set<Waiter>();
   /** The savepoint open in it. */
   private inner: Level | null = null;
@@ -120,7 +124,26 @@ export class Level {
 
   /** The level of a new transaction, its statements going `way`. */
   static of(client: PoolClient, way: Way) {
-    return new Level({ client, way, unanswered: new Set(), savepoints: 0 });
+    return new Level({
+      client,
+      way,
+      unanswered: new Set(),
+      answeredAt: 0,
+      savepoints: 0,
+      over: false,
+    });
+  }
+
+  /**
+   * `level`, or the nearest that asked for it in a transaction still going on. The others are let
+   * go: work that starts the next transaction from inside the last would keep them all.
+   */
+  private static living(level: Level | undefined) {
+    let living = level;
+
+    while (living?.connection.over) living = living.asker;
+
+    return living;
   }
 
   run<T>(work: (tx: Transaction) => T): T {
@@ -155,8 +178,11 @@ export class Level {
     this.inner?.drop();
   }
 
-  /** Ends once no statement of the transaction is on its way. */
+  /** The transaction is over. Ends once no statement of it is on its way. */
   quiet() {
+    this.connection.over = true;
+    this.asker = Level.living(this.asker);
+
     return Promise.allSettled(this.connection.unanswered);
   }
 
@@ -178,9 +204,14 @@ export class Level {
   }
 
   private put(send: () => Answer, text: string) {
-    const { way, unanswered } = this.connection;
+    const { connection } = this;
+    const { way, unanswered } = connection;
     const answer = way(() => (this.gone ? refused() : send()), text);
-    const answered = () => unanswered.delete(answer);
+
+    const answered = () => {
+      unanswered.delete(answer);
+      connection.answeredAt = performance.now();
+    };
 
     unanswered.add(answer);
     answer.then(answered, answered);
@@ -207,12 +238,21 @@ export class Level {
     const tooLong = answer(() =>
       Promise.reject(
         new Error(
-          `Waited ${TURN_MS / 1000} s for a savepoint beside it. The work of a savepoint can't wait for a statement asked outside it`,
+          `Waited for a savepoint beside it, while this transaction asked Postgres nothing for ${TURN_MS / 1000} s`,
         ),
       ),
     );
 
-    const timer = setTimeout(tooLong, TURN_MS);
+    // Work that goes on, here or in the savepoints before it in the line, is waited for.
+    const look = () => {
+      const { unanswered, answeredAt } = this.connection;
+      const left = unanswered.size ? TURN_MS : answeredAt + TURN_MS - performance.now();
+
+      if (left > 0) timer = setTimeout(look, left);
+      else tooLong();
+    };
+
+    let timer = setTimeout(look, TURN_MS);
 
     this.waiting.add(waiter);
 

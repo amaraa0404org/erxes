@@ -238,7 +238,7 @@ describe('savepoints', () => {
 
   describe('what never comes', () => {
     beforeEach(() => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     });
 
     afterEach(async () => {
@@ -265,8 +265,37 @@ describe('savepoints', () => {
 
       await opened;
       await vi.advanceTimersByTimeAsync(31_000);
-      expect(String((await failure).cause)).toContain('Waited 30 s for a savepoint beside it');
+      expect(String((await failure).cause)).toContain(
+        'Waited for a savepoint beside it, while this transaction asked Postgres nothing for 30 s',
+      );
       expect(await saved()).toEqual([]);
+    });
+
+    it('waits for a line of savepoints that goes on, however long it is', async () => {
+      const names = ['1', '2', '3', '4', '5', '6', '7', '8'];
+      const lines = names.map((name) => ({ name, at: Promise.withResolvers<void>() }));
+
+      const work = withOrg(t.ids.org, () =>
+        Promise.all(
+          lines.map(({ name, at }) =>
+            savepoint(async (tx) => {
+              await add(tx, name);
+              at.resolve();
+              await new Promise((resolve) => {
+                setTimeout(resolve, 5000);
+              });
+            }),
+          ),
+        ),
+      );
+
+      for (const { at } of lines) {
+        await at.promise;
+        await vi.advanceTimersByTimeAsync(5000);
+      }
+
+      await work;
+      expect(await saved()).toEqual(names);
     });
 
     it('gives up a connection that went silent, and the next call gets another', async () => {

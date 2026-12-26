@@ -1,6 +1,6 @@
 import type { Duplex } from 'node:stream';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { Pool, type PoolClient, types } from 'pg';
+import { Pool, type PoolClient, type PoolConfig, types } from 'pg';
 import { perHost } from './host';
 import * as schema from './schema';
 import { openScope } from './scope';
@@ -99,7 +99,8 @@ const losses = new WeakMap<PoolClient, Error>();
 
 export const lossOf = (client: PoolClient) => losses.get(client);
 
-const openPool = () => {
+/** A pool of connections, with `changes` to core's settings; whoever opens it ends it. */
+export const openPool = (changes: PoolConfig = {}) => {
   const { poolMax, statementTimeoutMs = 15_000, onIdleError } = configured();
 
   const pool = new Pool({
@@ -112,6 +113,7 @@ const openPool = () => {
     connectionTimeoutMillis: 15_000,
     statement_timeout: statementTimeoutMs,
     query_timeout: statementTimeoutMs + ANSWER_MS,
+    ...changes,
   });
 
   // The first error is the reason. Unheard, it would end the process.
