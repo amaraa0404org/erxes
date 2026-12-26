@@ -165,7 +165,8 @@ await plugins.put({
   `publicPaths`, and only scopes about a workspace's own records. Anything else is refused.
 - Its screens open in a sandboxed `iframe` without an origin, which gets a 5-minute token for the
   plugin and nothing of erxes. Set `PLUGIN_FRAMES` of the web Worker to where they are served, so a
-  screen can't move its frame to another site.
+  screen can't move its frame to another site. It hears the page to show, the theme, the
+  language and the workspace's time zone.
 - A page that shows a branch's records may follow the top bar's branch: it posts
   `{ type: 'follows', branch: true }` through its port, and its context has `branchIds` (the branch
   and the ones under it) while one is picked. Every page says so for itself.

@@ -18,6 +18,7 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { useAppliedTheme } from '~/modules/app/ThemeEffect';
 import { NotFoundPage } from '~/modules/app/NotFoundPage';
+import { useSession } from '~/modules/auth/session';
 import { HostedFrame } from './HostedFrame';
 import { hostedIcon } from './hostedPlugin';
 import { usePluginText } from './pluginText';
@@ -35,6 +36,7 @@ const Screen = ({ name, title, screens, page }: HostedPlugin & { page: string })
   const { toast } = useToast();
   const navigate = useNavigate();
   const theme = useAppliedTheme();
+  const { timezone } = useSession().organization;
   const [attempt, setAttempt] = useState(0);
   const [left, setLeft] = useState(false);
   // Each page says for itself whether it keeps to the top bar's branch.
@@ -70,7 +72,13 @@ const Screen = ({ name, title, screens, page }: HostedPlugin & { page: string })
       key={`${screens.url}#${attempt}`}
       title={title}
       src={screens.url}
-      context={{ page, theme, language: i18n.language, ...(branchIds && { branchIds }) }}
+      context={{
+        page,
+        theme,
+        language: i18n.language,
+        timezone,
+        ...(branchIds && { branchIds }),
+      }}
       pages={screens.pages.map(({ path }) => path)}
       getSession={() => orpc.plugins.session.call({ name })}
       onFollow={(branch) => setFollowing(branch ? page : undefined)}
