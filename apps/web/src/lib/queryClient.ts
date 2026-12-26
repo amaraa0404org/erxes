@@ -38,12 +38,18 @@ const FRESH = 5000;
 /** When somebody last saved something here: an answer from before may not show it. */
 let savedAt = 0;
 
+const noteSaved = () => {
+  savedAt = Date.now();
+};
+
 export const queryClient: QueryClient = new QueryClient({
   queryCache: new QueryCache({ onError: (error, query) => onRefused(error, query.queryHash) }),
+  // Both run before the save's own `onSuccess` or `onError`, which may open the next page.
   mutationCache: new MutationCache({
-    onError: (error) => onRefused(error),
-    onSettled: () => {
-      savedAt = Date.now();
+    onSuccess: noteSaved,
+    onError: (error) => {
+      noteSaved();
+      onRefused(error);
     },
   }),
   defaultOptions: {

@@ -41,3 +41,23 @@ test('a part that appears after something was saved asks again', async () => {
   await appear();
   expect(ask).toHaveBeenCalledTimes(2);
 });
+
+test("a part that appears in a save's own onSuccess asks again", async () => {
+  await appear();
+  await new MutationObserver(queryClient, {
+    mutationFn: () => Promise.resolve(),
+    onSuccess: appear,
+  }).mutate();
+  expect(ask).toHaveBeenCalledTimes(2);
+});
+
+test('a part that appears after a save failed asks again', async () => {
+  await appear();
+  await new MutationObserver(queryClient, {
+    mutationFn: () => Promise.reject(new Error('refused')),
+    onError: appear,
+  })
+    .mutate()
+    .catch(() => undefined);
+  expect(ask).toHaveBeenCalledTimes(2);
+});
