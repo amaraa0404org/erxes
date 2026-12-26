@@ -1,5 +1,6 @@
 import { logger } from '~/logger';
 import { liveHub, type LiveSignal } from '~/modules/live/hub';
+import { env } from 'cloudflare:workers';
 import type { Core } from './core';
 import { coreNamed } from './cores';
 import { BACKGROUND, orgOfCore } from './route';
@@ -19,7 +20,7 @@ interface Follower {
 /**
  * Sends what the background core hears on its LISTEN connection to the cores with someone to tell.
  * They ask again every `FOLLOW_MS`, so one that stopped is soon left out, and a relay that started
- * anew soon knows them all. Cores follow the background core of their own deploy.
+ * anew soon knows them all.
  */
 export const startRelay = () => {
   const id = crypto.randomUUID();
@@ -27,12 +28,12 @@ export const startRelay = () => {
   const hub = liveHub();
 
   const tell = (say: (core: Core) => Promise<void>, orgId?: string) => {
-    for (const [role, follower] of followers) {
-      if (follower.until < Date.now()) followers.delete(role);
+    for (const [name, follower] of followers) {
+      if (follower.until < Date.now()) followers.delete(name);
       else if (!orgId || !follower.orgId || follower.orgId === orgId)
         say(follower.core).catch((error: unknown) => {
-          log.warn({ err: error, core: role }, 'live updates: a core did not take one');
-          followers.delete(role);
+          log.warn({ err: error, core: name }, 'live updates: a core did not take one');
+          followers.delete(name);
         });
     }
   };
@@ -42,50 +43,40 @@ export const startRelay = () => {
   );
   hub.on('state', (connected: boolean) => tell((core) => core.liveState(connected)));
   hub.on('resync', () => tell((core) => core.liveMissed()));
-  hub.on('moved', () => tell((core) => core.replace()));
 
   return {
-    /** Sends the core with this role updates for a while. A new `relay`: it may have missed some. */
-    follow: (role: string) => {
-      followers.set(role, {
-        core: coreNamed(role),
-        orgId: orgOfCore(role),
+    /** Sends the core `name` updates for a while. A new `relay` means it may have missed some. */
+    follow: (name: string) => {
+      followers.set(name, {
+        core: coreNamed(name),
+        orgId: orgOfCore(name),
         until: Date.now() + 3 * FOLLOW_MS,
       });
 
-      return { relay: id, connected: hub.connected, isReplaced: hub.isReplaced };
+      return { relay: id, connected: hub.connected, version: env.VERSION.timestamp };
     },
-    /** Whether another deploy runs now. */
-    setReplaced: (isReplaced: boolean) => {
-      if (hub.isReplaced !== isReplaced) hub.setReplaced(isReplaced);
-    },
-    /** Whether a core still hears from it. */
-    isFollowed: () => [...followers.values()].some(({ until }) => until > Date.now()),
   };
 };
 
 export type Relay = ReturnType<typeof startRelay>;
 
 /**
- * Asks the background core for live updates, and answers which relay sends them: null when it can't
- * be reached, and browsers poll meanwhile.
+ * Asks the background core for live updates, and answers which relay sends them and the deploy it
+ * runs: null when it can't be reached, and browsers poll meanwhile.
  */
-export const followRelay = async (role: string, before: string | null) => {
+export const followRelay = async (name: string, before: string | null) => {
   const hub = liveHub();
 
   try {
-    const { relay, connected, isReplaced } = await coreNamed(BACKGROUND).follow(role);
+    const { relay, connected, version } = await coreNamed(BACKGROUND).follow(name);
 
     hub.setConnected(connected);
 
     if (before && before !== relay) hub.missed();
 
-    // Each time: a browser may have opened a stream here since.
-    hub.setReplaced(isReplaced);
-
-    return relay;
+    return { relay, version };
   } catch (error) {
-    log.error({ err: error, core: role }, 'live updates: the background core does not answer');
+    log.error({ err: error, core: name }, 'live updates: the background core does not answer');
     hub.setConnected(false);
 
     return null;

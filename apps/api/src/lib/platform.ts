@@ -1,7 +1,6 @@
 import type { FileBucket } from '~/modules/files/r2Storage';
 import type { ComputeRunner } from '~/compute/bound';
 import type { SendMail } from '~/modules/email/cloudflareMail';
-import type { HandMessage } from '~/modules/agents/agentRun';
 import type { Conversation } from '~/modules/agents/recovery';
 
 /** Core runs as a Cloudflare Worker (`src/worker`), not in Node. */
@@ -28,10 +27,6 @@ interface Bindings {
   argon2id?: Argon2id;
   /** Resumes a conversation in its organisation's core; false when it can't. */
   resumeAgent?: (conversation: Conversation) => Promise<boolean>;
-  /** The name this server's leases carry, by which others reach it (`agentServer`). */
-  server?: () => string;
-  /** Hands messages to the server a lease names; null when nobody can reach it. */
-  agentServer?: (owner: string) => HandMessage | null;
 }
 
 const bound: { current: Bindings } = { current: {} };

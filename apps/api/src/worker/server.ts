@@ -1,7 +1,7 @@
 import type { Duplex } from 'node:stream';
 import { EmailMessage } from 'cloudflare:email';
 import { env } from 'cloudflare:workers';
-import { closeDb, configureDb, type Host, runtimeRole } from '@erxes/core-db';
+import { configureDb, runtimeRole } from '@erxes/core-db';
 import { createApp } from '~/app';
 import { config } from '~/config';
 import { extensionJobs } from '~/extensions/jobs';
@@ -10,18 +10,16 @@ import { extensionOf } from '~/extensions/loadExtensions';
 import { setBindings } from '~/lib/platform';
 import { loadSigningKeys } from '~/lib/signing';
 import { logger } from '~/logger';
-import { awaitsAgents, type HandMessage, takeMessage } from '~/modules/agents/agentRun';
-import { runsAgents } from '~/modules/agents/host';
+import { agentsWork, closeAgents, runsAgents } from '~/modules/agents/host';
 import { recoverAgents, resumeAgent } from '~/modules/agents/recovery';
 import { discordGateway } from '~/modules/integrations/discordGateway';
 import { JOBS } from '~/modules/jobs/registry';
-import { joinJobs, runJobHere, startJobs, stopJobs } from '~/modules/jobs/runner';
+import { joinJobs, runJobHere, startJobs } from '~/modules/jobs/runner';
 import { fetchLicense } from '~/modules/license/activation';
 import { liveHub } from '~/modules/live/hub';
 import { syncPluginSecrets } from '~/modules/plugins/plugins.service';
 import { argon2id } from './argon2';
-import { backgroundWork } from './backgroundWork';
-import { objectNamed, ownName, readName, servingCore } from './cores';
+import { coreNamed } from './cores';
 import { EXTENSIONS } from '~/worker/extensions';
 import { followRelay, startRelay } from './liveRelay';
 import { coreOfOrg } from './route';
@@ -35,24 +33,12 @@ const POOL_MAX = 4;
 
 const log = logger.child({ component: 'main' });
 
-/** The core a lease names, before the id of the conversation it opened (`AgentDatabase`). */
-const agentServer = (owner: string) => {
-  const name = owner.slice(0, owner.lastIndexOf(':'));
-
-  return readName(name).deploy === null || name === ownName()
-    ? null
-    : (...handed: Parameters<HandMessage>) => objectNamed(name).takeMessage(...handed);
-};
-
 setBindings({
   argon2id,
   files: env.FILES,
   sendMail: ({ from, to, raw }) => env.EMAIL.send(new EmailMessage(from, to, raw)),
   runner: () => env.RUNNER.get(env.RUNNER.newUniqueId()),
-  resumeAgent: async (conversation) =>
-    (await servingCore(coreOfOrg(conversation.orgId))).resumeAgent(conversation),
-  server: ownName,
-  agentServer,
+  resumeAgent: (conversation) => coreNamed(coreOfOrg(conversation.orgId)).resumeAgent(conversation),
 });
 
 useExtensions(
@@ -84,10 +70,8 @@ const startServing = async () => {
   await joinJobs(QUEUES);
 };
 
-/** What the background core does besides live updates (`backgroundWork`). */
+/** What the background core does besides live updates. */
 const startWork = async () => {
-  connect(postgres);
-
   const role = await runtimeRole();
 
   if (role.bypassesRls) {
@@ -99,7 +83,7 @@ const startWork = async () => {
   await syncPluginSecrets();
   await startJobs(QUEUES, {
     work: true,
-    send: async (orgId, name, job) => (await servingCore(coreOfOrg(orgId))).runJob(name, job),
+    send: (orgId, name, job) => coreNamed(coreOfOrg(orgId)).runJob(name, job),
   });
 
   fetchLicense().catch((error: unknown) => {
@@ -115,44 +99,25 @@ const startWork = async () => {
   log.info('background core ready');
 };
 
-/** How long the longest job may take (`loyalty.daily`): nothing cuts a core off sooner after a deploy. */
-const LONGEST_JOB_MS = 60 * 60_000;
-
-/** Fetches no more jobs, lets the ones in progress end, then disconnects. */
-const stopWork = async () => {
-  discordGateway().stop();
-  await stopJobs(LONGEST_JOB_MS);
-  await closeDb();
-};
-
 /**
- * Starts the one core that works for every organisation, as `src/main.ts` does in Node. It listens
- * for live updates, which the relay sends to the others: they wait for it, so it answers at once.
- * `work` is the rest: it fetches jobs, which each organisation's core runs, keeps the schedules
- * and holds the Discord connections. `newHost` makes what each shift of it keeps its state in. A
- * pooler can't pass on the notices it listens for, so it connects to Postgres itself.
+ * Starts the one core that works for every organisation, as `src/main.ts` does in Node. It fetches
+ * jobs, which each organisation's core runs, keeps the schedules, listens for live updates and
+ * holds the Discord connections. The relay answers at once: other cores wait for it. `working`
+ * ends when the rest has started. A pooler can't pass on the notices it listens for, so it
+ * connects to Postgres itself.
  */
-const startBackground = (newHost: () => Host) => {
+const startBackground = () => {
   connect(postgres);
 
   const relay = startRelay();
 
   liveHub().start({ stream: postgres });
 
-  return { relay, work: backgroundWork(server, newHost) };
+  return { relay, working: startWork() };
 };
 
-/** Ends what `startBackground` started, once its work is over and no core follows it. */
-const stopBackground = async () => {
-  await liveHub().stop();
-  await closeDb();
-};
-
-/** Whether agents run here, or somebody waits here for one that runs in another core. */
-const hasAgents = () => runsAgents() || awaitsAgents();
-
-/** Whether it has work no request waits for: a browser's stream to feed, or an agent. */
-const isBusy = () => liveHub().listenerCount('state') > 0 || hasAgents();
+/** Whether it has work no request waits for: a browser's stream to feed, or an agent running. */
+const isBusy = () => liveHub().listenerCount('state') > 0 || runsAgents();
 
 /** What `Core` calls, loaded with core's modules by its first call. */
 export const server = {
@@ -160,16 +125,13 @@ export const server = {
   log,
   startServing,
   startBackground,
-  stopBackground,
-  startWork,
-  stopWork,
   isBusy,
-  hasAgents,
   followRelay,
   liveHub,
   runJobHere,
   resumeAgent,
-  takeMessage,
+  agentsWork,
+  closeAgents,
 };
 
 export type Server = typeof server;

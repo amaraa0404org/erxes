@@ -11,7 +11,7 @@
     "build:sign-in": "rsbuild build -c rsbuild.sign-in.config.ts",
     "preview": "rsbuild preview",
     "worker:dev": "wrangler dev --port 3500",
-    "worker:deploy": "rsbuild build && node keepBuild.ts && wrangler deploy",
+    "worker:deploy": "rsbuild build && wrangler deploy",
     "perf:seed": "tsx e2e/perf/seed.ts",
     "perf": "tsx e2e/perf/measure.ts"
   },
