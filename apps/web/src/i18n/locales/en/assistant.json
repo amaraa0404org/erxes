@@ -309,7 +309,8 @@
     "type": "{{name}} can't be attached",
     "size": "{{name}} is over {{max}} MB",
     "pasted": "Pasted text",
-    "retry": "Try {{name}} again"
+    "retry": "Try {{name}} again",
+    "unreadPages": "Pages not read: {{pages}}"
   },
   "select": {
     "start": "Select part of the page",

@@ -15,7 +15,7 @@ import { declaredAgent, pluginAgentScopeKey } from '~/modules/agents/pluginAgent
 import { StorageBusy } from '~/modules/agents/storage';
 import { recordUsage, refuseOverLimit } from '~/modules/agents/usage';
 import { readConversationEntries, watchConversation } from '~/modules/agents/watch';
-import { readContents } from './attachments';
+import { readContents, withUnreadPages } from './attachments';
 import type { ProviderKey } from './connectedProviders';
 import { pickedModelKey, withServedModel } from './connections.service';
 import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
@@ -164,6 +164,7 @@ export const sendMessage = async (request: AssistantSendRequest) => {
   const orgId = requestOrgId();
   const turn = await withOrg(orgId, () => readTurnContext(request.message));
   const contents = await readContents(orgId, [...turn.files, ...turn.snapshots]);
+  const files = withUnreadPages(turn.files, contents);
 
   const { threadId } = request;
   const employee = await withOrg(orgId, (tx) => employeeOf(tx, request));
@@ -192,7 +193,10 @@ export const sendMessage = async (request: AssistantSendRequest) => {
       thread: row,
       usedBy: ran,
       picked: usable,
-      parts: [...sender, ...(await withTurnContext(tx, row.id, request.message.parts, turn))],
+      parts: [
+        ...sender,
+        ...(await withTurnContext(tx, row.id, request.message.parts, { ...turn, files })),
+      ],
     };
   });
 

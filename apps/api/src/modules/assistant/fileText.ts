@@ -14,10 +14,14 @@ import { readFileBytes, readyFile } from '~/modules/files/files.service';
 import { MB, READ_TIMEOUT_MS, readOne } from './attachments';
 import { DocumentTextError } from './documentText';
 import { ocrScannedPdf } from './ocrPdf';
+import { pageList } from './pdfPages';
 
 const TEXT_MAX = 2_000_000;
 
 const SCANNED_MESSAGE = 'The PDF has no text in it: its pages are probably scanned';
+
+const unreadNote = (unread: readonly number[]) =>
+  unread.length ? `[Not read: pages ${pageList(unread)}]\n\n` : '';
 
 const fileReads = workerGate(2, 8);
 
@@ -101,17 +105,15 @@ const readText = async (
     if (ocr) {
       return {
         name: file.name,
-        text: ocr.text,
-        truncated: ocr.truncated || content.omittedImages > 0 || content.omittedPages > 0,
+        text: `${unreadNote(content.unread)}${ocr.text}`,
+        truncated: ocr.truncated || content.unread.length > 0,
       };
     }
 
     throw fail('FILE_UNREADABLE', SCANNED_MESSAGE);
   }
 
-  if (content.kind === 'image' || content.scanned) {
-    throw fail('FILE_UNREADABLE', SCANNED_MESSAGE);
-  }
+  if (content.kind === 'image') throw fail('FILE_UNREADABLE', SCANNED_MESSAGE);
 
   return { name: file.name, text: content.text, truncated: content.cut !== null };
 };

@@ -1,6 +1,8 @@
 import { DurableObject } from 'cloudflare:workers';
-// By its path: wrangler doesn't find a .wasm file by the name its package exports it under.
+// By their paths: wrangler doesn't find a .wasm file by the name its package exports it under.
+import pdfium from '../../node_modules/@hyzyla/pdfium/dist/pdfium.wasm';
 import quickjs from '../../node_modules/@jitl/quickjs-wasmfile-release-sync/dist/emscripten-module.wasm';
+import jpeg from '../../node_modules/@jsquash/jpeg/codec/enc/mozjpeg_enc.wasm';
 import type { ComputeRunner, TakeMessage } from './bound';
 import type { WorkerProgram } from './port';
 import type { WorkerName } from './workers';
@@ -19,6 +21,11 @@ const PROGRAMS: Record<WorkerName, () => Promise<WorkerProgram>> = {
   },
   'documentText.worker': async () =>
     (await import('../modules/assistant/documentText.worker')).program,
+  'pdfPages.worker': async () => {
+    const { drawing } = await import('../modules/assistant/pdfPages.worker');
+
+    return drawing({ pdfium, jpeg });
+  },
   'documents.worker': async () => (await import('../modules/apiTools/documents.worker')).program,
 };
 
