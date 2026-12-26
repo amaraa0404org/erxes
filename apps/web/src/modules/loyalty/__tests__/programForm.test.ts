@@ -143,6 +143,7 @@ describe('a loyalty programme’s form', () => {
 
     await typeText(field('Name'), 'Club');
     await typeText(field('One point is worth'), '1');
+    await vi.waitFor(() => expect(field('Plugins')).toBeInstanceOf(HTMLInputElement));
     await pick(field('Plugins'), 'sal');
     await save();
 
