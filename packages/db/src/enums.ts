@@ -540,6 +540,8 @@ export * from './integrationEnums';
 
 export * from './loyaltyEnums';
 
+export * from './periodEnums';
+
 export * from './personalEnums';
 
 /**

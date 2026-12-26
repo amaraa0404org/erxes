@@ -113,6 +113,15 @@ export const useFormat = () => formatter(useTranslation().i18n.language);
 /** A local day as stored and typed, `yyyy-MM-dd`, in every language. */
 export const toIsoDay = (date: Date) => format(date, 'yyyy-MM-dd');
 
+/** The day it is in a time zone, `yyyy-MM-dd`; in the browser's without one. */
+export const todayIn = (timeZone?: string, now = new Date()) =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+
 /** The browser's time zone ("Asia/Ulaanbaatar"), when it says. */
 export const localTimeZone = () => {
   try {

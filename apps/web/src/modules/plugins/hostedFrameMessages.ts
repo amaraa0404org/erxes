@@ -13,6 +13,11 @@ export interface FrameContext {
   page: string;
   theme: 'light' | 'dark';
   language: string;
+  /**
+   * On a page that `follows` the top bar's branch: the picked one and the ones under it. Left
+   * out for all branches.
+   */
+  branchIds?: string[];
 }
 
 /** A 5-minute token for this plugin in this workspace, which works nowhere else. */
@@ -31,6 +36,8 @@ const MAX_TOAST = 200;
 export const FromFrame = z.discriminatedUnion('type', [
   z.object({ type: z.literal('session'), id: z.number() }),
   z.object({ type: z.literal('navigate'), page: z.string() }),
+  // Whether its page keeps to the top bar's branch, each time that changes.
+  z.object({ type: z.literal('follows'), branch: z.boolean() }),
   z.object({
     type: z.literal('toast'),
     tone: z

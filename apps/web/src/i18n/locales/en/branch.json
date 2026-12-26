@@ -1,0 +1,10 @@
+{
+  "branch": "Branch",
+  "open": "Branch: {{name}}",
+  "all": "All branches",
+  "show-all": "Show all branches",
+  "mine": "My branches",
+  "every": "Branches",
+  "search": "Search",
+  "no-match": "Nothing matches"
+}

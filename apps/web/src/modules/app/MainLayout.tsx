@@ -7,6 +7,7 @@ import { lazyNamed } from '~/lib/lazyNamed';
 import { useLiveUpdates } from '~/lib/live';
 import { paths } from '~/lib/paths';
 import { useMemberAppearance } from '~/modules/appearance/useAppearance';
+import { BranchLine } from '~/modules/branch/BranchSlot';
 import { AssistantHost } from '~/modules/assistant/AssistantHost';
 import { pickingState } from '~/modules/assistant/pickerSession';
 import { ChatHost } from '~/modules/chat/ChatHost';
@@ -109,9 +110,11 @@ export const MainLayout = () => {
   // Plugins' words from their manifests, in the member's language.
   usePluginTranslations();
 
+  const appearance = useMemberAppearance();
+
   return (
     <FramedShell
-      appearance={useMemberAppearance()}
+      appearance={appearance}
       renderBar={({ vertical, atEnd }) => <CoreTab vertical={vertical} atEnd={atEnd} />}
       outside={
         <div className="contents print:hidden">
@@ -128,6 +131,7 @@ export const MainLayout = () => {
         <LicenseBanner />
         <SupportBanner />
       </div>
+      <BranchLine rail={appearance.layout === 'sidebar'} />
       <PageArea />
       <Suspense fallback={null}>
         <ReturnTrip />

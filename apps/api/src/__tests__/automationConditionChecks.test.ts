@@ -102,13 +102,13 @@ describe('automation condition checks', { timeout: 180_000 }, () => {
   });
 
   it('limits how deep condition groups go, with or without a record', async () => {
-    const tooDeep = deep({ path: 'subject.firstName', op: 'exists' }, 4);
+    const tooDeep = deep({ path: 'subject.firstName', op: 'exists' }, 5);
 
     expect(await problemsOf({ trigger: onCustomer, goal: tooDeep, steps: [stop] })).toEqual([
-      'Conditions: At most three levels of groups',
+      'Conditions: At most four levels of groups',
     ]);
     expect(await problemsOf({ trigger: byHand, goal: tooDeep, steps: [stop] })).toEqual([
-      'At most three levels of groups',
+      'At most four levels of groups',
     ]);
     expect(
       await problemsOf({

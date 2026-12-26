@@ -91,11 +91,14 @@ const AudienceFilter = ({
       disabled={disabled}
       fields={(fields.data ?? []).map(({ options, relation, ...field }) => ({
         ...field,
+        // Core works periods out when it sends.
+        periods: field.type === 'date' && !relation,
         options: options?.map((option) => ({ value: option, label: option })),
         relation: relation && {
           label: relation.label,
           fields: relation.fields.map((inner) => ({
             ...inner,
+            periods: inner.type === 'date',
             options: inner.options?.map((option) => ({ value: option, label: option })),
           })),
         },

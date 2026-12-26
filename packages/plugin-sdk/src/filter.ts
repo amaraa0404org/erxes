@@ -17,17 +17,18 @@
 import {
   type ConditionGroup,
   type ConditionRule,
-  ERRORS,
   type FilterField,
   RecordFilter,
+  TimeZone,
 } from '@erxes/core-contract';
-import { ORPCError } from '@orpc/client';
 import { and, type Column, inArray, not, or, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { filterToday, rangePath } from './filter/days';
+import { escapeLike, invalidFilter, list, number, text, textArray } from './filter/values';
 
-/** A filter that doesn't fit its fields: core's 400 `INVALID_FILTER`. */
-export const invalidFilter = (message: string) =>
-  new ORPCError('INVALID_FILTER', { status: ERRORS.INVALID_FILTER.status, message });
+export { filterToday } from './filter/days';
+
+export { escapeLike, invalidFilter, list, number, text, textArray } from './filter/values';
 
 /** One field a list can be filtered by, as `ListFilter`'s field `type` says it compares. */
 export interface FilterColumn {
@@ -35,10 +36,14 @@ export interface FilterColumn {
   type: FilterField['type'];
   /** The value as SQL: a column, or an expression over the list's table. */
   expr: Column | SQL;
+  /** A second place the value may be: a stock transfer's other branch. */
+  orExpr?: Column | SQL;
   /** Named in errors; the path when absent. */
   label?: string;
   /** A `text[]` column, such as members or tag ids: "is" means "has". `tags` always is one. */
   array?: boolean;
+  /** A `select` of ids, such as a branch: they compare as they are, so an index on them applies. */
+  exact?: boolean;
   /** Only a day, no time: dates compare as dates, so an index on them applies. */
   dateOnly?: boolean;
   /** Text with a trigram index: "is" is an ILIKE without wildcards, so the index serves it. */
@@ -50,17 +55,23 @@ export interface FilterColumn {
 /** The fields a list can be filtered by, keyed by the rules' paths (`subject.<name>`). */
 export type FilterFields = Record<string, FilterColumn>;
 
-/** "Me" in a member rule: the member asking, if a member is. */
+/** Who asks, and when a day starts for them. */
 export interface FilterContext {
+  /** "Me" in a member rule: the member asking, if a member is. */
   me?: string | null;
+  /**
+   * The organisation's time zone, for days a rule names without one of its own: a script's, or a
+   * saved view's. "In the last 7 days" then means whole days too. The database's zone without it.
+   */
+  timeZone?: string;
 }
 
 /** A list's `filter` query parameter: the condition group as JSON. */
 export const FilterParam: z.ZodType<ConditionGroup, string> = z
   .string()
-  .transform((text, context) => {
+  .transform((json, context) => {
     try {
-      const parsed: unknown = JSON.parse(text);
+      const parsed: unknown = JSON.parse(json);
 
       return parsed;
     } catch {
@@ -70,37 +81,6 @@ export const FilterParam: z.ZodType<ConditionGroup, string> = z
     }
   })
   .pipe(RecordFilter);
-
-/** A text array parameter (a JS array in a template becomes a list of parameters, not one array). */
-export const textArray = (values: string[]) =>
-  sql`array[${sql.join(
-    values.map((value) => sql`${value}`),
-    sql`, `,
-  )}]::text[]`;
-
-/** A LIKE pattern's text, where `%`, `_` and `\` match themselves. */
-export const escapeLike = (value: string) => value.replace(/[\\%_]/g, (char) => `\\${char}`);
-
-export const text = (value: unknown) => {
-  if (typeof value !== 'string' && typeof value !== 'number')
-    throw invalidFilter('A text value is needed');
-
-  return String(value);
-};
-
-export const list = (value: unknown) => {
-  if (!Array.isArray(value) || !value.length) throw invalidFilter('Choose at least one value');
-
-  return value.map(text);
-};
-
-export const number = (value: unknown) => {
-  const n = typeof value === 'number' ? value : Number(value);
-
-  if (!Number.isFinite(n)) throw invalidFilter('A number is needed');
-
-  return n;
-};
 
 /** `{ amount, unit }` of the relative date rules; anything else has no amount. */
 const Span = z.object({ amount: z.unknown(), unit: z.unknown() }).partial();
@@ -169,8 +149,7 @@ export const compileDate = (
   x: SQL | Column,
   op: ConditionRule['op'],
   value: unknown,
-  dateOnly: boolean,
-  monthDay?: SQL,
+  { dateOnly, monthDay, timeZone }: { dateOnly: boolean; monthDay?: SQL; timeZone?: string },
 ): SQL | undefined => {
   const today = dateOnly ? sql`current_date` : sql`now()`;
 
@@ -184,8 +163,18 @@ export const compileDate = (
   // the column's type: a date-to-timestamp comparison isn't leakproof, and row level security
   // keeps such a condition out of the index.
   const cast = sql.raw(dateOnly ? 'date' : 'timestamptz');
-  const start = () => sql`${text(value)}::date::${cast}`;
-  const end = () => sql`(${text(value)}::date + 1)::${cast}`;
+
+  // Midnight of a day, `after` days later: on the clock of the time zone, when there is one.
+  const midnight = (after: number) => {
+    const day = after ? sql`(${text(value)}::date + ${after}::int)` : sql`${text(value)}::date`;
+
+    return dateOnly || !timeZone
+      ? sql`${day}::${cast}`
+      : sql`(${day}::timestamp at time zone ${timeZone})`;
+  };
+
+  const start = () => midnight(0);
+  const end = () => midnight(1);
 
   const on = () =>
     dateOnly ? sql`${x} = ${start()}` : sql`(${x} >= ${start()} and ${x} < ${end()})`;
@@ -264,8 +253,8 @@ const memberId = (value: unknown, { me }: FilterContext) => {
 
 const ID_TYPES = new Set<FilterColumn['type']>(['member', 'customer', 'company', 'product']);
 
-/** The fields whose values are record ids: a member's, customer's, company's or product's. */
-const isId = (field: FilterColumn) => ID_TYPES.has(field.type);
+/** The fields whose values are ids: a member's, customer's, company's or product's, or `exact`. */
+const isId = (field: FilterColumn) => field.exact === true || ID_TYPES.has(field.type);
 
 /** A rule's value as an id of `field`'s records; only a member field reads "me". */
 const idOf = (field: FilterColumn, value: unknown, context: FilterContext) =>
@@ -347,15 +336,34 @@ const compileBoolean = (x: SQL | Column, rule: ConditionRule) => {
 
 const isArray = (field: FilterColumn) => field.array === true || field.type === 'tags';
 
+/** The time zone a rule's day starts in: its own, or the caller's. */
+const zoneOf = ({ zone }: ConditionRule, { timeZone }: FilterContext) => {
+  if (zone === undefined) return timeZone;
+
+  const known = TimeZone.safeParse(zone);
+
+  if (!known.success) throw invalidFilter(`Unknown time zone: ${zone}`);
+
+  return known.data;
+};
+
 /** One rule on one field, or `INVALID_FILTER` when the field can't take its operator or value. */
 export const compileColumn = (
-  field: FilterColumn,
+  { orExpr, ...field }: FilterColumn,
   path: string,
   rule: ConditionRule,
   context: FilterContext = {},
 ): SQL => {
   const x = field.expr;
   const { op } = rule;
+
+  if (orExpr) {
+    const first = compileColumn(field, path, rule, context);
+    const second = compileColumn({ ...field, expr: orExpr }, path, rule, context);
+
+    // "Is not" says so of both places.
+    return NEGATIVE[op] ? sql`(${first} and ${second})` : sql`(${first} or ${second})`;
+  }
 
   if (op === 'exists')
     return isArray(field)
@@ -372,7 +380,11 @@ export const compileColumn = (
     : field.type === 'number'
       ? compileNumber(x, rule)
       : field.type === 'date'
-        ? compileDate(x, op, rule.value, Boolean(field.dateOnly), field.monthDay)
+        ? compileDate(x, op, rule.value, {
+            dateOnly: Boolean(field.dateOnly),
+            monthDay: field.monthDay,
+            timeZone: zoneOf(rule, context),
+          })
         : isId(field)
           ? compileId(field, rule, context)
           : field.type === 'boolean'
@@ -386,17 +398,23 @@ export const compileColumn = (
   return compiled;
 };
 
+/** The three levels the editors build, inside a screen's own condition (the branch it shows). */
+const MAX_LEVELS = 4;
+
 /** A condition group as SQL, each rule through `compileRule`: all of its rules, or any. */
 export const compileGroup = (
   group: ConditionGroup,
   compileRule: (rule: ConditionRule) => SQL,
   depth = 1,
 ): SQL | undefined => {
-  if (depth > 3) throw invalidFilter('At most three levels of groups');
+  if (depth > MAX_LEVELS) throw invalidFilter('At most four levels of groups');
 
   const parts = group.rules
     .map((rule) =>
-      'match' in rule ? compileGroup(rule, compileRule, depth + 1) : compileRule(rule),
+      'match' in rule
+        ? // From one day to another reads as one rule, so it is no level.
+          compileGroup(rule, compileRule, rangePath(rule) ? depth : depth + 1)
+        : compileRule(rule),
     )
     .filter((part): part is SQL => Boolean(part));
 
@@ -412,7 +430,7 @@ export const compileFilter = (
   context: FilterContext = {},
 ) =>
   filter
-    ? compileGroup(filter, (rule) => {
+    ? compileGroup(filterToday(filter, context.timeZone), (rule) => {
         const field = fields[rule.path];
 
         if (!field) throw invalidFilter(`Unknown field: ${rule.path}`);

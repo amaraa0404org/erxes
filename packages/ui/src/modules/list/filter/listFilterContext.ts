@@ -1,5 +1,9 @@
 import { createContext, useContext } from 'react';
-import type { TConditionGroup, TConditionLookups } from '../../conditions/conditions';
+import type {
+  TConditionField,
+  TConditionGroup,
+  TConditionLookups,
+} from '../../conditions/conditions';
 import type { TFilterRule } from '../../conditions/filterRule';
 import type { TListFilterField } from '../ListFilter';
 import type { FilterPart } from './filterRules';
@@ -7,9 +11,13 @@ import type { FilterPart } from './filterRules';
 /** Where the field picker opens: from the view bar's filter button, or the filter row's "+ Filter". */
 export type AddFrom = 'bar' | 'row';
 
+/** A list's field as the bar has it: its dates, and those of a relation's records, take periods. */
+export type FilterField = Omit<TListFilterField, 'relation'> &
+  Pick<TConditionField, 'periods' | 'relation'>;
+
 /** What the filter row, its chips, the field picker and the advanced filter share. */
 export interface ListFilterState {
-  fields: TListFilterField[];
+  fields: FilterField[];
   /** Where `member` and `tags` fields pick from. */
   lookups: TConditionLookups;
   /** The list's filter. */
@@ -45,7 +53,7 @@ export const useListFilter = () => {
 };
 
 /** A field by its path; one no list field has (a removed property) reads as text. */
-export const useFieldAt = (path: string): TListFilterField => {
+export const useFieldAt = (path: string): FilterField => {
   const { fields } = useListFilter();
 
   return fields.find((field) => field.path === path) ?? { path, label: path, type: 'text' };

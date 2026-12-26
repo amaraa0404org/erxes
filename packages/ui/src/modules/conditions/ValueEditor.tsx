@@ -16,10 +16,11 @@ import {
   type TConditionLookups,
   type TConditionRule,
 } from './conditions';
-import { between, type TFilterRule, valuesBetween } from './filterRule';
+import { between, opOf, type TFilterRule, valuesBetween } from './filterRule';
 import { DayEditor, RelativeEditor } from './DateEditors';
 import { useFieldOptions } from './fieldOptions';
 import { valuesOf } from './filterText';
+import { PeriodEditor } from './PeriodEditor';
 import { TypedInput } from './TypedInput';
 
 export type ValueEditorProps = {
@@ -220,6 +221,8 @@ export const isTypedValue = (rule: TFilterRule, field: TConditionField | undefin
 export const ValueEditor = (props: ValueEditorProps) => {
   const { rule, field } = props;
   const type = field?.type;
+
+  if (opOf(rule, field) === 'period') return <PeriodEditor {...props} />;
 
   if (!isRule(rule)) {
     return type === 'date' ? <DayEditor {...props} /> : <NumberEditor {...props} />;

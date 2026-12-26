@@ -7,12 +7,17 @@ import { Button } from '../../../components/button';
 import { IconTip } from '../../../components/icon-tip';
 import { usePageHotkey } from '../../../hooks/use-page-hotkey';
 import { ruleCount } from '../../conditions/filterRule';
-import type { TListFilterProps } from '../ListFilter';
+import type { TListFilterField, TListFilterProps } from '../ListFilter';
 import { useFilterRowSlot } from '../ViewBar';
 import { AddFilter } from './AddFilter';
 import { AdvancedPopover } from './AdvancedPopover';
 import { chipsOf, groupOf, partsOf, withPart } from './filterRules';
-import { type AddFrom, ListFilterContext, type ListFilterState } from './listFilterContext';
+import {
+  type AddFrom,
+  type FilterField,
+  ListFilterContext,
+  type ListFilterState,
+} from './listFilterContext';
 import { useListConditions } from './listFilterQuery';
 import { RecordCount } from './RecordCount';
 import { RuleChips } from './RuleChips';
@@ -87,6 +92,17 @@ const FilterRow = ({ status }: { status: ReactNode }) => {
   );
 };
 
+/** A list's dates take periods: what leaves for its API is their days (`useListFilterParams`). */
+const withPeriods = ({ relation, ...field }: TListFilterField): FilterField =>
+  relation
+    ? {
+        ...field,
+        relation: { ...relation, fields: relation.fields.map(withPeriods) },
+      }
+    : field.type === 'date'
+      ? { ...field, periods: true }
+      : field;
+
 /** The filter's shared state: the conditions from the address, the open pickers. */
 const useListFilterState = ({
   fields,
@@ -109,9 +125,10 @@ const useListFilterState = ({
   );
 
   const parts = useMemo(() => partsOf(advanced), [advanced]);
+  const dated = useMemo(() => fields.map(withPeriods), [fields]);
 
   return {
-    fields,
+    fields: dated,
     lookups,
     advanced,
     chips: chipsOf(advanced),

@@ -1,6 +1,7 @@
 import { useAtomValue } from 'jotai';
 import { AssistantButton } from '~/modules/assistant/AssistantButton';
 import { pickingState } from '~/modules/assistant/pickerSession';
+import { BranchInBar } from '~/modules/branch/BranchSlot';
 import { ChatButton } from '~/modules/chat/ChatButton';
 import { FavoriteStar } from '~/modules/favorites/FavoriteStar';
 import { NotificationsBell } from '~/modules/notifications/NotificationsBell';
@@ -34,6 +35,7 @@ export const CoreTab = ({
   return (
     <CoreTabBar vertical={vertical} atEnd={atEnd}>
       <WorkspaceMenu />
+      {!vertical && <BranchInBar />}
       <CoreTabAppSwitcher
         apps={apps}
         activeId={routeApp?.id}

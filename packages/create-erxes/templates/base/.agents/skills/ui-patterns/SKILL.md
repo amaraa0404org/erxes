@@ -72,6 +72,15 @@ gives it its fields, and `FILTER_FIELDS` in `api/src/modules/items/items.ts` app
   `search`; the API parses `filter` with `FilterParam` and compiles it with
   `compileFilter` from `@erxes/plugin-sdk/filter`, which refuses a path it has
   no column for.
+- A `date` field offers periods ("This quarter", "Last 7 days") by itself. The
+  API gets their first and last day, so there is no period picker to build.
+- A list whose records have a branch follows the one picked in erxes's top bar:
+  `useListFilterParams({ branch: 'subject.branchId' })`, with that path among
+  the API's fields as `{ type: 'select', expr, exact: true }`, so an index on
+  the branch applies. A rule on it in the list's own filter wins. A dashboard or
+  report reads the picked ids with `useTopBarBranch()`; neither draws a branch
+  picker of its own. It is a view, not a permission: pickers and other API calls
+  don't follow it.
 - Never: a search box, toggle buttons ("Mine", "Archived"), status tabs, a
   ToggleGroup for table, board, cards or chart, or a row of pickers above the
   table. Each of those is a field in the menu or an entry in the Display menu.

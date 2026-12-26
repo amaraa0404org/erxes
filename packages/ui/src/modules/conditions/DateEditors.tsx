@@ -8,7 +8,7 @@ import { Select } from '../../components/select';
 import { toIsoDay } from '../../lib/format';
 import { oneOf, textOf } from '../../lib/text';
 import { isRule, RELATIVE_UNITS, type RelativeAmount, type TConditionRule } from './conditions';
-import { between, valuesBetween } from './filterRule';
+import { between, dayOf, valuesBetween } from './filterRule';
 import { useSpanText } from './filterText';
 import { TypedInput } from './TypedInput';
 import type { ValueEditorProps } from './ValueEditor';
@@ -41,16 +41,22 @@ const PRESETS: Record<string, RelativeAmount[]> = {
 };
 
 /** The amount and unit of a span, typed. */
-const SpanInput = ({
+export const SpanInput = ({
   rule,
+  lead,
   onChange,
   onDone,
-}: Omit<ValueEditorProps, 'rule' | 'field' | 'lookups'> & { rule: TConditionRule }) => {
+}: Omit<ValueEditorProps, 'rule' | 'field' | 'lookups'> & {
+  rule: TConditionRule;
+  /** The word before the amount. */
+  lead?: string;
+}) => {
   const { t } = useTranslation('views', { keyPrefix: 'filter' });
   const current = Span.safeParse(rule.value).data ?? {};
 
   return (
     <div className="flex items-center gap-1.5 border-t p-2">
+      {lead && <span className="px-1 text-sm">{lead}</span>}
       <TypedInput
         type="number"
         min={0}
@@ -129,12 +135,6 @@ export const RelativeEditor = (
       <SpanInput {...props} />
     </div>
   );
-};
-
-const dayOf = (value: unknown) => {
-  const text = textOf(value);
-
-  return /^\d{4}-\d{2}-\d{2}/.test(text) ? text.slice(0, 10) : undefined;
 };
 
 /** A day (before, on, after) or a range of days, on erxes-ui's date picker. */

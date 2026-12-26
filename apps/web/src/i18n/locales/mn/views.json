@@ -92,7 +92,9 @@
     "records": "бүртгэл",
     "no-records": "Эдгээр шүүлтүүрт тохирох {{records}} алга",
     "no-records-hint": "Нөхцөлөө өөрчлөх эсвэл цэвэрлэвэл бүх бүртгэл харагдана.",
+    "no-records-branch": "Энэ салбарт {{records}} алга",
     "clear-filters": "Шүүлтүүр цэвэрлэх",
+    "show-all-branches": "Бүх салбарыг харуулах",
     "group": {
       "fields": "Талбарууд",
       "lead": "Потенциал",
@@ -119,8 +121,34 @@
       "more_than_ago": "… -аас өмнө",
       "within_next": "ойрын",
       "anniversary_within": "ойн өдөр ойрын",
-      "between": "хооронд"
+      "between": "хооронд",
+      "period": "хугацаанд"
     },
+    "period-of": "Хугацаа",
+    "period": {
+      "today": "Өнөөдөр",
+      "this_week": "Энэ долоо хоног",
+      "last_week": "Өнгөрсөн долоо хоног",
+      "this_month": "Энэ сар",
+      "last_month": "Өнгөрсөн сар",
+      "this_quarter": "Энэ улирал",
+      "last_quarter": "Өнгөрсөн улирал",
+      "this_year": "Энэ жил",
+      "last_year": "Өнгөрсөн жил"
+    },
+    "last-amount": "Сүүлийн",
+    "last": {
+      "days_one": "Сүүлийн {{count}} өдөр",
+      "days_other": "Сүүлийн {{count}} өдөр",
+      "weeks_one": "Сүүлийн {{count}} долоо хоног",
+      "weeks_other": "Сүүлийн {{count}} долоо хоног",
+      "months_one": "Сүүлийн {{count}} сар",
+      "months_other": "Сүүлийн {{count}} сар"
+    },
+    "custom-range": "Өдрөөр сонгох",
+    "day-format": "MM.dd",
+    "days-from-format": "yyyy.MM.dd",
+    "days-to-format": "MM.dd",
     "op-date": {
       "eq": "тухайн өдөр",
       "neq": "тухайн өдөр биш",

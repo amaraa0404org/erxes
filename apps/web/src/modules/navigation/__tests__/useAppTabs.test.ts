@@ -85,6 +85,12 @@ describe('switching back to an app tab', () => {
     ).toBe('/accounting/journal-reports');
   });
 
+  it('leaves out the top bar’s branch, which may have changed since', async () => {
+    expect(await visitThenReopenAccounting('/accounting/ledger?view=v1&inBranch=b1', '/hr')).toBe(
+      '/accounting/ledger?view=v1',
+    );
+  });
+
   it('returns to a page whose deeper segment is named print', async () => {
     expect(await visitThenReopenAccounting('/accounting/transaction/print?id=t1', '/hr')).toBe(
       '/accounting/transaction/print?id=t1',

@@ -3,6 +3,7 @@ import { caller, type Db } from '@erxes/core-db';
 import { compileFilter, FilterParam, invalidFilter, textArray } from '@erxes/plugin-sdk/filter';
 import { and, type SQL, sql } from 'drizzle-orm';
 import { notFound } from '~/http/errors';
+import { orgTimezone } from '~/lib/orgTime';
 import { searchQuery } from './codec';
 import { objectTable } from './columns';
 import { computedFor } from './computed';
@@ -99,7 +100,7 @@ export const readRecord = async (client: Db, source: RecordSource, id: string, w
   return recordOut(source, row);
 };
 
-const filterOf = (source: RecordSource, filter: string | undefined) => {
+const filterOf = async (client: Db, source: RecordSource, filter: string | undefined) => {
   if (!filter) return undefined;
 
   const parsed = FilterParam.safeParse(filter);
@@ -112,6 +113,7 @@ const filterOf = (source: RecordSource, filter: string | undefined) => {
 
   return compileFilter(fields, parsed.data, {
     me: who.type === 'user' ? who.userId : null,
+    timeZone: await orgTimezone(client),
   });
 };
 
@@ -138,7 +140,7 @@ export const listRecords = async (
     input.deleted ? sql`${T}.deleted_at is not null` : sql`${T}.deleted_at is null`,
     query ? sql`${T}.search @@ to_tsquery('simple', ${query})` : undefined,
     input.ids ? sql`${T}.id = any(${textArray(input.ids)})` : undefined,
-    filterOf(source, input.filter),
+    await filterOf(client, source, input.filter),
   );
 
   const page = await recordPage(

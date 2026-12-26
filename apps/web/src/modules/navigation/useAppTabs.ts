@@ -6,6 +6,7 @@ import { hasUnsavedChanges } from '~/lib/useLeaveWarning';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { pickingState } from '~/modules/assistant/pickerSession';
+import { withoutBranch } from '~/modules/branch/branchAddress';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { appOfPath, type NavApp, SETTINGS_APP, useCoreAppLabel, useNavApps } from './apps';
 import { type PersonalTabs, usePersonalTabs } from './useAppTabsState';
@@ -110,7 +111,7 @@ export const useAppTabs = (apps: NavApp[]) => {
   // On arriving at a page, not on every change of the tabs: closing the open page's tab must not
   // open it again while the next page is still on its way.
   useEffect(() => {
-    if (routeAppId && !picking) arrive(pathname + search);
+    if (routeAppId && !picking) arrive(pathname + withoutBranch(search));
   }, [routeAppId, picking, pathname, search]);
 
   const go = (path: string) => {

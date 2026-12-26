@@ -3,6 +3,7 @@ import type {
   CONDITION_OPERATORS,
   CONTENT_TYPES,
   FIELD_CONTENT_TYPES,
+  LIST_PERIODS,
 } from '../enums';
 import { timestamp } from 'drizzle-orm/pg-core';
 
@@ -35,12 +36,16 @@ export interface ConditionRule {
    * match, their fields at `subject.<field>` ("deals whose stage is Won").
    */
   where?: ConditionGroup;
+  /** The time zone a day (`2026-10-01`) in `value` starts in: a list's screen sends its workspace's. */
+  zone?: string;
 }
 
 /** Rules (or nested groups) that must all, or any, hold. */
 export interface ConditionGroup {
   match: (typeof CONDITION_MATCHES)[number];
   rules: (ConditionRule | ConditionGroup)[];
+  /** A field's first and last day in `rules` are this period's, and move on with it. */
+  period?: (typeof LIST_PERIODS)[number];
 }
 
 export const createdAt = () =>

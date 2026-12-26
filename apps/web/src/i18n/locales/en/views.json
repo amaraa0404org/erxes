@@ -93,7 +93,9 @@
     "records": "records",
     "no-records": "No {{records}} match these filters",
     "no-records-hint": "Change a condition or clear them to see every record.",
+    "no-records-branch": "No {{records}} in this branch",
     "clear-filters": "Clear filters",
+    "show-all-branches": "Show all branches",
     "group": {
       "fields": "Fields",
       "lead": "Lead",
@@ -120,8 +122,34 @@
       "more_than_ago": "is more than … ago",
       "within_next": "is in the next",
       "anniversary_within": "anniversary in the next",
-      "between": "is between"
+      "between": "is between",
+      "period": "is in"
     },
+    "period-of": "Period",
+    "period": {
+      "today": "Today",
+      "this_week": "This week",
+      "last_week": "Last week",
+      "this_month": "This month",
+      "last_month": "Last month",
+      "this_quarter": "This quarter",
+      "last_quarter": "Last quarter",
+      "this_year": "This year",
+      "last_year": "Last year"
+    },
+    "last-amount": "Last",
+    "last": {
+      "days_one": "Last {{count}} day",
+      "days_other": "Last {{count}} days",
+      "weeks_one": "Last {{count}} week",
+      "weeks_other": "Last {{count}} weeks",
+      "months_one": "Last {{count}} month",
+      "months_other": "Last {{count}} months"
+    },
+    "custom-range": "Custom range",
+    "day-format": "MMM d",
+    "days-from-format": "MMM d",
+    "days-to-format": "PP",
     "op-date": {
       "eq": "is on",
       "neq": "is not on",

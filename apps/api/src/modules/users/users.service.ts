@@ -90,7 +90,7 @@ export const listUsers = async (
     filters.push(userSearch(query.search));
   }
 
-  filters.push(compileUserFilter(query.filter));
+  filters.push(await compileUserFilter(client, query.filter));
 
   return keysetPage(
     client,

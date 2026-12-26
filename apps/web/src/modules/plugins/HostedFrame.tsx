@@ -18,6 +18,8 @@ interface HostedFrameProps {
   /** Core's 5-minute token for this plugin, never the member's own session. */
   getSession: () => Promise<FrameSession>;
   onNavigate: (page: string) => void;
+  /** Its page keeps to the top bar's branch, or no longer. */
+  onFollow: (branch: boolean) => void;
   onToast: (toast: { tone: 'success' | 'error'; text: string }) => void;
   /** The frame opened another page than the plugin's, and was closed. */
   onLeft: () => void;
@@ -29,7 +31,8 @@ interface HostedFrameProps {
  */
 export const HostedFrame = (props: HostedFrameProps) => {
   const { title, src, context } = props;
-  const { page, theme, language } = context;
+  // As text, so a branch that says the same isn't sent again.
+  const said = JSON.stringify(context);
   const frame = useRef<HTMLIFrameElement>(null);
   const port = useRef<MessagePort | null>(null);
   const loads = useRef(0);
@@ -41,11 +44,11 @@ export const HostedFrame = (props: HostedFrameProps) => {
   });
 
   useEffect(() => {
-    port.current?.postMessage({
-      type: 'context',
-      context: { page, theme, language },
-    } satisfies ToFrame);
-  }, [page, theme, language]);
+    const now = latest.current.context;
+
+    if (said === JSON.stringify(now))
+      port.current?.postMessage({ type: 'context', context: now } satisfies ToFrame);
+  }, [said]);
 
   useEffect(() => () => port.current?.close(), []);
 
@@ -61,6 +64,8 @@ export const HostedFrame = (props: HostedFrameProps) => {
 
     if (message?.type === 'navigate' && now.pages.includes(message.page))
       now.onNavigate(message.page);
+
+    if (message?.type === 'follows') now.onFollow(message.branch);
 
     if (message?.type === 'toast') now.onToast({ tone: message.tone, text: message.text });
 
