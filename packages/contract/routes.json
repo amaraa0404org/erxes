@@ -6110,6 +6110,86 @@
         }
       }
     },
+    "passkeyStart": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/passkey/start"
+        }
+      }
+    },
+    "signInWithPasskey": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/passkey/sign-in"
+        }
+      }
+    },
+    "passkeyConfirmStart": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/passkey/confirm/start"
+        }
+      }
+    },
+    "confirmWithPasskey": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/passkey/confirm"
+        }
+      }
+    },
+    "passkeySetup": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/passkeys/setup"
+        }
+      }
+    },
+    "addPasskey": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/passkeys"
+        }
+      }
+    },
+    "renamePasskey": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/passkeys/rename"
+        }
+      }
+    },
+    "removePasskey": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/passkeys/remove"
+        }
+      }
+    },
     "start": {
       "~orpc": {
         "errorMap": {},

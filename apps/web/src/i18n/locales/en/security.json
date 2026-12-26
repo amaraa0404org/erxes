@@ -72,5 +72,20 @@
   "wrong-password": "That password isn't right",
   "wrong-code": "That code isn't right",
   "same-password": "Choose a password you don't use now",
-  "last-way-in": "Set a password first: this is your only way in"
+  "last-way-in": "Set a password first: this is your only way in",
+  "passkeys": "Passkeys",
+  "passkey": "Passkey",
+  "add": "Add",
+  "add-passkey": "Add a passkey",
+  "passkey-added": "Passkey added",
+  "passkey-made": "This device has a passkey already",
+  "phone": "Phone",
+  "security-key": "Security key",
+  "name": "Name",
+  "last-used": "Last used",
+  "never": "Never",
+  "use-passkey": "Use a passkey",
+  "wrong-passkey": "That passkey doesn't work here",
+  "activity-passkey-added": "Passkey added",
+  "activity-passkey-removed": "Passkey removed"
 }

@@ -8,7 +8,9 @@ import { sessionClaims } from '~/http/auth';
 import { fail, notFound } from '~/http/errors';
 import { memberOf } from '~/http/members';
 import { storage } from '../files/storage';
-import { AVATAR_PREFIX, isPreview } from './avatar';
+import { take } from '../signInServer/onceRows';
+import { isPreview } from './avatar';
+import { AVATAR_PREFIX, PICTURE } from './avatarAddress';
 import { membershipsOf } from './membership';
 
 const AccountId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
@@ -59,6 +61,23 @@ const sharedWithOrg = async (targetAccountId: string, orgIds: string[]) => {
   return matches.some((rows) => rows.length > 0);
 };
 
+/** Whether the sign-in server asks, for the person themselves: it left a word that works once. */
+const forSignInServer = async (accountId: string, once: unknown) =>
+  typeof once === 'string' && (await take(PICTURE, once, z.string())) === accountId;
+
+/** Whether whoever asks may see this person's picture. */
+const maySee = async (req: Request, accountId: string) => {
+  if (await forSignInServer(accountId, req.query.once)) return true;
+
+  const access = await callerAccess(req);
+
+  return (
+    access.accountId === accountId ||
+    isPreview(accountId, req.query.preview) ||
+    sharedWithOrg(accountId, access.orgIds)
+  );
+};
+
 /**
  * `GET /core/v1/avatars/:accountId`: serves a personal profile photo to the person themselves,
  * a signed-in teammate in a shared workspace, or whoever found them to invite, redirecting to a
@@ -72,14 +91,8 @@ personalAvatarRouter.get('/avatars/:accountId', async (req, res) => {
   if (!parsed.success) throw notFound('Avatar');
 
   const targetAccountId = parsed.data;
-  const access = await callerAccess(req);
 
-  const allowed =
-    access.accountId === targetAccountId ||
-    isPreview(targetAccountId, req.query.preview) ||
-    (await sharedWithOrg(targetAccountId, access.orgIds));
-
-  if (!allowed) throw notFound('Avatar');
+  if (!(await maySee(req, targetAccountId))) throw notFound('Avatar');
 
   const [row] = await withAccount(targetAccountId, (tx) =>
     tx

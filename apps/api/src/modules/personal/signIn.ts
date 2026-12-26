@@ -27,7 +27,8 @@ export const elsewhere = async (email: string) => {
     : null;
 };
 
-const refuseClaimed = async (email: string) => {
+/** An email its company signs in comes in no other way. */
+export const refuseClaimed = async (email: string) => {
   if (await methodClaiming(email)) {
     throw fail('SIGN_IN_UNAVAILABLE', "This email signs in through its company's own sign-in");
   }

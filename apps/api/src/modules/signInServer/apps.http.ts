@@ -10,6 +10,8 @@ import { randomToken } from '~/lib/crypto';
 import { sessionExpiry } from '../personal/betterAuth';
 import { endFamily, renewParent } from '../personal/sessionFamily';
 import { redeemCode, type Redeemed } from './codes';
+import { provenAt } from './freshSignIn';
+import { pictureOf } from './picture.http';
 
 /**
  * What the servers of other sites (`SIGN_IN_APPS`) call: they trade a code for the person and a
@@ -52,13 +54,13 @@ const callerOf = async (req: Request) => {
 
 type Named = Pick<Redeemed, 'email' | 'fullName' | 'username' | 'avatarUrl'>;
 
-/** What a site learns of its person. erxes keeps the picture, and shows it to them. */
+/** What a site learns of its person. */
 const personFor = (id: string, { email, fullName, username, avatarUrl }: Named) => ({
   id,
   email,
   fullName,
   username,
-  picture: avatarUrl && new URL(avatarUrl, config.signInServer.home).href,
+  picture: pictureOf(id, avatarUrl),
 });
 
 const Trade = z.object({
@@ -93,7 +95,12 @@ const trade = async (req: Request) => {
       .values({ id: newId(), app, method, parentId, createdAt: startedAt, ...session }),
   );
 
-  return { person: personFor(accountId, person), session: session.token };
+  return {
+    person: personFor(accountId, person),
+    session: session.token,
+    // As OpenID Connect has it: when they last proved who they are, in seconds.
+    auth_time: Math.floor(provenAt(person).getTime() / 1000),
+  };
 };
 
 const Held = z.object({ session: z.string().max(200) });
@@ -138,7 +145,7 @@ const heldBy = async (req: Request) => {
 const check = async (req: Request) => {
   const session = await heldBy(req);
 
-  if (!session) throw fail('UNAUTHORIZED', 'They signed out');
+  if (!session) throw fail('SESSION_ENDED', 'They signed out');
 
   const { id, accountId, parentId, person, usedAt } = session;
 

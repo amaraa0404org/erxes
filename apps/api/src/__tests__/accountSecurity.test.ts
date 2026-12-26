@@ -1,8 +1,7 @@
-import { accountSessions, accountVerifications } from '@erxes/core-db';
-import { eq, like, sql } from 'drizzle-orm';
+import { accountSessions } from '@erxes/core-db';
+import { sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
-import { randomToken, sha256 } from '~/lib/crypto';
 import { codeAt, currentStep } from '~/modules/auth/totp';
 import { adminDb, useTestDatabase } from './db';
 import { confirmByCode, emailedCode, repeat, signUp, wrongCode } from './people';
@@ -72,9 +71,8 @@ describe('confirming it is me', () => {
     await api.personal.signOutOthers({});
 
     await adminDb()
-      .update(accountVerifications)
-      .set({ expiresAt: sql`${accountVerifications.expiresAt} - interval '10 minutes'` })
-      .where(like(accountVerifications.identifier, 'confirmed-%'));
+      .update(accountSessions)
+      .set({ confirmedAt: sql`${accountSessions.confirmedAt} - interval '10 minutes'` });
 
     for (const change of changes(api)) await expect(change()).rejects.toMatchObject(FIRST);
   });
@@ -252,27 +250,5 @@ describe('confirming it is me, as a member', () => {
     expect(
       (await api.auth.activity({})).filter(({ action }) => action === 'account.sign_in_failed'),
     ).toHaveLength(10);
-  });
-});
-
-describe('what the database keeps of a confirmation', () => {
-  useTestDatabase();
-
-  const t = useWorkspaces();
-
-  it('names the session only by a hash', async () => {
-    const pat = await t.pat();
-
-    await confirmByCode(pat.api, PAT_ACME.email);
-
-    const [session] = await adminDb().select().from(accountSessions);
-
-    const [row] = await adminDb()
-      .select()
-      .from(accountVerifications)
-      .where(eq(accountVerifications.identifier, `confirmed-${sha256(session?.id ?? '')}`));
-
-    expect(row).toBeDefined();
-    expect(JSON.stringify(row)).not.toContain(session?.id ?? randomToken(8));
   });
 });

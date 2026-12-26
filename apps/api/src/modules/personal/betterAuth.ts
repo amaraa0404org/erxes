@@ -1,5 +1,7 @@
+import { passkey } from '@better-auth/passkey';
 import {
   accountIdentities,
+  accountPasskeys,
   accounts,
   accountSessions,
   accountTwoFactors,
@@ -49,6 +51,7 @@ const tablesOf = (tx: Transaction, options: BetterAuthOptions) =>
       account: accountIdentities,
       verification: accountVerifications,
       twoFactor: accountTwoFactors,
+      passkey: accountPasskeys,
     },
   })(options);
 
@@ -159,6 +162,17 @@ const authenticator = () => {
   };
 };
 
+/** They belong to this server's own host (`passkeyHost`), and always ask for the finger, face or PIN. */
+const passkeys = () =>
+  passkey({
+    rpName: 'erxes',
+    authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+    advanced: { webAuthnChallengeCookie: 'passkey' },
+    schema: {
+      passkey: { fields: { userId: 'accountId', credentialID: 'credentialId' } },
+    },
+  });
+
 /** How long a session lasts from its last use. */
 export const sessionExpiry = () => new Date(Date.now() + config.auth.sessionHours * 3_600_000);
 
@@ -170,6 +184,23 @@ const startOfSession = () => {
 };
 
 const text = { type: 'string', required: false, input: false } as const;
+
+/** What core keeps of a session besides Better Auth's own, and how long one lasts. */
+const sessions = () =>
+  ({
+    fields: { userId: 'accountId' },
+    additionalFields: {
+      method: text,
+      app: text,
+      parentId: text,
+      confirmedAt: { type: 'date', required: false, input: false },
+    },
+    // What needs a fresh session here asks to `confirm` first.
+    freshAge: 0,
+    // The sign-in server's cookie waits while people work in erxes, which keeps its session alive.
+    expiresIn: config.signInServer.home ? MAX_SESSION_SECONDS : config.auth.sessionHours * 3600,
+    updateAge: RENEW_AFTER_SECONDS,
+  }) satisfies BetterAuthOptions['session'];
 
 export const auth = perHost(() =>
   betterAuth({
@@ -188,13 +219,7 @@ export const auth = perHost(() =>
       fields: { name: 'fullName', image: 'avatarUrl' },
       additionalFields: { firstName: text, lastName: text },
     },
-    session: {
-      fields: { userId: 'accountId' },
-      additionalFields: { method: text, app: text, parentId: text },
-      // The sign-in server's cookie waits while people work in erxes, which keeps its session alive.
-      expiresIn: config.signInServer.home ? MAX_SESSION_SECONDS : config.auth.sessionHours * 3600,
-      updateAge: RENEW_AFTER_SECONDS,
-    },
+    session: sessions(),
     account: {
       fields: {
         userId: 'accountId',
@@ -225,6 +250,7 @@ export const auth = perHost(() =>
         sendVerificationOTP: ({ email, otp }) => deliverCode(email, otp, CODE_MINUTES),
       }),
       authenticator(),
+      passkeys(),
       signInAs,
     ],
     databaseHooks: {

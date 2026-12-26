@@ -91,6 +91,7 @@ describe('signing in through another service', () => {
       emailCode: true,
       methods: [{ id: 'google', kind: 'redirect', label: 'Google', icon: null, loginLabel: null }],
       byEmail: false,
+      passkeys: 'localhost',
     });
 
     const { page, session } = await through(NARA, { query: '?next=/o/abc/contacts' });

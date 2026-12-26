@@ -10,6 +10,11 @@ const wrongFactor = () => fail('WRONG_CODE', 'Enter a new code or use an unused 
 
 const signInAgain = () => fail('CHALLENGE_EXPIRED', 'Sign in again to continue');
 
+/** The question to the person's device is over, or was answered already. */
+export const questionOver = () => fail('CHALLENGE_EXPIRED', 'That took too long: try again');
+
+export const wrongPasskey = () => fail('WRONG_PASSKEY', "That passkey doesn't work here");
+
 const wrongPassword = () => fail('WRONG_PASSWORD', 'The current password is not right');
 
 /** What each of Better Auth's refusals is in core's contract. */
@@ -29,6 +34,10 @@ const ANSWERS = new Map<string, () => Error>([
   ['TOTP_ALREADY_ENABLED', () => fail('ALREADY_ENABLED', 'Two-factor sign-in is already on')],
   ['TOTP_NOT_ENABLED', () => fail('NOT_SET_UP', 'Start the setup first')],
   ['BACKUP_CODES_NOT_ENABLED', () => fail('NOT_ENABLED', 'Set up two-factor sign-in first')],
+  ['CHALLENGE_NOT_FOUND', questionOver],
+  ['PASSKEY_NOT_FOUND', wrongPasskey],
+  ['AUTHENTICATION_FAILED', wrongPasskey],
+  ['FAILED_TO_VERIFY_REGISTRATION', wrongPasskey],
   ['UNAUTHORIZED', () => fail('UNAUTHORIZED', 'Sign in to continue')],
 ]);
 

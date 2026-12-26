@@ -8,6 +8,7 @@ import { ConfirmFirst } from './ConfirmFirst';
 import { type Owner, useSecurityQuery } from './confirmFirst';
 import { Devices, SignOutOthers } from './Devices';
 import { ConnectProblem, MethodRows } from './MethodRows';
+import { PasskeyRow } from './PasskeyRow';
 import { PasswordRow } from './PasswordRow';
 import { ReturnFocusContext } from './returnFocus';
 import { RowList, SecurityRow, SecurityRows } from './SecurityRows';
@@ -60,6 +61,7 @@ export const SecurityPanel = ({ owner }: { owner: Owner }) => {
                 <SecurityRows>
                   <RowList>
                     {setup.data?.signIn.password !== false && <PasswordRow security={shown} />}
+                    {owner === 'personal' && <PasskeyRow security={shown} />}
                     <TwoFactorRows security={shown} />
                     <MethodRows methods={shown.methods} />
                     {owner === 'auth' && <OtherDevices />}

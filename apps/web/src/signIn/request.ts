@@ -6,6 +6,9 @@ export const HOME = '/home';
 /** Password & security, the one page here for somebody who is signed in. */
 export const SECURITY = '/security';
 
+/** Where somebody signed in confirms it is them, for a site that asks. */
+export const CONFIRM = '/confirm';
+
 const REQUEST = '/authorize';
 
 /** `?next=` as the request of the site the person came from; null when they came by themselves. */

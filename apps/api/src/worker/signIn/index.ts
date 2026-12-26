@@ -42,7 +42,8 @@ export class SignIn extends DurableObject {
 
 /** What the server answers itself; every other path is a page. */
 const isServed = (path: string) =>
-  /^\/(?:core|apps)\//.test(path) || ['/authorize', '/bridge', '/enter', '/home'].includes(path);
+  /^\/(?:core|apps|picture)\//.test(path) ||
+  ['/authorize', '/bridge', '/enter', '/home'].includes(path);
 
 /**
  * Visitors share a few of them, as signed-out ones do core's: each has its own connections. Every

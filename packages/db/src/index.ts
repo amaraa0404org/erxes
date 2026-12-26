@@ -58,6 +58,7 @@ export {
   accountCodes,
   accountIdentities,
   accountMembers,
+  accountPasskeys,
   accounts,
   accountSessions,
   accountTwoFactors,

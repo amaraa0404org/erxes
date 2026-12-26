@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   check,
   foreignKey,
@@ -38,6 +39,8 @@ export const accountSessions = pgTable(
     parentId: text(),
     ipAddress: text(),
     userAgent: text(),
+    /** When this browser last confirmed it is them; null until it did. */
+    confirmedAt: timestamp({ withTimezone: true }),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
     createdAt: createdAt(),
     /** Moves as the session is used, every quarter hour. */
@@ -113,6 +116,43 @@ export const accountTwoFactors = pgTable(
       columns: [table.accountId],
       foreignColumns: [accounts.id],
       name: 'core_account_two_factors_account_id_fkey',
+    }).onDelete('cascade'),
+  ],
+);
+
+/**
+ * A passkey: a key pair a person's device or password manager holds, and opens with their finger,
+ * face or PIN. This is its public half.
+ */
+export const accountPasskeys = pgTable(
+  'account_passkeys',
+  {
+    id: text().primaryKey(),
+    accountId: accountIdColumn(),
+    /** What the person calls it; from their device at first. */
+    name: text().notNull(),
+    /** The name the device knows it by, the same in every sign-in with it. */
+    credentialId: text().notNull(),
+    publicKey: text().notNull(),
+    /** How often it signed, when the device counts: a copy would be behind. */
+    counter: bigint({ mode: 'number' }).notNull(),
+    /** `singleDevice` or `multiDevice`: whether a password manager carries it to others. */
+    deviceType: text().notNull(),
+    backedUp: boolean().notNull(),
+    /** How the browser reaches it (`internal`, `hybrid`, `usb`…), with commas. */
+    transports: text(),
+    /** The model of the device or password manager, when it says. */
+    aaguid: text(),
+    createdAt: createdAt(),
+    lastUsedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex('core_account_passkeys_credential_key').on(table.credentialId),
+    index('core_account_passkeys_account_idx').on(table.accountId),
+    foreignKey({
+      columns: [table.accountId],
+      foreignColumns: [accounts.id],
+      name: 'core_account_passkeys_account_id_fkey',
     }).onDelete('cascade'),
   ],
 );

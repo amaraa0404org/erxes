@@ -4,6 +4,7 @@ insert into no_org_id (table_name, tenant_key, reason) values
   ('core_account_sessions', null, 'The browsers a person is signed in on. Forced account RLS.'),
   ('core_account_identities', null, 'A person''s password, and who they are at Google or another sign-in method. Forced account RLS.'),
   ('core_account_two_factors', null, 'A person''s authenticator app. Forced account RLS.'),
+  ('core_account_passkeys', null, 'The public halves of a person''s passkeys. Forced account RLS.'),
   ('core_account_verifications', null, 'Emailed codes and pending second steps, some before any account exists: system work only.'),
   ('core_account_codes', null, 'How many codes an address was sent, before any account exists: system work only.'),
   ('core_personal_connections', null, 'Personal grants protected by account RLS.'),

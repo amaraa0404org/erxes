@@ -16,6 +16,7 @@ const SECURITY: AccountSecurity = {
   email: 'nara@example.test',
   password: { set: true, changedAt: null },
   twoFactor: { on: false, recoveryCodes: null },
+  passkeys: [],
   methods: [],
   confirm: { done: false, ways: ['password'] },
 };
@@ -50,7 +51,7 @@ const useServer = () => {
         multiOrg: true,
         registration: true,
         signInPage: null,
-        signIn: { password: true, emailCode: true, methods: [], byEmail: false },
+        signIn: { password: true, emailCode: true, methods: [], byEmail: false, passkeys: null },
       }),
     '/security': () => Response.json(server.security),
     '/confirm': (body) => {

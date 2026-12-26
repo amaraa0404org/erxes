@@ -8,10 +8,18 @@ import { type CoreContext, unscoped } from '~/orpc';
 import { accountByEmail, changePassword, endOtherSessions, keepPassword } from './accounts';
 import { listActivity, recordPersonalEvent } from './activity';
 import { sendAccountCode } from './codes';
-import { confirmPerson, isConfirmed, requireConfirmed, waysOf } from './confirm';
+import { confirmPerson, isConfirmed, protectionOf, requireConfirmed } from './confirm';
 import { connectedMethods, disconnectMethod } from './connectedMethods';
 import { namesOf } from './newAccounts';
 import { listAuthorizedApps, revokeAuthorizedApp } from './oauthApps';
+import {
+  addPasskey,
+  askOwnPasskey,
+  confirmWithPasskey,
+  removePasskey,
+  renamePasskey,
+  setUpPasskey,
+} from './passkeys';
 import { profileOf, updateIdentity } from './profile';
 import {
   countRecoveryCodes,
@@ -28,12 +36,10 @@ type Inputs = InferContractRouterInputs<typeof coreContract>['personal'];
 
 /** How the account is protected, as the page shows it. */
 const securityOf = async (person: Person) => {
-  const [profile, methods] = await Promise.all([
-    profileOf(person),
+  const [{ profile, passkeys, ways }, methods] = await Promise.all([
+    protectionOf(person),
     connectedMethods(person.accountId),
   ]);
-
-  const ways = waysOf(profile);
 
   return {
     email: profile.email,
@@ -42,8 +48,9 @@ const securityOf = async (person: Person) => {
       on: profile.twoFactorEnabled,
       recoveryCodes: profile.twoFactorEnabled ? await countRecoveryCodes(person.accountId) : null,
     },
+    passkeys,
     methods,
-    confirm: { done: await isConfirmed(person, ways), ways },
+    confirm: { done: isConfirmed(person, ways), ways },
   };
 };
 
@@ -121,6 +128,22 @@ export const securityRoutes = {
   confirm: api.confirm.handler(({ context, input }) => done(confirmPerson(context, input))),
   sendConfirmCode: api.sendConfirmCode.handler(({ context }) =>
     done(sendAccountCode(personOf(context).email)),
+  ),
+  passkeyConfirmStart: api.passkeyConfirmStart.handler(({ context }) => askOwnPasskey(context)),
+  confirmWithPasskey: api.confirmWithPasskey.handler(({ context, input }) =>
+    done(confirmWithPasskey(context, input)),
+  ),
+  passkeySetup: api.passkeySetup.handler(({ context }) =>
+    confirmed(context, (person) => setUpPasskey(context, person)),
+  ),
+  addPasskey: api.addPasskey.handler(({ context, input }) =>
+    confirmed(context, (person) => addPasskey(context, person, input)),
+  ),
+  renamePasskey: api.renamePasskey.handler(({ context, input }) =>
+    done(renamePasskey(personOf(context), input)),
+  ),
+  removePasskey: api.removePasskey.handler(({ context, input }) =>
+    done(confirmed(context, (person) => removePasskey(person, input.id))),
   ),
   changePassword: api.changePassword.handler(({ context, input }) =>
     done(confirmed(context, (person) => setPassword(person, input.newPassword))),

@@ -27,6 +27,8 @@ const EVENTS: Record<AccountActivity['action'], { icon: Icon; word: string }> = 
   'account.password_changed': { icon: IconShieldLock, word: 'activity-password-changed' },
   'account.method_connected': { icon: IconShieldLock, word: 'activity-method-connected' },
   'account.method_removed': { icon: IconShieldLock, word: 'activity-method-removed' },
+  'account.passkey_added': { icon: IconShieldLock, word: 'activity-passkey-added' },
+  'account.passkey_removed': { icon: IconShieldLock, word: 'activity-passkey-removed' },
   'account.two_factor_enabled': { icon: IconShieldLock, word: 'activity-two-factor-on' },
   'account.two_factor_disabled': { icon: IconShieldLock, word: 'activity-two-factor-off' },
   'account.sessions_ended': { icon: IconShieldLock, word: 'activity-sessions-ended' },

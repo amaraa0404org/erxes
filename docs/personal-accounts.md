@@ -26,7 +26,7 @@ There is one page, `/sign-in`: it signs in, signs up and gets past a forgotten p
 person who opens any other page is sent there, and back to that page after (`?next=`).
 
 1. The person types their email and gets a 6-digit code, new or not. A code lasts 10 minutes and
-   allows 5 tries. "Use a password" asks for the password instead.
+   allows 5 tries. "Use a password" asks for the password instead, and a passkey asks for neither.
 2. The code makes a new person's account. They type their name, keep or change the username made
    from it, may choose a password, then create a workspace or join one that invited them.
 3. Every workspace whose member has their proven email is theirs at once. A member with two-factor
@@ -44,11 +44,22 @@ Register `<APP_URL>/core/v1/sign-in/google/callback` (or `/oidc/callback`) at th
 
 Forgot the password: "Use a password", then "Forgot password?". A code to the same email sets a new one.
 
-**Profile › Password & security** has the password, two-factor sign-in and its recovery codes, the
-devices signed in, the apps let in and what happened. A change there first asks the person to
-confirm it is them: with the app or a recovery code once two-factor sign-in is on, else with the
-password or an emailed code. That holds for 10 minutes, in that browser session only. Changing the
-password signs out the other devices.
+**Profile › Password & security** has the password, passkeys, two-factor sign-in and its recovery
+codes, the devices signed in, the apps let in and what happened. A change there first asks the person
+to confirm it is them: with a passkey if they have one, with the app or a recovery code once
+two-factor sign-in is on, else with the password or an emailed code. That holds for 10 minutes, in
+that browser session only. Changing the password signs out the other devices.
+
+### Passkeys
+
+A passkey is a key the person's device or password manager keeps, used with their finger, face or
+PIN. That makes it both steps at once, so no code follows it. The browser offers it in the email box,
+and "Use a passkey" asks for it. It is never the only way in: the email stays, so losing the device
+or removing the last passkey locks nobody out. Adding and removing one emails the person.
+
+There is nothing to set. Passkeys belong to the host people sign in at: `APP_URL`'s, or the sign-in
+server's once you use one. After moving to another host, people add them again. They need many
+workspaces, and a name that browsers open over `https` (or `localhost`), not an IP address.
 
 ## A sign-in server at its own address
 
@@ -73,11 +84,18 @@ Another site signs people in as OAuth's code flow with PKCE (S256) does. `SIGN_I
 with its callback addresses and the public half of an ES256 key:
 
 1. Send the browser to `/authorize` with `client_id`, `redirect_uri`, `response_type=code`, `state`,
-   `code_challenge` and `code_challenge_method=S256`; `ui_locales` picks the language.
+   `code_challenge` and `code_challenge_method=S256`; `ui_locales` picks the language. For something
+   that asks who is there now, add `prompt=login`, or `max_age` with how many seconds ago is recent
+   enough. Whoever is signed in confirms it is them and stays signed in.
 2. `POST /apps/token` with `grant_type=authorization_code`, `code`, `redirect_uri` and
-   `code_verifier` answers `{ person: { id, email, fullName, username, picture }, session }`.
-3. `POST /apps/session` with `session` answers the person, or 401 once they signed out: ask every few
-   minutes. `POST /apps/session/end` signs them out.
+   `code_verifier` answers `{ person: { id, email, fullName, username, picture }, session, auth_time }`.
+   `auth_time` is when they last signed in or confirmed, in seconds: check it yourself, because a
+   browser can leave `prompt` and `max_age` out.
+3. `POST /apps/session` with `session` answers the person, or 401 `SESSION_ENDED` once they signed
+   out: ask every few minutes. `POST /apps/session/end` signs them out.
+
+`picture` is an address at the sign-in server that shows that person's picture only in a browser they
+are signed in with, on the same site as the server. Allow the server in your page's `img-src`.
 
 The calls are form-encoded and signed with the site's key: `client_id`, `client_assertion_type`
 (`urn:ietf:params:oauth:client-assertion-type:jwt-bearer`) and `client_assertion`, a JWT of a minute
@@ -129,6 +147,7 @@ and **Decline**. A change in any of them arrives at once over one stream (`/pers
 | `core_accounts`, `core_account_events`             | Name, username, email, preferences, and what happened to the account             |
 | `core_account_identities`                          | How they sign in: a password hash, or who they are at Google or another provider |
 | `core_account_sessions`                            | The browsers signed in                                                           |
+| `core_account_passkeys`                            | Each passkey's name, public key and when it was last used                        |
 | `core_account_two_factors`                         | The authenticator's secret and the recovery codes, encrypted                     |
 | `core_account_verifications`, `core_account_codes` | Codes and second steps not used yet (hashed), and how many codes an address got  |
 | `core_account_members`                             | Which member of which workspace the account is                                   |

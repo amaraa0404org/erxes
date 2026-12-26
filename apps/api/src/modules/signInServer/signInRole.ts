@@ -6,7 +6,7 @@ export const SIGN_IN_SYSTEM_ROLE = 'erxes_sign_in_system';
 
 /** What a sign-in reads, writes and is done with; row level security shows the login one account at a time. */
 const TABLES = `core_account_sessions, core_account_identities,
-    core_account_two_factors, core_account_verifications, core_account_codes`;
+    core_account_two_factors, core_account_passkeys, core_account_verifications, core_account_codes`;
 
 const FUNCTIONS = [
   'core_sign_in_person(text)',
