@@ -104,3 +104,23 @@ test('a page of the app is index.html', async () => {
 test('a script the build does not have is not found', async () => {
   expect((await visit('/static/js/gone.js')).status).toBe(404);
 });
+
+test('with hosted plugins, every page frames only their site, itself and video players', async () => {
+  const frames = 'https://plugins.example/ui/';
+
+  const answers = await Promise.all(
+    ['/', '/sign-in', '/o/acme/notes'].map((path) =>
+      worker.fetch(new Request(`https://acme.example${path}`), { ...env, PLUGIN_FRAMES: frames }),
+    ),
+  );
+
+  for (const answer of answers) {
+    expect(answer.headers.get('content-security-policy')).toBe(
+      `frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://*.cloudflarestream.com ${frames}`,
+    );
+  }
+});
+
+test('without hosted plugins, a page gets no policy', async () => {
+  expect((await visit('/')).headers.has('content-security-policy')).toBe(false);
+});
