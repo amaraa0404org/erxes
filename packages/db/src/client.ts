@@ -1,6 +1,6 @@
 import type { Duplex } from 'node:stream';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { Pool, types } from 'pg';
+import { Pool, type PoolClient, type PoolConfig, types } from 'pg';
 import { perHost } from './host';
 import * as schema from './schema';
 import { openScope } from './scope';
@@ -87,8 +87,21 @@ export const connectionSettings = () => {
   };
 };
 
-const openPool = () => {
-  const { poolMax, statementTimeoutMs, onIdleError } = configured();
+/**
+ * How much longer than its statement may take an answer is waited for. Postgres ends a slow
+ * statement itself; this ends the wait on a connection that went silent, which would never be
+ * given back. A pooler in front of Postgres has 60 s of it to find the statement a connection.
+ */
+export const ANSWER_MS = 75_000;
+
+/** Why a connection of the pool was lost. */
+const losses = new WeakMap<PoolClient, Error>();
+
+export const lossOf = (client: PoolClient) => losses.get(client);
+
+/** A pool of connections, with `changes` to core's settings; whoever opens it ends it. */
+export const openPool = (changes: PoolConfig = {}) => {
+  const { poolMax, statementTimeoutMs = 15_000, onIdleError } = configured();
 
   const pool = new Pool({
     ...connectionSettings(),
@@ -98,11 +111,17 @@ const openPool = () => {
     idleTimeoutMillis: 30_000,
     // With every connection taken, a call fails instead of waiting for ever.
     connectionTimeoutMillis: 15_000,
-    statement_timeout: statementTimeoutMs ?? 15_000,
+    statement_timeout: statementTimeoutMs,
+    query_timeout: statementTimeoutMs + ANSWER_MS,
+    ...changes,
   });
 
-  // The statements a connection was running say it broke; unheard, the same error would end the process.
-  pool.on('connect', (client) => client.on('error', () => undefined));
+  // The first error is the reason. Unheard, it would end the process.
+  pool.on('connect', (client) =>
+    client.on('error', (error) => {
+      if (!losses.has(client)) losses.set(client, error);
+    }),
+  );
 
   pool.on('error', (error) => {
     if (onIdleError) onIdleError(error);

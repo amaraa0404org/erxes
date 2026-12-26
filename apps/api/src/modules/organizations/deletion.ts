@@ -1,4 +1,11 @@
-import { entitlements, files, organizations, withOrg, withSystem } from '@erxes/core-db';
+import {
+  entitlements,
+  files,
+  organizations,
+  type Transaction,
+  withOrg,
+  withSystem,
+} from '@erxes/core-db';
 import { and, count, eq, gt, isNotNull, lte, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
@@ -22,6 +29,9 @@ const FILE_ROUNDS = 200;
  * foreign key to the organisation. By now every token of its members has ended: look once more.
  */
 const LATE_ROWS_MS = 24 * 3600 * 1000;
+
+/** How long the removal of one workspace's rows may take. */
+const PURGE_MS = 30 * 60_000;
 
 /**
  * The statements here can't be undone, so each names its workspace: one that trusted row level
@@ -73,10 +83,7 @@ const purgeWorkspace = async (orgId: string, late: boolean): Promise<void> => {
 
   await purgeFiles(orgId);
 
-  const rows = await withSystem('delete a workspace', async (tx) => {
-    // One transaction for all of it: a large workspace takes longer than a request may.
-    await tx.execute(sql`set local statement_timeout = '30min'`);
-
+  const purge = async (tx: Transaction) => {
     const result = await tx.execute<{ rows: number }>(
       sql`select core_purge_organization(${orgId}) as rows`,
     );
@@ -91,7 +98,10 @@ const purgeWorkspace = async (orgId: string, late: boolean): Promise<void> => {
     }
 
     return result.rows[0]?.rows ?? 0;
-  });
+  };
+
+  // One transaction for all of it: a large workspace takes longer than a request may.
+  const rows = await withSystem('delete a workspace', purge, { statementMs: PURGE_MS });
 
   forgetEntitlements(orgId);
 

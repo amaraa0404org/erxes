@@ -94,6 +94,9 @@ const clean = async () => {
 const tagsOf = (orgId: string) =>
   withOrg(orgId, async (tx) => (await tx.select().from(tags)).map((tag) => tag.id));
 
+const timeLimit = async (tx: Transaction) =>
+  (await tx.execute(sql`select current_setting('statement_timeout') as ms`)).rows[0]?.ms;
+
 /** The start, the scope and the work of a transaction go to Postgres together. */
 describe('transactions sent in one trip', () => {
   useTestDatabase();
@@ -168,6 +171,20 @@ describe('transactions sent in one trip', () => {
 
     await withOrg(t.ids.org, async (tx) => tx.insert(tags).values(tag));
     expect(await stored(tag.id)).toBe(1);
+  });
+
+  it('says what failed to every statement that was on its way behind it', async () => {
+    const told: PromiseSettledResult<unknown>[] = [];
+
+    const work = withOrg(t.ids.org, async (tx) => {
+      const behind = [tx.select().from(tags), tx.execute(sql`select 2`)];
+
+      told.push(...(await Promise.allSettled([tx.execute(broken), ...behind])));
+    });
+
+    await expect(work).rejects.toThrow('none of it was saved');
+    expect(told).toMatchObject(told.map(() => ({ status: 'rejected', reason: divided })));
+    expect(told).toHaveLength(3);
   });
 
   it('never says that work is saved when Postgres saved none of it', async () => {
@@ -331,6 +348,14 @@ describe('transactions sent in one trip', () => {
     }
 
     await clean();
+  });
+
+  it('gives long system work its own time, and only to it', async () => {
+    expect(await withSystem('test', timeLimit, { statementMs: 60_000 })).toBe('1min');
+    expect(await withSystem('test', timeLimit)).toBe('15s');
+    await expect(
+      withSystem('test', () => withSystem('longer', timeLimit, { statementMs: 60_000 })),
+    ).rejects.toThrow('needs a transaction of its own');
   });
 
   it('never leaves the organisation a call is in', async () => {

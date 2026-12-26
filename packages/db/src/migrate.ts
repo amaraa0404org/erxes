@@ -5,8 +5,9 @@ import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { PgBoss } from 'pg-boss';
-import { connectionSettings, getPool, rootDb } from './client';
-import type { Transaction } from './types';
+import { connectionSettings, getPool, openPool } from './client';
+import * as schema from './schema';
+import type { Database, Transaction } from './types';
 
 /**
  * The job queue's schema: pg-boss's tables (`apps/api/src/modules/jobs`).
@@ -138,6 +139,20 @@ export const Journal = z.object({ entries: z.array(z.object({ tag: z.string() })
 export type MigrationSteps = Record<string, (tx: Transaction) => Promise<void>>;
 
 /**
+ * Runs `work` on a connection that waits for an answer as long as it takes: a migration file goes
+ * out as one text, and Postgres gives each of its statements the time limit, not all together.
+ */
+const onPatientConnection = async <T>(work: (database: Database) => Promise<T>) => {
+  const pool = openPool({ max: 1, query_timeout: undefined });
+
+  try {
+    return await work(drizzle(pool, { schema, casing: 'snake_case' }));
+  } finally {
+    await pool.end();
+  }
+};
+
+/**
  * Applies pending migrations and returns their tags. pg-boss's schema comes
  * first, so a migration can move rows into its tables. Marks
  * `LEAKPROOF_FUNCTIONS` on every run.
@@ -163,7 +178,7 @@ export const runMigrations = async (
 
   await migrateQueue();
 
-  return rootDb().transaction(async (tx) => {
+  const migrate = async (tx: Transaction) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('core:migrate'))`);
     await tx.execute(sql`
       CREATE TABLE IF NOT EXISTS ${migrationsTable} (
@@ -212,5 +227,7 @@ export const runMigrations = async (
     await tx.execute(sql.raw(LOCK_DOWN));
 
     return pending.map(({ tag }) => tag);
-  });
+  };
+
+  return onPatientConnection((database) => database.transaction(migrate));
 };
