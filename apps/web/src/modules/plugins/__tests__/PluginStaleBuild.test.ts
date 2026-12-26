@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
@@ -25,6 +26,7 @@ afterEach(() => {
   act(() => root?.unmount());
   document.body.innerHTML = '';
   reload.mockClear();
+  vi.unstubAllGlobals();
   retry.mockClear();
 });
 
@@ -47,6 +49,10 @@ const staleChunk = (
   return error;
 };
 
+/** The same as a build throws it, with the file it asked for. */
+const failedLoad = () =>
+  Object.assign(staleChunk(), { request: 'https://x.test/d.c9628609dd.js', type: 'error' });
+
 /** A frontline page or section that failed with `error`, as PluginPage and PluginBoundary show it. */
 const renderFailure = (error: Error) => {
   act(() => root?.unmount());
@@ -57,12 +63,16 @@ const renderFailure = (error: Error) => {
   root = createRoot(container);
   act(() =>
     root?.render(
-      createElement(PluginError, {
-        name: 'frontline',
-        title: 'frontline stopped working',
-        error,
-        onRetry: retry,
-      }),
+      createElement(
+        QueryClientProvider,
+        { client: new QueryClient() },
+        createElement(PluginError, {
+          name: 'frontline',
+          title: 'frontline stopped working',
+          error,
+          onRetry: retry,
+        }),
+      ),
     ),
   );
 
@@ -79,6 +89,35 @@ describe('a plugin part that fails', () => {
     expect(page.textContent).toContain('frontline was updated');
     expect(button(page)?.textContent).toBe('Reload');
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('reloads the tab once the server says the file is gone', async () => {
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 404 }));
+    newHour();
+    const page = renderFailure(failedLoad());
+
+    await act(async () =>
+      vi.waitFor(() => expect(page.textContent).toContain('frontline was updated')),
+    );
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['the connection was lost', async () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['the server still has the file', async () => new Response(null, { status: 200 })],
+  ])('offers a retry when %s, and keeps the page as it is', async (_, answer) => {
+    const asked = vi.fn<typeof fetch>(answer);
+
+    vi.stubGlobal('fetch', asked);
+    newHour();
+    const page = renderFailure(failedLoad());
+
+    await act(async () => vi.waitFor(() => expect(asked.mock.settledResults).toHaveLength(1)));
+    expect(page.textContent).toContain('frontline stopped working');
+    expect(reload).not.toHaveBeenCalled();
+
+    act(() => button(page)?.click());
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 
   it('does not reload again within a minute, so a missing file cannot loop', () => {

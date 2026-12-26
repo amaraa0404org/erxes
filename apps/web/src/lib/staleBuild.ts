@@ -1,3 +1,4 @@
+import { skipToken, useQuery } from '@tanstack/react-query';
 import { useAtom } from 'jotai';
 import { stored } from 'erxes-ui';
 import { useEffect } from 'react';
@@ -14,6 +15,26 @@ const isStaleBuildError = (error: unknown): boolean =>
     /Loading (CSS )?chunk \S+ failed/.test(error.message) ||
     isStaleBuildError(error.cause));
 
+/** The file whose load failed, where the error names it. */
+const fileOf = (error: unknown): string | undefined => {
+  if (!(error instanceof Error)) return undefined;
+
+  return 'request' in error && typeof error.request === 'string'
+    ? error.request
+    : fileOf(error.cause);
+};
+
+/** Whether the server no longer has `file`. A lost connection fails a load with the same error. */
+const isGone = async (file: string) => {
+  try {
+    const { status } = await fetch(file, { method: 'HEAD', cache: 'no-store' });
+
+    return status === 404;
+  } catch {
+    return false;
+  }
+};
+
 /** At most one reload a minute, so a file that is really missing can't reload the tab forever. */
 const RELOAD_GAP_MS = 60_000;
 
@@ -24,9 +45,21 @@ const reloadedAtState = stored({
   session: true,
 });
 
-/** Reloads the tab when `error` comes from an update made since it opened; true for such errors. */
+/**
+ * Reloads the tab when `error` comes from an update made since it opened; true for such errors.
+ * A file the server still has only failed on the way: a reload would lose what somebody typed.
+ */
 export const useStaleBuildReload = (error: unknown) => {
-  const stale = isStaleBuildError(error);
+  const failed = isStaleBuildError(error);
+  const file = failed ? fileOf(error) : undefined;
+
+  const { data: gone } = useQuery({
+    queryKey: ['stale-build', file],
+    queryFn: file === undefined ? skipToken : () => isGone(file),
+    networkMode: 'always',
+  });
+
+  const stale = failed && (file === undefined || gone === true);
   const [reloadedAt, setReloadedAt] = useAtom(reloadedAtState);
 
   useEffect(() => {
