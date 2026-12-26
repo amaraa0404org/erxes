@@ -87,10 +87,23 @@ describe('a statement that failed, written down', () => {
     expect(line).toContain(String.raw`\n    at `);
   });
 
+  it('comes to an end with an error that is its own cause', () => {
+    const error = new Error('round and round');
+
+    error.cause = error;
+
+    expect(written(error)[0]).toContain('round and round');
+    expect(describeError(error)).toContain('round and round');
+  });
+
   it('keeps the constraint, the code and a job’s reason', async () => {
     const error = await failure(statements['a value twice']);
 
-    expect(written(error)[0]).toContain('core_tags_org_type_name_key');
+    for (const thrown of [error, new Error('Could not save', { cause: error })])
+      expect(JSON.parse(written(thrown)[0] ?? '')).toMatchObject({
+        err: { database: { code: '23505', constraint: 'core_tags_org_type_name_key' } },
+      });
+
     expect(describeError(error)).toContain('core_tags_org_type_name_key');
   });
 });

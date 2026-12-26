@@ -13,7 +13,11 @@ const logOf = async (error: Error) => {
 
   const server = express()
     .set('env', 'test')
-    .use(pinoHttp({ logger: pino({ hooks: loggerOptions.hooks }, { write: (line) => lines.push(line) }) }))
+    .use(
+      pinoHttp({
+        logger: pino({ hooks: loggerOptions.hooks }, { write: (line) => lines.push(line) }),
+      }),
+    )
     .get('/broken', () => {
       throw error;
     })
