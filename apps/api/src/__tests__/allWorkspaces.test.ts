@@ -64,6 +64,7 @@ describe('every workspace, as an extension manages them', { timeout: 120_000 }, 
       status: 'active',
       ownerEmail: 'dana@shop.test',
       seats: 1,
+      timezone: 'UTC',
       deletedAt: null,
       purgeAt: null,
     });

@@ -68,6 +68,7 @@ const rowsWhere = async (where: SQL | undefined, limit: number): Promise<Workspa
         status: standing,
         ownerEmail,
         seats,
+        timezone: organizations.timezone,
         createdAt: organizations.createdAt,
         deletedAt: organizations.deletedAt,
         purgeAt: organizations.purgeAt,
