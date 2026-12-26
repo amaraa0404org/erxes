@@ -93,14 +93,14 @@ export class Core extends DeployedCore {
     if (!this.isReplaced) await super.wake();
   }
 
-  override async place() {
+  override async place(mayLook?: boolean) {
     // What Cloudflare says of an object whose code has no such method.
     if (faults.get(this.code) === 'placeless')
       throw new TypeError('The RPC receiver does not implement the method "place".');
 
     if (homes.how === 'silent' && !readName(this.ctx.id.name).isSpare) await sleep(20_000);
 
-    return super.place();
+    return super.place(mayLook);
   }
 
   override async distance() {

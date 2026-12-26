@@ -1,4 +1,3 @@
-import { DurableObject, env, waitUntil } from 'cloudflare:workers';
 import { withoutValues } from '@erxes/plugin-sdk/logger';
 import { runInHost } from '@erxes/core-db/host';
 import type { HandMessage } from '~/modules/agents/agentRun';
@@ -14,13 +13,10 @@ import {
   hostOf,
   isSettled,
   objectNamed,
-  type Place,
-  readName,
 } from './cores';
-import { announce, readDeploys, type Word } from './deploys';
+import { DeployObject } from './deployObject';
 import { logFailedStart } from './failedStart';
 import type { Relay } from './liveRelay';
-import { findPlace } from './places';
 import { BACKGROUND } from './route';
 import type { Server } from './server';
 
@@ -29,12 +25,6 @@ const TICK_MS = 30_000;
 
 /** How long after its last tick a core that still has work counts as replaced: one may be missed. */
 const REPLACED_MS = 2.5 * TICK_MS;
-
-/** How long nothing may call a core before it stops. */
-const QUIET_MS = 1000;
-
-/** How long an announced call (`expectCall`) may take to arrive. */
-const EXPECT_MS = 5000;
 
 interface Started {
   server: Server;
@@ -47,11 +37,7 @@ interface Started {
  * of core it is one server among several, as when Node runs more than one. Every deploy has its
  * own (`servingCore`): the ones before take no new calls, and end once what they began is done.
  */
-export class Core extends DurableObject {
-  private readonly name = readName(this.ctx.id.name);
-  /** The deploy whose code it runs: for a while after a deploy, not always the one it is of. */
-  private readonly deploy = env.VERSION.timestamp;
-  private readonly hasOwnCode = this.name.deploy === this.deploy;
+export class Core extends DeployObject {
   private host = this.newHost();
   private started: Promise<Started> | null = null;
   /** Whether its deploy ran, now or before; null until somebody says so. */
@@ -64,13 +50,6 @@ export class Core extends DurableObject {
   private asked: PromiseWithResolvers<void> | null = null;
   /** Ends the streams of a core that ticks no more (`awaitTick`). */
   private noTick: NodeJS.Timeout | undefined;
-  /** How many calls it answers now. */
-  private calls = 0;
-  private stopping: NodeJS.Timeout | undefined;
-  /** When a call was last announced. */
-  private expected = 0;
-  /** The name of the object that has this one's role. */
-  private placed: Promise<Place> | null = null;
 
   private newHost() {
     return hostOf(this.ctx.id.name ?? '', this.deploy);
@@ -106,26 +85,6 @@ export class Core extends DurableObject {
     return this.started;
   }
 
-  private beginCall() {
-    clearTimeout(this.stopping);
-    this.stopping = undefined;
-    this.calls += 1;
-  }
-
-  private endCall() {
-    this.calls -= 1;
-
-    if (this.shouldStop()) this.stopOnceQuiet();
-  }
-
-  /**
-   * On another deploy's code long after its own deploy, as right after a rollback. Before that the
-   * callers know better: they have it stop (`startAnew`) once they call another one.
-   */
-  private shouldStop() {
-    return !this.hasOwnCode && this.name.deploy !== null && isSettled(this.name.deploy);
-  }
-
   /** Runs `fn` in this core, started first. */
   private run<T>(fn: (started: Started) => T | Promise<T>) {
     this.beginCall();
@@ -142,22 +101,10 @@ export class Core extends DurableObject {
     });
   }
 
-  /**
-   * Stops this core once nothing has called it for a moment and no agent works in it: Cloudflare
-   * starts it anew on the code it has by then.
-   */
-  private stopOnceQuiet() {
-    this.stopping ??= setTimeout(() => void this.stopIfQuiet(), QUIET_MS);
-  }
-
-  private async stopIfQuiet() {
-    this.stopping = undefined;
-
+  protected async isWorking() {
     const started = await this.started?.catch(() => null);
-    const isWorking = started && runInHost(this.host, () => started.server.hasAgents());
 
-    if (isWorking || Date.now() - this.expected < EXPECT_MS) this.stopOnceQuiet();
-    else if (this.calls === 0) this.ctx.abort('it starts anew on the code of its deploy');
+    return started ? runInHost(this.host, () => started.server.hasAgents()) : false;
   }
 
   /** Runs `fn` in a core that follows live updates, and ticks while it has work. */
@@ -224,41 +171,6 @@ export class Core extends DurableObject {
     }
   }
 
-  /**
-   * The object that has this one's role: itself, or a spare nearer to Postgres. The first call has
-   * it looked for, also when that one stops waiting.
-   */
-  place() {
-    return this.ownPlace();
-  }
-
-  private async ownPlace(): Promise<Place> {
-    if (this.name.isSpare) return { name: this.ctx.id.name ?? '', isNoted: true };
-
-    this.beginCall();
-    this.placed ??= findPlace(this.ctx.storage, this.name.deploy, this.ctx.id.name ?? '').catch(
-      (error: unknown) => {
-        this.placed = null;
-
-        throw error;
-      },
-    );
-    waitUntil(this.placed);
-
-    try {
-      return await this.placed;
-    } finally {
-      this.endCall();
-    }
-  }
-
-  /** How many milliseconds a question to Postgres takes from here. */
-  async distance() {
-    const { distance } = await import('./distance');
-
-    return distance();
-  }
-
   /** Answers a request, which counts as a call until its answer is sent whole. */
   override async fetch(request: Request) {
     this.beginCall();
@@ -291,7 +203,8 @@ export class Core extends DurableObject {
    * code, when this one can't start or its deploy never took over: nothing has begun here.
    */
   private async answer(request: Request): Promise<Response> {
-    const place = await this.ownPlace();
+    // `fetch` counts it as a call already.
+    const place = await this.home.place();
 
     if (place.name !== this.ctx.id.name) return objectNamed(place.name).fetch(request);
 
@@ -310,7 +223,7 @@ export class Core extends DurableObject {
 
     const before = this.hasOwnCode ? await deployBefore(this.deploy) : null;
 
-    if (before) return (await coreNamed(this.name.role, before)).fetch(request);
+    if (before) return (await coreNamed(this.name.role, before, false)).fetch(request);
 
     if (server) return this.run(() => askServer(server.PORT, request));
 
@@ -373,6 +286,9 @@ export class Core extends DurableObject {
    * the cores of its deploy live updates for as long as they ask, and then stops.
    */
   private async work(byCron: boolean) {
+    // It worked while nobody knew one near Postgres; since it started anew a spare has the role.
+    if ((await this.home.place()).name !== this.ctx.id.name) return;
+
     // However long the work takes to start: it counts from the end of the tick.
     clearTimeout(this.noTick);
     await this.ctx.storage.setAlarm(Date.now() + TICK_MS);
@@ -413,16 +329,6 @@ export class Core extends DurableObject {
     });
   }
 
-  /** Notes which deploy runs (`announce`): only the one named `deploys` is asked. */
-  announce(word: Word) {
-    return announce(this.ctx.storage, word);
-  }
-
-  /** Which deploys there are: only the one named `deploys` is asked. */
-  deploys() {
-    return readDeploys(this.ctx.storage);
-  }
-
   /** Starts it, and answers at once how far it is. */
   prepare(): Promise<'ready' | 'starting' | 'other-code'> {
     if (!this.hasOwnCode) return Promise.resolve('other-code');
@@ -437,20 +343,6 @@ export class Core extends DurableObject {
     });
 
     return Promise.resolve('starting');
-  }
-
-  /** Announces a call: it doesn't stop before that arrives. */
-  expectCall() {
-    this.expected = Date.now();
-
-    return Promise.resolve();
-  }
-
-  /** Has it start on the code of its deploy, once nothing calls it. */
-  startAnew() {
-    if (!this.hasOwnCode) this.stopOnceQuiet();
-
-    return Promise.resolve();
   }
 
   /** Whether it has started, without starting it. */

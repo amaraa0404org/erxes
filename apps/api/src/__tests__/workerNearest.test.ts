@@ -1,8 +1,11 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, expect, it, vi } from 'vite-plus/test';
+import { repeatWhile } from '~/lib/sequence';
+import { BACKGROUND } from '~/worker/route';
 import { useTestDatabase } from './db';
 import { openStream } from './liveStream';
 import { useTwoOrgs } from './support';
-import { useWorkers } from './workers';
+import { listening, useWorkers } from './workers';
 
 /** Core in Cloudflare's own runtime, where each object is as far from Postgres as the test says. */
 describe('the core nearest to Postgres', { timeout: 120_000 }, () => {
@@ -20,9 +23,9 @@ describe('the core nearest to Postgres', { timeout: 120_000 }, () => {
       ...spares,
     });
 
-  const call = async () => {
+  const call = async (org?: string, user = t.ids.member) => {
     const answer = await fetch(worker.url('/core/v1/auth/me'), {
-      headers: worker.headers(await t.token(t.ids.member)),
+      headers: worker.headers(await t.token(user, org)),
     });
 
     expect(answer.status).toBe(200);
@@ -44,6 +47,20 @@ describe('the core nearest to Postgres', { timeout: 120_000 }, () => {
 
     return at;
   };
+
+  /** Waits until a deploy answers the organisation's calls, and checks which object does. */
+  const takesOver = (at: string, end: string) =>
+    vi.waitFor(
+      async () => {
+        await cron();
+
+        const answer = await call();
+
+        expect(answer.get('x-test-deploy')).toBe(at);
+        expect(endOf(answer.get('x-test-core'))).toBe(end);
+      },
+      { timeout: 60_000, interval: 1000 },
+    );
 
   it('is a spare when the first object is far, for as long as the deploy lasts', async () => {
     await placed(40, { '/3': 22, '/6': 14, '/5': -1 });
@@ -92,27 +109,40 @@ describe('the core nearest to Postgres', { timeout: 120_000 }, () => {
     const before = (await call()).get('x-test-deploy');
 
     await placed(40, { '/4': 1 });
-    await nearest('old');
 
     const at = await deploy();
     const from = Date.now();
 
     expect((await call()).get('x-test-deploy')).toBe(before);
     expect(Date.now() - from).toBeLessThan(2500);
+    await takesOver(at, '/4');
+  });
 
-    // Cloudflare runs the new code everywhere by now.
+  it('is the first object while the code that gets the question doesn’t know it', async () => {
+    await placed(40, { '/4': 1 });
+    await nearest('old');
+
+    const at = await deploy();
+    const from = Date.now();
+
+    // Nobody used this organisation in the deploy before: its first call waits for the new core.
+    await call(t.ids.otherOrg, t.ids.otherOwner);
+    expect(Date.now() - from).toBeLessThan(15_000);
+    await takesOver(at, '');
     await nearest('answers');
-    await vi.waitFor(
-      async () => {
-        await cron();
+  });
 
-        const answer = await call();
+  it('is not looked for in the deploy before the one that runs', async () => {
+    await placed(1);
 
-        expect(answer.get('x-test-deploy')).toBe(at);
-        expect(endOf(answer.get('x-test-core'))).toBe('/4');
-      },
-      { timeout: 60_000, interval: 1000 },
-    );
+    const before = await deploy();
+
+    await takesOver(before, '');
+    await deploy();
+    await call(t.ids.otherOrg, t.ids.otherOwner);
+    await sleep(1000);
+
+    expect(await note(`${before}/org:${t.ids.otherOrg}`)).toBe('');
   });
 
   it('is noted, so nobody waits for a first object that sleeps', async () => {
@@ -188,9 +218,8 @@ describe('the core nearest to Postgres', { timeout: 120_000 }, () => {
       interval: 500,
     });
 
-    // The new names start on that code too, and the question for the nearest goes to it.
+    // The new names start on that code too.
     await placed(40, { '/4': 1 });
-    await nearest('old');
 
     const at = await deploy({ how: 'lags' });
 
@@ -205,18 +234,7 @@ describe('the core nearest to Postgres', { timeout: 120_000 }, () => {
     await arrives(at);
     await isAnswered();
     await isAnswered();
-    await nearest('answers');
-    await vi.waitFor(
-      async () => {
-        await cron();
-
-        const answer = await call();
-
-        expect(answer.get('x-test-deploy')).toBe(at);
-        expect(endOf(answer.get('x-test-core'))).toBe('/4');
-      },
-      { timeout: 60_000, interval: 1000 },
-    );
+    await takesOver(at, '/4');
   });
 
   it('is found by asking Postgres when nothing is pretended', async () => {
@@ -224,5 +242,38 @@ describe('the core nearest to Postgres', { timeout: 120_000 }, () => {
     await deployed(10);
 
     expect(await answering()).toMatch(/^(?:\/[1-8])?$/);
+  });
+});
+
+/** The core that works for every organisation, in Cloudflare's own runtime. */
+describe('the background core nearest to Postgres', { timeout: 180_000 }, () => {
+  useTestDatabase();
+
+  const { cron, crashCore, deploy, distances } = useWorkers(useTwoOrgs());
+
+  it('works alone, after a first object that did its work while nobody knew a nearer one', async () => {
+    const lost = Object.fromEntries(Array.from({ length: 8 }, (_, at) => [`/${at + 1}`, -1]));
+
+    await distances({ [BACKGROUND]: -1, ...lost });
+    await deploy({ ago: 10 * 60_000 });
+    await cron();
+    await vi.waitFor(async () => expect(await listening()).toBe(1), { timeout: 60_000 });
+
+    await distances({ [BACKGROUND]: 40, ...lost, '/3': 1 });
+    await crashCore(BACKGROUND);
+    await cron();
+    await vi.waitFor(async () => expect(await listening()).toBe(1), { timeout: 20_000 });
+
+    const seen: (number | undefined)[] = [];
+
+    // Longer than its own next tick takes to come.
+    await repeatWhile(20, async () => {
+      seen.push(await listening());
+      await sleep(2000);
+
+      return true;
+    });
+
+    expect(Math.max(...seen.map((count) => count ?? 0))).toBe(1);
   });
 });

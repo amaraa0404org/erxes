@@ -1,12 +1,9 @@
 import { env, waitUntil } from 'cloudflare:workers';
-import { isSettled, type Place } from './cores';
+import { type Place, readName } from './cores';
 import { askNearest, warn } from './nearest';
 
 /** Where a home keeps the name of the core it stands for. */
 const PLACE = 'place';
-
-/** How long a home asks for its place right after a deploy, while the code before may answer. */
-const PATIENCE_MS = 30_000;
 
 /** How long a note stays: 90 days. Few deploys run longer, and their homes know it still. */
 const NOTE_S = 90 * 24 * 60 * 60;
@@ -22,24 +19,58 @@ interface Storage {
   put: (key: string, value: unknown) => Promise<void>;
 }
 
-/** The place this home of a deploy noted, or finds and notes now (`askNearest`). */
-export const findPlace = async (
-  storage: Storage,
-  deploy: string | null,
-  home: string,
-): Promise<Place> => {
-  const kept = await storage.get<string>(PLACE);
+/** What an object knows of the one that has its role (`Core.place`): that is itself, or a spare. */
+export class Home {
+  private looking: Promise<Place> | null = null;
+  /** A spare, or one that belongs to no deploy, stands for itself only. */
+  private readonly isAlone: boolean;
 
-  if (kept) return { name: kept, isNoted: true };
+  constructor(
+    private readonly storage: Storage,
+    private readonly name: string,
+  ) {
+    const { deploy, isSpare } = readName(name);
 
-  const isFresh = deploy !== null && !isSettled(deploy);
-  const name = await askNearest(home, isFresh ? PATIENCE_MS : 0);
+    this.isAlone = deploy === null || isSpare;
+  }
 
-  // The next time it starts, it asks again.
-  if (name === null) return { name: home, isNoted: false };
+  /** The place it noted, or itself until it has looked for one. */
+  private async kept(): Promise<Place> {
+    const kept = await this.storage.get<string>(PLACE);
 
-  await storage.put(PLACE, name);
-  waitUntil(notePlace(home, name));
+    return { name: kept ?? this.name, isNoted: kept !== undefined };
+  }
 
-  return { name, isNoted: true };
-};
+  private async look(): Promise<Place> {
+    const kept = await this.kept();
+
+    if (kept.isNoted) return kept;
+
+    const name = await askNearest(this.name);
+
+    // The next time it starts, it asks again.
+    if (name === null) return kept;
+
+    await this.storage.put(PLACE, name);
+    waitUntil(notePlace(this.name, name));
+
+    return { name, isNoted: true };
+  }
+
+  /** The place it noted, else the one it finds and notes now, when it may look for it. */
+  place(mayLook = true) {
+    if (this.isAlone) return Promise.resolve({ name: this.name, isNoted: true });
+
+    if (!mayLook && !this.looking) return this.kept();
+
+    this.looking ??= this.look().catch((error: unknown) => {
+      this.looking = null;
+
+      throw error;
+    });
+    // It goes on when the one that asked stops waiting.
+    waitUntil(this.looking);
+
+    return this.looking;
+  }
+}

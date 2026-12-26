@@ -62,9 +62,9 @@ const places = new Map<string, string>();
  * Asks a home for its place. One that Cloudflare started on code without places has the role
  * itself, until it starts on code that has them.
  */
-const ask = (home: string): Promise<Place> =>
+const ask = (home: string, mayLook: boolean): Promise<Place> =>
   objectNamed(home)
-    .place()
+    .place(mayLook)
     .catch((error: unknown) => {
       if (error instanceof Error && error.message.includes('does not implement the method'))
         return { name: home, isNoted: false };
@@ -76,8 +76,8 @@ const ask = (home: string): Promise<Place> =>
  * Asks a home for the place, and reads its note (`notePlace`), which comes sooner when the home
  * sleeps. `noted` is null when there is none.
  */
-const lookUp = (home: string) => {
-  const told = ask(home);
+const lookUp = (home: string, mayLook: boolean) => {
+  const told = ask(home, mayLook);
   const noted = env.PLACES.get(home).catch(() => null);
 
   const place = Promise.any([
@@ -92,11 +92,14 @@ const lookUp = (home: string) => {
   return { noted, place };
 };
 
-/** The core with this role (`coreFor`) of a deploy: every deploy has its own. */
-export const coreNamed = async (role: string, deploy = own.get().deploy) => {
+/**
+ * The core with this role (`coreFor`) of a deploy: every deploy has its own. The deploy before gets
+ * no place looked for any more (`mayLook`): who has none there didn't work in it.
+ */
+export const coreNamed = async (role: string, deploy = own.get().deploy, mayLook = true) => {
   const home = homeOf(role, deploy);
 
-  return objectNamed(places.get(home) ?? (await lookUp(home).place));
+  return objectNamed(places.get(home) ?? (await lookUp(home, mayLook).place));
 };
 
 /** The object that knows which deploy runs (`announce`). */
@@ -189,7 +192,7 @@ export const servingCore = async (role: string, deploy = own.get().deploy) => {
     return core();
   }
 
-  const old = () => coreNamed(role, before);
+  const old = () => coreNamed(role, before, false);
 
   // Neither has started, so this call waits for one: the new one.
   if (
@@ -218,7 +221,7 @@ export const answeringCore = async (role: string, deploy: string) => {
 
   if (places.has(home) || !isSettled(deploy)) return servingCore(role, deploy);
 
-  const { noted, place } = lookUp(home);
+  const { noted, place } = lookUp(home, true);
 
   waitUntil(place.catch(() => null));
 

@@ -17,11 +17,14 @@ const NEAR_MS = 10;
 /** How many milliseconds nearer another one must be to take the first one's place. */
 const NEARER_MS = 5;
 
-/** The longest one object may take to say how far it is. */
-const ANSWER_MS = 3000;
+/** The longest the first object, which runs already, may take to say how far it is. */
+const OWN_MS = 500;
 
-/** How long to wait before asking again (`ask`). */
-const AGAIN_MS = 1000;
+/** The longest a spare may take, which starts for it. */
+const SPARE_MS = 1400;
+
+/** The longest the whole question may take: a call can wait for it. */
+const LOOK_MS = 2000;
 
 export const warn = async (fields: { core: string; err?: unknown }, message: string) => {
   // Settings nobody can read stop the logger too, and this module loads with the Worker.
@@ -31,12 +34,12 @@ export const warn = async (fields: { core: string; err?: unknown }, message: str
 };
 
 /** How far an object is from Postgres; it starts where it stays, when it is asked for the first time. */
-const distanceOf = async (name: string) => {
+const distanceOf = async (name: string, longest: number) => {
   const ms = await Promise.race([
     objectNamed(name)
       .distance()
       .catch(() => Infinity),
-    sleep(ANSWER_MS, Infinity),
+    sleep(longest, Infinity),
   ]);
 
   return { name, ms };
@@ -61,50 +64,37 @@ const nearestOf = async (asked: Promise<Found>[]) => {
 
 /**
  * An object near Postgres: the one with this name, else one of its spares, which start only when
- * that one is not near. Null when none of them reaches Postgres.
+ * that one is not near. Null when it is far and no spare says how far that one is.
  */
 export const findNearest = async (home: string) => {
-  const own = await distanceOf(home);
+  const own = await distanceOf(home, OWN_MS);
 
   if (own.ms <= NEAR_MS) return home;
 
   const spares = Array.from({ length: SPARES }, (_, at) => `${home}${SEPARATOR}${at + 1}`);
-  const spare = await nearestOf(spares.map(distanceOf));
+  const spare = await nearestOf(spares.map((name) => distanceOf(name, SPARE_MS)));
 
   if (own.ms - spare.ms > NEARER_MS) return spare.name;
 
-  return own.ms === Infinity ? null : home;
-};
-
-/**
- * Asks core's Worker for the nearest. For about a minute after a deploy the code before may get the
- * question, which can't answer it: then it asks again, at the latest `until`.
- */
-const ask = async (home: string, until: number): Promise<string | null> => {
-  const answer = await env.NEAR_POSTGRES.fetch(
-    new Request(`http://core${NEAREST}?home=${encodeURIComponent(home)}`),
-  ).catch(() => null);
-
-  if (answer?.ok) return answer.text();
-
-  if (answer?.status === 503 || Date.now() >= until) return null;
-
-  await sleep(AGAIN_MS);
-
-  return ask(home, until);
+  return spare.ms === Infinity ? null : home;
 };
 
 /**
  * `findNearest`, asked from the city of `placement`: an object starts near the one who calls it
- * first, and cron or a visitor may call from anywhere. It asks for `patienceMs` at most; null when
- * nobody could say.
+ * first, and cron or a visitor may call from anywhere. Null when nobody could say, as in the deploy
+ * that brings this path: for about a minute after it, the code before may get the question.
  */
-export const askNearest = async (home: string, patienceMs: number) => {
-  const nearest = await ask(home, Date.now() + patienceMs);
+export const askNearest = async (home: string) => {
+  const question = new Request(`http://core${NEAREST}?home=${encodeURIComponent(home)}`);
 
-  if (nearest !== null) return nearest;
+  const nearest = await Promise.race([
+    env.NEAR_POSTGRES.fetch(question)
+      .then((answer) => (answer.ok ? answer.text() : null))
+      .catch(() => null),
+    sleep(LOOK_MS, null),
+  ]);
 
-  await warn({ core: home }, 'could not look for a core nearer to Postgres');
+  if (nearest === null) await warn({ core: home }, 'could not look for a core nearer to Postgres');
 
-  return null;
+  return nearest;
 };

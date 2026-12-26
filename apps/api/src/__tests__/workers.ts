@@ -1,8 +1,9 @@
 import { resolve } from 'node:path';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll } from 'vite-plus/test';
 import { createTestHarness, experimental_readRawConfig } from 'wrangler';
 import { config } from '~/config';
-import { testDatabaseUrl } from './db';
+import { adminDb, testDatabaseUrl } from './db';
 import { fakeModel } from './fakeModel';
 import { TEST_RUNTIME_ROLE } from './globalSetup';
 import { HR_SECRET } from './plugin';
@@ -22,6 +23,16 @@ interface TestDeploy {
 }
 
 export const WORKER_MODEL_KEY = 'fake-kimi-key-for-tests-0022';
+
+/** How many background cores listen for live updates. */
+export const listening = async () => {
+  const { rows } = await adminDb().execute<{ count: number }>(sql`
+    select count(*)::int as count from pg_stat_activity
+    where datname = current_database() and application_name = 'erxes-core-live'
+  `);
+
+  return rows[0]?.count;
+};
 
 /** The settings core's Worker deploys with, on the test's entry and database. */
 const coreWorker = (modelUrl: string, vars: Record<string, string>) => {
@@ -89,6 +100,8 @@ export const useWorkerd = (vars: Record<string, string> = {}) => {
     },
     /** Ends an organisation's core as a crash does (`./worker.entry.ts`). */
     crash: (orgId: string) => fetch(`${started.base}/__crash?core=org:${orgId}`),
+    /** The same for the core with this role. */
+    crashCore: (role: string) => fetch(`${started.base}/__crash?core=${role}`),
     /** From now on a core gets no alarms, as when Cloudflare started another copy. */
     replaceCore: (role: string) => fetch(`${started.base}/__replace?core=${role}`),
     /** Deploys anew, and answers when that was. */
