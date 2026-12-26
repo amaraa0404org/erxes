@@ -78,7 +78,7 @@ gives it its fields, and `FILTER_FIELDS` in `api/src/modules/items/items.ts` app
   `useListFilterParams({ branch: 'subject.branchId' })`, with that path among
   the API's fields as `{ type: 'select', expr, exact: true }`, so an index on
   the branch applies. A rule on it in the list's own filter wins. A dashboard or
-  report reads the picked ids with `useTopBarBranch()`; neither draws a branch
+  report reads the picked ids with erxes-ui's `useTopBarBranch`; neither draws a branch
   picker of its own. It is a view, not a permission: pickers and other API calls
   don't follow it.
 - Never: a search box, toggle buttons ("Mine", "Archived"), status tabs, a

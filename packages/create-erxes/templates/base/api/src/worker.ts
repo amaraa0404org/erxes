@@ -21,7 +21,16 @@ const load = async () => {
 let api: ReturnType<typeof load> | undefined;
 
 const answer = async (request: Request, bindings: unknown, context: ExecutionContext) => {
-  api ??= load();
+  // A start that failed is logged and tried again by the next request.
+  api ??= load().catch((error: unknown) => {
+    api = undefined;
+    // The logger reads the settings, which may be what failed.
+    process.stderr.write(
+      `The API did not start: ${error instanceof Error ? error.stack : String(error)}\n`,
+    );
+
+    throw error;
+  });
 
   const { fetch } = await api;
 
