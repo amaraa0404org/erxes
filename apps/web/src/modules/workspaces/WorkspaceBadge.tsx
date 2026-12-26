@@ -6,8 +6,6 @@ const SIZES = {
   sm: 'size-5 rounded-sm text-3xs',
   lg: 'size-6 rounded-md text-sm',
   xl: 'size-8 rounded-md text-base',
-  // The workspace rail's tile.
-  rail: 'size-9 rounded-lg text-sm',
   // Settings › General, where it is changed.
   logo: 'size-16 rounded-xl text-xl',
 } as const;

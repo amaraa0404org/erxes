@@ -17,7 +17,7 @@ export const useSaveOrganization = (onSaved?: (organization: Organization) => vo
           session ? { ...session, organization } : session,
         );
         void client.invalidateQueries({ queryKey: orpc.organizations.key() });
-        // The workspace rail and the person's profile list it too.
+        // The workspace menu and the person's profile list it too.
         void client.invalidateQueries({ queryKey: orpc.workspaces.key() });
         void client.invalidateQueries({ queryKey: orpc.personal.key() });
         onSaved?.(organization);

@@ -43,14 +43,11 @@ export interface BarPlace {
  */
 export const FramedShell = ({
   appearance,
-  rail,
   renderBar,
   outside,
   children,
 }: {
   appearance: Appearance;
-  /** Down the left edge beside everything, such as the person's workspaces; not on a narrow screen. */
-  rail?: ReactNode;
   renderBar: (place: BarPlace) => ReactNode;
   /** Drawn beside the frame, such as plugins' floating widgets. */
   outside?: ReactNode;
@@ -74,7 +71,6 @@ export const FramedShell = ({
           </Suspense>
         </div>
       )}
-      {!narrow && rail && <div className="contents print:hidden">{rail}</div>}
       <div
         className={cn(
           'relative flex min-w-0 flex-1 overflow-hidden print:block print:overflow-visible',

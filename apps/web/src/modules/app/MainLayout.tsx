@@ -14,7 +14,6 @@ import { useDesktopNotifications } from '~/modules/notifications/useDesktopNotif
 import { useImportantToasts } from '~/modules/notifications/useImportantToasts';
 import { usePluginTranslations } from '~/modules/plugins/pluginText';
 import { CoreTab } from '~/modules/navigation/CoreTab';
-import { CoreTabUserMenu } from '~/modules/navigation/CoreTabUserMenu';
 import { LicenseBanner } from '~/modules/license/LicenseBanner';
 import { ClosedWorkspace } from '~/modules/plan/ClosedWorkspace';
 import { PlanBanner } from '~/modules/plan/PlanBanner';
@@ -24,7 +23,6 @@ import { useSettingsReturn } from '~/modules/settings/components/settingsReturn'
 import { PanelRecordOpener } from '~/modules/side-panel/PanelRecordOpener';
 import { SidePanelLayout } from '~/modules/side-panel/SidePanelLayout';
 import { LIST_VIEWS } from '~/modules/views/listViews';
-import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { FramedShell } from './FramedShell';
 
 /** Plugins' floating widgets, a chunk of their own so the shell stays as small. */
@@ -36,12 +34,6 @@ const PluginFloatingWidgets = lazyNamed(
 const ReturnTrip = lazyNamed(
   () => import('~/modules/navigation/returnTrip').then((trip) => ({ ReturnTrip: trip.ReturnTrip })),
   'ReturnTrip',
-);
-
-/** Only servers with many workspaces have it. */
-const WorkspaceRail = lazyNamed(
-  () => import('~/modules/workspaces/WorkspaceRail'),
-  'WorkspaceRail',
 );
 
 const PickerBar = lazyNamed(() => import('~/modules/assistant/PickerBar'), 'PickerBar');
@@ -120,13 +112,6 @@ export const MainLayout = () => {
   return (
     <FramedShell
       appearance={useMemberAppearance()}
-      rail={
-        useWorkspaces()?.personal && (
-          <Suspense fallback={<div className="w-14 shrink-0" />}>
-            <WorkspaceRail account={<CoreTabUserMenu />} />
-          </Suspense>
-        )
-      }
       renderBar={({ vertical, atEnd }) => <CoreTab vertical={vertical} atEnd={atEnd} />}
       outside={
         <div className="contents print:hidden">

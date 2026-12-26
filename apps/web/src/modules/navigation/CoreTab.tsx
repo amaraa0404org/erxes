@@ -1,13 +1,11 @@
 import { useAtomValue } from 'jotai';
-import { useNarrowScreen } from '~/modules/appearance/useAppearance';
 import { AssistantButton } from '~/modules/assistant/AssistantButton';
 import { pickingState } from '~/modules/assistant/pickerSession';
 import { ChatButton } from '~/modules/chat/ChatButton';
 import { FavoriteStar } from '~/modules/favorites/FavoriteStar';
 import { NotificationsBell } from '~/modules/notifications/NotificationsBell';
 import { GlobalSearch } from '~/modules/search/GlobalSearch';
-import { WorkspaceMenu, WorkspacesButton } from '~/modules/workspaces/WorkspaceMenu';
-import { useWorkspaces } from '~/modules/workspaces/workspaces';
+import { WorkspaceMenu } from '~/modules/workspaces/WorkspaceMenu';
 import { SETTINGS_APP, useCoreAppLabel, useNavApps } from './apps';
 import { CoreTabAppSwitcher } from './CoreTabAppSwitcher';
 import { CoreTabAppTabs } from './CoreTabAppTabs';
@@ -19,7 +17,7 @@ import { useAppTabs } from './useAppTabs';
 /**
  * The workspace's own bar: its name, the app launcher and open app tabs, then search,
  * assistant, notifications and settings, as a bar or (sidebar layout) a rail of icons. Each app
- * draws its own sidebar. The person sits at the end, unless the workspace rail holds them.
+ * draws its own sidebar. The person sits at the end.
  */
 export const CoreTab = ({
   vertical = false,
@@ -30,15 +28,11 @@ export const CoreTab = ({
 }) => {
   const apps = useNavApps();
   const appLabel = useCoreAppLabel();
-  const workspaces = useWorkspaces();
-  const narrow = useNarrowScreen();
-  const personal = workspaces?.personal === true;
   const { routeApp, tabs, open, close, closeOthers, closeToRight, move } = useAppTabs(apps);
   const picking = useAtomValue(pickingState) !== null;
 
   return (
     <CoreTabBar vertical={vertical} atEnd={atEnd}>
-      {personal && narrow && <WorkspacesButton state={workspaces} />}
       <WorkspaceMenu />
       <CoreTabAppSwitcher
         apps={apps}
@@ -72,7 +66,7 @@ export const CoreTab = ({
           active={routeApp?.id === SETTINGS_APP.id}
           onClick={() => open(SETTINGS_APP)}
         />
-        {(!personal || narrow) && <CoreTabUserMenu />}
+        <CoreTabUserMenu />
       </CoreTabActions>
     </CoreTabBar>
   );

@@ -5,16 +5,13 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { modShortcut } from '~/lib/platform';
 import { paths } from '~/lib/paths';
 import type { BarPlace } from '~/modules/app/FramedShell';
-import { useNarrowScreen } from '~/modules/appearance/useAppearance';
 import { AssistantPillFace, useAssistantPillClass } from '~/modules/assistant/AssistantPill';
 import { CoreTabActions, CoreTabBar } from '~/modules/navigation/CoreTabBar';
-import { useCoreTabVertical } from '~/modules/navigation/coreTabSide';
 import { CoreTabTooltip } from '~/modules/navigation/CoreTabTooltip';
 import { PersonUserMenu } from '~/modules/navigation/CoreTabUserMenu';
 import { NotificationsBell } from '~/modules/notifications/NotificationsBell';
 import { PersonalSearch } from '~/modules/search/PersonalSearch';
-import { WorkspacesButton } from '~/modules/workspaces/WorkspaceMenu';
-import { useWorkspaces } from '~/modules/workspaces/workspaces';
+import { BarMenu } from '~/modules/workspaces/BarMenu';
 
 /** The person's assistant: its page here, ⌘/Ctrl J from anywhere on Profile. */
 const AssistantLink = ({ active }: { active: boolean }) => {
@@ -41,18 +38,9 @@ const AssistantLink = ({ active }: { active: boolean }) => {
   );
 };
 
-/** Where a workspace's bar names the workspace: this is the person's own account. */
-const PersonalTitle = () => {
-  const { t } = useTranslation('personal');
-
-  return useCoreTabVertical() ? null : (
-    <span className="truncate px-1.5 text-sm font-semibold">{t('account')}</span>
-  );
-};
-
 /**
  * Profile's bar: a workspace's, outside every one of them. Search and the bell reach across the
- * person's workspaces, which the rail beside it (or a sheet, on a narrow screen) opens.
+ * person's workspaces, which the menu under its title opens.
  */
 export const PersonalTopBar = ({
   person,
@@ -60,18 +48,16 @@ export const PersonalTopBar = ({
   atEnd,
 }: BarPlace & { person: PersonalIdentity }) => {
   const { pathname } = useLocation();
-  const narrow = useNarrowScreen();
-  const workspaces = useWorkspaces();
+  const { t } = useTranslation('personal');
 
   return (
     <CoreTabBar vertical={vertical} atEnd={atEnd}>
-      {narrow && workspaces && <WorkspacesButton state={workspaces} />}
-      <PersonalTitle />
+      <BarMenu name={t('account')} />
       <CoreTabActions>
         <PersonalSearch />
         <AssistantLink active={pathname === paths.personal.assistant} />
         <NotificationsBell />
-        {narrow && <PersonUserMenu person={person} />}
+        <PersonUserMenu person={person} />
       </CoreTabActions>
     </CoreTabBar>
   );
