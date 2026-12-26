@@ -9,6 +9,13 @@ type Connected = Parameters<Pool['connect']>[0];
 const requests = new AsyncLocalStorage<Map<Pool, Pool>>();
 
 /**
+ * Postgres may close a connection somebody is using, and a pool listens only to idle ones. The next
+ * query on it fails; without a listener, the error would also end the process.
+ */
+const outliveClosing = (pool: Pool) =>
+  pool.on('connect', (client) => client.on('error', () => undefined));
+
+/**
  * A `pg` pool that also works on Cloudflare Workers, where a request may not use a socket another
  * request opened. Inside `perRequest` each request connects through its own small pool, and
  * Hyperdrive keeps the real connections to Postgres. Elsewhere (tests, migrations, `pnpm dev:api`)
@@ -20,6 +27,7 @@ export class RequestPool extends Pool {
   constructor(config: PoolConfig) {
     super(config);
     this.#config = config;
+    outliveClosing(this);
   }
 
   /** The current request's pool, or null outside a Worker. */
@@ -36,6 +44,7 @@ export class RequestPool extends Pool {
     const own = new Pool({ ...this.#config, max });
 
     own.on('error', (error, client) => this.emit('error', error, client));
+    outliveClosing(own);
     pools.set(this, own);
 
     return own;
