@@ -31,6 +31,12 @@ const { values } = parseArgs({
 /** Cron calls the new core within a minute; Cloudflare may start it on the old code once before. */
 const LONGEST_MS = 150_000;
 
+/**
+ * Longer than a good core takes. Cloudflare counts listening to the log as a code update, when it
+ * starts and when it stops: once `max_delay` is over, each core that ran then would start anew.
+ */
+const LISTEN_AFTER_MS = 45_000;
+
 const ASK_EVERY_MS = 2000;
 
 const COMPUTE = { name: 'erxes-compute', config: 'wrangler.compute.jsonc' };
@@ -113,13 +119,7 @@ const listenForFailures = (name: string) => {
   // Without it the command only says less.
   tail.on('error', () => reasons.add('its log could not be read'));
 
-  return {
-    stop: () => {
-      tail.kill();
-
-      return [...reasons];
-    },
-  };
+  return { stop: () => tail.kill(), reasons: () => [...reasons] };
 };
 
 const works = async (address: string, version: string) => {
@@ -137,22 +137,30 @@ const works = async (address: string, version: string) => {
   }
 };
 
-/** Whether the version works before the time is over. */
-const waitUntilWorks = async (address: string, version: string) => {
-  const until = Date.now() + LONGEST_MS;
-  const last = { works: false };
+/** Whether the version works before the time is over, and what the log says when it is slow. */
+const waitUntilWorks = async (name: string, address: string, version: string) => {
+  const since = Date.now();
+  const last: { works: boolean; log?: ReturnType<typeof listenForFailures> } = { works: false };
 
-  await repeatWhile(LONGEST_MS / ASK_EVERY_MS, async () => {
-    last.works = await works(address, version);
+  try {
+    await repeatWhile(LONGEST_MS / ASK_EVERY_MS, async () => {
+      last.works = await works(address, version);
 
-    if (last.works || Date.now() > until) return false;
+      const waited = Date.now() - since;
 
-    await sleep(ASK_EVERY_MS);
+      if (last.works || waited > LONGEST_MS) return false;
 
-    return true;
-  });
+      if (waited > LISTEN_AFTER_MS) last.log ??= listenForFailures(name);
 
-  return last.works;
+      await sleep(ASK_EVERY_MS);
+
+      return true;
+    });
+  } finally {
+    last.log?.stop();
+  }
+
+  return { works: last.works, reasons: last.log?.reasons() ?? [] };
 };
 
 /** With its settings file, so running cores get as long to end their work as after a deploy. */
@@ -191,46 +199,41 @@ const main = async () => {
   );
 
   const before = liveVersion(name);
-  const failures = before ? listenForFailures(name) : null;
+  const { version, computeBefore } = deployBoth(name, before);
 
-  try {
-    const { version, computeBefore } = deployBoth(name, before);
+  if (!before) {
+    say(`Deployed for the first time. Once web is live, ask ${vars.APP_URL}/core/health.`);
 
-    if (!before) {
-      say(`Deployed for the first time. Once web is live, ask ${vars.APP_URL}/core/health.`);
-
-      return;
-    }
-
-    say(`Waiting until ${version} works: ${vars.APP_URL}/core/health`);
-
-    if (await waitUntilWorks(vars.APP_URL, version)) {
-      say(`It works. The version before is ${before}.`);
-
-      return;
-    }
-
-    const reasons = failures?.stop() ?? [];
-    const live = liveVersion(name);
-
-    if (live !== version)
-      throw new Error(
-        `${version} did not work, and ${live ?? 'nothing'} is live since: nothing was put back.`,
-      );
-
-    rollBack(values.config, before);
-
-    if (computeBefore) rollBack(COMPUTE.config, computeBefore);
-
-    throw new Error(
-      [
-        `${version} did not work within ${LONGEST_MS / 1000} seconds: ${before} is live again.`,
-        ...(reasons.length > 0 ? reasons : ['It logged no reason.']),
-      ].join('\n  '),
-    );
-  } finally {
-    failures?.stop();
+    return;
   }
+
+  say(`Waiting until ${version} works: ${vars.APP_URL}/core/health`);
+
+  const core = await waitUntilWorks(name, vars.APP_URL, version);
+
+  if (core.works) {
+    say(`It works. The version before is ${before}.`);
+
+    return;
+  }
+
+  const live = liveVersion(name);
+
+  if (live !== version)
+    throw new Error(
+      `${version} did not work, and ${live ?? 'nothing'} is live since: nothing was put back.`,
+    );
+
+  rollBack(values.config, before);
+
+  if (computeBefore) rollBack(COMPUTE.config, computeBefore);
+
+  throw new Error(
+    [
+      `${version} did not work within ${LONGEST_MS / 1000} seconds: ${before} is live again.`,
+      ...(core.reasons.length > 0 ? core.reasons : ['It logged no reason.']),
+    ].join('\n  '),
+  );
 };
 
 runCli(main);
