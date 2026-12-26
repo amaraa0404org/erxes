@@ -88,6 +88,7 @@ const TranscriptViewport = ({
       <div
         ref={viewportRef}
         onScroll={onScroll}
+        data-keeps-scroll
         className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
       >
         <div ref={contentRef} className="flex min-h-full min-w-0 flex-col">

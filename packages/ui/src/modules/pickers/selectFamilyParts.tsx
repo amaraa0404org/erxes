@@ -129,7 +129,8 @@ const PickerField = <Q extends PickerProps>({
  * `filterKey` in the address: the id, or the ids comma-separated (`multiple`). A page reads
  * it with nuqs' `parseAsString` or `parseAsArrayOf(parseAsString)`.
  */
-const useFilterIds = (filterKey: string) => useQueryState(filterKey, parseAsArrayOf(parseAsString));
+const useFilterIds = (filterKey: string) =>
+  useQueryState(filterKey, parseAsArrayOf(parseAsString).withOptions({ history: 'replace' }));
 
 /** The ids to keep in the address: none clears the filter. */
 const toAddress = (value: string | string[] | undefined) => {

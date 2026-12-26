@@ -56,11 +56,14 @@ const LoadFailed = ({ listed }: { listed: ReturnType<typeof useSections>['listed
 const Integrations = () => {
   const location = useLocation();
 
-  const [params, setParams] = useQueryStates({
-    q: parseAsString,
-    category: parseAsStringLiteral(CATEGORIES),
-    tab: parseAsStringLiteral(TABS),
-  });
+  const [params, setParams] = useQueryStates(
+    {
+      q: parseAsString,
+      category: parseAsStringLiteral(CATEGORIES),
+      tab: parseAsStringLiteral(TABS),
+    },
+    { history: 'replace' },
+  );
 
   const search = params.q ?? '';
   const sections = useSections(search, params.category);

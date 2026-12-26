@@ -6,6 +6,7 @@ import { modShortcut } from '~/lib/platform';
 import { paths } from '~/lib/paths';
 import type { BarPlace } from '~/modules/app/FramedShell';
 import { AssistantPillFace, useAssistantPillClass } from '~/modules/assistant/AssistantPill';
+import { ProfileBack } from '~/modules/navigation/Back';
 import { CoreTabActions, CoreTabBar } from '~/modules/navigation/CoreTabBar';
 import { CoreTabTooltip } from '~/modules/navigation/CoreTabTooltip';
 import { PersonUserMenu } from '~/modules/navigation/CoreTabUserMenu';
@@ -51,7 +52,7 @@ export const PersonalTopBar = ({
   const { t } = useTranslation('personal');
 
   return (
-    <CoreTabBar vertical={vertical} atEnd={atEnd}>
+    <CoreTabBar vertical={vertical} atEnd={atEnd} back={<ProfileBack person={person} />}>
       <BarMenu name={t('account')} />
       <CoreTabActions>
         <PersonalSearch />

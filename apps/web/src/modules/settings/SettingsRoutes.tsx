@@ -43,6 +43,8 @@ const TeamMembersPage = lazyNamed(
 
 const RolesSettingsPage = lazyNamed(() => import('./roles/RolesSettingsPage'), 'RolesSettingsPage');
 
+const RolePage = lazyNamed(() => import('./roles/RolePage'), 'RolePage');
+
 const DataModelRoutes = lazyNamed(
   () => import('~/modules/dataExtensions/settings/DataModelRoutes'),
   'DataModelRoutes',
@@ -182,6 +184,7 @@ export const SettingsRoutes = () => (
       <Route element={<SettingsPage of="team" />}>
         <Route path="team-members" element={<TeamMembersPage />} />
         <Route path="roles" element={<RolesSettingsPage />} />
+        <Route path="roles/:key" element={<RolePage />} />
         <Route path="structure" element={<StructurePage />} />
         <Route path="chat" element={<ChatSettingsPage />} />
       </Route>

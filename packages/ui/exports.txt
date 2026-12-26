@@ -114,6 +114,7 @@ value AppLayout
 value AppLayoutFooterLink
 value Aurora
 value Avatar
+value BackButton
 value Badge
 value Board
 value BotBadge

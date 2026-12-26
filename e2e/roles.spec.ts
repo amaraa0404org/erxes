@@ -4,7 +4,7 @@ test('a permission can only be given while it is held', async ({ page, api }) =>
   const name = 'Sales ' + unique();
 
   await page.goto('/settings/roles');
-  await page.getByRole('button', { name: 'New role' }).click();
+  await page.getByRole('link', { name: 'New role' }).click();
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
   const use = page.getByRole('checkbox', { name: 'Can do — See customers and companies' });
 
@@ -28,7 +28,6 @@ test('a permission can only be given while it is held', async ({ page, api }) =>
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('heading', { name })).toBeVisible();
   await page.reload();
-  await page.getByRole('button', { name: new RegExp(name) }).click();
   await expect(give).toBeChecked();
   await give.click();
   await page.getByRole('button', { name: 'Discard', exact: true }).click();

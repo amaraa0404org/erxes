@@ -1,4 +1,4 @@
-import { IconApps, IconArrowUpRight, IconChevronLeft } from '@tabler/icons-react';
+import { IconApps, IconArrowUpRight, IconX } from '@tabler/icons-react';
 import { NavigationMenuLinkItem, Sidebar } from 'erxes-ui';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -34,7 +34,7 @@ const useItemInView = (address: string) => {
   return content;
 };
 
-/** Back to where settings were opened from; opened directly, it goes home. */
+/** Closes settings, however many were opened: to where they were opened from, else home. */
 const ExitButton = () => {
   const navigate = useNavigate();
   const { t } = useTranslation('common', { keyPrefix: 'sidebar' });
@@ -44,7 +44,7 @@ const ExitButton = () => {
       <Sidebar.Menu>
         <Sidebar.MenuItem>
           <Sidebar.MenuButton onClick={() => void navigate(settingsReturnTo())}>
-            <IconChevronLeft />
+            <IconX />
             <span>{t('exit-settings')}</span>
           </Sidebar.MenuButton>
         </Sidebar.MenuItem>

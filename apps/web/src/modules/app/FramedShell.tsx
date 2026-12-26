@@ -1,6 +1,6 @@
 import type { Appearance } from '@erxes/core-contract/authAppearance';
 import { cn, Sidebar } from 'erxes-ui';
-import { type ReactNode, Suspense } from 'react';
+import { type ReactNode, Suspense, useRef } from 'react';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { useNarrowScreen } from '~/modules/appearance/useAppearance';
 
@@ -9,6 +9,8 @@ const FrameBackdrop = lazyNamed(
   () => import('~/modules/appearance/FrameBackdrop'),
   'FrameBackdrop',
 );
+
+const ScrollMemory = lazyNamed(() => import('~/modules/navigation/ScrollMemory'), 'ScrollMemory');
 
 type Layout = Appearance['layout'];
 
@@ -57,6 +59,7 @@ export const FramedShell = ({
   const layout = narrow ? 'default' : appearance.layout;
   const framed = layout !== 'default';
   const atEnd = framed && appearance.navPosition === 'end';
+  const page = useRef<HTMLDivElement>(null);
 
   return (
     <Sidebar.Provider
@@ -64,6 +67,9 @@ export const FramedShell = ({
       className="group/layout relative h-svh w-full overflow-hidden print:block print:h-auto print:overflow-visible"
       sidebarKeyboardShortcut={false}
     >
+      <Suspense fallback={null}>
+        <ScrollMemory frame={page} />
+      </Suspense>
       {framed && (
         <div className="contents print:hidden">
           <Suspense fallback={null}>
@@ -81,6 +87,7 @@ export const FramedShell = ({
           {renderBar({ vertical: layout === 'sidebar', atEnd })}
         </div>
         <div
+          ref={page}
           className={cn(
             'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden print:block print:overflow-visible',
             // Framed, the app is a card on the frame's ground, clear of the edge the tabs sit on.

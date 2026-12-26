@@ -9,7 +9,12 @@ import { useProducts } from '../useProducts';
 /** Shows archived products instead of the active ones. */
 const ArchivedToggle = () => {
   const { t } = useTranslation('product');
-  const [archived, setArchived] = useQueryState('archived', parseAsBoolean);
+
+  const [archived, setArchived] = useQueryState(
+    'archived',
+    parseAsBoolean.withOptions({ history: 'replace' }),
+  );
+
   const label = t('status.archived', 'Archived');
 
   return (

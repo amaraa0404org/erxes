@@ -246,7 +246,7 @@ export const FilterDialogDateView = ({
   filterKey: string;
   label?: string;
 }) => {
-  const [value, setValue] = useQueryState(filterKey);
+  const [value, setValue] = useQueryState(filterKey, { history: 'replace' });
   const { resetFilterState } = useFilterContext();
 
   return (

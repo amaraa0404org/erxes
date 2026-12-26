@@ -6,7 +6,8 @@ import { broadcastsFilters, type DayRange } from './useBroadcastsList';
 
 const DATES_KEY = 'dates';
 
-const useDatesParam = () => useQueryState(DATES_KEY, broadcastsFilters.dates);
+const useDatesParam = () =>
+  useQueryState(DATES_KEY, broadcastsFilters.dates.withOptions({ history: 'replace' }));
 
 /** "Nov 3 – Nov 9" or one day. */
 const useRangeLabel = () => {

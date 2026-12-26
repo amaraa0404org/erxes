@@ -42,7 +42,8 @@ const NoReceipts = () => {
   );
 };
 
-const useByDay = () => useQueryState('byDay', parseAsBoolean.withDefault(false));
+const useByDay = () =>
+  useQueryState('byDay', parseAsBoolean.withDefault(false).withOptions({ history: 'replace' }));
 
 /** Shows the receipts under the day each was made, with the day's count and totals. */
 const ByDayToggle = () => {

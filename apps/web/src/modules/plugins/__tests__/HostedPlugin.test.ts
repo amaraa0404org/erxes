@@ -66,7 +66,7 @@ const openFrame = async (getSession = async () => ({ token: 't', expiresAt: 'soo
           context: { page, theme: 'light', language: 'en', ...(branchIds && { branchIds }) },
           pages: ['all', 'plan'],
           getSession,
-          onNavigate: (to) => did.push(`to ${to}`),
+          onNavigate: (to, atOnce) => did.push(`${atOnce ? 'on' : 'goes'} to ${to}`),
           onFollow: (branch) => did.push(`follows ${branch}`),
           onToast: ({ tone, text }) => did.push(`${tone} ${text}`),
           onLeft: () => did.push('left'),
@@ -181,7 +181,20 @@ describe('a plugin whose screens run in a closed frame', () => {
         session: { token: 't', expiresAt: 'soon' },
       }),
     );
-    expect(did).toEqual(['to plan', `success ${'x'.repeat(200)}`, 'success saved']);
+    expect(did).toEqual(['on to plan', `success ${'x'.repeat(200)}`, 'success saved']);
+  });
+
+  it('tells a page that only sends on to another from one someone left', async () => {
+    const { did, draw, load, say } = await openFrame();
+
+    await load();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    say({ type: 'navigate', page: 'plan' });
+    await vi.waitFor(() => expect(did).toEqual(['goes to plan']));
+
+    await draw('plan');
+    say({ type: 'navigate', page: 'all' });
+    await vi.waitFor(() => expect(did).toEqual(['goes to plan', 'on to all']));
   });
 
   it('says it keeps to the top bar’s branch, and hears each change of it', async () => {

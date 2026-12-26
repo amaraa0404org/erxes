@@ -1,26 +1,15 @@
 import type { Role } from '@erxes/core-contract';
 import { IconChevronRight, IconLock, IconPlus, IconSearch } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, InputGroup, ScrollArea } from 'erxes-ui';
+import { buttonVariants, InputGroup, ScrollArea } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
-import { orpc } from '@erxes/core-contract/client';
+import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
 import { SettingsActions } from '../components/SettingsPage';
-import { RoleEditor } from './RoleEditor';
 import { rolesQuery, useRoleText } from './useRoles';
-
-const NEW_ROLE: Role = {
-  key: '',
-  name: '',
-  description: null,
-  permissions: [],
-  grantablePermissions: [],
-  builtin: false,
-  editable: true,
-  members: 0,
-};
 
 const grid =
   'grid grid-cols-[minmax(0,1fr)_18%_17%_23%_1rem] items-center gap-1 px-2 text-center sm:px-4';
@@ -44,7 +33,7 @@ const RoleSearch = ({ query, onQuery }: { query: string; onQuery: (value: string
   );
 };
 
-const RoleList = ({ roles, onSelect }: { roles: Role[]; onSelect: (key: string) => void }) => {
+const RoleList = ({ roles }: { roles: Role[] }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'roles' });
   const roleText = useRoleText();
   const can = useCan();
@@ -60,10 +49,10 @@ const RoleList = ({ roles, onSelect }: { roles: Role[]; onSelect: (key: string) 
     <div className="space-y-5">
       <SettingsActions>
         {can('roles.manage') && (
-          <Button onClick={() => onSelect('')}>
+          <Link to={paths.settings.roleNew} className={buttonVariants()}>
             <IconPlus />
             {t('create')}
-          </Button>
+          </Link>
         )}
       </SettingsActions>
       {roles.length > 7 && <RoleSearch query={query} onQuery={setQuery} />}
@@ -75,14 +64,13 @@ const RoleList = ({ roles, onSelect }: { roles: Role[]; onSelect: (key: string) 
           <span>{t('can-give')}</span>
         </div>
         {visible.map((role) => (
-          <button
-            type="button"
+          <Link
+            to={paths.settings.role(role.key)}
             className={
               grid +
               ' w-full py-4 text-sm tabular-nums hover:bg-muted/50 focus-visible:ring-inset focus-visible:ring-2'
             }
             key={role.key}
-            onClick={() => onSelect(role.key)}
           >
             <span className="min-w-0 text-left">
               <span className="flex items-center gap-2 font-medium">
@@ -104,7 +92,7 @@ const RoleList = ({ roles, onSelect }: { roles: Role[]; onSelect: (key: string) 
             <span>{count(role.permissions)}</span>
             <span>{count(role.grantablePermissions)}</span>
             <IconChevronRight aria-hidden className="size-4 text-muted-foreground" />
-          </button>
+          </Link>
         ))}
         {!visible.length && (
           <p className="p-6 text-center text-sm text-muted-foreground">{t('no-roles-found')}</p>
@@ -116,31 +104,11 @@ const RoleList = ({ roles, onSelect }: { roles: Role[]; onSelect: (key: string) 
 
 export const RolesSettingsPage = () => {
   const roles = useQuery(rolesQuery());
-  const catalog = useQuery(orpc.roles.permissions.queryOptions());
-  const [selected, setSelected] = useState<string | null>(null);
-  const role = selected === '' ? NEW_ROLE : roles.data?.data.find((item) => item.key === selected);
 
   return (
-    <ScrollArea className="min-h-0 flex-1" fitWidth key={selected ?? 'list'}>
+    <ScrollArea className="min-h-0 flex-1" fitWidth>
       <div className="mx-auto w-full max-w-4xl px-3 pt-5 pb-6 sm:px-8 sm:pt-8">
-        <QueryState query={roles}>
-          {({ data }) =>
-            role ? (
-              <QueryState query={catalog}>
-                {(permissions) => (
-                  <RoleEditor
-                    role={role}
-                    catalog={permissions.data}
-                    onClose={() => setSelected(null)}
-                    onSaved={setSelected}
-                  />
-                )}
-              </QueryState>
-            ) : (
-              <RoleList roles={data} onSelect={setSelected} />
-            )
-          }
-        </QueryState>
+        <QueryState query={roles}>{({ data }) => <RoleList roles={data} />}</QueryState>
       </div>
     </ScrollArea>
   );

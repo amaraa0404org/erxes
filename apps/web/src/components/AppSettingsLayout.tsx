@@ -1,4 +1,4 @@
-import { IconChevronLeft } from '@tabler/icons-react';
+import { IconX } from '@tabler/icons-react';
 import { AppLayout, NavigationMenuLinkItem, Sidebar } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -28,7 +28,7 @@ export const AppSettingsLayout = ({
         <Sidebar.Menu>
           <Sidebar.MenuItem>
             <Sidebar.MenuButton render={<Link to={exitTo} />}>
-              <IconChevronLeft />
+              <IconX />
               <span>{t('exit-settings', 'Exit settings')}</span>
             </Sidebar.MenuButton>
           </Sidebar.MenuItem>

@@ -65,7 +65,8 @@ export const FavoriteStar = ({ appLabel }: { appLabel?: string }) => {
               variant="nav"
               aria-label={buttonLabel}
               aria-pressed={Boolean(current)}
-              className="relative shrink-0"
+              // A phone's bar has no room for it.
+              className="relative shrink-0 max-sm:hidden"
             />
           }
         >

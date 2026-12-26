@@ -7,6 +7,7 @@ import { FavoriteStar } from '~/modules/favorites/FavoriteStar';
 import { NotificationsBell } from '~/modules/notifications/NotificationsBell';
 import { GlobalSearch } from '~/modules/search/GlobalSearch';
 import { WorkspaceMenu } from '~/modules/workspaces/WorkspaceMenu';
+import { WorkspaceBack } from './Back';
 import { SETTINGS_APP, useCoreAppLabel, useNavApps } from './apps';
 import { CoreTabAppSwitcher } from './CoreTabAppSwitcher';
 import { CoreTabAppTabs } from './CoreTabAppTabs';
@@ -16,7 +17,7 @@ import { CoreTabUserMenu } from './CoreTabUserMenu';
 import { useAppTabs } from './useAppTabs';
 
 /**
- * The workspace's own bar: its name, the app launcher and open app tabs, then search,
+ * The workspace's own bar: the way back, its name, the app launcher and open app tabs, then search,
  * assistant, notifications and settings, as a bar or (sidebar layout) a rail of icons. Each app
  * draws its own sidebar. The person sits at the end.
  */
@@ -33,7 +34,7 @@ export const CoreTab = ({
   const picking = useAtomValue(pickingState) !== null;
 
   return (
-    <CoreTabBar vertical={vertical} atEnd={atEnd}>
+    <CoreTabBar vertical={vertical} atEnd={atEnd} back={<WorkspaceBack apps={apps} />}>
       <WorkspaceMenu />
       {!vertical && <BranchInBar />}
       <CoreTabAppSwitcher

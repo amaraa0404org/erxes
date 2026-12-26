@@ -141,7 +141,9 @@ export const ImportExportPage = () => {
       </PageHeader>
       <Tabs
         value={tab}
-        onValueChange={(next) => void setParams({ tab: next, import: null, export: null })}
+        onValueChange={(next) =>
+          void setParams({ tab: next, import: null, export: null }, { history: 'replace' })
+        }
         className="flex min-h-0 flex-1 flex-col"
       >
         <div className="border-b px-4">

@@ -1,8 +1,9 @@
 import type { PermissionInfo, Role } from '@erxes/core-contract';
-import { IconArrowLeft, IconPencil, IconTrash } from '@tabler/icons-react';
+import { IconPencil, IconTrash } from '@tabler/icons-react';
 import { Button, Input, Textarea, useConfirm } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useLeaveWarning } from '~/lib/useLeaveWarning';
 import { PermissionBrowser } from './PermissionBrowser';
 import { useCan } from '~/modules/auth/session';
 import { useRoleAccess, useRoleMutations } from './useRoles';
@@ -208,8 +209,6 @@ type EditorProps = {
 };
 
 export const RoleEditor = ({ role, catalog, onClose, onSaved }: EditorProps) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'roles' });
-  const { confirm } = useConfirm();
   const can = useCan();
   const { canGive } = useRoleAccess();
   const draft = useRoleDraft(role, catalog);
@@ -226,27 +225,10 @@ export const RoleEditor = ({ role, catalog, onClose, onSaved }: EditorProps) => 
     onClose,
   );
 
-  const back = () => {
-    if (!draft.changes) return onClose();
-    void confirm({
-      message: t('leave-confirm'),
-      options: { okLabel: t('discard'), variants: { ok: 'destructive' } },
-    }).then(onClose);
-  };
+  useLeaveWarning(draft.changes > 0);
 
   return (
     <div className="space-y-4">
-      <Button
-        variant="ghost"
-        size="sm"
-        tone="muted"
-        className="-ml-2"
-        onClick={back}
-        disabled={save.isPending}
-      >
-        <IconArrowLeft />
-        {t('title')}
-      </Button>
       <RoleHeading
         role={role}
         draft={draft}

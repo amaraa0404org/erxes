@@ -45,7 +45,9 @@ const Face = ({ name, badge, dotted }: { name: string; badge?: ReactNode; dotted
           >
             {name}
           </span>
-          <span className="relative flex text-muted-foreground">
+          <span
+            className={cn('relative flex text-muted-foreground', badge && 'max-[360px]:hidden')}
+          >
             <IconChevronDown className="size-3.5" />
             {!picture && dot}
           </span>

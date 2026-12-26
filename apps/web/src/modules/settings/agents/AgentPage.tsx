@@ -93,7 +93,7 @@ export const AgentPage = () => {
   });
 
   const setTab = (next: string | null) =>
-    void setPage({ tab: next, reply: null, details: null, artifact: null });
+    void setPage({ tab: next, reply: null, details: null, artifact: null }, { history: 'replace' });
 
   const employee = agent.data && employeeOf(agent.data);
   const [tryKey, setTryKey] = useState(0);

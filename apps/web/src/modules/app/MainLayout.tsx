@@ -30,11 +30,6 @@ const PluginFloatingWidgets = lazyNamed(
   'PluginFloatingWidgets',
 );
 
-const ReturnTrip = lazyNamed(
-  () => import('~/modules/navigation/returnTrip').then((trip) => ({ ReturnTrip: trip.ReturnTrip })),
-  'ReturnTrip',
-);
-
 const NotificationAlerts = lazyNamed(
   () => import('~/modules/notifications/NotificationAlerts'),
   'NotificationAlerts',
@@ -133,7 +128,6 @@ export const MainLayout = () => {
       <BranchLine rail={appearance.layout === 'sidebar'} />
       <PageArea />
       <Suspense fallback={null}>
-        <ReturnTrip />
         <NotificationAlerts />
       </Suspense>
       <PickerHost />

@@ -42,7 +42,7 @@ export const ChatButton = () => {
     <CoreTabTooltip label={t('chat', 'Chat')}>
       <Button
         type="button"
-        size="icon"
+        size="icon-lg"
         variant="nav"
         aria-label={
           mentions

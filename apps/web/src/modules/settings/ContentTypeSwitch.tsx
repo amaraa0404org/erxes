@@ -4,7 +4,7 @@ import { useQueryState } from 'nuqs';
 
 /** Customers / Companies / Products switch for settings that exist per record type (`?type=`). */
 export const useContentTypeParam = (): [FieldContentType, (type: FieldContentType) => void] => {
-  const [type, setType] = useQueryState('type');
+  const [type, setType] = useQueryState('type', { history: 'replace' });
 
   return [
     type === 'company' || type === 'product' ? type : 'customer',

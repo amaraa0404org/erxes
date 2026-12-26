@@ -13,15 +13,18 @@ const sideOf = (vertical: boolean, atEnd: boolean): CoreTabSide => {
 
 /**
  * The top bar's frame, a bar or (sidebar layout) a rail of icons: the workspace's (`CoreTab`)
- * and Profile's draw the same one, so moving between them keeps the page still.
+ * and Profile's draw the same one, so moving between them keeps the page still. The way back is
+ * always its first button.
  */
 export const CoreTabBar = ({
   vertical = false,
   atEnd = false,
+  back,
   children,
 }: {
   vertical?: boolean;
   atEnd?: boolean;
+  back: ReactNode;
   children: ReactNode;
 }) => {
   const Bar = vertical ? 'nav' : 'header';
@@ -34,11 +37,12 @@ export const CoreTabBar = ({
             'relative flex shrink-0 items-center',
             vertical
               ? 'w-13 flex-col gap-1.5 px-1.5 py-2.5'
-              : 'h-12 gap-1 border-b border-border/80 bg-sidebar/95 px-2.5 backdrop-blur-sm sm:gap-2 sm:px-3',
+              : 'h-12 gap-1 border-b border-border/80 bg-sidebar/95 px-2.5 backdrop-blur-sm max-[360px]:gap-0.5 max-[360px]:px-1.5 sm:gap-2 sm:px-3',
             // A frame draws the ground; on a dark frame the icons turn light.
             'group-data-[framed=true]/layout:border-b-0 group-data-[framed=true]/layout:bg-transparent group-data-[framed=true]/layout:backdrop-blur-none dark:group-data-[framed=true]/layout:text-primary-foreground',
           )}
         >
+          {back}
           {children}
         </Bar>
       </Tooltip.Provider>
@@ -51,7 +55,7 @@ export const CoreTabActions = ({ children }: { children: ReactNode }) => (
   <div
     className={cn(
       'flex shrink-0 items-center gap-1 sm:gap-1.5',
-      useCoreTabVertical() ? 'mt-auto flex-col' : 'ml-auto',
+      useCoreTabVertical() ? 'mt-auto flex-col' : 'ml-auto max-[360px]:gap-0.5',
     )}
   >
     {children}

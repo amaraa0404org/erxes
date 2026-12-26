@@ -37,7 +37,7 @@ const sortQuery = {
 
 /** The list's order, kept in the URL (`?sort=amount&dir=asc`); newest first by default. */
 export const useRecordSort = () => {
-  const [{ sort, dir }, setSort] = useQueryStates(sortQuery);
+  const [{ sort, dir }, setSort] = useQueryStates(sortQuery, { history: 'replace' });
 
   return {
     sort: sort ? { by: sort, direction: dir ?? 'asc' } : null,

@@ -201,7 +201,7 @@ export const ChannelView = ({
           {!renderHeader && (
             <ChannelHeader
               channel={data}
-              onBack={nav.home}
+              onList={nav.home}
               onClose={onClose}
               onDetails={onDetails}
             />

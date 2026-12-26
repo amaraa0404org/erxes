@@ -19,7 +19,7 @@ export const OptionFilter = {
     </Filter.Item>
   ),
   View: ({ filterKey, options }: OptionFilterProps) => {
-    const [value, setValue] = useQueryState(filterKey);
+    const [value, setValue] = useQueryState(filterKey, { history: 'replace' });
 
     return (
       <Filter.View filterKey={filterKey}>

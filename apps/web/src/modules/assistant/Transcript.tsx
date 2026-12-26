@@ -203,7 +203,12 @@ export const Transcript = ({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
+      <div
+        ref={scroller}
+        onScroll={onScroll}
+        data-keeps-scroll
+        className="min-h-0 flex-1 overflow-y-auto"
+      >
         <ol ref={list} className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 pt-5 pb-8">
           {history && <EarlierRow history={history} />}
           {messages.map((message, index) => (

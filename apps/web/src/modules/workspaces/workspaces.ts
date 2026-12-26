@@ -52,6 +52,10 @@ export const pageOrganization = () => {
 /** The router's base on a page under `/o/<orgId>/`; none on an unscoped page. */
 export const routerBasename = workspaceOrgId ? orgBasePath(workspaceOrgId) : undefined;
 
+/** Whether `page` is one of a person's own, outside every workspace. */
+export const isPersonalPage = (page: string) =>
+  [paths.personal.root, paths.server].some((root) => page === root || page.startsWith(`${root}/`));
+
 /** The page's path as the router sees it, outside React: without the `/o/<orgId>` base. */
 export const routerPathname = () =>
   window.location.pathname.slice(routerBasename?.length ?? 0) || paths.home;

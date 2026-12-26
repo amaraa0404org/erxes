@@ -5,7 +5,6 @@ import {
   IconBell,
   IconBrain,
   IconBuilding,
-  IconChevronLeft,
   IconPlug,
   IconShieldLock,
   IconSparkles,
@@ -103,7 +102,7 @@ const NavGroup = ({ label, children }: PropsWithChildren<{ label: string }>) => 
   </Sidebar.Group>
 );
 
-/** Back to the workspace used last, or the first one; none without a workspace. */
+/** Out of Profile, into the workspace used last, or the first one; none without a workspace. */
 const BackToWorkspace = ({ person }: { person: PersonalIdentity }) => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
   const last = useAtomValue(lastWorkspaceState);
@@ -118,7 +117,6 @@ const BackToWorkspace = ({ person }: { person: PersonalIdentity }) => {
       <Sidebar.Menu>
         <Sidebar.MenuItem>
           <Sidebar.MenuButton render={<PlainLink to={workspaceAddress(workspace.orgId)} />}>
-            <IconChevronLeft className="size-4 text-muted-foreground" />
             <WorkspaceBadge name={workspace.name} logoUrl={workspace.logoUrl} size="sm" />
             <span className="min-w-0 truncate">
               {t('back-to-app', 'Back to {{name}}', { name: workspace.name })}

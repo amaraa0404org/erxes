@@ -5,7 +5,7 @@ import { useQueryState } from 'nuqs';
 import { NuqsAdapter } from 'nuqs/adapters/react-router/v7';
 import { type ReactNode, Suspense } from 'react';
 import { I18nextProvider } from 'react-i18next';
-import { BrowserRouter, Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { CrashBoundary } from '~/components/CrashBoundary';
 import { FullScreenError, FullScreenSpinner, LoadPage } from '~/components/FullScreen';
 import { orpc, workspaceOrgId, isApiError } from '@erxes/core-contract/client';
@@ -13,6 +13,7 @@ import { LANDING } from '~/lib/landing';
 import { paths } from '~/lib/paths';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { nextPageQuery, signInAddress } from '~/lib/nextPage';
+import { ScreenBack } from '~/modules/navigation/Back';
 import { queryClient } from '~/lib/queryClient';
 import { useLastError } from '~/lib/useLastError';
 import { ThemeEffect } from '~/modules/app/ThemeEffect';
@@ -25,7 +26,8 @@ import {
 import { arrivedChallenge } from '~/modules/auth/signInFlow';
 import { isAuthorizeRequest } from '~/modules/workspaces/authorizeRequest';
 import { WorkspaceGate } from '~/modules/workspaces/WorkspaceGate';
-import { routerBasename } from '~/modules/workspaces/workspaces';
+import { WorkspaceRouter } from '~/modules/workspaces/WorkspaceRouter';
+import { isPersonalPage, routerBasename } from '~/modules/workspaces/workspaces';
 import { i18n } from './i18n';
 
 // Sign-in is the first page signed out; the rarer pages load when needed. The app's code starts
@@ -153,7 +155,12 @@ const PersonalScreen = ({ page }: { page: (person: PersonalIdentity) => ReactNod
   }
 
   if (query.isError)
-    return <FullScreenError error={query.error} onRetry={() => void query.refetch()} />;
+    return (
+      <>
+        <ScreenBack />
+        <FullScreenError error={query.error} onRetry={() => void query.refetch()} />
+      </>
+    );
 
   // They just signed up with an emailed code: it knows no name.
   if (!query.data.fullName) return <IntroducePage person={query.data} />;
@@ -170,10 +177,6 @@ const workspacesPage = (person: PersonalIdentity) =>
   ) : (
     <FirstWorkspacePage person={person} />
   );
-
-/** The pages of a person's own, outside every workspace. */
-const isPersonalPage = (page: string) =>
-  [paths.personal.root, paths.server].some((root) => page === root || page.startsWith(`${root}/`));
 
 const Screen = () => {
   const { pathname } = useLocation();
@@ -209,7 +212,12 @@ const WorkspaceScreen = () => {
     return workspaceOrgId ? <WorkspaceUnavailable /> : <PersonalScreen page={workspacesPage} />;
 
   if (session.isError) {
-    return <FullScreenError error={session.error} onRetry={() => void session.refetch()} />;
+    return (
+      <>
+        <ScreenBack />
+        <FullScreenError error={session.error} onRetry={() => void session.refetch()} />
+      </>
+    );
   }
 
   // An app asks to act as someone in several workspaces: core came back to ask which one it gets.
@@ -229,20 +237,19 @@ export const App = () => (
   <QueryClientProvider client={queryClient}>
     <I18nextProvider i18n={i18n}>
       {/* Jotai runs on its default store, which i18n also reads the saved language from. */}
-      {/* Under `/o/<orgId>/` every route and link is that organisation's. */}
-      <BrowserRouter basename={routerBasename}>
+      <WorkspaceRouter>
         {/* Query state goes through the router (not shallow), so useLocation sees it and
               history state such as the side panel's tabs survives; a change adds a history entry. */}
         <NuqsAdapter defaultOptions={{ shallow: false, history: 'push' }}>
           <Toaster />
           <ThemeEffect />
-          <CrashBoundary scope="app">
+          <CrashBoundary scope="app" action={<ScreenBack />}>
             <Suspense fallback={<FullScreenSpinner />}>
               <Screen />
             </Suspense>
           </CrashBoundary>
         </NuqsAdapter>
-      </BrowserRouter>
+      </WorkspaceRouter>
     </I18nextProvider>
   </QueryClientProvider>
 );

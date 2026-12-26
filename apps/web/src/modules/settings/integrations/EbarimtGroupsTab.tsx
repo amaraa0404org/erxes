@@ -14,12 +14,15 @@ const STATES = ['active', 'inactive'] as const;
 
 /** The list's filters, kept in the address: text, main or sub product, on or off. */
 const useGroupFilters = () =>
-  useQueryStates({
-    q: parseAsString,
-    main: parseAsString,
-    sub: parseAsString,
-    state: parseAsStringLiteral(STATES),
-  });
+  useQueryStates(
+    {
+      q: parseAsString,
+      main: parseAsString,
+      sub: parseAsString,
+      state: parseAsStringLiteral(STATES),
+    },
+    { history: 'replace' },
+  );
 
 type Filters = ReturnType<typeof useGroupFilters>[0];
 

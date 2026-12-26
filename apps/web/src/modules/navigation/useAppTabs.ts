@@ -1,7 +1,5 @@
 import { useAtomValue } from 'jotai';
-import { useConfirm } from 'erxes-ui';
 import { useEffect, useEffectEvent } from 'react';
-import { useTranslation } from 'react-i18next';
 import { hasUnsavedChanges } from '~/lib/useLeaveWarning';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
@@ -10,6 +8,7 @@ import { withoutBranch } from '~/modules/branch/branchAddress';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { appOfPath, type NavApp, SETTINGS_APP, useCoreAppLabel, useNavApps } from './apps';
 import { type PersonalTabs, usePersonalTabs } from './useAppTabsState';
+import { useLeaveConfirm } from './useLeaveConfirm';
 
 /** Finds the page of the app the member used last here, else their first app. */
 export const useLastAppPath = () => {
@@ -22,24 +21,6 @@ export const useLastAppPath = () => {
     const app = apps.find(({ id }) => id === recent) ?? apps[0] ?? SETTINGS_APP;
 
     return last[app.id] ?? paths.app(app.path);
-  };
-};
-
-/** Closing the open page's tab (`leaving`) with unsaved changes on it asks first. */
-const useLeaveConfirm = () => {
-  const { t } = useTranslation('common', { keyPrefix: 'navigation' });
-  const { confirm } = useConfirm();
-
-  return (leaving: boolean, then: () => void) => {
-    if (!leaving || !hasUnsavedChanges()) return then();
-
-    void confirm({
-      message: t('close-unsaved', 'Close with unsaved changes?'),
-      options: {
-        description: t('close-unsaved-description', 'This page has changes that aren’t saved yet.'),
-        okLabel: t('close-unsaved-ok', 'Close'),
-      },
-    }).then(then);
   };
 };
 
@@ -131,7 +112,10 @@ export const useAppTabs = (apps: NavApp[]) => {
     }));
 
   const leave = (rest: string[], then: () => void) =>
-    confirmLeave(Boolean(routeApp) && !rest.includes(routeApp?.id ?? ''), then);
+    confirmLeave(
+      routeApp !== undefined && !rest.includes(routeApp.id) && hasUnsavedChanges(),
+      then,
+    );
 
   /** Opens this organisation's app `id`, or the home page when it isn't one. */
   const openHere = (id: string | undefined) => {

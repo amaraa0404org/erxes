@@ -218,6 +218,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `<Aurora>` The brand's night sky, slow lights behind `children`.
 - `Avatar.{Image, Fallback}` A person's picture, round or square, falling back to their initials.
 - `type AvatarProps` A `span`'s props plus `corners`, `ring` and `size`.
+- `<BackButton side href onGo place compact>` The one way back: an arrow, first at the left of a top bar.
 - `<Badge variant size onClose>` A small tinted label for a status, tag or count; `onClose` adds an x.
 - `type BadgeProps { onClose }` Div props plus `variant`, `size` and `onClose`, which adds a remove x.
 - `badgeVariants` The badge's classes by `variant` and `size`, to style another element.
@@ -249,7 +250,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `Empty.{Header, Title, Description, Content, Media}` A list's or page's empty state: icon, title, a line and an action.
 - `Form.{Control, Description, Field, Item, Label, …}` react-hook-form's provider with field, label, control and error parts.
 - `HoverCard.{Trigger, Content}` A preview card that opens when the pointer rests on a link, after 700ms.
-- `<IconTip label hotkey>` The hover label of an icon-only button, with its shortcut if it has one.
+- `<IconTip label hotkey side>` The hover label of an icon-only button, with its shortcut if it has one.
 - `InfoCard.{Content}` A tinted dashboard tile: a caps title, an info tip and a content box.
 - `Input.{Number}` A themed text input; `Input.Number` adds thousands separators.
 - `InputGroup.{Addon, Input, Textarea}` An input or textarea with an icon or button inside the same box.

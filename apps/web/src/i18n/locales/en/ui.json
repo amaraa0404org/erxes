@@ -1,4 +1,8 @@
 {
+  "back": {
+    "back": "Back",
+    "to": "Back to {{place}}"
+  },
   "badge": {
     "remove": "Remove"
   },
