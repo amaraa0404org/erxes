@@ -2,7 +2,8 @@
 // @vitest-environment-options { "settings": { "device": { "prefersReducedMotion": "reduce" } } }
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { loaded, setupPageRender } from '../../../lib/render-page';
+import { actUntil } from '../../../lib/render-in-dom';
+import { setupPageRender } from '../../../lib/render-page';
 import { type HostSession, HostSessionProvider } from '../../../utils/session';
 import { ListFilter, type TListFilterField, useListFilterParams } from '../ListFilter';
 
@@ -47,7 +48,7 @@ const listAt = async (filter: unknown) => {
     moved,
   );
 
-  await loaded(() => container.textContent.includes('Taken'));
+  await actUntil(() => container.textContent.includes('Taken'));
 
   const said = container.querySelector('output')?.textContent;
 
@@ -81,7 +82,7 @@ const openMenu = async (container: HTMLElement, value: string) => {
   );
 
   act(() => button?.click());
-  await loaded(() => document.querySelector('[cmdk-item]') !== null);
+  await actUntil(() => document.querySelector('[cmdk-item]') !== null);
 
   return [...document.querySelectorAll<HTMLElement>('[cmdk-item]')];
 };
@@ -117,7 +118,7 @@ describe('a list’s date filter', () => {
     ]);
 
     act(() => items.find((item) => item.textContent.startsWith('This year'))?.click());
-    await loaded(() => kept() !== null);
+    await actUntil(() => kept() !== null);
     expect(kept()).toEqual({
       match: 'all',
       rules: [{ match: 'all', rules: between('2027-01-01', '2027-12-31'), period: 'this_year' }],

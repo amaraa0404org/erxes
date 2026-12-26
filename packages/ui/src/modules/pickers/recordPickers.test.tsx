@@ -2,6 +2,7 @@
 import type { OnUrlUpdateFunction } from 'nuqs/adapters/testing';
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vite-plus/test';
+import { actUntil } from '../../lib/render-in-dom';
 import { settle, setupPageRender } from '../../lib/render-page';
 import { Filter } from '../filter/components/Filter';
 import type { CustomerContact, ContactSearchQueries } from '../records/contacts';
@@ -337,8 +338,7 @@ describe('SelectMember', () => {
     );
 
     // The member picker's code loads on first use, then the team.
-    await settle();
-    await settle();
+    await actUntil(() => container.textContent.includes('Bold'));
     expect(container.textContent).toContain('Bold');
 
     await open(container);

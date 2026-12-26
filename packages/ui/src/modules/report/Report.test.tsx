@@ -2,7 +2,8 @@
 import { act, type ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { Toaster } from '../../components/toaster';
-import { loaded, settle, setupPageRender } from '../../lib/render-page';
+import { actUntil } from '../../lib/render-in-dom';
+import { settle, setupPageRender } from '../../lib/render-page';
 import { ReportPageContainer, ReportTable } from './Report';
 
 const render = setupPageRender();
@@ -27,7 +28,7 @@ const page = async (props: Omit<ComponentProps<typeof ReportPageContainer>, 'chi
       </ReportPageContainer>
     </>,
   );
-  await loaded(() => size() !== undefined);
+  await actUntil(() => size() !== undefined);
   await settle();
 };
 
@@ -132,7 +133,7 @@ describe('ReportPageContainer', () => {
   it('says why an export failed', async () => {
     await page({ onExport: () => Promise.reject(new Error('The server is down')) });
     act(() => button('Export to excel')?.click());
-    await loaded(() => document.body.textContent?.includes('The server is down') ?? false);
+    await actUntil(() => document.body.textContent?.includes('The server is down') ?? false);
 
     expect(document.body.textContent).toContain('Not exported');
     expect(document.body.textContent).toContain('The server is down');
