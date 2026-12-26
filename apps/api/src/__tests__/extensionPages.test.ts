@@ -124,6 +124,7 @@ describe('what an extension adds to erxes', { timeout: 120_000 }, () => {
         name: 'Acme',
         userId: t.ids.patAcme,
         owner: true,
+        managesPlugins: true,
         support: false,
         seats: 1,
       },
@@ -132,7 +133,7 @@ describe('what an extension adds to erxes', { timeout: 120_000 }, () => {
     const inGlobex = await call('desk', { headers: signedIn(pat.cookie(), t.ids.globex) });
 
     expect(inGlobex.seen?.visitor).toMatchObject({
-      workspace: { userId: t.ids.patGlobex, owner: false, seats: 2 },
+      workspace: { userId: t.ids.patGlobex, owner: false, managesPlugins: false, seats: 2 },
     });
   });
 
