@@ -106,7 +106,7 @@ const ask = async (scope: AgentScope, content: string, answer: string) => {
 
   const submission = await startRun(agent, scope, { type: 'input', content });
 
-  return (await submission.wait(BACKGROUND_CONTEXT)).status;
+  return (await submission.wait()).status;
 };
 
 const { agentDurableMetadata: metadata } = schema;
@@ -203,7 +203,7 @@ describe('agent host', () => {
 
     const submission = await startRun(agent, scope, { type: 'input', content: 'Ping 35 times.' });
 
-    expect((await submission.wait(BACKGROUND_CONTEXT)).status).toBe('done');
+    expect((await submission.wait()).status).toBe('done');
   });
 
   it('clears the turn limit a conversation stored before, so its next long run finishes', async () => {
@@ -224,7 +224,7 @@ describe('agent host', () => {
 
     const submission = await startRun(agent, scope, { type: 'input', content: 'Ping 35 times.' });
 
-    expect((await submission.wait(BACKGROUND_CONTEXT)).status).toBe('done');
+    expect((await submission.wait()).status).toBe('done');
   });
 
   it("ends a run that reaches an agent's own turn limit with a failure", async () => {
@@ -233,7 +233,7 @@ describe('agent host', () => {
     faux.setResponses(pings(4));
 
     const submission = await startRun(capped, scope, { type: 'input', content: 'Ping forever.' });
-    const settled = await submission.wait(BACKGROUND_CONTEXT);
+    const settled = await submission.wait();
     const view = await watchUntil(scope, settled.conversationId, (seen) => !!failure(seen), capped);
 
     expect(settled.status).toBe('unanswered');

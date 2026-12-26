@@ -203,11 +203,11 @@ export const startJobs = async (list: JobQueue[], { work, send }: StartOptions) 
 };
 
 /**
- * Stops the workers after the jobs in progress (up to 30 s), then disconnects.
+ * Stops the workers after the jobs in progress (up to `timeout` ms), then disconnects.
  * The queue stays reachable until then: those jobs still complete and enqueue.
  */
-export const stopJobs = async () => {
-  await connection.get()?.stop({ graceful: true, timeout: 30_000 });
+export const stopJobs = async (timeout = 30_000) => {
+  await connection.get()?.stop({ graceful: true, timeout });
   connection.clear();
   queues.clear();
 };
