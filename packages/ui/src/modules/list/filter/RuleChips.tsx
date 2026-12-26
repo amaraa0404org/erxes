@@ -105,7 +105,7 @@ const RuleChip = ({ rule, index }: { rule: TFilterRule; index: number }) => {
         onSelect={(op) => pick(withOperator(shown, op))}
         button={<Segment className="shrink-0 px-2 text-muted-foreground">{text.op}</Segment>}
       />
-      {!NO_VALUE.has(opOf(shown)) && (
+      {!NO_VALUE.has(opOf(shown, field)) && (
         <ValuePart
           rule={shown}
           field={field}

@@ -56,6 +56,7 @@ type RecordTableColumnDef
 type RecordTimelineProps
 type TAssistantAgent
 type TAssistantAgentCardProps
+type TBranchHost
 type TCheckedListType
 type TConditionField
 type TConditionGroup
@@ -117,6 +118,7 @@ value Badge
 value Board
 value BotBadge
 value BranchBadge
+value BranchProvider
 value BranchesInline
 value Breadcrumb
 value Button
@@ -194,6 +196,7 @@ value NavigationMenuGroup
 value NavigationMenuLinkItem
 value NumberField
 value OtpInput
+value PERIODS
 value PageContainer
 value PageHeader
 value PageSubHeader
@@ -279,6 +282,7 @@ value buttonVariants
 value cn
 value companyTitle
 value customerTitle
+value daysOfPeriod
 value displayNum
 value editorText
 value fixNum
@@ -295,6 +299,7 @@ value isCurrencyCode
 value isRule
 value isUndefinedOrNull
 value jsonOf
+value lastDays
 value listFilterQuery
 value loadPhoneFormatter
 value localTimeZone
@@ -366,6 +371,7 @@ value useSortList
 value useSortRoleDescription
 value useTagOptions
 value useToast
+value useTopBarBranch
 value useUnits
 value useUpload
 value workspaceBasePath

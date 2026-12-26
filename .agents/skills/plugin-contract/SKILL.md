@@ -296,6 +296,14 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      The prop's type (`TCheckedListType`) fails the plugin's type check on a type core can't
      store (`sales:sale-return`, or one typed only as `string`), and web shows such a list with
      "All …" alone and names the type in the console.
+     A list's dates take periods ("this quarter"): a from–to group whose `period` names it, which a
+     reader that drops `period` reads as the days it had when it was made. `useListFilterParams()`
+     sends days (`yyyy-MM-dd`), each rule with the workspace's `zone`; `compileFilter` starts the
+     days there, and an SDK that drops `zone` starts them at the database's midnight.
+     The top bar's branch is the address key `inBranch` (a branch's id, or `all`):
+     `useListFilterParams({ branch })` adds it to the filter as an `in` rule on that path, and
+     `useTopBarBranch()` gives a dashboard its ids. A closed frame says
+     `{ type: 'follows', branch: true }` on each such page and gets `branchIds` in its context.
      `DisplayMenu` and `useListDisplay` take built-in displays and the list's own
      (`TListDisplayOption`: `key`, `label`, `icon`), and keep the chosen key per `list` in the
      browser: a list's name and its displays' keys are the contract.

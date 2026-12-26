@@ -6,6 +6,7 @@ import {
   DELAY_UNITS,
   HOOK_COMPANY_KEYS,
   HOOK_CUSTOMER_KEYS,
+  LIST_PERIODS,
   REENTRY_RULES,
   RELATIVE_DATE_UNITS,
   SCHEDULE_INTERVALS,
@@ -51,6 +52,8 @@ export const ConditionRule: z.ZodType<ConditionRule> = z.lazy(() =>
     value: z.unknown().optional(),
     /** On a list filter's relation rule: only the related rows that match. */
     where: ConditionGroup.optional(),
+    /** On a list filter's day: the time zone it starts in. */
+    zone: z.string().max(60).optional(),
   }),
 );
 
@@ -61,6 +64,8 @@ export const ConditionGroup: z.ZodType<ConditionGroup> = z.lazy(() =>
   z.object({
     match: z.enum(CONDITION_MATCHES),
     rules: z.array(z.union([ConditionRule, ConditionGroup])).max(50),
+    /** A list filter's period, whose first and last day the rules hold as they were when picked. */
+    period: z.enum(LIST_PERIODS).optional(),
   }),
 );
 

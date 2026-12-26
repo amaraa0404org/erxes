@@ -1,5 +1,6 @@
 import { Spinner } from 'erxes-ui';
 import { useQuery } from '@tanstack/react-query';
+import { BranchHost } from '~/modules/branch/BranchHost';
 import { HostedPluginPage } from './HostedPluginPage';
 import { PluginBoundary, PluginError } from './PluginBoundary';
 import { loadedPluginComponent, loadPluginComponent } from './remotes';
@@ -48,13 +49,16 @@ const RemotePluginPage = ({ plugin, module }: { plugin: LoadedPlugin; module: st
 };
 
 /** A plugin app's pages: its own code, or its screens in a closed frame. */
-export const PluginPage = ({ plugin, module }: { plugin: LoadedPlugin; module: string }) =>
-  plugin.frame && plugin.plugin ? (
-    <HostedPluginPage
-      name={plugin.plugin}
-      title={plugin.title ?? plugin.plugin}
-      screens={plugin.frame}
-    />
-  ) : (
-    <RemotePluginPage plugin={plugin} module={module} />
-  );
+export const PluginPage = ({ plugin, module }: { plugin: LoadedPlugin; module: string }) => (
+  <BranchHost>
+    {plugin.frame && plugin.plugin ? (
+      <HostedPluginPage
+        name={plugin.plugin}
+        title={plugin.title ?? plugin.plugin}
+        screens={plugin.frame}
+      />
+    ) : (
+      <RemotePluginPage plugin={plugin} module={module} />
+    )}
+  </BranchHost>
+);

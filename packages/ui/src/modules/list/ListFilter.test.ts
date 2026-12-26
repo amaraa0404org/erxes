@@ -181,7 +181,7 @@ describe('ListFilter outside erxes', () => {
     ['an unknown operator', { match: 'all', rules: [{ ...rule, op: 'nearly' }] }],
     ['a path core refuses', { match: 'all', rules: [{ ...rule, path: 'stageId' }] }],
     ['more rules than core takes', { match: 'all', rules: Array.from({ length: 51 }, () => rule) }],
-    ['groups nested past three', nested(4)],
+    ['groups nested past four', nested(5)],
   ])('reads a filter with %s as none', async (_, filter) => {
     const container = await render(
       [

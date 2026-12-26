@@ -1,3 +1,4 @@
+import { textOf } from '../../lib/text';
 import {
   isRule,
   LIST_VALUE,
@@ -9,6 +10,7 @@ import {
   type TConditionOperator,
   type TConditionRule,
 } from './conditions';
+import { daysOfPeriod, type TDays, type TPeriod } from './periods';
 
 /*
  * Rules as the filter and condition editors edit them. Only those editors import this: they load
@@ -44,15 +46,23 @@ const isBetween = (node: TConditionRule | TConditionGroup): node is TBetween => 
 /** A rule as the editors show one: a rule, or a "between" group. */
 export type TFilterRule = TConditionRule | TBetween;
 
-/** The operators the editors offer: core's, and "between". */
-export type TFilterOperator = TConditionOperator | 'between';
+/** The operators the editors offer: core's, "between", and "is in" a period or days. */
+export type TFilterOperator = TConditionOperator | 'between' | 'period';
 
 export const isFilterRule = (node: TConditionRule | TConditionGroup): node is TFilterRule =>
   isRule(node) || isBetween(node);
 
 export const pathOf = (rule: TFilterRule) => (isRule(rule) ? rule.path : rule.rules[0].path);
 
-export const opOf = (rule: TFilterRule): TFilterOperator => (isRule(rule) ? rule.op : 'between');
+/** A rule's operator. On a field with periods, "in the last …" and "between" are both "is in". */
+export const opOf = (
+  rule: TFilterRule,
+  field: Pick<TConditionField, 'periods'> | undefined,
+): TFilterOperator => {
+  if (field?.periods && (!isRule(rule) || rule.op === 'within_last')) return 'period';
+
+  return isRule(rule) ? rule.op : 'between';
+};
 
 export const between = (path: string, from: unknown, to: unknown): TBetween => ({
   match: 'all',
@@ -61,6 +71,13 @@ export const between = (path: string, from: unknown, to: unknown): TBetween => (
     { path, op: 'lte', value: to },
   ],
 });
+
+/** A period on a field, with the days it is on `today`, for readers that know only those. */
+export const inPeriod = (path: string, period: TPeriod, today: string): TBetween => {
+  const { from, to } = daysOfPeriod(period, today);
+
+  return { ...between(path, from, to), period };
+};
 
 /**
  * A relation's measures always have a value (no records count 0), and a rule on one carries its
@@ -71,14 +88,29 @@ const RELATION_OPERATORS: Record<string, readonly TFilterOperator[]> = {
   date: ['within_last', 'more_than_ago', 'within_next', 'eq', 'lt', 'gt'],
 };
 
+/** A date with periods: "is in" holds them, the last days, and any days from one to another. */
+const PERIOD_OPERATORS: readonly TFilterOperator[] = [
+  'period',
+  'within_next',
+  'more_than_ago',
+  'eq',
+  'lt',
+  'gt',
+  'anniversary_within',
+  'exists',
+  'not_exists',
+];
+
 /** The operators that fit a field, by its type, in the order the menus list them. */
 export const operatorsFor = (
-  field: Pick<TConditionField, 'type' | 'relation'> | undefined,
+  field: Pick<TConditionField, 'type' | 'relation' | 'periods'> | undefined,
 ): readonly TFilterOperator[] => {
   const type = field?.type;
   const related = field?.relation && type ? RELATION_OPERATORS[type] : undefined;
 
   if (related) return related;
+
+  if (field?.periods) return PERIOD_OPERATORS;
 
   switch (type) {
     case 'date':
@@ -119,11 +151,11 @@ export const operatorsFor = (
 
 /** A new rule on `field`: its type's first operator, no value yet. */
 export const ruleFor = (
-  field: Pick<TConditionField, 'path' | 'type' | 'relation'>,
+  field: Pick<TConditionField, 'path' | 'type' | 'relation' | 'periods'>,
 ): TFilterRule => {
   const op = operatorsFor(field)[0] ?? 'eq';
 
-  if (op === 'between') return between(field.path, undefined, undefined);
+  if (op === 'between' || op === 'period') return between(field.path, undefined, undefined);
 
   if (op === 'within_last') return { path: field.path, op, value: { amount: 30, unit: 'days' } };
 
@@ -135,6 +167,20 @@ export const valuesBetween = (rule: TBetween): [unknown, unknown] => [
   rule.rules[0].value,
   rule.rules[1].value,
 ];
+
+/** A value as a day (`yyyy-MM-dd`), when it is one. */
+export const dayOf = (value: unknown) => {
+  const text = textOf(value);
+
+  return /^\d{4}-\d{2}-\d{2}/.test(text) ? text.slice(0, 10) : undefined;
+};
+
+/** The days a "between" keeps, once both are picked. */
+export const daysBetween = (rule: TBetween): TDays | undefined => {
+  const [from, to] = valuesBetween(rule).map(dayOf);
+
+  return from && to ? { from, to } : undefined;
+};
 
 /** `subject.related.<plugin>.<relation>` of a measure's path; null off a relation. */
 const relationOf = (path: string) =>
@@ -165,7 +211,9 @@ export const withField = (
 
   return withWhereOf(
     rule,
-    isRule(rule) ? { ...rule, path: to.path } : between(to.path, ...valuesBetween(rule)),
+    isRule(rule)
+      ? { ...rule, path: to.path }
+      : { ...rule, ...between(to.path, ...valuesBetween(rule)) },
   );
 };
 
@@ -181,7 +229,11 @@ export const withOperator = (rule: TFilterRule, op: TFilterOperator): TFilterRul
 
 const operatorChanged = (rule: TFilterRule, op: TFilterOperator): TFilterRule => {
   const path = pathOf(rule);
-  const current = opOf(rule);
+  const current = isRule(rule) ? rule.op : 'between';
+
+  if (op === 'period') {
+    return !isRule(rule) || current === 'within_last' ? rule : between(path, undefined, undefined);
+  }
 
   if (op === 'between') {
     return isRule(rule) && kindOf(current) === 'one'
@@ -189,11 +241,11 @@ const operatorChanged = (rule: TFilterRule, op: TFilterOperator): TFilterRule =>
       : between(path, undefined, undefined);
   }
 
-  if (!isRule(rule)) return { path, op, value: NO_VALUE.has(op) ? undefined : rule.rules[0].value };
-
-  if (kindOf(op) === kindOf(current)) return { ...rule, op };
+  if (isRule(rule) && kindOf(op) === kindOf(current)) return { ...rule, op };
 
   if (kindOf(op) === 'relative') return { path, op, value: { amount: 30, unit: 'days' } };
+
+  if (!isRule(rule)) return { path, op, value: NO_VALUE.has(op) ? undefined : rule.rules[0].value };
 
   if (kindOf(op) === 'list' && rule.value !== undefined && kindOf(current) === 'one') {
     return { path, op, value: [rule.value] };

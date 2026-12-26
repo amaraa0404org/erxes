@@ -21,7 +21,7 @@ const OperatorMenu = ({
   onSelect: (op: TFilterOperator) => void;
 }) => {
   const label = useOperatorLabel();
-  const current = opOf(rule);
+  const current = opOf(rule, field);
   const ops = operatorsFor(field);
 
   return (
@@ -128,8 +128,8 @@ export const ValuePart = ({
   lookups: TConditionLookups;
   onChange: (next: TFilterRule) => void;
 }) => {
-  const op = opOf(rule);
-  const calendar = field.type === 'date' && !RELATIVE.has(op);
+  const op = opOf(rule, field);
+  const calendar = field.type === 'date' && op !== 'period' && !RELATIVE.has(op);
   const typed = field.type === 'number' || field.type === 'text';
 
   return (

@@ -1,6 +1,7 @@
 import { type ConditionGroup, RecordFilter } from '@erxes/core-contract';
-import { callerUserId, users } from '@erxes/core-db';
+import { callerUserId, type Db, users } from '@erxes/core-db';
 import { compileFilter, type FilterFields, invalidFilter } from '@erxes/plugin-sdk/filter';
+import { orgTimezone } from '~/lib/orgTime';
 
 /**
  * What the team members list filters by: the paths its `ListFilter` fields name
@@ -25,7 +26,7 @@ const USER_FILTER_FIELDS: FilterFields = {
 };
 
 /** The list's `filter` (JSON of a condition group) as SQL on the users; 400 `INVALID_FILTER` when it doesn't fit. */
-export const compileUserFilter = (filter: string | undefined) => {
+export const compileUserFilter = async (client: Db, filter: string | undefined) => {
   if (!filter) return undefined;
 
   let group: ConditionGroup;
@@ -36,5 +37,8 @@ export const compileUserFilter = (filter: string | undefined) => {
     throw invalidFilter('The filter is not a valid condition group');
   }
 
-  return compileFilter(USER_FILTER_FIELDS, group, { me: callerUserId() });
+  return compileFilter(USER_FILTER_FIELDS, group, {
+    me: callerUserId(),
+    timeZone: await orgTimezone(client),
+  });
 };

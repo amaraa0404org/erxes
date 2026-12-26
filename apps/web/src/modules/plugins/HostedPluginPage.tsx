@@ -9,6 +9,7 @@ import {
   PageContainer,
   PageHeader,
   Sidebar,
+  useTopBarBranch,
   useToast,
 } from 'erxes-ui';
 import { useState } from 'react';
@@ -36,6 +37,9 @@ const Screen = ({ name, title, screens, page }: HostedPlugin & { page: string })
   const theme = useAppliedTheme();
   const [attempt, setAttempt] = useState(0);
   const [left, setLeft] = useState(false);
+  // Each page says for itself whether it keeps to the top bar's branch.
+  const [following, setFollowing] = useState<string>();
+  const branchIds = useTopBarBranch(following === page && !left);
 
   if (left) {
     return (
@@ -66,9 +70,10 @@ const Screen = ({ name, title, screens, page }: HostedPlugin & { page: string })
       key={`${screens.url}#${attempt}`}
       title={title}
       src={screens.url}
-      context={{ page, theme, language: i18n.language }}
+      context={{ page, theme, language: i18n.language, ...(branchIds && { branchIds }) }}
       pages={screens.pages.map(({ path }) => path)}
       getSession={() => orpc.plugins.session.call({ name })}
+      onFollow={(branch) => setFollowing(branch ? page : undefined)}
       onNavigate={(next) => void navigate(paths.appPage(name, next))}
       onToast={({ tone, text }) =>
         toast({

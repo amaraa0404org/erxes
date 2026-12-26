@@ -1,24 +1,38 @@
 import { parseAsJson, parseAsString, useQueryStates } from 'nuqs';
+import { todayIn } from '../../../lib/format';
+import { useWorkspaceToday } from '../../../utils/session';
 import { ConditionGroup, type TConditionGroup } from '../../conditions/conditions';
+import { onDay } from '../../conditions/periods';
+
+/** A filter from outside, its periods on the days they are now; null when it isn't one. */
+const parseFilter = (value: unknown) => {
+  const group = ConditionGroup.safeParse(value).data;
+
+  return group ? onDay(group, todayIn()) : null;
+};
 
 /**
  * The URL params holding a list's filter, as nuqs parsers.
  * Shared links and reloads keep the filter: `advanced` is the condition group as JSON, and
- * `searchValue` the search.
+ * `searchValue` the search. A period ("this month") reads as its days now, whenever the link or
+ * saved view was made.
  */
 export const listFilterQuery = {
   // Anyone can edit a URL: a filter that doesn't parse reads as none.
-  advanced: parseAsJson((value) => ConditionGroup.safeParse(value).data ?? null),
+  advanced: parseAsJson(parseFilter),
   searchValue: parseAsString,
 };
 
 /** The list's conditions (null without any) and search, and how the bar changes them. */
 export const useListConditions = () => {
+  const today = useWorkspaceToday();
+
   const [{ advanced, searchValue }, setQueries] = useQueryStates(listFilterQuery, {
     history: 'replace',
   });
 
-  const filter = advanced?.rules.length ? advanced : null;
+  // The parser knows only the browser's day; periods go by the workspace's.
+  const filter = advanced?.rules.length ? onDay(advanced, today) : null;
 
   return {
     advanced: filter,

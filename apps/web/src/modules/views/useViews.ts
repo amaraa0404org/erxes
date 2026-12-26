@@ -78,7 +78,15 @@ export const useFilterFields = (recordType: ViewRecordType) => {
   );
 };
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/**
+ * Whether the list's filter is the view's. The view's is read as the address's is: a period
+ * ("this month") has the days it is now, not those of the day it was saved.
+ */
+const sameFilter = (saved: View['filter'], shown: View['filter']) => {
+  const read = saved?.rules.length ? listQuery.advanced.parse(JSON.stringify(saved)) : null;
+
+  return JSON.stringify(read) === JSON.stringify(shown);
+};
 
 /** Whether the list shows something other than the selected view (or anything, without one). */
 export const useViewState = (recordType: ViewListType) => {
@@ -89,7 +97,7 @@ export const useViewState = (recordType: ViewListType) => {
   const filtered = query.advanced !== null || Boolean(query.search);
 
   const changed = current
-    ? !same(current.filter?.rules.length ? current.filter : null, query.advanced) ||
+    ? !sameFilter(current.filter, query.advanced) ||
       (current.search ?? null) !== (query.search || null)
     : filtered;
 

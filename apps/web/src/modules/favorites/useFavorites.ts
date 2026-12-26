@@ -4,6 +4,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import { useToast } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
+import { withoutBranch } from '~/modules/branch/branchAddress';
 import {
   forgetRefusedWorkspace,
   useForgetRefused,
@@ -14,7 +15,7 @@ import {
 export const useCurrentPath = () => {
   const { pathname, search } = useLocation();
 
-  return `${pathname.replace(/\/+$/, '') || '/'}${search}`;
+  return `${pathname.replace(/\/+$/, '') || '/'}${withoutBranch(search)}`;
 };
 
 const favoritesQuery = (api: CoreQueryUtils) =>

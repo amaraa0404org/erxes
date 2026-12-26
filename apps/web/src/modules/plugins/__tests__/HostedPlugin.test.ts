@@ -53,16 +53,17 @@ const openFrame = async (getSession = async () => ({ token: 't', expiresAt: 'soo
   document.body.append(container);
   root = createRoot(container);
 
-  const draw = (page: string) =>
+  const draw = (page: string, branchIds?: string[]) =>
     act(async () =>
       root?.render(
         createElement(HostedFrame, {
           title: 'Visits',
           src: 'about:blank',
-          context: { page, theme: 'light', language: 'en' },
+          context: { page, theme: 'light', language: 'en', ...(branchIds && { branchIds }) },
           pages: ['all', 'plan'],
           getSession,
           onNavigate: (to) => did.push(`to ${to}`),
+          onFollow: (branch) => did.push(`follows ${branch}`),
           onToast: ({ tone, text }) => did.push(`${tone} ${text}`),
           onLeft: () => did.push('left'),
         }),
@@ -173,6 +174,28 @@ describe('a plugin whose screens run in a closed frame', () => {
       }),
     );
     expect(did).toEqual(['to plan', `success ${'x'.repeat(200)}`, 'success saved']);
+  });
+
+  it('says it keeps to the top bar’s branch, and hears each change of it', async () => {
+    const { did, told, draw, load, say } = await openFrame();
+    const context = { page: 'all', theme: 'light', language: 'en' };
+
+    await load();
+    say({ type: 'follows', branch: 'b1' });
+    say({ type: 'follows', branch: true });
+    say({ type: 'follows', branch: false });
+    await vi.waitFor(() => expect(did).toEqual(['follows true', 'follows false']));
+
+    await draw('all', ['b1']);
+    await draw('all', ['b1']);
+    await draw('all', ['b1', 'b2']);
+    await vi.waitFor(() =>
+      expect(told.slice(1)).toEqual([
+        { type: 'context', context },
+        { type: 'context', context: { ...context, branchIds: ['b1'] } },
+        { type: 'context', context: { ...context, branchIds: ['b1', 'b2'] } },
+      ]),
+    );
   });
 
   it('is told when it gets no token', async () => {

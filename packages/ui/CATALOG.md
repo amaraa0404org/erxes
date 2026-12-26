@@ -41,6 +41,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 
 - `Board.{Column, Card, Skeleton}` Cards in columns, such as leads by stage, to drag to another column.
 - `type BoardMove` A dropped card: its old and new column, and the card it now sits above.
+- `<BranchProvider host>` Gives screens the branch picked in erxes's top bar.
 - `<DisplayMenu list displays>` The Display menu in a list's filter bar: table, board, list or its own.
 - `EnumCursorDirection` Which way a cursor-paged table loads more rows: forward or backward.
 - `Filter.{Trigger, Popover, Item, CommandItem, View, …}` Parts of a filter popover and bar, for a page without saved views.
@@ -56,6 +57,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `RecordTableInlineCell.{LabelledBy, Trigger, Content, Anchor, TextButton}` A table cell value, and the trigger and popover that edit it in place.
 - `RecordTableTree.{Indentation, Arrow, Trigger, Row}` A record table whose rows are a tree, indented with arrows that fold.
 - `SelectTree.{Item, Provider}` A picker's items as a tree, indented with arrows that fold.
+- `type TBranchHost { branchIds, narrows, follow, showAll }` The host's side of the branch picked in erxes's top bar.
 - `type TCheckedListType` `T` when core can keep views of it, else the rule it breaks.
 - `type TListDisplay` How a list shows its records: grouped rows, a table or a board.
 - `type TListDisplayOption { key, label, icon }` A list's own display, such as a cards grid or a chart.
@@ -68,8 +70,9 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `useBoardScroll(board)` Scrolls a board sideways with a mouse wheel or a drag on empty board.
 - `useFilterContext()` Controls of the enclosing `Filter`: open or close it and switch views.
 - `useListDisplay(list, displays)` The display a list shows, as picked in its Display menu.
-- `useListFilterParams()` `ListFilter`'s conditions and search, as params for the list's query.
+- `useListFilterParams({ branch })` `ListFilter`'s conditions and search, as params for the list's query.
 - `useListViews()` The host's saved views, for `ViewBar` and `ListFilter`.
+- `useTopBarBranch(follows)` The branch picked in erxes's top bar, for a dashboard or report.
 - `<ViewBar allLabel recordType tabs>` A list's one bar under its page header: views left, filter right.
 
 ## Records
@@ -151,6 +154,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `<CustomersInline>` Customers by id: their avatars, and the name.
 - `CustomerType` Who a plugin record is about: a customer, a company or a team member.
 - `<DateField value min max placeholder scope>` A day in a table cell or panel row, edited in a popover with a calendar.
+- `daysOfPeriod(period, today)` A period's first and last day, seen on `today` (`yyyy-MM-dd`).
 - `<DepartmentBadge>` A department as a badge: its code and name.
 - `<DepartmentsInline>` Departments by id as their names, joined.
 - `<Editor>` The block editor, fetched the first time one renders.
@@ -166,6 +170,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `<IconsProvider>` Loads the Tabler icon set in the background for `IconComponent`.
 - `isAiMember(member)` An agent or a plugin's bot on the team: an AI employee, not a person.
 - `isRule(rule)` Whether a condition entry is a rule rather than a nested group.
+- `lastDays({ amount, unit }, today)` The first and last day of "the last 7 days", seen on `today`.
 - `<LookupPicker lookup value onValueChange multiple placeholder>` A button that picks members or tags, one or several with `multiple`.
 - `meFirst(items, meId)` The members with `meId` moved to the top: most picks are your own.
 - `type Member { id, email, fullName, username, avatarUrl, … }` A team member as the pickers show one.
@@ -174,6 +179,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `type MemberQueries { team, byIds, me }` Where members come from, as TanStack query options.
 - `memberSearchText(member)` What a team search reads: a member's name, username and email.
 - `<NumberField placeholder value scope onSave onValueChange>` A number in a table cell or panel row that edits in a popover.
+- `PERIODS` The periods, in the order the menu lists them.
 - `<PhoneDisplay maxVisible primaryPhone phones phoneValidationStatus>` A record's phones as chips, the primary one with its validation mark.
 - `<PhoneField recordId onValueChange onValidationStatusChange primaryPhone phones>` An editable list of a record's phones, each with its own menu.
 - `<PhoneInput value onChange defaultCountry placeholder onEnter>` A phone input with a country flag picker that formats as you type.
@@ -192,9 +198,9 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `type Tag { id, name }` A tag as the pickers show one: core's `Tag` has these fields and more.
 - `type TagsQuery` TanStack query options for the tags of one record type.
 - `type TConditionField { path, label, type, options, group, … }` A field conditions can use: a record's, or an earlier step's output.
-- `type TConditionGroup { match, rules }` Rules (or nested groups) that must all, or any, hold.
+- `type TConditionGroup` Rules (or nested groups) that must all, or any, hold.
 - `type TConditionLookups { members, tags, contacts, products }` Where member, tag, contact and product values pick from.
-- `type TConditionRule { path, op, value, where }` One rule of a condition: a `path`, an operator and maybe a value.
+- `type TConditionRule { path, op, value, where, zone }` One rule of a condition: a `path`, an operator and maybe a value.
 - `<TextField placeholder value scope onSave onValueChange>` A text value in a table cell or panel row that edits in a popover.
 - `useContactOptions(contacts, type, picked, search)` Customers or companies matching `search` as picker options.
 - `useMeId(members)` The signed-in member's id, when `members` says how to read it.

@@ -17,12 +17,14 @@ import {
   compileColumn,
   compileGroup,
   type FilterContext,
+  filterToday,
   invalidFilter,
   list,
   NEGATIVE,
   text,
 } from '@erxes/plugin-sdk/filter';
 import { not, type SQL, sql } from 'drizzle-orm';
+import { orgTimezone } from '~/lib/orgTime';
 import { hasAnyTag } from '~/modules/tags/tagLinks';
 import type { FieldSpec } from './fieldSpec';
 import { filterFields, isCompanyList, type SubjectType, subjectFilterFields } from './filterFields';
@@ -141,11 +143,12 @@ export const compileRecordFilter = async (
 ) => {
   if (!filter) return undefined;
 
-  const group = parseFilter(filter);
+  const timeZone = await orgTimezone(client);
+  const group = filterToday(parseFilter(filter), timeZone);
 
   const specs = new Map((await filterFields(client, recordType)).map((spec) => [spec.path, spec]));
   const views = await relationViews(client, specs, group);
-  const compiling = { specs, recordType, context: { me: callerUserId() }, views };
+  const compiling = { specs, recordType, context: { me: callerUserId(), timeZone }, views };
 
   return compileGroup(group, (rule) => compileRule(rule, compiling));
 };

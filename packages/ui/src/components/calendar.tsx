@@ -126,6 +126,8 @@ export const Calendar = ({ className, classNames, ...props }: CalendarProps) => 
   return (
     <DayPicker
       locale={fmt.locale}
+      // As the periods of a filter count them.
+      weekStartsOn={1}
       className={cn('p-3', className)}
       classNames={getBaseClassNames({
         // Months side by side; the previous and next buttons sit over the outer ends.

@@ -4,6 +4,7 @@ import type { TagsQuery } from '../pickers/LookupPicker';
 import type { MemberQueries } from '../pickers/members';
 import type { ContactSearchQueries } from '../records/contacts';
 import type { ProductSearchQueries } from '../records/products';
+import { PERIODS } from './periods';
 
 /*
  * Core's condition language, which automations and list filters share: rules `<path> <op>
@@ -48,11 +49,19 @@ export type TConditionRule = {
   value?: unknown;
   /** On a relation's measure ("Deals: count"): only the related records that match. */
   where?: TConditionGroup;
+  /** The time zone a day in `value` starts in, for the list's API. */
+  zone?: string;
 };
 
+/** What a group says of its rules. */
+const GroupBase = z.object({
+  match: z.enum(CONDITION_MATCHES),
+  /** The first and last day in the rules are this period's, and move on with the calendar. */
+  period: z.enum(PERIODS).optional(),
+});
+
 /** Rules (or nested groups) that must all, or any, hold. */
-export type TConditionGroup = {
-  match: (typeof CONDITION_MATCHES)[number];
+export type TConditionGroup = z.infer<typeof GroupBase> & {
   rules: (TConditionRule | TConditionGroup)[];
 };
 
@@ -60,8 +69,8 @@ export type TConditionGroup = {
 const MAX_RULES = 50;
 const MAX_AMOUNT = 3650;
 
-/** Groups nest as deep as the editor builds them: a group, and two levels inside it. */
-const MAX_DEPTH = 3;
+/** Groups nest as deep as the editor builds them: a group, two levels inside it, and a "between". */
+const MAX_DEPTH = 4;
 
 const ConditionRuleBase = z.object({
   path: z
@@ -74,8 +83,7 @@ const ConditionRuleBase = z.object({
 
 /** A group whose groups nest at most `depth` levels, so a crafted address can't recurse on. */
 const groupOf = (depth: number, rule: z.ZodType<TConditionRule>): z.ZodType<TConditionGroup> =>
-  z.object({
-    match: z.enum(CONDITION_MATCHES),
+  GroupBase.extend({
     rules: z.array(depth > 1 ? z.union([rule, groupOf(depth - 1, rule)]) : rule).max(MAX_RULES),
   });
 
@@ -121,6 +129,11 @@ export type TConditionField = {
    * match a `where` on these fields, which `label` names ("Only deals where…").
    */
   relation?: TConditionRelation;
+  /**
+   * A `date` that takes periods ("this month"), whose reader knows they move on: a list, or an
+   * audience core works out. An automation's conditions don't.
+   */
+  periods?: boolean;
 };
 
 /** What a relation's measure counts or adds up: its records' name and their fields. */

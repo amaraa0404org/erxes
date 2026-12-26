@@ -4,7 +4,10 @@ import { type ElementType, lazy, type ReactNode, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/button';
 import { Empty } from '../../components/empty';
-import type { TConditionLookups } from '../conditions/conditions';
+import { useHostSession, useWorkspaceToday } from '../../utils/session';
+import type { TConditionGroup, TConditionLookups } from '../conditions/conditions';
+import { sentFilter } from '../conditions/periods';
+import { useBranchHost, useFollowedBranch } from './branch';
 import { useListConditions } from './filter/listFilterQuery';
 import { type TCheckedListType, useListViews } from './ViewBar';
 
@@ -109,21 +112,47 @@ export const ListFilter = <const T extends string = string>({
   );
 };
 
+/** The paths a filter's rules are on, in its groups too. */
+const pathsOf = ({ rules }: TConditionGroup): string[] =>
+  rules.flatMap((rule) => ('match' in rule ? pathsOf(rule) : rule.path));
+
+/** The filter kept to some branches, on the list's path for them. */
+const inBranches = (
+  filter: TConditionGroup | null,
+  path: string,
+  branchIds: string[],
+): TConditionGroup => ({
+  match: 'all',
+  rules: [
+    { path, op: 'in', value: branchIds },
+    ...(filter?.match === 'any' ? [filter] : (filter?.rules ?? [])),
+  ],
+});
+
 /**
  * `ListFilter`'s conditions and search, as params for the list's query.
  * `filter` is core's condition group (`ConditionGroup` from `@erxes/core-contract`) as JSON,
  * its rules on the fields' paths, and `search` the search. Both are undefined when unset.
+ * Periods leave as their first and last day, each with the workspace's time zone.
+ * `branch` is the path of a list's branch, when its records have one: the list then follows the
+ * branch picked in erxes's top bar, unless its own filter has a rule on that path.
  */
-export const useListFilterParams = () => {
+export const useListFilterParams = ({ branch }: { branch?: string } = {}) => {
   const { advanced, search } = useListConditions();
+  const today = useWorkspaceToday();
+  const zone = useHostSession()?.organization.timezone;
+  const ruled = branch !== undefined && advanced !== null && pathsOf(advanced).includes(branch);
+  const branchIds = useFollowedBranch(branch !== undefined, !ruled);
+  const own = advanced && sentFilter(advanced, { today, zone });
+  const filter = branch && branchIds ? inBranches(own, branch, branchIds) : own;
 
-  return { filter: advanced ? JSON.stringify(advanced) : undefined, search: search || undefined };
+  return { filter: filter ? JSON.stringify(filter) : undefined, search: search || undefined };
 };
 
 /**
  * A list's empty state while `ListFilter` filters it, with Clear filters.
- * "No customers match these filters" and a button that clears them; `fallback`, the list's own
- * empty state, when it isn't filtered.
+ * "No customers match these filters" and a button that clears them; one that shows all branches
+ * while the list keeps to the top bar's; `fallback`, the list's own empty state, when neither.
  * `records` names them ("customers"); "records" by default.
  */
 export const ListFilterEmpty = ({
@@ -135,8 +164,9 @@ export const ListFilterEmpty = ({
 }) => {
   const { t } = useTranslation('views', { keyPrefix: 'filter' });
   const { active, clear } = useListConditions();
+  const branch = useBranchHost();
 
-  if (!active) return fallback;
+  if (!active && !branch?.narrows) return fallback;
 
   return (
     <Empty className="pointer-events-none absolute inset-x-0 top-2/5">
@@ -145,19 +175,33 @@ export const ListFilterEmpty = ({
           <IconFilterOff />
         </Empty.Media>
         <Empty.Title>
-          {t('no-records', {
-            records: records ?? t('records', 'records'),
-            defaultValue: 'No {{records}} match these filters',
-          })}
+          {active
+            ? t('no-records', {
+                records: records ?? t('records', 'records'),
+                defaultValue: 'No {{records}} match these filters',
+              })
+            : t('no-records-branch', {
+                records: records ?? t('records', 'records'),
+                defaultValue: 'No {{records}} in this branch',
+              })}
         </Empty.Title>
-        <Empty.Description>
-          {t('no-records-hint', 'Change a condition or clear them to see every record.')}
-        </Empty.Description>
+        {active && (
+          <Empty.Description>
+            {t('no-records-hint', 'Change a condition or clear them to see every record.')}
+          </Empty.Description>
+        )}
       </Empty.Header>
-      <Empty.Content className="pointer-events-auto">
-        <Button variant="outline" onClick={clear}>
-          {t('clear-filters', 'Clear filters')}
-        </Button>
+      <Empty.Content className="pointer-events-auto flex-row justify-center">
+        {active && (
+          <Button variant="outline" onClick={clear}>
+            {t('clear-filters', 'Clear filters')}
+          </Button>
+        )}
+        {branch?.narrows && (
+          <Button variant="outline" onClick={branch.showAll}>
+            {t('show-all-branches', 'Show all branches')}
+          </Button>
+        )}
       </Empty.Content>
     </Empty>
   );

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { useFormat } from '../../lib/format';
 import { useMoney } from '../../lib/money';
 import { textOf } from '../../lib/text';
+import { useWorkspaceToday } from '../../utils/session';
 import {
   isRule,
   LIST_VALUE,
@@ -12,8 +13,15 @@ import {
   type TConditionLookups,
   type TConditionRule,
 } from './conditions';
-import { type TFilterOperator, type TFilterRule, valuesBetween } from './filterRule';
+import {
+  daysBetween,
+  opOf,
+  type TFilterOperator,
+  type TFilterRule,
+  valuesBetween,
+} from './filterRule';
 import { useFieldOptions } from './fieldOptions';
+import type { TDays, TPeriod } from './periods';
 
 /** English for the `views` namespace's `filter.op.<op>`. */
 const OPERATORS: Record<TFilterOperator, string> = {
@@ -35,6 +43,20 @@ const OPERATORS: Record<TFilterOperator, string> = {
   within_next: 'is in the next',
   anniversary_within: 'anniversary in the next',
   between: 'is between',
+  period: 'is in',
+};
+
+/** English for `filter.period.<period>`. */
+const PERIOD_NAMES: Record<TPeriod, string> = {
+  today: 'Today',
+  this_week: 'This week',
+  last_week: 'Last week',
+  this_month: 'This month',
+  last_month: 'Last month',
+  this_quarter: 'This quarter',
+  last_quarter: 'Last quarter',
+  this_year: 'This year',
+  last_year: 'Last year',
 };
 
 /** Dates compare as days: `filter.op-date.<op>`. */
@@ -82,6 +104,46 @@ export const useSpanText = () => {
   return ({ amount, unit }: RelativeAmount) => t(`unit.${unit}`, { count: amount, ...UNITS[unit] });
 };
 
+/** English for `filter.last.<unit>`, by plural form. */
+const LAST = {
+  days: { defaultValue_one: 'Last {{count}} day', defaultValue_other: 'Last {{count}} days' },
+  weeks: { defaultValue_one: 'Last {{count}} week', defaultValue_other: 'Last {{count}} weeks' },
+  months: {
+    defaultValue_one: 'Last {{count}} month',
+    defaultValue_other: 'Last {{count}} months',
+  },
+};
+
+/** A period, the last days and any days in words: "This quarter", "Last 7 days", "Oct 1 – Dec 31". */
+export const usePeriodText = () => {
+  const { t } = useTranslation('views', { keyPrefix: 'filter' });
+  const { date } = useFormat();
+  const thisYear = useWorkspaceToday().slice(0, 4);
+
+  return {
+    named: (period: TPeriod) => t(`period.${period}`, PERIOD_NAMES[period]),
+    last: ({ amount, unit }: RelativeAmount) => t(`last.${unit}`, { count: amount, ...LAST[unit] }),
+    /** The year shows where it isn't this one. */
+    days: ({ from, to }: TDays) => {
+      const short = t('day-format', 'MMM d');
+
+      if (from === to) return date(from, from.startsWith(thisYear) ? short : 'PP');
+
+      const [fromYear, toYear] = [from.slice(0, 4), to.slice(0, 4)];
+
+      // Languages put the year first or last.
+      const ends =
+        fromYear !== toYear
+          ? ['PP', 'PP']
+          : fromYear === thisYear
+            ? [short, short]
+            : [t('days-from-format', 'MMM d'), t('days-to-format', 'PP')];
+
+      return `${date(from, ends[0])} – ${date(to, ends[1])}`;
+    },
+  };
+};
+
 const Values = z.array(z.union([z.string(), z.number(), z.boolean()]).transform(String));
 
 /**
@@ -103,6 +165,7 @@ export const useRuleText = (
   const { t } = useTranslation('views', { keyPrefix: 'filter' });
   const operator = useOperatorLabel();
   const spanText = useSpanText();
+  const periodText = usePeriodText();
   const money = useMoney();
   const fmt = useFormat();
   const type = field?.type;
@@ -126,6 +189,23 @@ export const useRuleText = (
 
     return textOf(value);
   };
+
+  if (field?.periods && opOf(rule, field) === 'period') {
+    const span = isRule(rule) ? RelativeAmount.safeParse(rule.value).data : undefined;
+    const days = isRule(rule) ? undefined : daysBetween(rule);
+
+    return {
+      op: operator('period', type),
+      value:
+        !isRule(rule) && rule.period
+          ? periodText.named(rule.period)
+          : span
+            ? periodText.last(span)
+            : days
+              ? periodText.days(days)
+              : '…',
+    };
+  }
 
   if (!isRule(rule)) {
     const [from, to] = valuesBetween(rule);

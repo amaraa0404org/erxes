@@ -103,7 +103,7 @@ const RowValue = ({
 }) => {
   const { t } = useTranslation('views', { keyPrefix: 'filter' });
   const text = useRuleText(rule, field, lookups);
-  const op = opOf(rule);
+  const op = opOf(rule, field);
 
   if (NO_VALUE.has(op)) return <span />;
 

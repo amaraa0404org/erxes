@@ -18,18 +18,19 @@ import { FieldPicker } from '../../conditions/FieldPicker';
 import { FieldIcon } from '../../conditions/fieldIcons';
 import { useOperatorLabel } from '../../conditions/filterText';
 import { ValueEditor } from '../../conditions/ValueEditor';
-import type { TListFilterField } from '../ListFilter';
-import { type AddFrom, useListFilter } from './listFilterContext';
+import { type AddFrom, type FilterField, useListFilter } from './listFilterContext';
 import { SearchBox } from './SearchChip';
 
 const asOperator = (value: string): TFilterOperator | undefined =>
-  value === 'between' ? 'between' : CONDITION_OPERATORS.find((op) => op === value);
+  value === 'between' || value === 'period'
+    ? value
+    : CONDITION_OPERATORS.find((op) => op === value);
 
 /**
  * A new rule on `field`: its operator, then its value. The rule joins the filter once it says
  * enough (a pick, a typed value) and changes in place as editing goes on.
  */
-const NewRule = ({ field, onDone }: { field: TListFilterField; onDone: () => void }) => {
+const NewRule = ({ field, onDone }: { field: FilterField; onDone: () => void }) => {
   const { t } = useTranslation('views', { keyPrefix: 'filter' });
   const { lookups, parts, setPart } = useListFilter();
   const label = useOperatorLabel();
@@ -50,7 +51,7 @@ const NewRule = ({ field, onDone }: { field: TListFilterField; onDone: () => voi
     }
   };
 
-  const op = opOf(rule);
+  const op = opOf(rule, field);
 
   return (
     <div className="flex flex-col">
@@ -97,7 +98,7 @@ const NewRule = ({ field, onDone }: { field: TListFilterField; onDone: () => voi
   );
 };
 
-type View = { kind: 'fields' } | { kind: 'search' } | { kind: 'rule'; field: TListFilterField };
+type View = { kind: 'fields' } | { kind: 'search' } | { kind: 'rule'; field: FilterField };
 
 /** The picker's pages: the fields (with search and the advanced filter), then the chosen one. */
 const AddFilterContent = ({ onDone }: { onDone: () => void }) => {
