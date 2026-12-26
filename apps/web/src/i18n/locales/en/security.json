@@ -77,6 +77,7 @@
   "passkey": "Passkey",
   "add": "Add",
   "add-passkey": "Add a passkey",
+  "add-security-key": "Add a security key",
   "passkey-added": "Passkey added",
   "passkey-made": "This device has a passkey already",
   "phone": "Phone",
@@ -85,6 +86,7 @@
   "last-used": "Last used",
   "never": "Never",
   "use-passkey": "Use a passkey",
+  "use-security-key": "Use a security key",
   "wrong-passkey": "That passkey doesn't work here",
   "activity-passkey-added": "Passkey added",
   "activity-passkey-removed": "Passkey removed"

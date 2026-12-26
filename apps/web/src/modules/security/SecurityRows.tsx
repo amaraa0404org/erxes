@@ -45,16 +45,16 @@ export const SecurityRow = ({
 }) => (
   <li className="flex min-h-15 items-center gap-3.5 px-4 py-3 text-sm">
     <RowIcon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-    <div className="grid min-w-0 flex-1 gap-x-4 gap-y-1 sm:grid-cols-5 sm:items-center">
-      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:col-span-2">
+    <div className="grid min-w-0 flex-1 gap-x-4 gap-y-1 sm:flex sm:items-center">
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:w-2/5 sm:shrink-0 lg:w-56">
         <span className="min-w-0 truncate font-medium">{title}</span>
         {badge}
       </span>
-      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground empty:hidden sm:col-span-3">
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground empty:hidden sm:flex-1">
         {state}
       </span>
     </div>
-    {/* As wide on every row, so the states line up. */}
+    {/* A button wider than this takes room from the state alone, so the states line up. */}
     <div className="flex shrink-0 justify-end empty:hidden sm:min-w-28 sm:empty:flex">{action}</div>
   </li>
 );

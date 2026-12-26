@@ -5,11 +5,11 @@ import {
   startAuthentication,
   WebAuthnAbortService,
 } from '@simplewebauthn/browser';
-import { IconFingerprint } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button } from 'erxes-ui';
 import { useEffect, useState } from 'react';
 import { isCancelled, usePasskeysWork } from '~/modules/passkeys/passkeys';
+import { UsePasskey } from '~/modules/passkeys/UsePasskey';
 import type { SignInSteps } from './signInFlow';
 import { useAuthWords } from './useAuthWords';
 
@@ -115,8 +115,7 @@ const PasskeyButton = ({ steps }: { steps: SignInSteps }) => {
         pending={press.isPending || signIn.isPending || signIn.isSuccess}
         onClick={() => press.mutate()}
       >
-        <IconFingerprint />
-        {t('use-passkey')}
+        <UsePasskey passkey={t('use-passkey')} securityKey={t('use-security-key')} />
       </Button>
       {error && (
         <p role="alert" className="text-center text-sm text-destructive-text">

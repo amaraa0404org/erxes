@@ -1,7 +1,6 @@
 import type { AccountSecurity, TypedWay } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { startAuthentication } from '@simplewebauthn/browser';
-import { IconFingerprint } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { Button } from 'erxes-ui';
 import { type SubmitEvent, useState } from 'react';
@@ -11,7 +10,8 @@ import { CodeField } from '~/modules/auth/components/CodeField';
 import { ResendCode } from '~/modules/auth/ResendCode';
 import { useFieldSize } from '~/modules/auth/components/fieldSize';
 import { useSignOut } from '~/modules/auth/session';
-import { isCancelled, usePasskeysWork } from '~/modules/passkeys/passkeys';
+import { isCancelled, useOnlySecurityKeys, usePasskeysWork } from '~/modules/passkeys/passkeys';
+import { UsePasskey } from '~/modules/passkeys/UsePasskey';
 import type { Owner } from './confirmFirst';
 import { ProblemText } from './ProblemText';
 import { useProblem } from './problems';
@@ -109,8 +109,7 @@ const PasskeyWay = ({ onConfirmed }: { onConfirmed: () => void }) => {
   return (
     <>
       <Button size={size} pending={confirm.isPending} onClick={() => confirm.mutate()}>
-        <IconFingerprint />
-        {t('use-passkey')}
+        <UsePasskey passkey={t('use-passkey')} securityKey={t('use-security-key')} />
       </Button>
       <ProblemText error={isCancelled(confirm.error) ? null : confirm.error} />
     </>
@@ -146,6 +145,7 @@ export const ConfirmForm = ({
   const { t } = useSecurityWords();
   const size = useButtonSize();
   const passkeysWork = usePasskeysWork();
+  const onlySecurityKeys = useOnlySecurityKeys();
   const ways = confirm.ways.filter((one) => one !== 'passkey' || passkeysWork);
   const [first] = ways;
   const [way, setWay] = useState(first);
@@ -189,7 +189,7 @@ export const ConfirmForm = ({
               disabled={mail.isPending}
               onClick={() => (other === 'code' && !sent ? mail.mutate() : setWay(other))}
             >
-              {t(`use-${other}`)}
+              {t(other === 'passkey' && onlySecurityKeys ? 'use-security-key' : `use-${other}`)}
             </TextButton>
           ))}
       </div>

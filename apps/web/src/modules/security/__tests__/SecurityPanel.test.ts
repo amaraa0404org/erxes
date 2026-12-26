@@ -38,7 +38,7 @@ const refused = (code: string, status: number) =>
   Response.json({ defined: true, code, status, message: code }, { status });
 
 /** A server that knows whether this browser confirmed, and what was asked of it. */
-const useServer = () => {
+const useServer = (passkeys: string | null = null) => {
   const server = { security: SECURITY, confirmed: false, calls: Array.of<string>() };
 
   const changed = () =>
@@ -51,7 +51,7 @@ const useServer = () => {
         multiOrg: true,
         registration: true,
         signInPage: null,
-        signIn: { password: true, emailCode: true, methods: [], byEmail: false, passkeys: null },
+        signIn: { password: true, emailCode: true, methods: [], byEmail: false, passkeys },
       }),
     '/security': () => Response.json(server.security),
     '/confirm': (body) => {
@@ -208,6 +208,38 @@ describe('Password & security', () => {
     await vi.waitFor(() => expect(text()).toContain('New password'));
     await press('Close');
     await vi.waitFor(() => expect(document.activeElement).toBe(button('Change password')));
+  });
+
+  it.each([
+    ['keeps passkeys', { passkeyPlatformAuthenticator: true, hybridTransport: false }, 'passkey'],
+    ['asks a phone', { passkeyPlatformAuthenticator: false, hybridTransport: true }, 'passkey'],
+    [
+      'does neither',
+      { passkeyPlatformAuthenticator: false, hybridTransport: false },
+      'security key',
+    ],
+    ['leaves it open', {}, 'passkey'],
+    ['is not asked', null, 'passkey'],
+  ])('names what a browser that %s will ask for', async (_browser, can, asked) => {
+    const answers = can ? { getClientCapabilities: () => Promise.resolve(can) } : {};
+    const server = useServer(window.location.hostname);
+
+    vi.stubGlobal(
+      'PublicKeyCredential',
+      Object.assign(() => null, answers),
+    );
+    server.security = {
+      ...SECURITY,
+      passkeys: [{ id: 'one', name: 'Phone', createdAt: NOW, lastUsedAt: null }],
+      confirm: { done: false, ways: ['passkey', 'password'] },
+    };
+    await show('personal');
+    expect(button('Phone')).toBeDefined();
+    await press(`Add a ${asked}`);
+    await press('Use my password');
+    await press(`Use a ${asked}`);
+    await vi.waitFor(() => expect(button('Use my password')).toBeDefined());
+    expect(button(`Use a ${asked}`)).toBeDefined();
   });
 
   it('gives a member of a server with one workspace their own parts', async () => {
