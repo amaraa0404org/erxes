@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { StreamTopic } from '@erxes/core-contract';
+import { PersonTopic, StreamTopic } from '@erxes/core-contract';
 import type { Duplex } from 'node:stream';
 import { perHost, sslOptions } from '@erxes/core-db';
 import { Client } from 'pg';
@@ -9,7 +9,7 @@ import { logger } from '~/logger';
 
 const log = logger.child({ component: 'live' });
 
-/** What a committed change announces (`core_live_topic`, migration 0099). */
+/** What a committed change announces (`core_live_topic`, `core_live_person`). */
 const LiveSignal = z.discriminatedUnion('k', [
   /** Topic `t` changed: for everyone in the organisation, or members `u`. */
   z.object({
@@ -36,6 +36,14 @@ const LiveSignal = z.discriminatedUnion('k', [
   }),
   /** Many records changed at once (merge, import): refetch everything. */
   z.object({ o: z.string(), k: z.literal('resync') }),
+  /** `t` changed for the person with account `a`, or whose email's SHA-256 is `e`. */
+  z.object({
+    o: z.string(),
+    k: z.literal('person'),
+    t: PersonTopic,
+    a: z.string().nullable(),
+    e: z.string().nullable(),
+  }),
 ]);
 
 export type LiveSignal = z.infer<typeof LiveSignal>;

@@ -2,13 +2,14 @@ import { messageOf, orpc } from '@erxes/core-contract/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from 'erxes-ui';
 import { useEffect } from 'react';
+import { isInFront } from '~/modules/notifications/frontTab';
+import { refreshNotifications } from '~/modules/notifications/useInbox';
 
 const displayed = new Set<{ id: string; answer: number }>();
-const focused = () => document.visibilityState === 'visible' && document.hasFocus();
 
 /** An inbox refresh can race the acknowledgement when a thread opens. */
 export const readingReply = (threadId: string | null, answer: unknown) =>
-  focused() &&
+  isInFront() &&
   typeof answer === 'number' &&
   [...displayed].some((item) => item.id === threadId && item.answer >= answer);
 
@@ -21,7 +22,7 @@ export const useSeenReply = (id: string | null, answer: number | undefined) => {
     orpc.assistant.seenReply.mutationOptions({
       retry: 2,
       retryDelay: (attempt) => 500 * (attempt + 1),
-      onSuccess: () => client.invalidateQueries({ queryKey: orpc.notifications.key() }),
+      onSuccess: () => refreshNotifications(client),
       onError: (error: Error) => toast({ variant: 'destructive', title: messageOf(error) }),
     }),
   );
@@ -33,7 +34,7 @@ export const useSeenReply = (id: string | null, answer: number | undefined) => {
     let sent = false;
 
     const seen = () => {
-      if (sent || !focused()) return;
+      if (sent || !isInFront()) return;
       sent = true;
       mutate(item, {
         onError: () => {

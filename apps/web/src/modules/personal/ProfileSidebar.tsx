@@ -18,8 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { serverPageIcon, serverPageTitle } from '~/modules/extensions/serverPages';
 import { Link, useLocation } from 'react-router-dom';
 import { paths } from '~/lib/paths';
-import { useWorkspaceUnreadCounts } from '~/modules/notifications/workspaceNotifications';
-import { useWorkspaceTargets } from '~/modules/workspaces/useWorkspaceTargets';
+import { shownCount, useUnread } from '~/modules/notifications/useInbox';
 import { WorkspaceBadge } from '~/modules/workspaces/WorkspaceBadge';
 import { lastWorkspaceState, workspaceAddress } from '~/modules/workspaces/workspaces';
 import type { CameFrom } from './cameFrom';
@@ -63,7 +62,7 @@ const ProfileNavItem = ({
   to: string;
   name: string;
   icon: Icon;
-  count?: number;
+  count?: string;
 }) => {
   const { pathname, search } = useLocation();
 
@@ -79,7 +78,7 @@ const ProfileNavItem = ({
       >
         <ItemIcon className={active ? 'text-primary-text' : 'text-accent-foreground'} />
         <span className="min-w-0 flex-1 truncate">{name}</span>
-        {count !== undefined && count > 0 && (
+        {count !== undefined && (
           <span
             aria-hidden="true"
             className={cn(
@@ -156,12 +155,12 @@ const SidebarIdentity = ({ person }: { person: PersonalIdentity }) => {
 export const ProfileSidebar = ({ person }: { person: PersonalIdentity }) => {
   const { t, i18n } = useTranslation('personal');
   const hasWorkspace = person.organizations.length > 0;
-  const { total: unreadCount } = useWorkspaceUnreadCounts(useWorkspaceTargets());
+  const { total: unread } = useUnread();
 
   const badgeFor = (to: string) => {
-    if (to === p.workspaces) return person.organizations.length;
+    if (to === p.workspaces) return String(person.organizations.length);
 
-    if (to === p.notifications) return unreadCount;
+    if (to === p.notifications && unread) return shownCount(unread);
 
     return undefined;
   };

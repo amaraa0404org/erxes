@@ -1,8 +1,12 @@
-import { STREAM_TOPICS } from '@erxes/core-db/enums';
+import { PERSON_TOPICS, STREAM_TOPICS } from '@erxes/core-db/enums';
 import { z } from 'zod';
+
+/** On `/personal/stream` only, with `inbox`: a person hears nothing else of their workspaces there. */
+export const PersonTopic = z.enum(PERSON_TOPICS);
 
 export const StreamTopic = z.union([
   z.enum(STREAM_TOPICS),
+  PersonTopic,
   z.templateLiteral(['timeline:', z.string(), ':', z.string()]),
   z.templateLiteral(['automations.runs:', z.string()]),
   z.templateLiteral(['webhooks.deliveries:', z.string()]),

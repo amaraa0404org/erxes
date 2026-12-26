@@ -6,6 +6,7 @@ import { Id, isoDate } from './common';
 import { ERRORS } from './errors';
 import { ServerPage } from './extensions';
 import { personalAccountRoutes } from './personalAccount';
+import { personalInboxRoutes } from './personalInbox';
 import { PersonalProfile, ProfileChange } from './personalProfile';
 import { personalSignInRoutes } from './personalSignIn';
 import { Workspace } from './workspaces';
@@ -65,6 +66,7 @@ export const personalContract = {
   ...personalSecurityRoutes,
   ...personalSignInRoutes,
   ...personalAccountRoutes,
+  ...personalInboxRoutes,
   get: route
     .route({
       method: 'GET',

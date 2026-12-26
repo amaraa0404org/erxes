@@ -1,35 +1,12 @@
-import type { StreamChanged, StreamTopic, StreamTyping } from '@erxes/core-contract';
-import type { LIVE_MODES } from '@erxes/core-db/enums';
-import { caller, perHost, requestOrgId, users, withOrg } from '@erxes/core-db';
+import { caller, requestOrgId, users, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { Router, type Request } from 'express';
-import { config } from '~/config';
 import { sessionLives } from '~/http/accountSession';
 import { sessionClaims } from '~/http/auth';
 import { fail } from '~/http/errors';
-import { onWorkers } from '~/lib/platform';
 import { membershipsOf } from '~/modules/personal/membership';
-import { type LiveSignal, liveHub } from './hub';
-
-const HEARTBEAT_MS = 25_000;
-const REVALIDATE_MS = 60_000;
-
-/** Signals arriving close together go out as one message. */
-const FLUSH_MS = 200;
-
-/** More distinct topics than this in one flush: tell the browser to refetch everything. */
-const MAX_TOPICS_PER_FLUSH = 100;
-
-const streams = perHost(() => new Map<string, number>());
-
-/** The data of one stream message (`{}` for `resync`). */
-type StreamData =
-  | Record<string, never>
-  | { mode: (typeof LIVE_MODES)[number] }
-  | StreamChanged
-  | StreamTyping;
-
-type Send = (event: string, data?: StreamData) => void;
+import type { LiveSignal } from './hub';
+import { type Listening, openEvents } from './openEvents';
 
 /** The member the stream is for (an Express route: `ACCESS` doesn't check it). */
 const listenerOf = () => {
@@ -42,75 +19,43 @@ const listenerOf = () => {
   return { orgId: requestOrgId(), userId: who.userId };
 };
 
-type Listener = ReturnType<typeof listenerOf>;
+type Member = ReturnType<typeof listenerOf>;
 
-/** Collects the member's signals and sends them as one message every `FLUSH_MS`. */
-const signalBatcher = (actor: Listener, send: Send) => {
-  let resync = false;
-  const topics = new Set<StreamTopic>();
-  let flushTimer: NodeJS.Timeout | null = null;
+/** Passes on what the member may hear of a signal. */
+const hear = (member: Member, signal: LiveSignal, tell: Listening) => {
+  if (signal.o !== member.orgId) return;
 
-  const flush = () => {
-    flushTimer = null;
-
-    if (resync || topics.size > MAX_TOPICS_PER_FLUSH) send('resync');
-    else send('changed', { topics: [...topics] });
-
-    resync = false;
-    topics.clear();
-  };
-
-  const onSignal = (signal: LiveSignal) => {
-    if (signal.o !== actor.orgId || signal.k === 'agent-stop' || signal.k === 'agent-evict') return;
-
-    if (signal.k === 'typing') {
-      // Typing goes out at once: it is stale by the next flush.
-      if (signal.w !== actor.userId && (!signal.u || signal.u.includes(actor.userId)))
-        send('typing', {
-          channelId: signal.c,
-          threadId: signal.t,
-          userId: signal.w,
-          at: signal.at.toISOString(),
-        });
-
-      return;
-    }
-
-    if (signal.k === 'resync') resync = true;
-    else if (!signal.u || signal.u.includes(actor.userId)) topics.add(signal.t);
-    else return;
-
-    flushTimer ??= setTimeout(flush, FLUSH_MS);
-  };
-
-  const stop = () => {
-    if (flushTimer) clearTimeout(flushTimer);
-  };
-
-  return { onSignal, stop };
+  if (signal.k === 'resync') tell.resync();
+  else if (signal.k === 'topic') {
+    if (!signal.u || signal.u.includes(member.userId)) tell.changed(signal.t);
+  } else if (
+    signal.k === 'typing' &&
+    signal.w !== member.userId &&
+    (!signal.u || signal.u.includes(member.userId))
+  )
+    tell.typing({
+      channelId: signal.c,
+      threadId: signal.t,
+      userId: signal.w,
+      at: signal.at.toISOString(),
+    });
 };
 
-/**
- * Why a stream must end now (a stream outlives requests), or null while it may
- * stay open. `reconnect`: the cookie it opened with has expired, but requests
- * since may have renewed it, so the browser reconnects with the cookie it has
- * now and core checks that one.
- */
-const endReason = async (req: Request, actor: Listener) => {
+const endReason = async (req: Request, member: Member) => {
   if (req.personal) {
     // Renewed by the person's other requests, so there is no cookie to come back with.
     if (!(await sessionLives(req.personal))) return 'session-ended';
 
-    const [membership] = await membershipsOf(req.personal.accountId, actor.orgId);
+    const [membership] = await membershipsOf(req.personal.accountId, member.orgId);
 
-    if (membership?.userId !== actor.userId) return 'session-ended';
+    if (membership?.userId !== member.userId) return 'session-ended';
   } else if (!req.headers.authorization && !(await sessionClaims(req))) return 'reconnect';
 
-  const [user] = await withOrg(actor.orgId, (tx) =>
+  const [user] = await withOrg(member.orgId, (tx) =>
     tx
       .select({ status: users.status, sessionVersion: users.sessionVersion })
       .from(users)
-      .where(eq(users.id, actor.userId))
+      .where(eq(users.id, member.userId))
       .limit(1),
   );
 
@@ -123,17 +68,8 @@ const endReason = async (req: Request, actor: Listener) => {
 };
 
 /**
- * `GET /core/v1/stream`: Server-Sent Events for the signed-in member. It
- * carries only "this changed" signals, never data: the browser refetches
- * through the normal API, so every permission check stays where it is.
- *
- * - `hello { mode }`: `live`, or `polling` while the server can't listen;
- * - `changed { topics }`: the `StreamTopic`s that changed (plugins' come from
- *   `core_live_signal` / `POST /plugins/live` as `plugin:<name>:<topic>`);
- * - `typing { channelId, threadId, userId, at }`: a member or AI employee is writing in a chat
- *   conversation the member is in;
- * - `resync`: something may have been missed (reconnects, big bursts): refetch;
- * - `bye`: the session ended (signed out everywhere, member disabled); don't reconnect.
+ * `GET /core/v1/stream`: what changes in the organisation, for the signed-in member (`openEvents`).
+ * Plugins' topics come from `core_live_signal` / `POST /plugins/live` as `plugin:<name>:<topic>`.
  *
  * When the cookie the stream opened with expires, the stream just closes: the
  * browser reconnects with the cookie it has now, renewed if the member is active.
@@ -141,71 +77,11 @@ const endReason = async (req: Request, actor: Listener) => {
 export const streamRouter = Router();
 
 streamRouter.get('/stream', (req, res) => {
-  const actor = listenerOf();
-  const key = `${actor.orgId}:${actor.userId}`;
-  const openStreams = streams.get();
-  const open = openStreams.get(key) ?? 0;
+  const member = listenerOf();
 
-  if (open >= config.live.maxStreamsPerUser)
-    throw fail('TOO_MANY_STREAMS', 'Too many open streams');
-
-  openStreams.set(key, open + 1);
-
-  // A Worker has no socket to set these on, and needs neither.
-  if (!onWorkers) req.socket.setTimeout(0).setNoDelay(true);
-  res.writeHead(200, {
-    'Content-Type': 'text/event-stream; charset=utf-8',
-    'Cache-Control': 'no-cache, no-transform',
-    Connection: 'keep-alive',
-    // nginx and similar proxies must not buffer the stream.
-    'X-Accel-Buffering': 'no',
-  });
-
-  const send: Send = (event, data = {}) =>
-    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-
-  const batcher = signalBatcher(actor, send);
-  const onState = (connected: boolean) => send('hello', { mode: connected ? 'live' : 'polling' });
-  const onResync = () => send('resync');
-
-  // Reconnect after 3 s if the stream drops.
-  res.write('retry: 3000\n\n');
-  send('hello', { mode: liveHub().connected ? 'live' : 'polling' });
-
-  // The server is shutting down: end the stream; the browser reconnects (to another server).
-  const onClosing = () => res.end();
-
-  liveHub().on('closing', onClosing);
-  liveHub().on('signal', batcher.onSignal);
-  liveHub().on('state', onState);
-  liveHub().on('resync', onResync);
-
-  // Comments keep proxies and load balancers from closing an idle stream.
-  const heartbeat = setInterval(() => res.write(': ping\n\n'), HEARTBEAT_MS);
-
-  const revalidate = setInterval(() => {
-    endReason(req, actor).then(
-      (reason) =>
-        reason === 'reconnect'
-          ? res.end()
-          : reason && res.end(`event: bye\ndata: ${JSON.stringify({ reason })}\n\n`),
-      (error: unknown) =>
-        req.log.warn({ err: error }, 'live stream: could not re-check the member'),
-    );
-  }, REVALIDATE_MS);
-
-  res.on('close', () => {
-    clearInterval(heartbeat);
-    clearInterval(revalidate);
-    batcher.stop();
-    liveHub().off('closing', onClosing);
-    liveHub().off('signal', batcher.onSignal);
-    liveHub().off('state', onState);
-    liveHub().off('resync', onResync);
-
-    const left = (openStreams.get(key) ?? 1) - 1;
-
-    if (left > 0) openStreams.set(key, left);
-    else openStreams.delete(key);
+  openEvents(req, res, {
+    key: `${member.orgId}:${member.userId}`,
+    onSignal: (signal, tell) => hear(member, signal, tell),
+    endReason: () => endReason(req, member),
   });
 });

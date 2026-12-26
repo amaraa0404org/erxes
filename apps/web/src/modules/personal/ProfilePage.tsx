@@ -7,6 +7,7 @@ import { CrashBoundary } from '~/components/CrashBoundary';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
 import { FramedShell } from '~/modules/app/FramedShell';
+import { useNotificationAlerts } from '~/modules/notifications/useNotificationAlerts';
 import { type WorkspaceState, WorkspacesContext } from '~/modules/workspaces/workspaces';
 import { AccountPage } from './Account';
 import { PersonalTopBar } from './PersonalTopBar';
@@ -16,7 +17,12 @@ import { WorkspacesPage } from './Spaces';
 // The heavier pages load on their first visit: the assistant draws its avatar and chat, the
 // preferences preview every layout, integrations list every provider.
 const AssistantPage = lazyNamed(() => import('./Chat'), 'AssistantPage');
-const NotificationsPage = lazyNamed(() => import('./Notifications'), 'NotificationsPage');
+
+const NotificationsPage = lazyNamed(
+  () => import('~/modules/notifications/NotificationsPage'),
+  'NotificationsPage',
+);
+
 const PreferencesPage = lazyNamed(() => import('./Preferences'), 'PreferencesPage');
 const SecurityPage = lazyNamed(() => import('./Security'), 'SecurityPage');
 const IntegrationsPage = lazyNamed(() => import('./Connections'), 'IntegrationsPage');
@@ -64,6 +70,13 @@ const ProfileRoutes = ({ person }: { person: PersonalIdentity }) => (
   </Routes>
 );
 
+/** The notifications of every workspace, live, as in a workspace; inside the context they read. */
+const Alerts = () => {
+  useNotificationAlerts();
+
+  return null;
+};
+
 /**
  * `/profile`: the person's own account, outside every organisation. The same frame and top
  * bar as a workspace, in the layout they chose, with Profile's pages in an app sidebar.
@@ -75,6 +88,7 @@ export const ProfilePage = ({ person }: { person: PersonalIdentity }) => {
 
   return (
     <WorkspacesContext value={workspacesOf(person)}>
+      <Alerts />
       <FramedShell
         appearance={person.appearance}
         renderBar={(place) => <PersonalTopBar person={person} {...place} />}

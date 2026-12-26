@@ -4,7 +4,8 @@ import { jsonOf } from 'erxes-ui';
 import { z } from 'zod';
 
 /**
- * Live updates from core's stream (`GET /core/v1/stream`, Server-Sent Events).
+ * Live updates from core's streams, Server-Sent Events: the organisation's
+ * (`GET /core/v1/stream`) and the signed-in person's (`GET /core/v1/personal/stream`).
  *
  * One stream per browser, not per tab: tabs elect a leader with Web Locks;
  * the leader holds the EventSource and relays every message to the other tabs
@@ -51,21 +52,34 @@ const readEvent = <T>(event: MessageEvent<unknown>, schema: z.ZodType<T>) => {
   return null;
 };
 
-/**
- * One stream per browser and organisation: tabs in the same organisation share it, and a tab
- * under `/o/<orgId>/` never hears another organisation's signals.
- */
+/** A stream and the name its tabs share it under. */
+export interface StreamSource {
+  name: string;
+  url: string;
+}
+
+/** An organisation's stream: a tab under `/o/<orgId>/` never hears another organisation's signals. */
+export const workspaceStream = (orgId: string | null): StreamSource => ({
+  name: orgId ? `:${orgId}` : '',
+  url: scopeCoreAddress(`${CORE_API_PREFIX}/stream`, orgId),
+});
+
+/** The signed-in person's own stream, the same one for tabs in every organisation. */
+export const PERSON_STREAM: StreamSource = {
+  name: '@person',
+  url: `${CORE_API_PREFIX}/personal/stream`,
+};
+
+/** One stream per browser for each `StreamSource`: the tabs that listen to it share it. */
 export class LiveClient {
   private readonly channelName: string;
   private readonly lockName: string;
   private readonly streamUrl: string;
 
-  constructor(orgId: string | null = null) {
-    const suffix = orgId ? `:${orgId}` : '';
-
-    this.channelName = `erxes-live${suffix}`;
-    this.lockName = `erxes-live-leader${suffix}`;
-    this.streamUrl = scopeCoreAddress(`${CORE_API_PREFIX}/stream`, orgId);
+  constructor({ name, url }: StreamSource) {
+    this.channelName = `erxes-live${name}`;
+    this.lockName = `erxes-live-leader${name}`;
+    this.streamUrl = url;
   }
 
   private mode: LiveMode = 'connecting';

@@ -254,6 +254,8 @@ export * from './accountSecurity';
 
 export * from './personalAccount';
 
+export * from './personalInbox';
+
 export * from './workspacePaths';
 
 export * from './portalKeys';

@@ -577,17 +577,22 @@
     "inboxes": "Хайрцагууд",
     "all-inboxes": "Бүх хайрцаг",
     "important": "Чухал",
-    "important-only": "Зөвхөн чухал",
     "settings-link": "Тохиргоо",
     "mark-read": "Уншсан болгох",
     "mark-unread": "Уншаагүй болгох",
     "open": "Нээх",
     "remove": "Устгах",
-    "load-more": "Цааш үзэх",
+    "show-more": "Цааш үзэх",
+    "show-less": "Хураах",
+    "mark-workspace-read": "{{name}}: бүгдийг уншсан болгох",
+    "named-unread": "{{name}}, {{shown}} уншаагүй",
+    "workspaces": "Ажлын орчнууд",
+    "invited": "{{name}}-д урьсан байна",
+    "show": "Харах",
+    "update-failed": "Мэдэгдлийг шинэчилж чадсангүй",
     "today": "Өнөөдөр",
     "yesterday": "Өчигдөр",
     "empty": "Мэдэгдэл алга",
-    "empty-description": "erxes болон таны плагинуудын мэдэгдэл энд харагдана.",
     "all-read": "Бүгдийг уншсан байна",
     "changes_one": "{{count}} өөрчлөлт",
     "changes_other": "{{count}} өөрчлөлт",
@@ -687,10 +692,7 @@
         "transfer": "Таны импорт дуусах, экспорт бэлэн болох",
         "security": "Таны эрх эсвэл нууц үг өөрчлөгдөх, шинэ нэвтрэлт, эзэмшигчдэд аюулгүй байдлын сэрэмжлүүлэг"
       }
-    },
-    "elsewhere_one": "Бусад ажлын орчинд {{count}} уншаагүй мэдэгдэл",
-    "elsewhere_other": "Бусад ажлын орчинд {{count}} уншаагүй мэдэгдэл",
-    "see-all": "Бүгдийг харах"
+    }
   },
   "activity": {
     "sentence": {

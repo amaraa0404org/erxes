@@ -1,32 +1,18 @@
 import { IconBell } from '@tabler/icons-react';
 import { Button, Popover, Spinner } from 'erxes-ui';
-import { Suspense, useEffect, useState } from 'react';
+import { useAtom } from 'jotai';
+import { Suspense, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { lazyNamed } from '~/lib/lazyNamed';
-import { useLiveMode } from '~/lib/live';
+import { useLiveMode, usePersonLiveMode } from '~/lib/live';
 import { useCoreTabSide } from '~/modules/navigation/coreTabSide';
 import { CoreTabTooltip } from '~/modules/navigation/CoreTabTooltip';
-import {
-  ALL_WORKSPACES,
-  targetsInScope,
-  type WorkspaceScope,
-} from '~/modules/workspaces/crossWorkspace';
-import { useWorkspaceTargets } from '~/modules/workspaces/useWorkspaceTargets';
-import { shownCount } from './BellHeader';
-import type { NotificationTab } from './NotificationTabs';
-import { reachesHere, useWorkspaceUnreadCounts } from './workspaceNotifications';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
+import { bellOpenState } from './bellState';
+import { shownCount, useUnread } from './useInbox';
 
 // Loaded when the bell first opens: the top bar is in every page's shell.
-const HerePanel = lazyNamed(() => import('./HereBellPanel'), 'HerePanel');
-const WorkspacesBellPanel = lazyNamed(() => import('./WorkspacesBellPanel'), 'WorkspacesBellPanel');
-
-const WorkspaceScopePicker = lazyNamed(
-  () =>
-    import('~/modules/workspaces/crossWorkspaceScope').then(({ WorkspaceScopePicker: Picker }) => ({
-      WorkspaceScopePicker: Picker,
-    })),
-  'WorkspaceScopePicker',
-);
+const BellPanel = lazyNamed(() => import('./BellPanel'), 'BellPanel');
 
 /** "(3) erxes": the unread count in the browser tab, as Slack and Gmail do. */
 const useUnreadTitle = (count: number) => {
@@ -40,7 +26,9 @@ const useUnreadTitle = (count: number) => {
 /** The unread count, and a dot while changes are polled instead of pushed. */
 const BellIndicators = ({ count }: { count: number }) => {
   const { t } = useTranslation('common', { keyPrefix: 'notifications' });
-  const mode = useLiveMode();
+  const personal = useWorkspaces()?.personal === true;
+  const [ofWorkspace, ofPerson] = [useLiveMode(), usePersonLiveMode()];
+  const mode = personal ? ofPerson : ofWorkspace;
 
   return (
     <>
@@ -53,7 +41,7 @@ const BellIndicators = ({ count }: { count: number }) => {
       )}
       {/* Red text's shade, with the page's colour on it, reads at this size in both themes. */}
       {count > 0 && (
-        <span className="absolute top-0.5 right-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-destructive-text px-1 text-3xs leading-none font-semibold text-background ring-2 ring-sidebar group-data-[framed=true]/layout:ring-transparent">
+        <span className="absolute top-0.5 left-1/2 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-destructive-text px-0.5 text-3xs leading-none font-semibold text-background ring-2 ring-sidebar group-data-[framed=true]/layout:ring-transparent">
           {shownCount(count)}
         </span>
       )}
@@ -75,40 +63,17 @@ const useBellLabel = (count: number) => {
 };
 
 /**
- * The top bar's inbox: unread count, the latest notifications from every
- * inbox (or one: erxes, HR, …), mark read, and the way to the full inbox. With linked
- * organisations it counts and lists all of them, or the one picked.
+ * The person's bell, the same in every workspace and on Profile: what is unread in all of them
+ * and the invitations waiting, and in its panel the newest of each.
  */
 export const NotificationsBell = () => {
   const { t } = useTranslation('common', { keyPrefix: 'notifications' });
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useAtom(bellOpenState);
   const side = useCoreTabSide();
-  const [tab, setTab] = useState<NotificationTab>('all');
-  const [scope, setScope] = useState<WorkspaceScope>(ALL_WORKSPACES);
-  const [source, setSource] = useState<string | undefined>();
-  const targets = useWorkspaceTargets();
-  const counts = useWorkspaceUnreadCounts(targets);
-  const inScope = targets ? targetsInScope(targets, scope) : [];
-  // Outside every organisation (`/profile`) there is no inbox here to show.
-  const here = reachesHere(targets);
+  const { total } = useUnread();
+  const label = useBellLabel(total);
 
-  const hereOnly =
-    here && (inScope.length === 0 || (inScope.length === 1 && inScope[0]?.current === true));
-
-  const unreadInScope = inScope.reduce((sum, { orgId }) => sum + (counts.byOrg[orgId] ?? 0), 0);
-  const leave = () => setOpen(false);
-  const bellLabel = useBellLabel(counts.total);
-
-  useUnreadTitle(counts.total);
-
-  const picker = open && targets && targets.length > 1 && (
-    <WorkspaceScopePicker
-      targets={targets}
-      value={scope}
-      onChange={setScope}
-      counts={counts.byOrg}
-    />
-  );
+  useUnreadTitle(total);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -119,40 +84,24 @@ export const NotificationsBell = () => {
               type="button"
               size="icon-lg"
               variant="nav"
-              aria-label={bellLabel}
+              aria-label={label}
               className="relative shrink-0"
             />
           }
         >
           <IconBell className="size-4" />
-          <BellIndicators count={counts.total} />
+          <BellIndicators count={total} />
         </Popover.Trigger>
       </CoreTabTooltip>
-      <Popover.Content align="end" side={side} variant="flush" className="w-104">
+      <Popover.Content
+        align="end"
+        side={side}
+        variant="flush"
+        className="w-108 max-w-(--available-width)"
+        aria-label={t('title', 'Notifications')}
+      >
         <Suspense fallback={<Spinner size="sm" className="my-6" />}>
-          {open && hereOnly && (
-            <HerePanel
-              count={counts.count}
-              bySource={counts.bySource}
-              tab={tab}
-              onTab={setTab}
-              picked={source}
-              onPick={setSource}
-              picker={picker}
-              onLeave={leave}
-            />
-          )}
-          {open && !hereOnly && (
-            <WorkspacesBellPanel
-              here={here}
-              targets={inScope}
-              unread={unreadInScope}
-              tab={tab}
-              onTab={setTab}
-              picker={picker}
-              onLeave={leave}
-            />
-          )}
+          {open && <BellPanel onLeave={() => setOpen(false)} />}
         </Suspense>
       </Popover.Content>
     </Popover>

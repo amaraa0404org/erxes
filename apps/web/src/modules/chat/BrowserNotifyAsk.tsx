@@ -7,7 +7,7 @@ import {
   desktopSupported,
   useBrowserPermission,
 } from '~/modules/notifications/useBrowserPermission';
-import { useNotificationSettings } from '~/modules/notifications/useNotifications';
+import { useBrowserAlerts } from '~/modules/notifications/useNotificationSettings';
 
 /** "Not now", kept per browser: each browser has its own permission to ask for. */
 const browserNotifyAskedState = stored({
@@ -24,13 +24,13 @@ const browserNotifyAskedState = stored({
 export const BrowserNotifyAsk = () => {
   const { t } = useTranslation('chat');
   const [asked, setAsked] = useAtom(browserNotifyAskedState);
-  const { settings, update } = useNotificationSettings();
+  const { browser, save, saving } = useBrowserAlerts();
   const title = t('browser-notify-title', 'Chat notifications');
-  const { permission, setBrowser } = useBrowserPermission(update.mutate, title);
+  const { permission, setBrowser } = useBrowserPermission(save, title);
 
-  if (asked || !settings || !desktopSupported()) return null;
+  if (asked || browser === undefined || !desktopSupported()) return null;
 
-  if (settings.browser && permission === 'granted') return null;
+  if (browser && permission === 'granted') return null;
 
   const blocked = permission === 'denied';
 
@@ -61,7 +61,7 @@ export const BrowserNotifyAsk = () => {
           {t('browser-notify-later', 'Not now')}
         </Button>
         {!blocked && (
-          <Button size="sm" disabled={update.isPending} onClick={() => setBrowser(true)}>
+          <Button size="sm" disabled={saving} onClick={() => setBrowser(true)}>
             {t('browser-notify-turn-on', 'Turn on')}
           </Button>
         )}

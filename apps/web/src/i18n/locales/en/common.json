@@ -655,10 +655,7 @@
       }
     },
     "changes_one": "{{count}} change",
-    "changes_other": "{{count}} changes",
-    "elsewhere_one": "{{count}} unread in your other workspaces",
-    "elsewhere_other": "{{count}} unread in your other workspaces",
-    "see-all": "See all"
+    "changes_other": "{{count}} changes"
   },
   "activity": {
     "sentence": {

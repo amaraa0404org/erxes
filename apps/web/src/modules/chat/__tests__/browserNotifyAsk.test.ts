@@ -23,15 +23,17 @@ const FakeNotification: {
 
 const siteSetting = Object.assign(new EventTarget(), { state: 'prompt' });
 
-/** Core's notification settings for the member, saved by a PUT. */
+/** Core's notification settings for the member, saved by a PUT, and beside them an empty inbox. */
 let browser = false;
+
+const inbox = { count: 0, bySource: {}, data: [], pageInfo: {} };
 
 const core = async (input: RequestInfo | URL, init?: RequestInit) => {
   const request = input instanceof Request ? input : new Request(String(input), init);
 
   if (request.method === 'PUT') browser = true;
 
-  return Response.json({ groups: [], email: false, browser });
+  return Response.json({ ...inbox, groups: [], email: false, browser });
 };
 
 let root: Root | undefined;

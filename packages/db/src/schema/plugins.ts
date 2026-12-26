@@ -3,6 +3,7 @@ import {
   type AUTOMATION_SUBJECTS,
   type DefaultGrantRole,
   type INTEGRATION_CATEGORIES,
+  type LANGUAGES,
   PLUGIN_AUDIENCES,
   type PLUGIN_FIELD_TYPES,
   PLUGIN_STATUSES,
@@ -58,6 +59,8 @@ export interface StoredPluginManifest {
   title: string;
   version: string;
   description?: string;
+  /** Its words core shows, by language: each English text and its translation. */
+  translations?: Partial<Record<(typeof LANGUAGES)[number], Record<string, string>>>;
   /** Made for these countries (ISO 3166); none: everywhere. */
   countries?: string[];
   /** `own`: it issues its invoices' tax receipts itself, so core's eBarimt never does. */

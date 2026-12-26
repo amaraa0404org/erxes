@@ -1,47 +1,66 @@
-import type { Notification } from '@erxes/core-contract';
-import { type QueryClient, QueryObserver } from '@tanstack/react-query';
-import { orpc } from '@erxes/core-contract/client';
-import { liveOptions } from '~/lib/live';
+import {
+  INBOX_NEWEST,
+  type InboxWorkspace,
+  type PendingInvitation,
+  type PersonalInbox,
+  type PersonalNotification,
+} from '@erxes/core-contract';
+
+/** Something that came while the page was open; `workspace` when the person is in several. */
+export type Arrival =
+  | { notification: PersonalNotification; workspace?: InboxWorkspace }
+  | { invitation: PendingInvitation };
+
+interface Seen {
+  ids: Set<string>;
+  /** Older ones may have been there before the first look, behind the newest. */
+  since: string;
+}
+
+/** What each workspace held at the last look, and the invitations then. */
+export interface Known {
+  workspaces: Map<string, Seen>;
+  invitations: Set<string>;
+}
+
+const sentAs = ({ orgId, expiresAt }: PendingInvitation) => `${orgId}/${expiresAt}`;
 
 /**
- * Calls `onNew` with each unread notification that arrives after it starts:
- * what was there already isn't news. The list refetches on the live inbox
- * signal (or the poll), and every watcher shares its one query. Returns the
- * unsubscribe.
+ * What is new in `inbox` since `known`, and what to know from now on. Nothing is new at the first
+ * look, nor in a workspace just joined: what it holds was there already.
  */
-export const watchArrivals = (client: QueryClient, onNew: (item: Notification) => void) => {
-  // A failed check stays quiet: the next live signal or poll tries again.
-  const latest = new QueryObserver(
-    client,
-    orpc.notifications.list.queryOptions({
-      // Read rows from other devices must not displace unread alerts from this page.
-      input: { unread: 'true', limit: 20, direction: 'forward', cursorMode: 'exclusive' },
-      ...liveOptions(['inbox']),
-      // A hidden workspace still needs desktop alerts when the live stream falls back to polling.
-      refetchIntervalInBackground: true,
+export const arrivalsSince = (known: Known | null, inbox: PersonalInbox) => {
+  const arrivals: Arrival[] = [];
+  const isOneOfSeveral = inbox.workspaces.length > 1;
+
+  const workspaces = new Map(
+    inbox.workspaces.map((workspace) => {
+      const { orgId, notifications } = workspace;
+      const before = known?.workspaces.get(orgId);
+
+      if (!before) {
+        const since = notifications.length < INBOX_NEWEST ? '' : notifications.at(-1)?.createdAt;
+
+        return [orgId, { ids: new Set(notifications.map(({ id }) => id)), since: since ?? '' }];
+      }
+
+      const fresh = notifications.filter(
+        ({ id, createdAt, readAt }) => !before.ids.has(id) && createdAt >= before.since && !readAt,
+      );
+
+      for (const notification of fresh)
+        arrivals.push({ notification, workspace: isOneOfSeveral ? workspace : undefined });
+
+      return [orgId, { ...before, ids: new Set([...before.ids, ...fresh.map(({ id }) => id)]) }];
     }),
   );
 
-  const initial = latest.getCurrentResult().data;
-  let seen = initial && new Set(initial.data.map((item) => item.id));
-  let oldest = initial?.pageInfo.hasNextPage ? initial.data.at(-1)?.createdAt : undefined;
+  const invitations = new Set(inbox.invitations.map(sentAs));
 
-  return latest.subscribe(({ data }) => {
-    if (!data) return;
+  if (known) {
+    for (const invitation of inbox.invitations)
+      if (!known.invitations.has(sentAs(invitation))) arrivals.push({ invitation });
+  }
 
-    if (!seen) {
-      seen = new Set(data.data.map((item) => item.id));
-      oldest = data.pageInfo.hasNextPage ? data.data.at(-1)?.createdAt : undefined;
-
-      return;
-    }
-
-    for (const item of data.data) {
-      // Only a paginated baseline can hide older items that surface as newer ones are read or deleted.
-      if (seen.has(item.id) || (oldest && item.createdAt < oldest)) continue;
-      seen.add(item.id);
-
-      if (!item.readAt) onNew(item);
-    }
-  });
+  return { arrivals, known: { workspaces, invitations } };
 };

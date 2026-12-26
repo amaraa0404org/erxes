@@ -1,3 +1,4 @@
+import { scopeCoreAddress } from '@erxes/core-contract/client';
 import { Avatar, cn, readImage } from 'erxes-ui';
 import { workspaceInitials, workspaceTone } from './workspaces';
 
@@ -18,15 +19,21 @@ const SIZES = {
 export const WorkspaceBadge = ({
   name,
   logoUrl,
+  orgId,
   size = 'lg',
 }: {
   name: string;
   logoUrl?: string | null;
+  /** The organisation, where it may be another than this page's: its logo is a file of its own. */
+  orgId?: string;
   size?: keyof typeof SIZES;
 }) => (
   <span aria-hidden className={cn('flex shrink-0 overflow-hidden', SIZES[size])}>
     <Avatar corners="square" className="size-full">
-      <Avatar.Image src={readImage(logoUrl)} className="object-contain" />
+      <Avatar.Image
+        src={readImage(logoUrl && orgId ? scopeCoreAddress(logoUrl, orgId) : logoUrl)}
+        className="object-contain"
+      />
       <Avatar.Fallback>
         <span
           data-initials={workspaceInitials(name)}

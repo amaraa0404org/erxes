@@ -1,15 +1,12 @@
 // @vitest-environment happy-dom
-import type { Notification } from '@erxes/core-contract';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { PersonalNotification } from '@erxes/core-contract';
 import { act, createElement } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { MemoryRouter } from 'react-router-dom';
-import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
-import { i18n, i18nReady } from '~/i18n';
-import { NotificationItem } from '../NotificationItem';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import { i18n } from '~/i18n';
+import { InboxContents } from '../InboxContents';
+import { core, inboxOf, mount, notification, prepare, reset } from './inboxHarness';
 
-const confirmed: Notification = {
-  id: 'n1',
+const confirmed = notification('n1', {
   source: 'pms',
   kind: 'pms.reservation.confirmed',
   // What was sent beside the text: read only when there is no text to translate.
@@ -23,39 +20,21 @@ const confirmed: Notification = {
       values: { number: 'RS-000123', nights: 2, checkIn: '3 December' },
     },
   },
-  priority: 'normal',
-  entityType: null,
-  entityId: null,
   actorType: 'plugin',
   actorId: 'pms',
-  readAt: null,
-  createdAt: '2026-11-20T08:00:00.000Z',
-};
-
-let root: Root | undefined;
+});
 
 /** The title and body a member reads on the notification's row in the inbox. */
-const read = async (notification: Notification) => {
-  const container = document.createElement('div');
+const read = async (sent: PersonalNotification) => {
+  core.workspaces = [inboxOf('lake', 'Lake House', [sent])];
 
-  root = createRoot(container);
+  const inbox = createElement(InboxContents, { scope: {}, show: 'all', onPick: () => {} });
+  const { container } = await mount(inbox, { personal: false });
 
-  await act(async () =>
-    root?.render(
-      createElement(
-        QueryClientProvider,
-        { client: new QueryClient() },
-        createElement(
-          MemoryRouter,
-          null,
-          createElement(NotificationItem, { notification, sender: 'PMS' }),
-        ),
-      ),
-    ),
-  );
+  await vi.waitFor(() => expect(container.querySelector('article')).toBeTruthy());
 
-  const title = container.querySelector('li button')?.textContent ?? '';
-  const body = container.querySelector('li p')?.textContent ?? '';
+  const title = container.querySelector('[data-open]')?.firstChild?.textContent ?? '';
+  const body = container.querySelector('article p')?.textContent ?? '';
 
   return `${title} | ${body}`;
 };
@@ -72,8 +51,7 @@ const inMongolian = async (run: () => Promise<void>) => {
 
 describe('a notification in the member’s language', () => {
   beforeAll(async () => {
-    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-    await i18nReady;
+    await prepare();
     // What a plugin's manifest `translations` add: its English text as the key.
     i18n.addResourceBundle('mn', 'pms', {
       'Reservation {{number}} confirmed': '{{number}} захиалга баталгаажлаа',
@@ -81,9 +59,7 @@ describe('a notification in the member’s language', () => {
     });
   });
 
-  afterEach(() => {
-    act(() => root?.unmount());
-  });
+  afterEach(reset);
 
   it('reads a plugin’s text in English with its values filled in', async () => {
     expect(await read(confirmed)).toBe(
@@ -158,7 +134,7 @@ describe('a notification in the member’s language', () => {
 
   it('still names core’s own kinds by kind', async () => {
     await inMongolian(async () => {
-      const assigned: Notification = {
+      const assigned = {
         ...confirmed,
         source: 'core',
         kind: 'core.customer.assigned',

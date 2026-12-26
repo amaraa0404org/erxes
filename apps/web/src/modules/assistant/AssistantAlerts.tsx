@@ -7,19 +7,19 @@ import {
   desktopSupported,
   useBrowserPermission,
 } from '~/modules/notifications/useBrowserPermission';
-import { useNotificationSettings } from '~/modules/notifications/useNotifications';
+import { useBrowserAlerts } from '~/modules/notifications/useNotificationSettings';
 
 /** Browser permission requires a member gesture. A blocked site needs its settings instead. */
 export const AssistantAlerts = () => {
   const { t } = useTranslation('assistant');
   const navigate = useNavigate();
-  const { settings, update, error, refetch } = useNotificationSettings();
+  const { browser, save, saving, error, refetch } = useBrowserAlerts();
   const enable = t('enable-alerts', 'Turn on browser notifications');
-  const { permission, setBrowser } = useBrowserPermission(update.mutate, enable);
+  const { permission, setBrowser } = useBrowserPermission(save, enable);
 
-  if (!desktopSupported() || (settings?.browser && permission === 'granted')) return null;
+  if (!desktopSupported() || (browser && permission === 'granted')) return null;
 
-  if (!settings && error) {
+  if (browser === undefined && error) {
     const retry = t('retry-alerts', 'Could not load notification settings. Retry');
 
     return (
@@ -37,7 +37,7 @@ export const AssistantAlerts = () => {
     );
   }
 
-  if (!settings) return null;
+  if (browser === undefined) return null;
   const blocked = permission === 'denied';
 
   const label = blocked
@@ -51,7 +51,7 @@ export const AssistantAlerts = () => {
         size="icon"
         tone="muted"
         aria-label={label}
-        disabled={update.isPending}
+        disabled={saving}
         onClick={() => (blocked ? void navigate(paths.settings.notifications) : setBrowser(true))}
       >
         {blocked ? <IconBellOff /> : <IconBell />}

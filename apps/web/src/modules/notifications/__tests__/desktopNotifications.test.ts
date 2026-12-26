@@ -1,15 +1,12 @@
 // @vitest-environment happy-dom
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { getDefaultStore } from 'jotai';
 import { act, createElement } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { MemoryRouter } from 'react-router-dom';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
-import { orpc } from '@erxes/core-contract/client';
-import { i18n, i18nReady } from '~/i18n';
-import { chatOpenState, chatViewState } from '~/modules/chat/chatState';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { i18n } from '~/i18n';
 import { useSeenReply } from '~/modules/assistant/useSeenReply';
-import { useDesktopNotifications } from '../useDesktopNotifications';
+import { chatOpenState, chatViewState } from '~/modules/chat/chatState';
+import { useNotificationAlerts } from '../useNotificationAlerts';
+import { core, inboxOf, invitationTo, mount, notification, prepare, reset } from './inboxHarness';
 
 const popups: { title: string; body?: string }[] = [];
 
@@ -26,125 +23,87 @@ class FakePopup extends EventTarget {
   }
 }
 
-const confirmed = {
-  id: 'n1',
-  source: 'pms',
-  kind: 'pms.reservation.confirmed',
-  title: 'Reservation RS-000123 confirmed',
-  body: null,
-  link: null,
-  data: {
-    text: { title: 'Reservation {{number}} confirmed', values: { number: 'RS-000123' } },
-  },
-};
-
-/** What core answers: the inbox, the settings, and the plugin registry when the test lets it. */
-let inbox: unknown[] = [];
-let inboxReads = 0;
-let hasNextPage = false;
-let answerPlugins: () => void = () => undefined;
-
-const pluginsAnswered = new Promise<void>((resolve) => {
-  answerPlugins = resolve;
-});
-
-const core = async (input: RequestInfo | URL) => {
-  const url = input instanceof Request ? input.url : String(input);
-
-  if (url.endsWith('/seen')) return Response.json({ ok: true });
-
-  if (url.includes('/notifications/settings')) {
-    return Response.json({ groups: [], email: false, browser: true });
-  }
-
-  if (url.includes('/plugins')) {
-    await pluginsAnswered;
-
-    return Response.json({
-      data: [
-        {
-          name: 'pms',
-          manifest: {
-            translations: {
-              mn: { 'Reservation {{number}} confirmed': '{{number}} захиалга баталгаажлаа' },
-            },
-          },
-        },
-      ],
-    });
-  }
-
-  inboxReads += 1;
-
-  const unread = new URL(url, 'http://localhost').searchParams.get('unread') === 'true';
-
-  const data = unread
-    ? inbox.filter((row) => !(row && typeof row === 'object' && 'readAt' in row && row.readAt))
-    : inbox;
-
-  return Response.json({
-    data: data.slice(0, 20),
-    totalCount: data.length,
-    pageInfo: { hasNextPage },
-  });
-};
-
-const Popups = () => {
+const Alerts = () => {
   useSeenReply('focused', 12);
-  useDesktopNotifications();
+  useNotificationAlerts();
 
   return null;
 };
 
-let root: Root | undefined;
+const start = (options: { personal: boolean }) => mount(createElement(Alerts), options);
+const bodies = () => popups.map(({ body }) => body);
 
-const mountPopups = async () => {
-  const client = new QueryClient();
-  const reads = inboxReads;
-  await client.query(orpc.notifications.settings.queryOptions());
-  popups.length = 0;
-  root = createRoot(document.createElement('div'));
-
-  await act(async () =>
-    root?.render(
-      createElement(
-        QueryClientProvider,
-        { client },
-        createElement(MemoryRouter, null, createElement(Popups)),
-      ),
-    ),
-  );
-  await vi.waitFor(() => expect(inboxReads).toBeGreaterThan(reads));
-
-  return client;
+/** Where the person is: in this tab, or anywhere else. */
+const look = (visible: boolean, focused = visible) => {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(visible ? 'visible' : 'hidden');
+  vi.spyOn(document, 'hasFocus').mockReturnValue(focused);
 };
 
-describe('desktop notifications', () => {
-  beforeAll(async () => {
-    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-    vi.stubGlobal('Notification', FakePopup);
-    vi.stubGlobal('fetch', core);
-    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
-    await i18nReady;
-    await i18n.changeLanguage('mn');
+const told = (id: string, kind: string, link: string) =>
+  notification(id, { kind, link, body: id, title: 'Batzorig mentioned you' });
+
+const reply = (id: string, createdAt: string) =>
+  notification(id, {
+    kind: 'core.assistant.reply',
+    link: `/assistant?thread=${id}`,
+    body: id,
+    createdAt,
   });
 
-  afterEach(async () => {
-    act(() => root?.unmount());
-    hasNextPage = false;
-    await i18n.changeLanguage('en');
-  });
+beforeAll(prepare);
 
+beforeEach(() => {
+  vi.stubGlobal('Notification', FakePopup);
+  popups.length = 0;
+  look(false);
+});
+
+afterEach(async () => {
+  reset();
+  await i18n.changeLanguage('en');
+});
+
+describe('desktop popups on a server without accounts', () => {
   it('pops a plugin’s notification up in the member’s language, once its words are there', async () => {
-    const client = await mountPopups();
+    const plugins = new EventTarget();
 
-    inbox = [confirmed];
-    await act(async () => client.refetchQueries({ queryKey: orpc.notifications.key() }));
+    core.pluginsReady = new Promise((resolve) =>
+      plugins.addEventListener('ready', () => resolve(), { once: true }),
+    );
+    core.plugins = [
+      {
+        name: 'pms',
+        manifest: {
+          translations: {
+            mn: { 'Reservation {{number}} confirmed': '{{number}} захиалга баталгаажлаа' },
+          },
+        },
+      },
+    ];
+    await i18n.changeLanguage('mn');
+
+    const { refresh } = await start({ personal: false });
+    const text = { title: 'Reservation {{number}} confirmed', values: { number: 'RS-000123' } };
+
+    core.workspaces = [
+      inboxOf('lake', 'Lake House', [
+        notification('n1', {
+          source: 'pms',
+          kind: 'pms.reservation.confirmed',
+          title: 'Reservation RS-000123 confirmed',
+          actorType: 'plugin',
+          data: { text },
+        }),
+      ]),
+    ];
+
+    const refreshed = refresh();
 
     // The plugin's translations have not arrived: nothing is shown in English meanwhile.
     expect(popups).toEqual([]);
 
-    await act(async () => answerPlugins());
+    await act(async () => plugins.dispatchEvent(new Event('ready')));
+    await refreshed;
 
     await vi.waitFor(() =>
       expect(popups).toEqual([{ title: 'RS-000123 захиалга баталгаажлаа', body: undefined }]),
@@ -152,9 +111,7 @@ describe('desktop notifications', () => {
   });
 
   it('pops chat up with erxes in front, except the conversation chat is showing', async () => {
-    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
-
-    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    look(true);
 
     // Chat open on #general, as the member left it.
     getDefaultStore().set(chatOpenState, true);
@@ -165,109 +122,215 @@ describe('desktop notifications', () => {
       artifact: null,
     });
 
-    const client = await mountPopups();
+    const { refresh } = await start({ personal: false });
 
-    inbox = [
-      chat('m1', 'core.chat.mentioned', '/chat/general', 'in the open conversation'),
-      chat('m2', 'core.chat.mentioned', '/chat/sales?thread=t1', 'in another channel'),
-      chat('m3', 'core.chat.direct', '/chat/dm1', 'a direct message'),
-      chat('a1', 'core.assistant.work', '/contacts/c2', 'updated'),
-      chat('a2', 'core.assistant.escalation', '/contacts/c2', 'needs help'),
-      chat('a3', 'core.assistant.limit', '/settings/agents/a', 'limit'),
-      chat('a4', 'core.assistant.reply', '/assistant?thread=t1', 'ready'),
-      {
-        ...chat('a5', 'core.assistant.reply', '/assistant?thread=focused', 'already looking'),
-        entityId: 'focused',
-        data: { answer: 12 },
-      },
-      chat('w1', 'core.automation.message', '/automations/w', 'a message'),
-      chat('w2', 'core.automation.failed', '/automations/w', 'a failure'),
-      chat('w3', 'core.automation.finished', '/assistant?thread=t2', 'a finished run'),
-      { ...chat('m4', 'core.note.mentioned', '/contacts/c1', 'a note'), entityType: 'note' },
+    core.workspaces = [
+      inboxOf('lake', 'Lake House', [
+        told('in the open conversation', 'core.chat.mentioned', '/chat/general'),
+        told('in another channel', 'core.chat.mentioned', '/chat/sales?thread=t1'),
+        told('a direct message', 'core.chat.direct', '/chat/dm1'),
+        told('needs help', 'core.assistant.escalation', '/contacts/c2'),
+        told('ready', 'core.assistant.reply', '/assistant?thread=t1'),
+        {
+          ...told('already looking', 'core.assistant.reply', '/assistant?thread=focused'),
+          entityId: 'focused',
+          data: { answer: 12 },
+        },
+        told('a failure', 'core.automation.failed', '/automations/w'),
+        told('a note', 'core.note.mentioned', '/contacts/c1'),
+      ]),
     ];
-    await act(async () => client.refetchQueries({ queryKey: orpc.notifications.key() }));
+    await refresh();
 
     await vi.waitFor(() =>
-      expect(popups.map((popup) => popup.body)).toEqual([
+      expect(bodies()).toEqual([
         'in another channel',
         'a direct message',
-        'updated',
         'needs help',
-        'limit',
         'ready',
-        'a message',
         'a failure',
-        'a finished run',
       ]),
     );
-
-    visibility.mockReturnValue('hidden');
   });
 
   it('pops everything up while erxes is visible but another window has the focus', async () => {
-    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
-    const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    look(true, false);
 
-    inbox = [];
-    const client = await mountPopups();
+    const { refresh } = await start({ personal: false });
 
-    inbox = [chat('u1', 'core.note.mentioned', '/contacts/c1', 'a note')];
-    await act(async () => client.refetchQueries({ queryKey: orpc.notifications.key() }));
+    core.workspaces = [
+      inboxOf('lake', 'Lake House', [told('a note', 'core.note.mentioned', '/contacts/c1')]),
+    ];
+    await refresh();
 
-    await vi.waitFor(() => expect(popups.map((popup) => popup.body)).toEqual(['a note']));
-
-    visibility.mockReturnValue('hidden');
-    focus.mockReturnValue(true);
+    await vi.waitFor(() => expect(bodies()).toEqual(['a note']));
   });
 
   it('does not reannounce old unread replies when newer ones are read', async () => {
-    hasNextPage = true;
-    inbox = [reply('current', '2026-01-02T00:00:00.000Z')];
-    const client = await mountPopups();
-    inbox = [reply('new', '2026-01-03T00:00:00.000Z'), reply('old', '2026-01-01T00:00:00.000Z')];
-    await act(async () => client.refetchQueries({ queryKey: orpc.notifications.key() }));
-    await vi.waitFor(() => expect(popups.map((popup) => popup.body)).toEqual(['new']));
+    const current = Array.from({ length: 10 }, (_, i) =>
+      reply(`current ${i}`, `2026-01-02T00:00:${20 - i}.000Z`),
+    );
+
+    core.workspaces = [inboxOf('lake', 'Lake House', current)];
+
+    const { refresh } = await start({ personal: false });
+
+    core.workspaces = [
+      inboxOf('lake', 'Lake House', [
+        reply('new', '2026-01-03T00:00:00.000Z'),
+        ...current.slice(5),
+        reply('old', '2026-01-01T00:00:00.000Z'),
+      ]),
+    ];
+    await refresh();
+    await vi.waitFor(() => expect(bodies()).toEqual(['new']));
   });
 
   it('finds an unread alert behind a page of notifications read on another device', async () => {
-    inbox = [];
-    const client = await mountPopups();
-    inbox = [
-      ...Array.from({ length: 20 }, (_, i) => ({
-        ...reply('read' + i, '2026-01-03T00:00:00.000Z'),
-        readAt: '2026-01-04T00:00:00.000Z',
-      })),
-      reply('missed', '2026-01-02T00:00:00.000Z'),
+    const { refresh } = await start({ personal: false });
+
+    core.workspaces = [
+      inboxOf('lake', 'Lake House', [
+        ...Array.from({ length: 20 }, (_, i) => ({
+          ...reply(`read ${i}`, '2026-01-03T00:00:00.000Z'),
+          readAt: '2026-01-04T00:00:00.000Z',
+        })),
+        reply('missed', '2026-01-02T00:00:00.000Z'),
+      ]),
     ];
-    await act(async () => client.refetchQueries({ queryKey: orpc.notifications.key() }));
-    await vi.waitFor(() => expect(popups.map((popup) => popup.body)).toEqual(['missed']));
+    await refresh();
+    await vi.waitFor(() => expect(bodies()).toEqual(['missed']));
   });
 
-  it('announces an earlier transaction that commits after an unpaginated baseline', async () => {
+  it('announces an earlier transaction that commits after a first look at everything', async () => {
     const current = reply('current', '2026-01-02T00:00:00.000Z');
-    inbox = [current];
-    const client = await mountPopups();
-    inbox = [
-      { ...current, readAt: '2026-01-03T00:00:00.000Z' },
-      reply('late', '2026-01-01T00:00:00.000Z'),
+
+    core.workspaces = [inboxOf('lake', 'Lake House', [current])];
+
+    const { refresh } = await start({ personal: false });
+
+    core.workspaces = [
+      inboxOf('lake', 'Lake House', [
+        { ...current, readAt: '2026-01-03T00:00:00.000Z' },
+        reply('late', '2026-01-01T00:00:00.000Z'),
+      ]),
     ];
-    await act(async () => client.refetchQueries({ queryKey: orpc.notifications.key() }));
-    await vi.waitFor(() => expect(popups.map((popup) => popup.body)).toEqual(['late']));
+    await refresh();
+    await vi.waitFor(() => expect(bodies()).toEqual(['late']));
   });
 });
 
-/** A core notification about a chat message, or (`core.note.mentioned`) not about chat. */
-const chat = (id: string, kind: string, link: string, body: string) => ({
-  id,
-  source: 'core',
-  kind,
-  title: 'Batzorig mentioned you',
-  body,
-  link,
-  data: {},
-});
+const note = (body: string, priority: 'normal' | 'high' = 'normal') =>
+  notification(body, { body, priority, link: '/contacts/c1' });
 
-const reply = (id: string, createdAt: string) => ({
-  ...chat(id, 'core.assistant.reply', '/assistant?thread=' + id, id),
-  createdAt,
+describe('a person’s alerts from every workspace', () => {
+  it('pops up what comes in each workspace and names it', async () => {
+    core.workspaces = [inboxOf('lake', 'Lake House'), inboxOf('gobi', 'Gobi Cashmere')];
+
+    const { refresh } = await start({ personal: true });
+
+    core.workspaces = [
+      inboxOf('lake', 'Lake House', [note('here')]),
+      inboxOf('gobi', 'Gobi Cashmere', [note('elsewhere')]),
+    ];
+    await refresh();
+
+    await vi.waitFor(() => expect(popups).toHaveLength(2));
+    expect(bodies()).toContain('Gobi Cashmere\nelsewhere');
+    expect(bodies()).toContain('Lake House\nhere');
+  });
+
+  it('names no workspace to a person who has one', async () => {
+    core.workspaces = [inboxOf('lake', 'Lake House')];
+
+    const { refresh } = await start({ personal: true });
+
+    core.workspaces = [inboxOf('lake', 'Lake House', [note('here')])];
+    await refresh();
+
+    await vi.waitFor(() => expect(bodies()).toEqual(['here']));
+  });
+
+  it('is quiet about what a workspace just joined already held', async () => {
+    core.workspaces = [inboxOf('lake', 'Lake House')];
+
+    const { refresh } = await start({ personal: true });
+
+    core.workspaces = [
+      inboxOf('lake', 'Lake House'),
+      inboxOf('gobi', 'Gobi Cashmere', [note('from before')]),
+    ];
+    await refresh();
+    expect(popups).toEqual([]);
+
+    core.workspaces = [
+      inboxOf('lake', 'Lake House'),
+      inboxOf('gobi', 'Gobi Cashmere', [note('since'), note('from before')]),
+    ];
+    await refresh();
+    await vi.waitFor(() => expect(bodies()).toEqual(['Gobi Cashmere\nsince']));
+  });
+
+  it('leaves it to the erxes tab the person is in', async () => {
+    // Held by the tab in front, as the browser tells every tab.
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        query: async () => ({ held: [{ name: 'erxes-front-tab' }] }),
+        request: async () => {},
+      },
+    });
+    core.workspaces = [inboxOf('lake', 'Lake House')];
+
+    const { refresh } = await start({ personal: true });
+
+    core.workspaces = [inboxOf('lake', 'Lake House', [note('here')])];
+    await refresh();
+    Reflect.deleteProperty(navigator, 'locks');
+
+    expect(popups).toEqual([]);
+  });
+
+  it('toasts an invitation once in the tab in front, and never pops it up', async () => {
+    look(true);
+    core.workspaces = [inboxOf('lake', 'Lake House')];
+
+    const { refresh } = await start({ personal: true });
+
+    core.invitations = [invitationTo('northwind', 'Northwind')];
+    await refresh();
+    await refresh();
+
+    expect(document.body.textContent?.split('Invitation to Northwind')).toHaveLength(2);
+    expect(document.body.textContent).toContain('Nomin · Member');
+    expect(popups).toEqual([]);
+  });
+
+  it('tells nothing of an invitation in a tab in the background', async () => {
+    core.workspaces = [inboxOf('lake', 'Lake House')];
+
+    const { refresh } = await start({ personal: true });
+
+    core.invitations = [invitationTo('northwind', 'Northwind')];
+    await refresh();
+
+    expect(document.body.textContent).not.toContain('Northwind');
+    expect(popups).toEqual([]);
+  });
+
+  it('toasts only what is important, naming the workspace', async () => {
+    look(true);
+    core.workspaces = [inboxOf('lake', 'Lake House'), inboxOf('gobi', 'Gobi Cashmere')];
+
+    const { refresh } = await start({ personal: true });
+
+    core.workspaces = [
+      inboxOf('lake', 'Lake House', [note('an ordinary note')]),
+      inboxOf('gobi', 'Gobi Cashmere', [note('email is halted', 'high')]),
+    ];
+    await refresh();
+
+    expect(document.body.textContent).toContain('Gobi Cashmere · email is halted');
+    expect(document.body.textContent).not.toContain('an ordinary note');
+  });
 });

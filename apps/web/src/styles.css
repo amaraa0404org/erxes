@@ -41,6 +41,36 @@
   }
 }
 
+/* A row that opens where it arrives in a list on screen (`data-arriving`) and closes when it
+   leaves (`data-leaving`), its neighbours sliding with it. `useMovingRows` keeps and marks it. */
+@utility moving-row {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 220ms var(--ease-out-quint),
+    opacity 220ms var(--ease-out-quad);
+  & > * {
+    min-height: 0;
+    overflow: hidden;
+  }
+  &[data-arriving] {
+    @starting-style {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+  }
+  &[data-leaving] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    &[data-leaving] {
+      display: none;
+    }
+  }
+}
+
 /* A row of a list that comes in from below, each after the one before it. */
 @utility arrive {
   animation: arrive 0.7s ease-out both;

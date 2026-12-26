@@ -6,6 +6,7 @@ import { completeAvatarUpload, createAvatarUpload, removeAvatar } from './avatar
 import { history, listThreads, send } from './conversation';
 import { acceptPendingInvitation, declinePendingInvitation, leaveWorkspace } from './invitations';
 import { claimWorkspaces, unlockWorkspace } from './claim';
+import { inboxOf, notificationsIn, readIn, removeIn, sourcesIn } from './inbox';
 import { invitationsFor } from './invitationList';
 import { identity, updateIdentity } from './profile';
 import { authorize, complete, inspectConnection } from './resources';
@@ -66,6 +67,19 @@ export const personalRouter = {
   ),
   declineInvitation: api.declineInvitation.handler(({ context, input }) =>
     done(declinePendingInvitation(personOf(context), input.organizationId)),
+  ),
+  inbox: api.inbox.handler(({ context, input }) => inboxOf(personOf(context), input)),
+  notifications: api.notifications.handler(({ context, input }) =>
+    notificationsIn(personOf(context), input),
+  ),
+  notificationSources: api.notificationSources.handler(({ context, input }) =>
+    sourcesIn(personOf(context), input.organizationId, input.language),
+  ),
+  readNotifications: api.readNotifications.handler(({ context, input }) =>
+    readIn(personOf(context), input),
+  ),
+  removeNotification: api.removeNotification.handler(({ context, input }) =>
+    removeIn(personOf(context), input),
   ),
   leave: api.leave.handler(({ context, input }) =>
     done(moving(context, leaveWorkspace(personOf(context), input.organizationId))),

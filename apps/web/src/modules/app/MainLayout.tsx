@@ -11,8 +11,7 @@ import { BranchLine } from '~/modules/branch/BranchSlot';
 import { AssistantHost } from '~/modules/assistant/AssistantHost';
 import { pickingState } from '~/modules/assistant/pickerSession';
 import { ChatHost } from '~/modules/chat/ChatHost';
-import { useDesktopNotifications } from '~/modules/notifications/useDesktopNotifications';
-import { useImportantToasts } from '~/modules/notifications/useImportantToasts';
+import { useNotificationAlerts } from '~/modules/notifications/useNotificationAlerts';
 import { usePluginTranslations } from '~/modules/plugins/pluginText';
 import { CoreTab } from '~/modules/navigation/CoreTab';
 import { LicenseBanner } from '~/modules/license/LicenseBanner';
@@ -102,10 +101,8 @@ const PageArea = () => (
 export const MainLayout = () => {
   // Inbox and timelines update as changes happen (one stream per browser).
   useLiveUpdates();
-  // New inbox items as desktop notifications, when the member turned them on.
-  useDesktopNotifications();
-  // Important ones arriving now as a toast too.
-  useImportantToasts();
+  // The person's notifications from every workspace: live, as popups and as toasts.
+  useNotificationAlerts();
   useSettingsReturn();
   // Plugins' words from their manifests, in the member's language.
   usePluginTranslations();

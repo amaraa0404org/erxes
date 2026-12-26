@@ -1,13 +1,16 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
+import { orpc } from '@erxes/core-contract/client';
 import { IconChevronRight, IconLock, IconMailShare, IconPlus } from '@tabler/icons-react';
+import { useQuery } from '@tanstack/react-query';
 import { cn } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { personLiveOptions } from '~/lib/live';
+import { InvitationCard } from '../InvitationCard';
 import { ClaimWorkspaces } from './ClaimWorkspaces';
 import { CreateWorkspace } from './CreateWorkspace';
 import { LockedWorkspaces } from './LockedWorkspaces';
 import { useRefreshWorkspaces } from './useRefreshWorkspaces';
-import { WorkspaceInvitations } from './WorkspaceInvitations';
 import { WorkspaceQuota } from './WorkspaceQuota';
 
 type Way = 'create' | 'claim';
@@ -66,6 +69,34 @@ const WayCard = ({
   </li>
 );
 
+/** The invitations sent to this person's email; nothing when there are none. */
+const Invited = ({ onOpen }: { onOpen: (orgId: string) => void }) => {
+  const { t } = useTranslation('workspace', { keyPrefix: 'add' });
+
+  const { data: invitations = [] } = useQuery(
+    orpc.personal.invitations.queryOptions({ ...personLiveOptions(['invitations']) }),
+  );
+
+  if (!invitations.length) return null;
+
+  return (
+    <section className="grid gap-2">
+      <h2 className="text-sm font-medium">{t('invitations', { count: invitations.length })}</h2>
+      <ul className="grid gap-2">
+        {invitations.map((invitation) => (
+          <li key={invitation.orgId}>
+            <InvitationCard
+              invitation={invitation}
+              joined={false}
+              onJoined={() => onOpen(invitation.orgId)}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+};
+
 /**
  * Every way into a workspace, wherever one is added: the invitations waiting, the ones to unlock,
  * a new one, and those of the person's other email. `first` opens the likeliest way at once.
@@ -91,7 +122,7 @@ export const AddWorkspace = ({
 
   return (
     <div className="grid gap-5">
-      <WorkspaceInvitations onOpen={onOpen} />
+      <Invited onOpen={onOpen} />
       {person.locked.length > 0 && (
         <LockedWorkspaces workspaces={person.locked} onUnlocked={onOpen} />
       )}

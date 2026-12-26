@@ -30,6 +30,7 @@ import { appHooksRouter } from '~/modules/integrations/appHooks.http';
 import { oauthCallbackRouter } from '~/modules/integrations/oauth.http';
 import { mcpOAuthRouter } from '~/modules/mcpClient/oauth.http';
 import { personalAvatarRouter } from '~/modules/personal/avatar.http';
+import { personStreamRouter } from '~/modules/personal/stream.http';
 import { signInMethodsRouter } from '~/modules/auth/signInMethods.http';
 import { signInServerRouter } from '~/modules/signInServer/signInServer.http';
 import { githubAppRouter } from '~/modules/integrations/githubApp.http';
@@ -200,6 +201,7 @@ export const createApp = (log: Logger = logger): Express => {
     authenticate,
     standingGuard,
     streamRouter,
+    personStreamRouter,
     downloadRouter,
     auditExportRouter,
     coreApi,
