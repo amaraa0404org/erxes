@@ -134,6 +134,10 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
   To a version without `/core/health`, add `--durable-objects-code-update-mode immediate`: it doesn't
   know about deploys, and the newer background core would go on beside it.
 - **Watch `/core/health`**: it answers 503 once the live core has said nothing for three minutes.
+- **Logs**: read the stored ones (Observability in Cloudflare's dashboard). `wrangler tail` and the
+  dashboard's live view count as a code update, once when they start and once when they stop: two hours
+  after each, every core that ran then starts anew. `worker:deploy` listens only to a core that hasn't
+  started within 45 seconds.
 
 ## Updating
 
