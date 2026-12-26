@@ -35,5 +35,25 @@ export const queryClient: QueryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } },
 });
 
+const STARTS_WITH = [
+  orpc.auth.me,
+  orpc.workspaces.list,
+  orpc.personal.get,
+  orpc.plugins.list,
+  orpc.saas.plan,
+  orpc.license.status,
+  orpc.extensions.slots,
+  orpc.favorites.list,
+  orpc.supportAccess.settings,
+];
+
+// What the page starts with (`beginWithStart`) isn't asked for again as the parts that show it appear.
+for (const part of STARTS_WITH) queryClient.setQueryDefaults(part.key(), { staleTime: 60_000 });
+
+// What the member may do and use is asked again once the page hears the live stream, which opens
+// after the start's answer. No topic of the stream names these.
+for (const part of [orpc.auth.me, orpc.plugins.list, orpc.saas.plan])
+  queryClient.setQueryDefaults(part.queryKey(), { meta: { live: [] } });
+
 // A paged list nothing shows keeps one page, so showing it again refetches one.
 keepFirstPageOnLeave(queryClient);

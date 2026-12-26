@@ -22,8 +22,9 @@ import { orpc } from '@erxes/core-contract/client';
 import { coreFileStorage } from './lib/files';
 import { lazyNamed } from './lib/lazyNamed';
 import { pluginLive } from './lib/live';
-import { recheckSession } from './lib/queryClient';
+import { queryClient, recheckSession } from './lib/queryClient';
 import { isSignedOut } from './modules/auth/session';
+import { beginWithStart, takeStartSession } from './start/startAnswer';
 
 // erxes-ui's upload hooks (and plugin UIs) store files through core.
 setFileStorage(coreFileStorage);
@@ -80,14 +81,19 @@ setIntegrationLogo(
 // A plugin page has its own queries, so core refusing its token is passed on
 // here: the app shows sign-in rather than the plugin's errors.
 setPluginRuntime({
-  session: (name) =>
-    orpc.plugins.session.call({ name }).catch((error: unknown) => {
+  session: async (name) => {
+    try {
+      return takeStartSession(name) ?? (await orpc.plugins.session.call({ name }));
+    } catch (error) {
       if (isSignedOut(error)) void recheckSession();
 
       throw error;
-    }),
+    }
+  },
   subscribe: pluginLive,
 });
+
+beginWithStart(queryClient);
 
 const root = document.getElementById('root');
 

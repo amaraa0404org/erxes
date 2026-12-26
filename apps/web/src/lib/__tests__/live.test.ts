@@ -135,6 +135,26 @@ describe('LiveClient (one stream per browser)', () => {
     follower.stop();
   });
 
+  it('has a tab that joins later fetch once what it missed', async () => {
+    const [leader, follower] = [new LiveClient(alone), new LiveClient(alone)];
+    const seen: LiveMessage[] = [];
+
+    leader.start();
+    await tick();
+    FakeEventSource.current().emit('hello', { mode: 'live' });
+    await tick();
+
+    follower.subscribe((message) => seen.push(message));
+    follower.start();
+    await tick();
+
+    expect(follower.getMode()).toBe('live');
+    expect(seen).toEqual([{ event: 'resync' }]);
+
+    leader.stop();
+    follower.stop();
+  });
+
   it('keeps a stream per organisation, so tabs in two organisations never share signals', async () => {
     const northwind = new LiveClient(workspaceStream('org-a'));
     const tuul = new LiveClient(workspaceStream('org-b'));

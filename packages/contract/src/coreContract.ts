@@ -64,6 +64,7 @@ import { customerAccountImportRoutes } from './customerAccountImports';
 import { customerAccountsContract, portalsContract } from './portals';
 import { saasContract } from './plans';
 import { extensionsContract } from './extensions';
+import { startContract } from './start';
 import { supportAccessContract } from './supportAccess';
 import { viewsContract } from './views';
 import { transferContract } from './transfer';
@@ -109,6 +110,7 @@ export type CoreContract = {
   sms: typeof smsContract;
   events: typeof eventsContract;
   extensions: typeof extensionsContract;
+  start: typeof startContract;
   exchangeRates: typeof exchangeRatesContract;
   files: typeof filesContract;
   leads: typeof leadsContract;
@@ -188,6 +190,7 @@ export const coreContract: CoreContract = {
   sms: smsContract,
   events: eventsContract,
   extensions: extensionsContract,
+  start: startContract,
   exchangeRates: exchangeRatesContract,
   files: filesContract,
   leads: leadsContract,

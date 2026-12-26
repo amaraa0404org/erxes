@@ -26,7 +26,7 @@ const log = logger.child({ component: 'plans' });
 /** A kept answer older than this is read again (in the background). */
 const FRESH_MS = 60_000;
 
-/** How long an organisation's first request waits for its plan. */
+/** How long a request waits for a plan that was never read. */
 const FIRST_READ_MS = 3_000;
 
 const reading = perHost(() => new Map<string, Promise<EntitlementRow | null>>());
@@ -180,10 +180,13 @@ export const refreshEntitlements = (orgId: string): Promise<EntitlementRow | nul
 /**
  * The organisation's standing and plan for a request: from this process's
  * cache, else the database; a stale plan is used while a fresh one is fetched
- * in the background; the very first time, the plan source is waited for (3 s
- * at most, then the organisation is let in and read again later).
+ * in the background; the very first time, the plan source is waited for
+ * (`firstReadMs` at most, then the organisation is let in and read again later).
  */
-export const entitlementsOf = async (orgId: string): Promise<EntitlementRow | null> => {
+export const entitlementsOf = async (
+  orgId: string,
+  firstReadMs = FIRST_READ_MS,
+): Promise<EntitlementRow | null> => {
   const hit = keptPlans.get().get(orgId);
 
   if (hit && Date.now() - hit.at < FRESH_MS) return hit.row;
@@ -212,7 +215,7 @@ export const entitlementsOf = async (orgId: string): Promise<EntitlementRow | nu
 
   return Promise.race([
     refreshEntitlements(orgId).catch(failed),
-    new Promise<typeof row>((resolve) => setTimeout(() => resolve(row), FIRST_READ_MS)),
+    new Promise<typeof row>((resolve) => setTimeout(() => resolve(row), firstReadMs)),
   ]);
 };
 

@@ -91,6 +91,8 @@ export class LiveClient {
   private lockRequest: AbortController | null = null;
   private users = 0;
   private leading = false;
+  /** This tab has fetched once since it listens. */
+  private synced = false;
   private retries = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -114,8 +116,12 @@ export class LiveClient {
 
     const message = parsed.data;
 
-    if (message.event === 'mode') this.setMode(message.data, false);
-    else if (message.event === 'mode?') {
+    if (message.event === 'mode') {
+      // The stream was open before this tab listened: whatever happened meanwhile is fetched now.
+      if (!this.synced && message.data === 'live') this.deliver({ event: 'resync' }, false);
+
+      this.setMode(message.data, false);
+    } else if (message.event === 'mode?') {
       if (this.source) this.post({ event: 'mode', data: this.mode });
     } else this.deliver(message, false);
   };
@@ -147,6 +153,9 @@ export class LiveClient {
 
   private deliver(message: LiveMessage, broadcast: boolean) {
     if (broadcast) this.post(message);
+
+    if (message.event === 'resync') this.synced = true;
+
     this.listeners.forEach((listener) => listener(message));
   }
 
@@ -223,9 +232,9 @@ export class LiveClient {
       if (!data) return;
 
       this.retries = 0;
-      this.setMode(data.mode, true);
       // Connected (again): whatever happened meanwhile is fetched now.
       this.deliver({ event: 'resync' }, true);
+      this.setMode(data.mode, true);
     });
     source.addEventListener('changed', (event) => {
       const data = readEvent(event, StreamChanged);
@@ -275,6 +284,7 @@ export class LiveClient {
 
     window.removeEventListener('online', this.onOnline);
     this.leading = false;
+    this.synced = false;
 
     if (this.retryTimer) clearTimeout(this.retryTimer);
     this.retryTimer = null;

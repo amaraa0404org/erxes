@@ -3485,6 +3485,18 @@
       }
     }
   },
+  "start": {
+    "page": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/start"
+        }
+      }
+    }
+  },
   "exchangeRates": {
     "list": {
       "~orpc": {

@@ -32,6 +32,9 @@ const CLOSED_ALLOWED = [
   /^\/auth\/sign-out$/,
 ];
 
+/** Shows the page before a plan was ever read, without what the plan decides (`startRouter`). */
+const PAGE_START = '/start';
+
 interface GuardedRequest {
   method: string;
   path: string;
@@ -77,7 +80,8 @@ export const standingGuard = async (
 
   if (!orgId) return next();
 
-  const refusal = refusalOf(req, await entitlementsOf(orgId));
+  const plan = await (req.path === PAGE_START ? entitlementsOf(orgId, 0) : entitlementsOf(orgId));
+  const refusal = refusalOf(req, plan);
 
   return refusal ? next(refusal) : next();
 };

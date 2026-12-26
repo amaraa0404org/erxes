@@ -42,7 +42,10 @@ export const scopeCoreAddress = (address: string, orgId: string | null = workspa
 };
 
 /** A core client for organisation `orgId`, or the session's own when null. */
-const coreClient = (orgId: string | null): ContractRouterClient<typeof coreContract> =>
+const coreClient = (
+  orgId: string | null,
+  send: typeof globalThis.fetch = (request, init) => globalThis.fetch(request, init),
+): ContractRouterClient<typeof coreContract> =>
   createORPCClient(
     new OpenAPILink(coreRoutes, {
       // Always this page's own origin: an organisation id only ever goes into the header.
@@ -50,7 +53,7 @@ const coreClient = (orgId: string | null): ContractRouterClient<typeof coreContr
       fetch: (request, init) => {
         if (orgId) request.headers.set(ORG_HEADER, orgId);
 
-        return globalThis.fetch(request, { ...init, credentials: 'same-origin' });
+        return send(request, { ...init, credentials: 'same-origin' });
       },
     }),
   );
@@ -63,6 +66,10 @@ const coreClient = (orgId: string | null): ContractRouterClient<typeof coreContr
  * `data`). It imports no table: the routes come from `routes.json` and the types stay types.
  */
 const client: ContractRouterClient<typeof coreContract> = coreClient(workspaceOrgId);
+
+/** `POST /start` that the page's head has sent already: what it answered, or the error it threw. */
+export const readStart = (answer: Promise<Response>) =>
+  coreClient(null, () => answer).start.page({});
 
 /**
  * `fetch` to an extension's own addresses in core (`/core/v1/x/<extension>`), for its components:
