@@ -17,11 +17,21 @@ const strokesOf = (svg: string) =>
       Object.fromEntries([...element.attributes].map(({ name, value }) => [name, value])),
     ]);
 
+/** An icon's file: a manifest names it as the file is (`map-2`) or as its component (`IconMap2`). */
+export const iconFile = (name: string) =>
+  name.startsWith('Icon')
+    ? name
+        .slice(4)
+        .split(/(?<=[a-z])(?=[A-Z\d])|(?<=[A-Z\d])(?=[A-Z])|(?<=[A-Z])(?=\d)/)
+        .join('-')
+        .toLowerCase()
+    : name;
+
 // A static file of web's own (`output.copy` in rsbuild.config.ts), not an API call.
 const iconQuery = (name: string) => ({
   queryKey: ['icon', name],
   queryFn: async () => {
-    const response = await fetch(`${import.meta.env.PUBLIC_ICONS}/${name}.svg`);
+    const response = await fetch(`${import.meta.env.PUBLIC_ICONS}/${iconFile(name)}.svg`);
 
     return response.ok ? strokesOf(await response.text()) : [];
   },
@@ -32,7 +42,7 @@ const iconQuery = (name: string) => ({
 const icons = new Map<string, ComponentType<{ className?: string }>>();
 
 /**
- * The Tabler icon a manifest names (`notes`), as a component that stays the same between renders.
+ * The Tabler icon a manifest names, as a component that stays the same between renders.
  * It loads its own file alone; an unknown name draws the apps icon.
  */
 export const namedIcon = (name: string) => {
