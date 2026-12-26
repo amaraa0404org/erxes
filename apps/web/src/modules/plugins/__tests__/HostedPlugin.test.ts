@@ -63,7 +63,13 @@ const openFrame = async (getSession = async () => ({ token: 't', expiresAt: 'soo
         createElement(HostedFrame, {
           title: 'Visits',
           src: 'about:blank',
-          context: { page, theme: 'light', language: 'en', ...(branchIds && { branchIds }) },
+          context: {
+            page,
+            theme: 'light',
+            language: 'en',
+            timezone: 'Asia/Ulaanbaatar',
+            ...(branchIds && { branchIds }),
+          },
           pages: ['all', 'plan'],
           getSession,
           onNavigate: (to, atOnce) => did.push(`${atOnce ? 'on' : 'goes'} to ${to}`),
@@ -139,14 +145,17 @@ describe('a plugin whose screens run in a closed frame', () => {
     await vi.waitFor(() =>
       expect(told).toEqual([
         HELLO,
-        { type: 'context', context: { page: 'all', theme: 'light', language: 'en' } },
+        {
+          type: 'context',
+          context: { page: 'all', theme: 'light', language: 'en', timezone: 'Asia/Ulaanbaatar' },
+        },
       ]),
     );
     await draw('plan');
     await vi.waitFor(() =>
       expect(told.at(-1)).toEqual({
         type: 'context',
-        context: { page: 'plan', theme: 'light', language: 'en' },
+        context: { page: 'plan', theme: 'light', language: 'en', timezone: 'Asia/Ulaanbaatar' },
       }),
     );
   });
@@ -199,7 +208,7 @@ describe('a plugin whose screens run in a closed frame', () => {
 
   it('says it keeps to the top bar’s branch, and hears each change of it', async () => {
     const { did, told, draw, load, say } = await openFrame();
-    const context = { page: 'all', theme: 'light', language: 'en' };
+    const context = { page: 'all', theme: 'light', language: 'en', timezone: 'Asia/Ulaanbaatar' };
 
     await load();
     say({ type: 'follows', branch: 'b1' });

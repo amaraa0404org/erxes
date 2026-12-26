@@ -13,6 +13,8 @@ export interface FrameContext {
   page: string;
   theme: 'light' | 'dark';
   language: string;
+  /** The workspace's own, for the times it shows. */
+  timezone: string;
   /**
    * On a page that `follows` the top bar's branch: the picked one and the ones under it. Left
    * out for all branches.
