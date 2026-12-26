@@ -104,7 +104,7 @@ export const WorkspaceList = ({
                   current && 'bg-primary/5',
                 )}
               >
-                <WorkspaceBadge name={workspace.name} size="xl" />
+                <WorkspaceBadge name={workspace.name} logoUrl={workspace.logoUrl} size="xl" />
                 <span className="grid min-w-0 flex-1">
                   <span className="truncate font-medium">{workspace.name}</span>
                   <span className="truncate text-xs text-muted-foreground">{workspace.role}</span>

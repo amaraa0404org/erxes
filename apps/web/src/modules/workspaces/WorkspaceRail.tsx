@@ -26,7 +26,7 @@ const RailTile = ({
   path: string;
 }) => {
   const { t } = useTranslation('workspace', { keyPrefix: 'workspaces' });
-  const { name, role } = workspace;
+  const { name, logoUrl, role } = workspace;
 
   const label = unread
     ? t('tile-unread', { name, role, count: unread })
@@ -51,7 +51,7 @@ const RailTile = ({
             current ? 'opacity-100' : 'opacity-75 hover:opacity-100',
           )}
         >
-          <WorkspaceBadge name={name} size="rail" />
+          <WorkspaceBadge name={name} logoUrl={logoUrl} size="rail" />
           {unread > 0 && !current && (
             <span
               aria-hidden

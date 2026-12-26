@@ -72,7 +72,7 @@ const TopBar = ({ name }: { name: string }) => {
   return (
     <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3.5 py-2.5">
       <span className="flex min-w-0 items-center gap-2">
-        <WorkspaceBadge name={organization.name} />
+        <WorkspaceBadge name={organization.name} logoUrl={organization.logoUrl} />
         <span className="truncate text-xs font-semibold text-foreground">{organization.name}</span>
       </span>
       <span className="inline-flex max-w-36 min-w-0 items-center gap-1.5 rounded-full bg-muted/80 py-0.5 pr-2.5 pl-1">

@@ -41,6 +41,8 @@ export const Organization = createSelectSchema(organizations, {
   phone: true,
   /** Its email address, as its documents print it (3.x's structure email); null if none. */
   email: true,
+  /** Its logo's address, open to anyone; null when it has none. */
+  logoUrl: true,
   memberRestrictions: true,
   createdAt: true,
 });
@@ -60,6 +62,7 @@ const OrganizationFields = createUpdateSchema(organizations, {
   timezone: () => TimeZone,
   phone: () => PhoneNumber.nullable(),
   email: () => EmailAddress.nullable(),
+  logoUrl: () => z.string().max(200).nullable(),
   memberRestrictions: () => MemberRestrictions,
 });
 
@@ -117,7 +120,7 @@ export const organizationsContract = {
       path: '/organization',
       summary: 'Change the organisation',
       description:
-        "Rename the organisation or change its country, currency, other currencies, time zone, phone, email or team member restrictions. Products and invoices keep the currency they were made in; a new country without a currency also sets the country's currency. Scheduled and date automations move to the new time zone's wall clock",
+        "Rename the organisation or change its country, currency, other currencies, time zone, phone, email, logo or team member restrictions. Products and invoices keep the currency they were made in; a new country without a currency also sets the country's currency. Scheduled and date automations move to the new time zone's wall clock",
     })
     .input(
       OrganizationFields.pick({
@@ -131,6 +134,8 @@ export const organizationsContract = {
         phone: true,
         /** null clears it. */
         email: true,
+        /** The `publicUrl` of a picture uploaded as public (`files.createUpload`); null removes it. INVALID_REFERENCE (`logoUrl`) for any other address. */
+        logoUrl: true,
         /** Replaces the restrictions; INVALID_REFERENCE (`memberRestrictions`) for someone not on the team. */
         memberRestrictions: true,
       }).refine(

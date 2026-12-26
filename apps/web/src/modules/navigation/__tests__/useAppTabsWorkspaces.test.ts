@@ -18,13 +18,21 @@ const ACCOUNTING: NavApp = {
 
 const HR: NavApp = { id: 'hr', label: 'HR', icon: IconUsers, path: 'hr', kind: 'plugin' };
 
-const TUUL = { orgId: 'tuul', name: 'Tuul', role: 'Owner', userId: 'u-ana', signIn: null };
+const TUUL = {
+  orgId: 'tuul',
+  name: 'Tuul',
+  role: 'Owner',
+  userId: 'u-ana',
+  logoUrl: null,
+  signIn: null,
+};
 
 const NORTHWIND = {
   orgId: 'northwind',
   name: 'Northwind',
   role: 'Member',
   userId: 'u-ana-nw',
+  logoUrl: null,
   signIn: null,
 };
 

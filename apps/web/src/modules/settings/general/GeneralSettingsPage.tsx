@@ -2,7 +2,6 @@ import { paths } from '~/lib/paths';
 import type { Organization } from '@erxes/core-contract';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { IconSettings } from '@tabler/icons-react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Form,
   Input,
@@ -10,7 +9,6 @@ import {
   PageContainer,
   PageHeader,
   ScrollArea,
-  useToast,
   AppBreadcrumb,
 } from 'erxes-ui';
 import { useForm, useFormContext } from 'react-hook-form';
@@ -19,10 +17,11 @@ import { z } from 'zod';
 import { RegionFields } from '~/components/RegionFields';
 import { TimeZoneSelect } from '~/components/RegionSelect';
 import { currencyOptions } from '~/lib/region';
-import { messageOf, orpc } from '@erxes/core-contract/client';
 import { useCan, useSession } from '~/modules/auth/session';
 import { ContactFields } from './ContactFields';
+import { LogoField } from './LogoField';
 import { MemberRestrictionsFields } from './MemberRestrictionsFields';
+import { useSaveOrganization } from './useSaveOrganization';
 
 type Translate = (key: string, defaultValue: string) => string;
 
@@ -64,32 +63,6 @@ const valuesOf = (organization: Organization): OrganizationValues => ({
   email: organization.email ?? '',
   memberRestrictions: organization.memberRestrictions,
 });
-
-/** Saves the organisation and gives the whole app its new name, country and currency. */
-const useSaveOrganization = (onSaved: (organization: Organization) => void) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'general' });
-  const client = useQueryClient();
-  const { toast } = useToast();
-
-  return useMutation(
-    orpc.organizations.update.mutationOptions({
-      onSuccess: (organization) => {
-        client.setQueryData(orpc.auth.me.queryKey(), (session) =>
-          session ? { ...session, organization } : session,
-        );
-        void client.invalidateQueries({ queryKey: orpc.organizations.key() });
-        onSaved(organization);
-        toast({ title: t('saved', 'Workspace saved') });
-      },
-      onError: (error) =>
-        toast({
-          variant: 'destructive',
-          title: t('save-failed', 'Could not save'),
-          description: messageOf(error),
-        }),
-    }),
-  );
-};
 
 /**
  * The other currencies it trades in, which plugins offer beside the main one. The same list as the
@@ -200,6 +173,7 @@ const OrganizationForm = ({
             'Its name, and the country and currency new records start from.',
           )}
         >
+          <LogoField organization={organization} disabled={!canEdit} />
           <Form.Field
             control={form.control}
             name="name"

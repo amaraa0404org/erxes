@@ -7,6 +7,8 @@ import { COMMON_ERRORS } from './errors';
 export const Workspace = z.object({
   orgId: Id,
   name: z.string(),
+  /** Its logo's address, open to anyone; null when it has none. */
+  logoUrl: z.string().nullable(),
   /** The member's role there, by its name. */
   role: z.string(),
   /** The member there (the same person, another member id). */

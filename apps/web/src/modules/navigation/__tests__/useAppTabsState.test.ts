@@ -23,7 +23,14 @@ describe('personal tabs', () => {
       personal: true,
       homeOrgId: 'tuul',
       organizations: [
-        { orgId: 'tuul', name: 'Tuul', role: 'Owner', userId: 'u-ana', signIn: null },
+        {
+          orgId: 'tuul',
+          name: 'Tuul',
+          role: 'Owner',
+          userId: 'u-ana',
+          logoUrl: null,
+          signIn: null,
+        },
       ],
       current: null,
     };

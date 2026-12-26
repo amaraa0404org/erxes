@@ -1,0 +1,1 @@
+ALTER TABLE "core_organizations" ADD COLUMN "logo_url" text;

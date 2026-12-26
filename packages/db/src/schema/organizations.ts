@@ -60,6 +60,8 @@ export const organizations = pgTable(
       .notNull(),
     /** IANA (`Asia/Ulaanbaatar`): the wall clock and the day every schedule runs by. */
     timezone: text().default('UTC').notNull(),
+    /** Its logo, a public picture of its own (`/core/v1/files/public/<id>`); null shows its initials. */
+    logoUrl: text(),
     /** How to reach it, as printed on its documents (3.x's structure phone number and email). */
     phone: text(),
     email: text(),

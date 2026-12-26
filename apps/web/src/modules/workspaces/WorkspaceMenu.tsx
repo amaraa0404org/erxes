@@ -63,7 +63,7 @@ const LeaveItem = () => {
 /** The workspace this page is in, first in the bar: its name, and what is done to all of it. */
 export const WorkspaceMenu = () => {
   const { t } = useTranslation('workspace', { keyPrefix: 'workspaces' });
-  const { name } = useSession().organization;
+  const { name, logoUrl } = useSession().organization;
   const can = useCan();
   const billing = useBillingEnabled();
   const personal = useWorkspaces()?.personal === true;
@@ -77,7 +77,9 @@ export const WorkspaceMenu = () => {
       <CoreTabTooltip label={name}>
         <DropdownMenu.Trigger render={<BarButton named={!vertical} aria-label={label} />}>
           {/* Beside the rail, whose marked tile is this same badge, the name is enough. */}
-          {(vertical || narrow || !personal) && <WorkspaceBadge name={name} size="sm" />}
+          {(vertical || narrow || !personal) && (
+            <WorkspaceBadge name={name} logoUrl={logoUrl} size="sm" />
+          )}
           {!vertical && (
             <>
               <span className="hidden max-w-36 truncate font-semibold sm:inline md:max-w-52">

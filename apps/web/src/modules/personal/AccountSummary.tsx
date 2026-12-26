@@ -50,7 +50,7 @@ export const WorkspacesSummary = ({ person }: { person: PersonalIdentity }) => {
                 'group flex items-center gap-3 p-3 transition-colors outline-none hover:border-primary/40 focus-visible:shadow-focus',
               )}
             >
-              <WorkspaceBadge name={workspace.name} size="xl" />
+              <WorkspaceBadge name={workspace.name} logoUrl={workspace.logoUrl} size="xl" />
               <span className="grid min-w-0 flex-1 leading-tight">
                 <span className="truncate text-sm font-medium">{workspace.name}</span>
                 <span className="text-xs text-muted-foreground">{workspace.role}</span>
