@@ -1,3 +1,4 @@
+import type { Installations } from './installations';
 import type { oidcSignIn } from './oidc';
 import type { People } from './people';
 import type { Plans } from './plans';
@@ -5,6 +6,8 @@ import type { ManagedPlugins } from './plugins';
 import type { SignInMethod } from './signIn';
 import type { ExtensionWeb, Visitor } from './web';
 import type { Workspaces } from './workspaces';
+
+export type * from './installations';
 
 export * from './oidc';
 
@@ -86,6 +89,7 @@ export interface ExtensionTools {
   workspaces: Workspaces;
   people: People;
   plugins: ManagedPlugins;
+  installations: Installations;
   /** The values kept under this extension's name. */
   store: (extension: string) => ExtensionStore;
   log: {

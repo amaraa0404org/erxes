@@ -173,6 +173,10 @@ await plugins.put({
 
 `people.workspacesOwnedBy(accountId)` says which workspaces a person owns at that moment.
 
+`installations.counts()` says how many workspaces have each plugin, without naming them, and
+`installations.find(orgId, plugin)` when one workspace installed it and removed it. The `Visitor`'s
+`managesPlugins` says whether the person may do that.
+
 ## Keep something
 
 `store(name)` keeps small values in core's database; `take` reads one and removes it in the same step,

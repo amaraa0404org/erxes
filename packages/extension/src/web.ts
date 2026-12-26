@@ -13,6 +13,8 @@ export interface Visitor {
     /** Their member id there. */
     userId: string;
     owner: boolean;
+    /** They may install and remove plugins. */
+    managesPlugins: boolean;
     /** erxes support on a visit, never an owner. */
     support: boolean;
     /** Members who sign in. */

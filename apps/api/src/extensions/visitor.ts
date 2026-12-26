@@ -2,7 +2,7 @@ import { caller, organizations, requestOrgId, users, withOrg } from '@erxes/core
 import type { Visitor } from '@erxes/extension';
 import { eq } from 'drizzle-orm';
 import type { Request } from 'express';
-import { fromBrowser } from '~/http/access';
+import { can, fromBrowser } from '~/http/access';
 import { fail } from '~/http/errors';
 import { seatCount } from '~/modules/organizations/workspaces.service';
 import { profileOf } from '~/modules/personal/profile';
@@ -37,6 +37,7 @@ const memberVisitor = async (accountId: string | null): Promise<Visitor> => {
         name: row.name,
         userId: who.userId,
         owner: who.role === 'owner' && !who.support,
+        managesPlugins: can(who, 'plugins.manage'),
         support: Boolean(who.support),
         seats: await seatCount(tx),
       },

@@ -4,6 +4,7 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import { logger } from '~/logger';
 import { allWorkspaces } from '~/modules/organizations/workspaces.service';
 import { workspacesOwnedBy } from '~/modules/personal/membership';
+import { installationFacts } from '~/modules/plugins/installationFacts';
 import { managedPlugins } from '~/modules/plugins/managedPlugins';
 
 const LIST_MAX = 1000;
@@ -66,6 +67,7 @@ export const extensionTools: ExtensionTools = {
   workspaces: allWorkspaces,
   people: { workspacesOwnedBy },
   plugins: managedPlugins,
+  installations: installationFacts,
   store: storeOf,
   log: logger.child({ component: 'extensions' }),
 };
