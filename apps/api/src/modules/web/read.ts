@@ -4,6 +4,7 @@ import { NodeHtmlMarkdown } from 'node-html-markdown';
 import { publicLinkUrl } from '~/lib/outbound';
 import { DOCUMENT_FORMATS } from '~/modules/assistant/attachments';
 import { documentText, NO_TEXT } from '~/modules/assistant/documentText';
+import { withoutPageMarks, withPageLabels } from '~/modules/assistant/pageMarks';
 import { getPage, type Page } from './getPage';
 
 const ACCEPT =
@@ -81,7 +82,12 @@ const contentOf = async (page: Page) => {
       ASSISTANT_TEXT_MAX,
     );
 
-    return { title: '', text: read.scanned ? NO_TEXT : read.text, ...NO_META };
+    const text = withPageLabels(
+      read.text,
+      (number) => `[Page ${number} has little or no text: what else is on it was not read]`,
+    );
+
+    return { title: '', text: withoutPageMarks(read.text) ? text : NO_TEXT, ...NO_META };
   }
 
   throw new UnreadablePage(`A ${page.mimeType || 'file'} page can't be read as text`);

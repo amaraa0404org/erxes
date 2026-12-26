@@ -3,12 +3,13 @@ import { z } from 'zod';
 import type { FromPdfPages, PdfPagesJob } from './pdfPages.worker';
 import { runWorker } from '~/lib/runWorker';
 import { repeatWhile } from '~/lib/sequence';
-import { BUSY, DocumentTextError, inReadingTurn, UNREADABLE } from './documentText';
-
-const MAX_PAGES = 8;
+import { inReadingTurn } from './documentText';
 
 /** A page takes a second; a busy server may take many times that before a page is given up. */
 const DRAW_TIMEOUT_MS = 90_000;
+
+/** So many runners draw one PDF side by side. */
+const RUNNERS = 2;
 
 const TRIES = 2;
 
@@ -17,7 +18,7 @@ const RETRY_MS = 500;
 const WORKER_HEAP_MB = 384;
 
 const Message = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('opened'), pages: z.int().min(0).max(1_000_000) }),
+  z.object({ type: z.literal('pictured'), pages: z.array(z.int().min(1)) }),
   z.object({
     type: z.literal('page'),
     page: z.int().min(1),
@@ -34,117 +35,157 @@ export interface PageImage {
 
 export interface PdfPages {
   images: PageImage[];
-  /** The pages that have no image, counted from 1. */
+  /** The pages that need an image and have none, counted from 1. */
   unread: number[];
+  /** Whether the time ran out before every page had its turn. */
+  late: boolean;
 }
 
-/** Page numbers as a person writes them: "3, 9–20". */
-export const pageList = (pages: readonly number[]) =>
-  pages
-    .reduce<{ from: number; to: number }[]>((runs, page) => {
-      const last = runs.at(-1);
+/**
+ * Runs `job` in runners of its own until `isDone`: again after one broke, and again as long as none
+ * was free. `gaveUp` hears of the second time a runner broke without `take` hearing anything new.
+ */
+const persist = async (
+  signal: AbortSignal,
+  {
+    job,
+    take,
+    isDone,
+    gaveUp,
+  }: {
+    job: () => PdfPagesJob;
+    /** Whether the message was news. */
+    take: (message: FromPdfPages) => boolean;
+    isDone: () => boolean;
+    gaveUp: () => void;
+  },
+) => {
+  let tries = 0;
 
-      if (last?.to === page - 1) last.to = page;
-      else runs.push({ from: page, to: page });
+  await repeatWhile(Infinity, async () => {
+    if (isDone()) return false;
 
-      return runs;
-    }, [])
-    .map(({ from, to }) => (from === to ? String(from) : `${from}–${to}`))
-    .join(', ');
+    const { ended } = await runWorker(
+      'pdfPages.worker',
+      { data: job(), heapMb: WORKER_HEAP_MB, signal },
+      (sent) => {
+        const message = Message.safeParse(sent).data;
 
-interface Drawn {
-  /** How many pages the PDF has, once it was opened. */
-  pages: number | undefined;
-  images: PageImage[];
-  /** The page to go on from. */
-  next: number;
-  /** How often drawing stopped at `next` before it was done. */
-  tries: number;
-}
+        // What a runner doesn't send ends it.
+        if (!message || message.type === 'done' || !take(message)) return true;
 
-/** Takes what the runner sent; true once it is done, or sends what a runner doesn't. */
-const take = (drawn: Drawn, sent: unknown) => {
-  const message = Message.safeParse(sent).data;
+        tries = 0;
 
-  if (!message || message.type === 'done') return true;
+        return isDone() ? true : undefined;
+      },
+    );
 
-  if (message.type === 'opened') drawn.pages = message.pages;
+    if (ended === 'aborted' || signal.aborted) return false;
 
-  if (message.type === 'page') {
-    if (message.page !== drawn.next || message.page > MAX_PAGES) return true;
+    // No runner was free: nothing was tried, so no page is to blame.
+    if (ended === 'busy') {
+      await sleep(RETRY_MS);
 
-    if (message.jpeg) {
-      drawn.images.push({
-        page: message.page,
-        mimeType: 'image/jpeg',
-        data: Buffer.from(message.jpeg).toString('base64'),
-      });
+      return true;
     }
 
-    drawn.next = message.page + 1;
-    drawn.tries = 0;
-  }
+    if (isDone()) return false;
 
-  return undefined;
+    tries += 1;
+
+    if (tries < TRIES) return true;
+
+    tries = 0;
+    gaveUp();
+
+    return true;
+  });
 };
 
-/** Draws from `next` on, in a runner of its own; resolves to whether there is more to draw. */
-const drawOn = async (bytes: PdfPagesJob['bytes'], drawn: Drawn, signal: AbortSignal) => {
-  const { ended } = await runWorker(
-    'pdfPages.worker',
-    {
-      data: { bytes, from: drawn.next, to: MAX_PAGES } satisfies PdfPagesJob,
-      heapMb: WORKER_HEAP_MB,
-      signal,
+/** Those of the `bare` pages with something to see on them; all of them when that can't be told. */
+const picturedPages = async (bytes: PdfPagesJob['bytes'], bare: number[], signal: AbortSignal) => {
+  let pictured: number[] | undefined;
+
+  await persist(signal, {
+    job: () => ({ bytes, look: bare }),
+    take: (message) => {
+      if (message.type !== 'pictured') return false;
+
+      const found = new Set(message.pages);
+
+      pictured = bare.filter((page) => found.has(page));
+
+      return true;
     },
-    (message) => take(drawn, message),
-  );
+    isDone: () => pictured !== undefined,
+    gaveUp: () => {
+      pictured = bare;
+    },
+  });
 
-  if (ended === 'answer' || ended === 'aborted') return false;
+  return pictured ?? bare;
+};
 
-  // No runner was free: nothing was tried, so no page is to blame.
-  if (ended === 'busy') {
-    await sleep(RETRY_MS);
+/** Draws the pages in their order; one a runner breaks on twice is left out. */
+const drawPages = async (bytes: PdfPagesJob['bytes'], pages: number[], signal: AbortSignal) => {
+  const left = [...pages];
+  const images: PageImage[] = [];
 
-    return !signal.aborted;
-  }
+  await persist(signal, {
+    job: () => ({ bytes, draw: [...left] }),
+    take: (message) => {
+      if (message.type !== 'page' || message.page !== left[0]) return false;
 
-  drawn.tries += 1;
+      left.shift();
 
-  if (drawn.tries < TRIES) return true;
+      if (message.jpeg) {
+        images.push({
+          page: message.page,
+          mimeType: 'image/jpeg',
+          data: Buffer.from(message.jpeg).toString('base64'),
+        });
+      }
 
-  if (drawn.pages === undefined) return false;
+      return true;
+    },
+    isDone: () => left.length === 0,
+    gaveUp: () => {
+      left.shift();
+    },
+  });
 
-  drawn.next += 1;
-  drawn.tries = 0;
-
-  return drawn.next <= Math.min(MAX_PAGES, drawn.pages);
+  return images;
 };
 
 /**
- * The first pages of a PDF as images, for a scan: it has no text to read. A page a runner breaks on
- * is tried again in a new one, then left out, and the rest are drawn. Every page without an image is
- * named in `unread`.
+ * Images of the first `most` of a PDF's `bare` pages, those with little or no text, that have
+ * something else on them. The others that do are named in `unread`, so none is left out in silence.
  */
-export const pdfPages = async (body: Buffer): Promise<PdfPages> => {
+export const pdfPages = async (body: Buffer, bare: number[], most: number): Promise<PdfPages> => {
   const signal = AbortSignal.timeout(DRAW_TIMEOUT_MS);
   const bytes = new Uint8Array(body);
-  const drawn: Drawn = { pages: undefined, images: [], next: 1, tries: 0 };
 
-  await inReadingTurn(signal, async () => {
-    await repeatWhile(Infinity, () => drawOn(bytes, drawn, signal));
+  return inReadingTurn(signal, async () => {
+    const pictured = await picturedPages(bytes, bare, signal);
+    const chosen = pictured.slice(0, most);
+
+    const drawn = await Promise.all(
+      Array.from({ length: RUNNERS }, (_, runner) =>
+        drawPages(
+          bytes,
+          chosen.filter((_page, index) => index % RUNNERS === runner),
+          signal,
+        ),
+      ),
+    );
+
+    const images = drawn.flat().toSorted((a, b) => a.page - b.page);
+    const withImage = new Set(images.map(({ page }) => page));
+
+    return {
+      images,
+      unread: pictured.filter((page) => !withImage.has(page)),
+      late: signal.aborted,
+    };
   });
-
-  if (!drawn.images.length) {
-    throw signal.aborted ? new DocumentTextError(BUSY, true) : new DocumentTextError(UNREADABLE);
-  }
-
-  const withImage = new Set(drawn.images.map(({ page }) => page));
-
-  return {
-    images: drawn.images,
-    unread: Array.from({ length: drawn.pages ?? 0 }, (_, index) => index + 1).filter(
-      (page) => !withImage.has(page),
-    ),
-  };
 };

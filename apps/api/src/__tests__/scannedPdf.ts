@@ -17,7 +17,7 @@ const grey = (width: number, height: number, pixels: Buffer): Picture => ({
 });
 
 /** A flat grey of its own for each page. */
-const flat = (page: number) => grey(2, 2, Buffer.alloc(4, 255 - page * 20));
+const flat = (page: number) => grey(2, 2, Buffer.alloc(4, 255 - page * 8));
 
 const packed = (...lines: string[]) => Buffer.from(lines.join(''), 'base64');
 
@@ -102,39 +102,54 @@ export const damaged = (): Picture => ({
   data: Buffer.from('not a picture'),
 });
 
-const imageOf = ({ width, height, coding, data }: Picture) =>
+const stream = (dictionary: string, data: Buffer) =>
   Buffer.concat([
-    Buffer.from(
-      `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} ${coding} /Length ${data.length} >>\nstream\n`,
-    ),
+    Buffer.from(`<< ${dictionary} /Length ${data.length} >>\nstream\n`),
     data,
     Buffer.from('\nendstream'),
   ]);
 
-/**
- * A valid PDF whose every page is one picture, with no text: a flat grey, or what `pictureOf` gives
- * the page (counted from 1).
- */
-export const scannedPdf = (pages = 1, pictureOf: (page: number) => Picture = flat) => {
-  const draw = Buffer.from('q 200 0 0 200 0 0 cm /Im0 Do Q');
-  const pageIds = Array.from({ length: pages }, (_, index) => 3 + index * 3);
+const imageOf = ({ width, height, coding, data }: Picture) =>
+  stream(`/Type /XObject /Subtype /Image /Width ${width} /Height ${height} ${coding}`, data);
+
+/** What is on a page: a picture that fills it, lines of text over it, both or nothing. */
+interface PageOf {
+  picture?: Picture;
+  lines?: string[];
+}
+
+const drawingOf = ({ picture, lines = [] }: PageOf) =>
+  Buffer.from(
+    [
+      ...(picture ? ['q 200 0 0 200 0 0 cm /Im0 Do Q'] : []),
+      ...lines.map((line, index) => `BT /F1 5 Tf 10 ${190 - index * 8} Td (${line}) Tj ET`),
+    ].join('\n'),
+  );
+
+/** A valid PDF with these pages. */
+export const pdfOf = (pages: PageOf[]) => {
+  const FONT = 3;
+  const FIRST = 4;
+  const pageIds = pages.map((_, index) => FIRST + index * 3);
 
   const objects: Buffer[] = [
     Buffer.from('<< /Type /Catalog /Pages 2 0 R >>'),
     Buffer.from(
-      `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pages} >>`,
+      `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pages.length} >>`,
     ),
-    ...pageIds.flatMap((id, index) => [
-      Buffer.from(
-        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << /XObject << /Im0 ${id + 1} 0 R >> >> /Contents ${id + 2} 0 R >>`,
-      ),
-      imageOf(pictureOf(index + 1)),
-      Buffer.concat([
-        Buffer.from(`<< /Length ${draw.length} >>\nstream\n`),
-        draw,
-        Buffer.from('\nendstream'),
-      ]),
-    ]),
+    Buffer.from('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'),
+    ...pages.flatMap((page, index) => {
+      const id = FIRST + index * 3;
+      const image = page.picture ? `/XObject << /Im0 ${id + 1} 0 R >>` : '';
+
+      return [
+        Buffer.from(
+          `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << /Font << /F1 ${FONT} 0 R >> ${image} >> /Contents ${id + 2} 0 R >>`,
+        ),
+        page.picture ? imageOf(page.picture) : Buffer.from('null'),
+        stream('', drawingOf(page)),
+      ];
+    }),
   ];
 
   const chunks: Buffer[] = [Buffer.from('%PDF-1.4\n')];
@@ -161,3 +176,14 @@ export const scannedPdf = (pages = 1, pictureOf: (page: number) => Picture = fla
 
   return Buffer.concat(chunks);
 };
+
+/**
+ * A valid PDF whose every page is one picture, with no text: a flat grey, or what `pictureOf` gives
+ * the page (counted from 1).
+ */
+export const scannedPdf = (pages = 1, pictureOf: (page: number) => Picture = flat) =>
+  pdfOf(Array.from({ length: pages }, (_, index) => ({ picture: pictureOf(index + 1) })));
+
+/** The lines of a typed page of a contract. */
+export const typed = (what: string) =>
+  Array.from({ length: 6 }, (_, index) => `${index + 1}. ${what}, as both parties agreed.`);

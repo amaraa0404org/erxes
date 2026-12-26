@@ -65,8 +65,8 @@ export const AssistantAttachment = z.object({
   name: z.string().trim().min(1).max(255),
   contentType: z.string().max(255),
   size: z.int().min(0),
-  /** Of a scanned PDF, the pages the assistant could not read: "3, 9–20". Core adds it. */
-  unreadPages: z.string().min(1).max(100).optional(),
+  /** Of a PDF, the pages the assistant could not read: "3, 9–20". Core adds it. */
+  unreadPages: z.string().min(1).max(200).optional(),
 });
 
 export type AssistantAttachment = z.infer<typeof AssistantAttachment>;

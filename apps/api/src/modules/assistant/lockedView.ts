@@ -77,11 +77,11 @@ const shownView = (view: JsonValue): JsonValue =>
       })
     : scrub(view);
 
-const View = z.custom<ConversationView>(
+export const View = z.custom<ConversationView>(
   (value) => typeof value === 'object' && value !== null && 'entries' in value && 'docs' in value,
 );
 
-const Entries = z.array(AssistantEntry);
+export const Entries = z.array(AssistantEntry);
 
 export const lockedEntries = (entries: EntryRecord[]) =>
   isModelSelectionLocked()

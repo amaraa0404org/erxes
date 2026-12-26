@@ -4,6 +4,7 @@ import { OfficeParser } from 'officeparser';
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { adminDb, useTestDatabase } from './db';
+import { pdfOf } from './scannedPdf';
 import { type CoreClient, useTwoOrgs } from './support';
 
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -13,28 +14,6 @@ const docx = async (markdown: string) => {
   const { value } = await ast.to('docx');
 
   return Buffer.from(z.instanceof(Uint8Array).parse(value));
-};
-
-const blankPdf = () => {
-  const objects = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>',
-  ];
-
-  let body = '%PDF-1.4\n';
-
-  const offsets = objects.map((object, index) => {
-    const at = body.length;
-
-    body += `${index + 1} 0 obj\n${object}\nendobj\n`;
-
-    return `${String(at).padStart(10, '0')} 00000 n \n`;
-  });
-
-  return Buffer.from(
-    `${body}xref\n0 4\n0000000000 65535 f \n${offsets.join('')}trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n${body.length}\n%%EOF\n`,
-  );
 };
 
 describe("a file's text", () => {
@@ -95,10 +74,10 @@ describe("a file's text", () => {
       status: 400,
       code: 'FILE_NOT_TEXT',
     });
-    await expect(reading('scan.pdf', 'application/pdf', blankPdf())).rejects.toMatchObject({
+    await expect(reading('empty.pdf', 'application/pdf', pdfOf([{}]))).rejects.toMatchObject({
       status: 400,
       code: 'FILE_UNREADABLE',
-      message: 'The PDF has no text in it: its pages are probably scanned',
+      message: 'Every page of the PDF is empty',
     });
     await expect(reading('broken.docx', DOCX, Buffer.from('PK broken'))).rejects.toMatchObject({
       status: 400,

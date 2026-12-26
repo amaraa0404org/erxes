@@ -6,6 +6,7 @@ import { publicLinkUrl } from '~/lib/outbound';
 import { chat, resultsOf, userMessage } from './assistantChat';
 import { useTestDatabase } from './db';
 import { connectProvider, fakeModel, inSteps } from './fakeModel';
+import { pdfOf, PICTURES, typed } from './scannedPdf';
 import { useTwoOrgs } from './support';
 
 const KEY = 'fake-kimi-key-for-tests-0031';
@@ -82,6 +83,15 @@ describe('web search and pages', () => {
         return;
       }
 
+      if (url.pathname === '/rules.pdf') {
+        res.writeHead(200, { 'content-type': 'application/pdf' });
+        res.end(
+          pdfOf([{ lines: typed('Riders wear a helmet') }, { picture: PICTURES['a JPEG']() }]),
+        );
+
+        return;
+      }
+
       res.writeHead(404, { 'content-type': 'text/html' });
       res.end('<h1>Not found</h1>');
     }).listen(0);
@@ -154,6 +164,17 @@ describe('web search and pages', () => {
     );
     expect(page).toHaveProperty('content', expect.not.stringContaining('Sign in'));
     busyFirst = false;
+  });
+
+  it('says which page of a PDF it could not read', async () => {
+    model.script(inSteps({ tool: 'readWebPage', input: { url: `${base}/rules.pdf` } }));
+
+    const { view } = await ask('What are the rules?');
+    const read = JSON.stringify(resultsOf(view, 'readWebPage'));
+
+    expect(read).toContain('Riders wear a helmet');
+    expect(read).toContain('[Page 2 has little or no text: what else is on it was not read]');
+    expect(read).not.toContain('[Page 1');
   });
 
   it('refuses a private address in production and says why a page could not be read', async () => {

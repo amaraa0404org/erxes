@@ -7,7 +7,7 @@ import { pdfPages } from '~/modules/assistant/pdfPages';
 import { chat, resultsOf, userMessage, userPartsOf } from './assistantChat';
 import { adminDb, useTestDatabase } from './db';
 import { type ChatRequest, connectProvider, fakeModel, inSteps } from './fakeModel';
-import { damaged, PICTURES, scannedPdf } from './scannedPdf';
+import { damaged, pdfOf, PICTURES, scannedPdf, typed } from './scannedPdf';
 import { type CoreClient, useTwoOrgs } from './support';
 
 const KEY = 'fake-kimi-key-for-ocr-0001';
@@ -29,6 +29,29 @@ const partsOf = (request: ChatRequest | undefined) => {
     ? [{ type: 'text', text: user.content }]
     : z.array(ContentPart).parse(user?.content ?? []);
 };
+
+/** A contract as offices send it: typed, then signed on paper and scanned, with an empty back page. */
+const contract = () =>
+  pdfOf([
+    { lines: typed('The tenant pays 1250000 MNT a month') },
+    { picture: PICTURES['a JPEG']() },
+    { picture: PICTURES['a black and white fax'](), lines: ['Envelope ID: 8A7B6C5D-1234'] },
+    {},
+    { lines: typed('The landlord repairs the roof') },
+    { lines: ['Annex 1'] },
+  ]);
+
+const textOf = (request: ChatRequest | undefined) =>
+  partsOf(request)
+    .map((part) => part.text ?? '')
+    .join('\n');
+
+const imagesOf = (request: ChatRequest | undefined) =>
+  partsOf(request).filter((part) => part.image_url);
+
+/** The page a call asks the model to transcribe. */
+const askedFor = (request: ChatRequest) =>
+  Number(/page (\d+)\./.exec(textOf(request))?.[1] ?? Number.NaN);
 
 describe('scanned PDF image extraction and vision OCR', () => {
   useTestDatabase();
@@ -67,7 +90,7 @@ describe('scanned PDF image extraction and vision OCR', () => {
   afterAll(() => model.close());
 
   it.each(Object.entries(PICTURES))('draws a page stored as %s', async (_what, picture) => {
-    const { images, unread } = await pdfPages(scannedPdf(1, picture));
+    const { images, unread } = await pdfPages(scannedPdf(1, picture), [1], 1);
 
     expect(unread).toEqual([]);
     expect(images).toMatchObject([{ page: 1, mimeType: 'image/jpeg' }]);
@@ -131,7 +154,7 @@ describe('scanned PDF image extraction and vision OCR', () => {
   it('names the pages that could not be read, to the member and the model', async () => {
     const before = model.chats().length;
 
-    const body = scannedPdf(10, (page) => (page === 3 ? damaged() : PICTURES['a JPEG']()));
+    const body = scannedPdf(22, (page) => (page === 3 ? damaged() : PICTURES['a JPEG']()));
     const file = await uploadPdf(t.owner(), 'contract.pdf', body);
     const { name, contentType, size } = file;
 
@@ -147,17 +170,56 @@ describe('scanned PDF image extraction and vision OCR', () => {
       },
     });
 
-    const asked = partsOf(model.chats()[before]);
+    const asked = model.chats()[before];
 
-    expect(asked.filter((part) => part.image_url)).toHaveLength(7);
-    expect(asked.map((part) => part.text ?? '').join('\n')).toContain('Not read: 3, 9–10');
+    expect(imagesOf(asked)).toHaveLength(19);
+    expect(textOf(asked)).toContain('Not read: 3, 21–22');
+    // The pages' images go to the model, never to everyone who opens the chat.
+    expect(JSON.stringify(view)).not.toContain('/9j/');
     expect(
       userPartsOf(view)
         .at(-1)
         ?.find((part) => part.type === 'data-files'),
     ).toMatchObject({
-      data: { files: [{ name: 'contract.pdf', unreadPages: '3, 9–10' }] },
+      data: { files: [{ name: 'contract.pdf', unreadPages: '3, 21–22' }] },
     });
+  });
+
+  it('shows the scanned pages of a typed contract, each in its place', async () => {
+    const before = model.chats().length;
+    const file = await uploadPdf(t.owner(), 'lease.pdf', contract());
+    const { name, contentType, size } = file;
+
+    model.script(() => ({ text: 'Signed on pages 2 and 3.' }));
+
+    const { view } = await chat(t.owner(), {
+      model: OCR_MODEL,
+      message: {
+        parts: [
+          { type: 'text', text: 'Is it signed?' },
+          { type: 'data-files', data: { files: [{ id: file.id, name, contentType, size }] } },
+        ],
+      },
+    });
+
+    const asked = model.chats()[before];
+    const text = textOf(asked);
+
+    const places = [
+      'The tenant pays 1250000 MNT a month',
+      '[Page 2 follows as an image]',
+      '[Page 3 follows as an image]',
+      'Envelope ID: 8A7B6C5D-1234',
+      'The landlord repairs the roof',
+      'Annex 1',
+    ].map((part) => text.indexOf(part));
+
+    expect(places).not.toContain(-1);
+    expect(places).toEqual(places.toSorted((a, b) => a - b));
+    expect(imagesOf(asked)).toHaveLength(2);
+    // An empty page and a short typed one leave nothing out.
+    expect(text).not.toMatch(/not read|Page [456]/i);
+    expect(JSON.stringify(userPartsOf(view).at(-1))).not.toContain('unreadPages');
   });
 
   it('refuses a scan none of whose pages can be read', async () => {
@@ -227,34 +289,58 @@ describe('scanned PDF image extraction and vision OCR', () => {
     });
   });
 
-  it('says a long scan was cut, and names the pages a failed call could not read', async () => {
-    const long = await uploadPdf(t.member(), 'long-scan.pdf', scannedPdf(10));
+  it('reads the scanned pages of a typed contract in their places, and only once', async () => {
+    const file = await uploadPdf(t.member(), 'lease-text.pdf', contract());
 
-    model.script(() => ({ text: 'Page text' }));
+    model.script((request) => ({ text: `Signature on ${askedFor(request)}` }));
 
-    await expect(t.hr().files.text({ id: long.id })).resolves.toEqual({
-      name: 'long-scan.pdf',
-      text: '[Not read: pages 9–10]\n\nPage text\n\nPage text',
-      truncated: true,
-    });
+    const before = model.chats().length;
+    const read = await t.hr().files.text({ id: file.id });
 
-    const short = await uploadPdf(t.member(), 'short-scan.pdf', scannedPdf(6));
+    expect(read.truncated).toBe(false);
+    expect(read.text.replaceAll(/\s+/g, ' ')).toMatch(
+      /^1\. The tenant .*\[Page 2\] Signature on 2 \[Page 3\] Signature on 3 Envelope ID: 8A7B6C5D-1234 .*The landlord .*Annex 1$/,
+    );
+    expect(await t.hr().files.text({ id: file.id })).toEqual(read);
+    expect(model.chats()).toHaveLength(before + 2);
+  });
+
+  it('names the pages past the first twenty, and those the model could not read', async () => {
+    const long = await uploadPdf(t.member(), 'long-scan.pdf', scannedPdf(22));
+
+    model.script((request) => ({ text: `Text of ${askedFor(request)}` }));
+
+    const read = await t.hr().files.text({ id: long.id });
+
+    expect(read.truncated).toBe(true);
+    expect(read.text).toMatch(/^\[Not read: pages 21–22\]\n\n\[Page 1\]\nText of 1\n/);
+    expect(read.text).toContain('[Page 20]\nText of 20\n');
+
+    const typedAndScanned = await uploadPdf(t.member(), 'lease-no-credit.pdf', contract());
 
     model.script((request) =>
-      partsOf(request).some((part) => part.text?.includes('pages 5–6'))
+      askedFor(request) === 3
         ? { status: 402, error: 'No credit left' }
-        : { text: 'First four pages' },
+        : { text: 'Signed by both' },
     );
 
-    await expect(t.hr().files.text({ id: short.id })).resolves.toEqual({
-      name: 'short-scan.pdf',
-      text: 'First four pages\n\n[pages 5–6 could not be read]',
-      truncated: true,
-    });
+    const partly = await t.hr().files.text({ id: typedAndScanned.id });
+
+    expect(partly.truncated).toBe(true);
+    expect(partly.text).toMatch(/^\[Not read: pages 3\]/);
+    expect(partly.text).toContain('[Page 2]\nSigned by both');
+    expect(partly.text).toContain('[Page 3 was not read]');
 
     model.script(() => ({ status: 402, error: 'No credit left' }));
 
-    await expect(t.hr().files.text({ id: short.id })).rejects.toMatchObject({
+    const typedOnly = await t.hr().files.text({ id: typedAndScanned.id });
+
+    expect(typedOnly.text).toMatch(/^\[Not read: pages 2–3\]/);
+    expect(typedOnly.text).toContain('The landlord repairs the roof');
+
+    const scan = await uploadPdf(t.member(), 'short-scan.pdf', scannedPdf(2));
+
+    await expect(t.hr().files.text({ id: scan.id })).rejects.toMatchObject({
       code: 'FILE_UNREADABLE',
     });
   });

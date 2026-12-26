@@ -13,7 +13,7 @@ import { isImage, sizeLabel, typeLabel } from './attachments';
 import { FileThumb } from './ComposerAttachments';
 
 const CARD =
-  'flex h-12 min-w-0 items-center gap-2 rounded-lg border bg-background p-1.5 pr-3 text-xs hover:bg-accent';
+  'flex min-h-12 min-w-0 items-center gap-2 rounded-lg border bg-background p-1.5 pr-3 text-xs hover:bg-accent';
 
 export const attachmentsOf = (parts: AssistantMessagePart[]) => ({
   files: parts.flatMap((part) =>
@@ -32,9 +32,7 @@ const UnreadPages = ({ pages }: { pages: string }) => {
   return (
     <span className="flex items-center gap-1 text-warning-text">
       <IconAlertTriangle className="size-3 shrink-0" />
-      <span className="truncate">
-        {t('attach.unreadPages', 'Pages not read: {{pages}}', { pages })}
-      </span>
+      <span>{t('attach.unreadPages', 'Pages not read: {{pages}}', { pages })}</span>
     </span>
   );
 };

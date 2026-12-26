@@ -148,6 +148,10 @@ const base = oc.errors({
 /** The organisation's own bucket. */
 const bucketBase = base.errors({ BUCKET_IN_USE, BUCKET_NOT_ALLOWED, BUCKET_REFUSED });
 
+export const FileText = z.object({ name: z.string(), text: z.string(), truncated: z.boolean() });
+
+export type FileText = z.infer<typeof FileText>;
+
 export const filesContract = {
   createUpload: base
     .route({
@@ -211,7 +215,7 @@ export const filesContract = {
         'The text of a PDF, Word, Excel, CSV, JSON, Markdown or text file, up to 2,000,000 characters (truncated says there is more). 400 FILE_NOT_TEXT for any other type, 400 FILE_TOO_LARGE, 400 FILE_UNREADABLE with the reason (locked, scanned, damaged), 429 FILE_BUSY while others are read: try again',
     })
     .input(z.object({ id: Id }))
-    .output(z.object({ name: z.string(), text: z.string(), truncated: z.boolean() })),
+    .output(FileText),
   list: base
     .route({
       method: 'GET',

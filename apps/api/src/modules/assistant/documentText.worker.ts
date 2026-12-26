@@ -1,7 +1,8 @@
 import { ASSISTANT_DOCUMENT_FORMATS } from '@erxes/core-db/assistantEnums';
-import { OfficeParser, type OfficeParserConfig, OfficeWarningType } from 'officeparser';
+import { type OfficeContentNode, OfficeParser, type OfficeParserConfig } from 'officeparser';
 import { z } from 'zod';
 import { serveThread, type WorkerProgram } from '../../compute/port.ts';
+import { pageMark } from './pageMarks.ts';
 
 const DocumentJob = z.object({
   bytes: z.instanceof(Uint8Array),
@@ -18,7 +19,8 @@ type DocumentResult =
       ok: true;
       text: string;
       truncated: boolean;
-      scanned: boolean;
+      /** The pages of a PDF with little or no text, each marked in `text` (`pageMark`). */
+      bare: number[];
     }
   | { ok: false; code: string };
 
@@ -54,21 +56,44 @@ const codeOf = (error: unknown) => {
     : 'UNREADABLE';
 };
 
+/** A scan often has a line of text on it: a page number, a fax header, the id of an e-signature. */
+const BARE_CHARS = 100;
+
+const lettersOf = (text: string) => text.replaceAll(/\s/g, '').length;
+
+const pageOf = (node: OfficeContentNode) =>
+  node.type === 'page' ? node.metadata?.pageNumber : undefined;
+
 const parseDocument = async ({ bytes, format, maxChars }: DocumentJob): Promise<DocumentResult> => {
   try {
     const ast = await OfficeParser.parseOffice(Buffer.from(bytes), configFor(format));
-    const { value } = await ast.to(format === 'xlsx' ? 'csv' : 'text');
-    const text = typeof value === 'string' ? value.trim() : '';
+    const read = new Set(ast.content.map(pageOf));
 
-    const scanned =
-      !text &&
-      ast.warnings.some((warning) => warning.code === OfficeWarningType.PDF_NO_TEXT_EXTRACTED);
+    // The parser stops at a limit of its own; what it left is as bare as a scan.
+    const bare = Array.from(
+      { length: format === 'pdf' ? (ast.metadata.pages ?? 0) : 0 },
+      (_, index) => index + 1,
+    ).filter((page) => !read.has(page));
+
+    const { value } = await ast.to(format === 'xlsx' ? 'csv' : 'text', {
+      onNode: (node) => {
+        const page = pageOf(node);
+
+        if (page === undefined || lettersOf(node.text ?? '') >= BARE_CHARS) return undefined;
+
+        bare.push(page);
+
+        return `${pageMark(page)}\n${node.text ?? ''}\n`;
+      },
+    });
+
+    const text = typeof value === 'string' ? value.trim() : '';
 
     return {
       ok: true,
       text: text.slice(0, maxChars),
       truncated: text.length > maxChars,
-      scanned,
+      bare: bare.toSorted((a, b) => a - b),
     };
   } catch (error) {
     return { ok: false, code: codeOf(error) };
