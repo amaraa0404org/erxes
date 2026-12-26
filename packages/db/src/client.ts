@@ -101,6 +101,9 @@ const openPool = () => {
     statement_timeout: statementTimeoutMs ?? 15_000,
   });
 
+  // The statements a connection was running say it broke; unheard, the same error would end the process.
+  pool.on('connect', (client) => client.on('error', () => undefined));
+
   pool.on('error', (error) => {
     if (onIdleError) onIdleError(error);
     else process.emitWarning(`idle postgres connection error: ${error.message}`);

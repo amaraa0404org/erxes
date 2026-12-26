@@ -170,6 +170,27 @@ describe('transactions sent in one trip', () => {
     expect(await stored(tag.id)).toBe(1);
   });
 
+  it('never says that work is saved when Postgres saved none of it', async () => {
+    const tag = addTag(t.ids.org);
+
+    const swallows = async (tx: Transaction) => {
+      await tx.insert(tags).values(tag);
+      await tx.execute(broken).catch(() => null);
+
+      return 'done';
+    };
+
+    const notSaved = 'A statement of this transaction failed, so none of it was saved';
+
+    await expect(withOrg(t.ids.org, swallows)).rejects.toThrow(notSaved);
+    await expect(withSystem('test', swallows)).rejects.toThrow(notSaved);
+    await expect(withStorage(t.ids.org, 'test', 'read committed', swallows)).rejects.toThrow(
+      notSaved,
+    );
+    expect(await stored(tag.id)).toBe(0);
+    await clean();
+  });
+
   it('answers each statement its own rows, however many are asked at once', async () => {
     const numbers = Array.from({ length: 50 }, (_, index) => index);
 
@@ -209,7 +230,41 @@ describe('transactions sent in one trip', () => {
     expect(await tagsOf(t.ids.org)).toBeDefined();
   });
 
+  it('hears of a connection that breaks before its transaction starts', async () => {
+    const client = await getPool().connect();
+
+    try {
+      // Unheard, it would throw here.
+      expect(client.emit('error', new Error('terminated'))).toBe(true);
+    } finally {
+      client.release(true);
+    }
+  });
+
   describe('work that goes on after its transaction ended', () => {
+    it('is refused after the one statement of `readInOrg`', async () => {
+      const { org } = t.ids;
+      const seen: { late?: Promise<unknown> } = {};
+
+      // Its connections are known, so the end goes out with the statement.
+      await clean();
+      await tagsOf(org);
+
+      await readInOrg(org, (tx) => ({
+        execute: () => {
+          const answer = tx.select().from(tags).execute();
+
+          seen.late = Promise.resolve().then(() => tx.execute(sql`select 1 as late`));
+          seen.late.catch(() => null);
+
+          return answer;
+        },
+      }));
+
+      await expect(seen.late).rejects.toMatchObject(over);
+      await clean();
+    });
+
     it.each(['transaction', 'savepoint', 'system'] as const)('is refused: %s', async (kind) => {
       const before = (await adminDb().select().from(tags)).length;
       const { late, branches } = twoBranches();

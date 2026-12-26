@@ -195,7 +195,7 @@ interface Running extends Level {
   known: Promise<void>;
   /** Whether a statement of the work went out. */
   isSent: () => boolean;
-  commit: () => Promise<unknown>;
+  commit: () => Promise<void>;
 }
 
 /** Runs `run` in a transaction on a connection of the pool, which gets it back when it is quiet. */
@@ -207,9 +207,6 @@ const inTransaction = async <T>(
   const own = transactionOn(client);
   let broken = false;
 
-  // The statements it was running say it broke; unheard, the same error would end the process.
-  client.on('error', heard);
-
   const start = async () => {
     // `execute` sends it now, where awaiting the query would send it later.
     const begins = own.execute(begin).execute();
@@ -217,6 +214,15 @@ const inTransaction = async <T>(
 
     assertHeld(entered);
     proven.add(client);
+  };
+
+  const commit = async () => {
+    const { command } = await own.execute(sql`commit`).execute();
+
+    // Postgres's answer when a statement had failed, also one whose error the work didn't pass on.
+    if (command === 'ROLLBACK') {
+      throw new Error('A statement of this transaction failed, so none of it was saved');
+    }
   };
 
   const { way, known, isSent } = wayAfter(start());
@@ -228,7 +234,7 @@ const inTransaction = async <T>(
   try {
     if (!proven.has(client)) await known;
 
-    return await run({ ...level, known, isSent, commit: () => own.execute(sql`commit`).execute() });
+    return await run({ ...level, known, isSent, commit });
   } catch (error) {
     level.close();
     await own.execute(sql`rollback`).catch(() => {
@@ -242,7 +248,6 @@ const inTransaction = async <T>(
   } finally {
     level.close();
     await level.quiet();
-    client.off('error', heard);
     client.release(broken);
   }
 };
@@ -270,10 +275,14 @@ export const transactOnce = <T>(start: Start, statement: (tx: Transaction) => St
     // One that waits for the start would come after an end sent now.
     if (!isSent()) await result;
 
-    const [answer] = await Promise.all([result, commit()]);
+    const ended = commit();
+
+    // What is asked from here on would run after the end.
+    close();
+
+    const [answer] = await Promise.all([result, ended]);
 
     await known;
-    close();
 
     return answer;
   });
