@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@erxes/core-contract": "__contractVersion__",
+    "@erxes/plugin-sdk": "__sdkVersion__",
     "@orpc/client": "1.16.2",
     "@orpc/tanstack-query": "1.16.2",
     "@tabler/icons-react": "3.34.0",

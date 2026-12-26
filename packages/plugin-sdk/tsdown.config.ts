@@ -19,6 +19,7 @@ export default defineConfig({
       '@orpc/openapi',
       '@orpc/openapi-client',
       '@orpc/server',
+      '@orpc/tanstack-query',
       '@orpc/zod',
       'drizzle-orm',
       'jose',

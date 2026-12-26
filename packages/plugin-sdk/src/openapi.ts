@@ -159,17 +159,27 @@ export const checksPermission = <Check extends object>(
 
 type RestHandlerArgs<T extends Context> = ConstructorParameters<typeof OpenAPIHandler<T>>;
 
+/** A plugin's REST routes. They are laid out at the first REST call: the plugin's UI makes none. */
 export const pluginRestHandler = <T extends Context>(
   router: RestHandlerArgs<T>[0],
   options: RestHandlerArgs<T>[1] = {},
-) =>
-  new OpenAPIHandler(router, {
-    ...options,
-    plugins: [
-      new SmartCoercionPlugin({ schemaConverters: [new ZodToJsonSchemaConverter()] }),
-      ...(options.plugins ?? []),
-    ],
-  });
+): Pick<OpenAPIHandler<T>, 'handle'> => {
+  let made: OpenAPIHandler<T> | undefined;
+
+  return {
+    handle: (...call) => {
+      made ??= new OpenAPIHandler(router, {
+        ...options,
+        plugins: [
+          new SmartCoercionPlugin({ schemaConverters: [new ZodToJsonSchemaConverter()] }),
+          ...(options.plugins ?? []),
+        ],
+      });
+
+      return made.handle(...call);
+    },
+  };
+};
 
 /**
  * One OpenAPI document of a plugin's REST routes, for Settings › Developer › API reference:
