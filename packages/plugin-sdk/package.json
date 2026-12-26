@@ -22,10 +22,12 @@
     "./filter": "./src/filter.ts",
     "./integrations": "./src/integrations.ts",
     "./jobs": "./src/jobs.ts",
+    "./link": "./src/link.ts",
     "./logger": "./src/logger.ts",
     "./openapi": "./src/openapi.ts",
     "./pluginCalls": "./src/pluginCalls.ts",
     "./portal": "./src/portal.ts",
+    "./rpc": "./src/rpc.ts",
     "./signIn": "./src/signIn.ts",
     "./testing": "./src/testing.ts",
     "./verify": "./src/verify.ts",
@@ -40,10 +42,12 @@
       "./filter": "./dist/filter.js",
       "./integrations": "./dist/integrations.js",
       "./jobs": "./dist/jobs.js",
+      "./link": "./dist/link.js",
       "./logger": "./dist/logger.js",
       "./openapi": "./dist/openapi.js",
       "./pluginCalls": "./dist/pluginCalls.js",
       "./portal": "./dist/portal.js",
+      "./rpc": "./dist/rpc.js",
       "./signIn": "./dist/signIn.js",
       "./testing": "./dist/testing.js",
       "./verify": "./dist/verify.js",
@@ -70,10 +74,18 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@orpc/tanstack-query": "1.16.2",
+    "@tanstack/query-core": "^5.90.20",
     "@types/qrcode": "^1.5.6",
     "drizzle-orm": "0.45.4"
   },
   "peerDependencies": {
+    "@orpc/tanstack-query": "1.16.2",
     "drizzle-orm": "0.45.4"
+  },
+  "peerDependenciesMeta": {
+    "@orpc/tanstack-query": {
+      "optional": true
+    }
   }
 }
