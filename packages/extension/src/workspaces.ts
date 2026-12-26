@@ -14,6 +14,8 @@ export interface WorkspaceRow extends Workspace {
   ownerEmail: string | null;
   /** Members who sign in. */
   seats: number;
+  /** `Asia/Ulaanbaatar`: which day it is there. */
+  timezone: string;
   createdAt: string;
   /** Deleted, and when it is removed for good; until then it can be restored. */
   deletedAt: string | null;
