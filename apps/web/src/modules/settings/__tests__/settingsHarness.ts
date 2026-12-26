@@ -99,13 +99,14 @@ export const member: { can: (action: string) => boolean } = { can: ALL_BUT_PAYME
 
 /**
  * Core answers the integrations list once `ready` settles; `nothingSetUp` is a new organisation,
- * `qpay` one that connected its QPay shop, `joined` one where the chat plugin's Messenger connects
+ * `qpay` one that connected its QPay shop, `ebarimt` one that set eBarimt up, `joined` one where the chat plugin's Messenger connects
  * through core's Facebook.
  */
 export const listing = {
   ready: Promise.resolve(),
   nothingSetUp: false,
   qpay: false,
+  ebarimt: false,
   joined: false,
 };
 
@@ -226,8 +227,10 @@ export const setUpSettings = async () => {
       return Response.json({ data: listing.qpay ? [QPAY_SHOP] : [] });
     }
 
-    if (['/core/v1/secrets/holdings', '/core/v1/ebarimt/configs'].includes(pathname)) {
-      return Response.json({ data: [] });
+    if (pathname === '/core/v1/secrets/holdings') return Response.json({ data: [] });
+
+    if (pathname === '/core/v1/ebarimt/configs') {
+      return Response.json({ data: listing.ebarimt ? [{ id: 'config-1' }] : [] });
     }
 
     if (pathname !== '/core/v1/integrations') throw new Error('offline');
@@ -249,6 +252,7 @@ export const resetSettings = () => {
   listing.ready = Promise.resolve();
   listing.nothingSetUp = false;
   listing.qpay = false;
+  listing.ebarimt = false;
   listing.joined = false;
 };
 

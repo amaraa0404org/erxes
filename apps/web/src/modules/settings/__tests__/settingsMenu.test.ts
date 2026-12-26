@@ -130,6 +130,7 @@ describe('addresses pages had before', () => {
   beforeEach(() => {
     member.can = () => true;
     listing.qpay = true;
+    listing.ebarimt = true;
   });
 
   it.each([
@@ -140,6 +141,15 @@ describe('addresses pages had before', () => {
   ])('%s opens %s', async (from, to) => {
     await renderSettings(from);
     await vi.waitFor(() => expect(`${window.location.pathname}${window.location.search}`).toBe(to));
+  });
+
+  it('keeps eBarimt’s page open for its activity before it is set up', async () => {
+    listing.ebarimt = false;
+
+    const container = await renderSettings('/settings/integrations/ebarimt?tab=activity', 'Set up');
+
+    expect(window.location.pathname).toBe('/settings/integrations/ebarimt');
+    expect(container.querySelector('h1')?.textContent).toBe('eBarimt');
   });
 
   it('opens the deactivated members as a filter of the members', async () => {

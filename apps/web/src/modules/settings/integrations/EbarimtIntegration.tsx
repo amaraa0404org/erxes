@@ -239,7 +239,7 @@ const EbarimtPage = ({
   const failed = status.state === 'attention' ? (status.count ?? 0) : 0;
 
   // The receipts are Payments' now; links and saved views from before name this tab.
-  if (tab === 'activity') {
+  if (configs.length > 0 && tab === 'activity') {
     return <Navigate to={withoutTab(paths.settings.receipts, search)} replace />;
   }
 
