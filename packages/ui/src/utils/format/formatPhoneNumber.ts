@@ -59,12 +59,12 @@ export const formatPhoneNumber = ({
   return phoneLib ? new phoneLib.AsYouType({ defaultCountry }).input(value) : value;
 };
 
+const asGiven: typeof formatPhoneNumber = ({ value }) => value;
+
 /**
  * `formatPhoneNumber` for a component, re-rendered once the library loads.
- * Call it once in a component that shows phones and format with what it returns.
+ * Call it once in a component that shows phones and format with what it returns: another function
+ * once the library is there, so that a component the React Compiler built formats again.
  */
-export const usePhoneFormatter = (): typeof formatPhoneNumber => {
-  usePhoneLib();
-
-  return formatPhoneNumber;
-};
+export const usePhoneFormatter = (): typeof formatPhoneNumber =>
+  usePhoneLib() ? formatPhoneNumber : asGiven;

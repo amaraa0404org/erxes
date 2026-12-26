@@ -5,20 +5,17 @@ import { coreClient, expect, expectAccessible, test, unique } from './fixtures';
 import { showInstalled } from './installedPlugins';
 import { signInAsNewMember } from './newMember';
 import { title, toProfile } from './onboardingSteps';
+import { pretendAnswer } from './pretendAnswer';
 
 const assistant = (page: Page) => page.getByRole('complementary', { name: 'Assistant' });
 
 const Session = z.looseObject({ permissions: z.array(z.string()) });
 
 const grant = (page: Page, permissions: string[]) =>
-  page.route('**/core/v1/auth/me', async (route) => {
-    const response = await route.fetch();
-    const session = Session.parse(await response.json());
+  pretendAnswer(page, 'me', (own) => {
+    const session = Session.parse(own);
 
-    await route.fulfill({
-      response,
-      json: { ...session, permissions: [...session.permissions, ...permissions] },
-    });
+    return { ...session, permissions: [...session.permissions, ...permissions] };
   });
 
 test.beforeEach(connectFakeModel);

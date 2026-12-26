@@ -2,7 +2,8 @@
 import type { OnUrlUpdateFunction } from 'nuqs/adapters/testing';
 import { act, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { loaded, settle, setupPageRender } from '../../../lib/render-page';
+import { actUntil } from '../../../lib/render-in-dom';
+import { settle, setupPageRender } from '../../../lib/render-page';
 import { Filter } from '../components/Filter';
 
 const page = setupPageRender();
@@ -15,7 +16,7 @@ const atAddress = async (
 ) => {
   const container = page(<Filter id="transactions">{node}</Filter>, searchParams, onUrlUpdate);
 
-  await loaded(() => Boolean(document.body.textContent));
+  await actUntil(() => Boolean(document.body.textContent));
 
   return container;
 };

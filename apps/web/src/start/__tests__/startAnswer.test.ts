@@ -129,6 +129,13 @@ const open = async (address: string) => {
 };
 
 const shown = () => document.body.textContent;
+
+const shows = (text: string) =>
+  vi.waitFor(async () => {
+    await settle();
+    expect(shown()).toBe(text);
+  });
+
 const paths = () => asked.map(({ path }) => path);
 
 beforeAll(() => {
@@ -153,7 +160,7 @@ afterEach(() => {
 it('asks once for everything a workspace’s page starts with', async () => {
   await open('/o/acme/tms/bookings?tab=1');
 
-  expect(shown()).toBe('contacts.view Pat tms');
+  await shows('contacts.view Pat tms');
   expect(asked).toEqual([
     {
       path: START,
@@ -180,7 +187,7 @@ it.each(['/', '/sign-in', '/o', '/o/', '/o/a%2Fb/tms', '/tms'])(
     await open(address);
 
     expect(paths()).not.toContain(START);
-    expect(shown()).toBe('contacts.view Pat tms');
+    await shows('contacts.view Pat tms');
   },
 );
 
@@ -188,7 +195,7 @@ it('shows sign-in on the one answer', async () => {
   startAnswers = refusal(401, 'UNAUTHORIZED');
   await open('/o/acme/tms');
 
-  expect(shown()).toBe('signed out');
+  await shows('signed out');
   expect(paths()).toEqual([START]);
 });
 
@@ -201,7 +208,7 @@ it.each([
   startAnswers = failing;
   await open('/o/acme/tms');
 
-  expect(shown()).toBe('contacts.view Pat tms');
+  await shows('contacts.view Pat tms');
   expect(paths().toSorted()).toEqual([START, ...Object.keys(ALONE)].toSorted());
 });
 

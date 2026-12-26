@@ -1,6 +1,7 @@
 import { memo, useState, type ComponentProps, type ComponentType } from 'react';
 import { flexRender, type Cell, type Header, type Row, type RowData } from '@tanstack/react-table';
 import { cn } from 'erxes-ui/lib/utils';
+import { usePrinting } from '../hooks/usePrinting';
 import { useRowWindow } from '../hooks/useRowWindow';
 import { readRowField } from '../utils/rowFields';
 import { RecordTableCell } from './RecordTableCell';
@@ -8,7 +9,7 @@ import { useRecordTable, type RecordTableFeatures } from './RecordTableProvider'
 import { RecordTableRow } from './RecordTableRow';
 
 /** Past this many rows, a table renders only the rows near the visible area. */
-const WINDOW_AFTER = 100;
+const WINDOW_AFTER = 40;
 
 /** Stands in for `rows` rows that are not rendered, so the scroll height stays the same. */
 const RowsGap = ({
@@ -122,7 +123,7 @@ const MemoRowItem = memo(RowItem, sameRow);
  * leaf headers keep their identity while a column is resized (only CSS variables change
  * then), so resizing renders no rows. Selection re-renders only the rows it touches. With more
  * than `WINDOW_AFTER` rows, only the rows near the visible area of the table's scroll
- * container (or the page) render, so a long list keeps a small page. With `groupBy`, a row whose
+ * container (or the page) render, so a long list keeps a small page; printing renders all. With `groupBy`, a row whose
  * group differs from the row before it starts a group (3.x's rule between a T-account's vouchers).
  */
 export const RecordTableRowList = ({
@@ -138,7 +139,8 @@ export const RecordTableRowList = ({
   const { table } = useRecordTable();
   const { rows } = table.getRowModel();
   const leafHeaders = table.getHeaderGroups().at(-1)?.headers ?? [];
-  const windowed = rows.length > WINDOW_AFTER;
+  // Paper has every row.
+  const windowed = !usePrinting() && rows.length > WINDOW_AFTER;
   const [listStart, setListStart] = useState<HTMLTableRowElement | null>(null);
   const slice = useRowWindow({ count: rows.length, listStart });
   const { start, end } = windowed ? slice : { start: 0, end: rows.length };
