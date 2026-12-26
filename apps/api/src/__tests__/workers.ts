@@ -84,7 +84,9 @@ export const useWorkerd = (vars: Record<string, string> = {}) => {
       return started.model;
     },
     /** Ends an organisation's core as a crash does (`./worker.entry.ts`). */
-    crash: (orgId: string) => fetch(`${started.base}/__crash?org=${orgId}`),
+    crash: (orgId: string) => fetch(`${started.base}/__crash?core=org:${orgId}`),
+    /** From now on a core gets no alarms, as when Cloudflare started another copy. */
+    replaceCore: (role: string) => fetch(`${started.base}/__replace?core=${role}`),
     /** Deploys anew, and answers when that was. */
     deploy: async ({ how, ago = 0 }: TestDeploy = {}) => {
       const at = new Date(Date.now() - ago).toISOString();
