@@ -53,7 +53,7 @@ interface SettingsGroup {
 /** A page or tab, or false where the member or this server has none. */
 type Maybe<T> = T | false;
 
-const useWords = () => useTranslation('common', { keyPrefix: 'settings-menu' }).t;
+const useWords = () => useTranslation('settings', { keyPrefix: 'menu' }).t;
 
 /** The united page over the tabs the member may open, linking to the first; none, no page. */
 const united = (
