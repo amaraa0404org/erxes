@@ -5,6 +5,7 @@ import { onError, ORPCError } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/node';
 import cors from 'cors';
 import express from 'express';
+import type { SerializedRequest } from 'pino';
 import { pinoHttp } from 'pino-http';
 import { config, PLUGIN } from '#/config.ts';
 import { manifest } from '#/manifest.ts';
@@ -52,12 +53,21 @@ const memberOf = async (authorization: string | undefined) => {
     .catch(() => null);
 };
 
+/** A request as its log line shows it: the query can hold search words and names. */
+const withoutQuery = ({ id, method, url, headers, remoteAddress }: SerializedRequest) => ({
+  id,
+  method,
+  url: url.split('?')[0],
+  headers,
+  remoteAddress,
+});
+
 /** The API; requests log to `log` (tests pass their own). */
 export const createApp = (log = logger) => {
   const app = express();
 
   app.disable('x-powered-by');
-  app.use(pinoHttp({ logger: log }));
+  app.use(pinoHttp({ logger: log, serializers: { req: withoutQuery } }));
   // The plugin UI calls this API from web, at whatever address the organisation
   // uses (acme.app.erxes.io, its own domain). Any origin may: access is the
   // Bearer session token core issues, never a cookie, so CORS guards nothing here.

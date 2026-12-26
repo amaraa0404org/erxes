@@ -96,6 +96,24 @@ describe('request logs', () => {
     expect(output).not.toContain('cookie-secret-value');
   });
 
+  it('logs no address with its query: what was searched, or a one-time code', async () => {
+    const response = await fetch(server.url('/core/v1/users?search=Secret-Name'), {
+      headers: {
+        ...server.headers(token),
+        referer: 'https://acme.test/contacts?search=Secret-Name',
+        'x-request-id': 'req-logging-test-query',
+      },
+    });
+
+    expect(response.status).toBe(200);
+    await vi.waitFor(() => expect(completed('req-logging-test-query')).toHaveLength(1));
+    expect(completed('req-logging-test-query')[0]?.req).toMatchObject({
+      url: '/core/v1/users',
+      headers: { referer: '[Redacted]' },
+    });
+    expect(lines.join('')).not.toContain('Secret-Name');
+  });
+
   it('gives a request without an id a new one', async () => {
     const response = await fetch(server.url('/core/v1/users'), { headers: server.headers(token) });
     const id = response.headers.get('x-request-id');

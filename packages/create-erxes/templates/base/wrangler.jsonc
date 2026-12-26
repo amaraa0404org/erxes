@@ -16,5 +16,10 @@
   // CORE_URL, PUBLIC_URL and the other plain settings are set in the dashboard, secrets with
   // `wrangler secret put`.
   "keep_vars": true,
-  "observability": { "enabled": true },
+  // Our own lines and uncaught errors, but not each request: its address can hold names and codes.
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": { "enabled": true, "invocation_logs": false },
+  },
 }
