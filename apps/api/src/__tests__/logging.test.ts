@@ -22,10 +22,10 @@ const Line = z.object({
     .object({
       method: z.string(),
       url: z.string(),
-      headers: z.record(z.string(), z.unknown()),
     })
+    .loose()
     .optional(),
-  res: z.object({ statusCode: z.number() }).optional(),
+  res: z.looseObject({ statusCode: z.number() }).optional(),
 });
 
 const lines: string[] = [];
@@ -67,6 +67,8 @@ describe('request logs', () => {
       headers: {
         ...server.headers(token),
         cookie: 'erxes_session=cookie-secret-value',
+        'user-agent': 'a script',
+        'x-forwarded-for': '203.0.113.7',
         'x-request-id': 'req-logging-test-1',
       },
     });
@@ -77,16 +79,14 @@ describe('request logs', () => {
 
     const [line] = completed('req-logging-test-1');
 
-    expect(line).toMatchObject({
-      orgId,
-      actorId: ownerId,
-      req: {
-        method: 'GET',
-        url: '/core/v1/users',
-        headers: { authorization: '[Redacted]', cookie: '[Redacted]' },
-      },
-      res: { statusCode: 200 },
+    expect(line).toMatchObject({ orgId, actorId: ownerId });
+    expect(line?.req).toEqual({
+      method: 'GET',
+      url: '/core/v1/users',
+      ip: '203.0.113.7',
+      userAgent: 'a script',
     });
+    expect(line?.res).toEqual({ statusCode: 200 });
     expect(line?.trace_id).toMatch(/^[0-9a-f]{32}$/);
     expect(line?.span_id).toMatch(/^[0-9a-f]{16}$/);
 
@@ -107,10 +107,7 @@ describe('request logs', () => {
 
     expect(response.status).toBe(200);
     await vi.waitFor(() => expect(completed('req-logging-test-query')).toHaveLength(1));
-    expect(completed('req-logging-test-query')[0]?.req).toMatchObject({
-      url: '/core/v1/users',
-      headers: { referer: '[Redacted]' },
-    });
+    expect(completed('req-logging-test-query')[0]?.req?.url).toBe('/core/v1/users');
     expect(lines.join('')).not.toContain('Secret-Name');
   });
 

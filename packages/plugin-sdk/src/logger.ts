@@ -41,6 +41,30 @@ export const LOG_REDACT = [
   ...SECRET_FIELDS.flatMap((field) => [field, `*.${field}`]),
 ];
 
+/** A request as pino's serializers are given it; `raw` is Express's, which knows its proxies. */
+interface LoggedRequest {
+  method: string;
+  url: string | URL;
+  headers: Record<string, unknown>;
+  remoteAddress?: string;
+  raw?: object;
+}
+
+/**
+ * A request and its answer as a log line shows them, for `pinoHttp({ serializers })`: which address
+ * was called, from where and with what, and the status. Every other header and the query, which can
+ * hold search words, names and one-time codes, stay out.
+ */
+export const requestSerializers = {
+  req: ({ method, url, headers, remoteAddress, raw }: LoggedRequest) => ({
+    method,
+    url: String(url).split('?')[0] ?? '',
+    ip: raw && 'ip' in raw ? raw.ip : remoteAddress,
+    userAgent: headers['user-agent'],
+  }),
+  res: ({ statusCode }: { statusCode: number }) => ({ statusCode }),
+};
+
 const hasAll = (error: Error, keys: string[]) => keys.every((key) => key in error);
 
 /** Drizzle's: its message, and `params`, hold every value of the statement. */

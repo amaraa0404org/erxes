@@ -17,6 +17,12 @@ const MemberDoc = z.object({
   paths: z.record(z.string(), z.object({ post: Route.optional() })),
 });
 
+const RequestLine = z.object({
+  requestId: z.unknown(),
+  req: z.looseObject({}),
+  res: z.looseObject({}),
+});
+
 let base = '';
 let server: ReturnType<ReturnType<typeof createApp>['listen']>;
 
@@ -79,7 +85,7 @@ describe('server', () => {
     }
   });
 
-  it('keeps credentials and what was searched out of its request logs', async () => {
+  it('logs which path was called, from where and with what, and nothing else of a request', async () => {
     const lines: string[] = [];
     const log = pino({ ...loggerOptions, level: 'info' }, { write: (line) => lines.push(line) });
     const logged = createApp(log).listen(0);
@@ -91,13 +97,25 @@ describe('server', () => {
     if (!address || typeof address === 'string') throw new Error('not listening on a port');
 
     await fetch(`http://127.0.0.1:${address.port}/health?search=searched-name`, {
-      headers: { authorization: 'Bearer session-secret', cookie: 'sid=cookie-secret' },
+      headers: {
+        authorization: 'Bearer session-secret',
+        cookie: 'sid=cookie-secret',
+        'user-agent': 'a script',
+        'x-forwarded-for': '203.0.113.7',
+      },
     });
     logged.close();
 
     await vi.waitFor(() => expect(lines.join('')).toContain('request completed'));
+
+    const [line] = lines.map((text) => RequestLine.parse(JSON.parse(text)));
+
+    expect(line).toEqual({
+      requestId: 1,
+      req: { method: 'GET', url: '/health', ip: '203.0.113.7', userAgent: 'a script' },
+      res: { statusCode: 200 },
+    });
     expect(lines.join('')).not.toMatch(/session-secret|cookie-secret|searched-name/);
-    expect(lines.join('')).toContain('"authorization":"[Redacted]"');
   });
 
   it('lets web call it from any organisation address', async () => {
