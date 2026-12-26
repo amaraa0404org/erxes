@@ -2,6 +2,7 @@ import {
   accountMembers,
   accounts,
   organizations,
+  readAsSystem,
   readInOrg,
   roles,
   type Transaction,
@@ -67,7 +68,7 @@ export const membershipsOf = async (accountId: string, orgId?: string) => {
       .where(and(eq(accountMembers.accountId, accountId), signsIn))
       .orderBy(asc(organizations.name), asc(organizations.id));
 
-  return orgId ? readInOrg(orgId, read) : withSystem('a person’s workspaces', read);
+  return orgId ? readInOrg(orgId, read) : readAsSystem('a person’s workspaces', read);
 };
 
 /** The workspaces the person owns at this moment. */

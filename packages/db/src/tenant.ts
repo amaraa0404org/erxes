@@ -186,6 +186,15 @@ export const withSystem = async <T>(
   );
 };
 
+/** `withSystem` for one statement, in one trip to Postgres (`readInOrg`). */
+export const readAsSystem = <T>(
+  reason: string,
+  statement: (tx: Transaction) => Statement<T>,
+): Promise<T> =>
+  openScope()
+    ? withSystem(reason, (tx) => statement(tx).execute())
+    : transactOnce({ enter: enterSystem() }, statement);
+
 /**
  * Personal isolation. Tables keyed on a person (`core_accounts` and those with
  * `accountIdColumn()`) have the forced `core_account` policy: a row is visible
