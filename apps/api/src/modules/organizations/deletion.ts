@@ -2,7 +2,8 @@ import { entitlements, files, organizations, withOrg, withSystem } from '@erxes/
 import { and, count, gt, isNotNull, lte, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
-import { repeatWhile } from '~/lib/sequence';
+import { extensions } from '~/extensions/extensions';
+import { inOrder, repeatWhile } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { purgeDeletedFiles } from '~/modules/files/cleanup';
 import { defineJob } from '~/modules/jobs/jobs';
@@ -15,6 +16,12 @@ const RESTORE_WINDOW = '30 days';
 
 /** 500 files a round: 100 000 files an attempt; a larger workspace finishes on the next one. */
 const FILE_ROUNDS = 200;
+
+/**
+ * A plugin's request that was under way can write after the removal, as plugins' tables have no
+ * foreign key to the organisation. By now every token of its members has ended: look once more.
+ */
+const LATE_ROWS_MS = 24 * 3600 * 1000;
 
 const deletionKey = (orgId: string) => `saas.workspace.delete:${orgId}`;
 
@@ -34,22 +41,23 @@ const purgeFiles = async (orgId: string) => {
   if (left?.files) throw new Error(`${left.files} stored files are not deleted yet`);
 };
 
-const purgeWorkspace = async (orgId: string) => {
-  // Only a workspace still deleted and due: restored, deleted again later, or gone is a no-op.
-  // Restoring needs `purge_at` in the future, so once this matches, nothing can restore it.
-  const [due] = await withOrg(orgId, (tx) =>
+const purgeWorkspace = async (orgId: string, late: boolean): Promise<void> => {
+  // Only a workspace still deleted and due: restored or deleted again later is a no-op.
+  // Restoring needs `purge_at` in the future, so once it is due, nothing can restore it.
+  const [org] = await withOrg(orgId, (tx) =>
     tx
-      .select({ id: organizations.id })
+      .select({
+        due: sql<boolean>`${and(isNotNull(organizations.deletedAt), lte(organizations.purgeAt, sql`now()`))}`,
+      })
       .from(organizations)
-      .where(and(isNotNull(organizations.deletedAt), lte(organizations.purgeAt, sql`now()`)))
       .limit(1),
   );
 
-  if (!due) return;
+  if (org && !org.due) return;
 
   await purgeFiles(orgId);
 
-  const pluginRows = await withSystem('delete a workspace', async (tx) => {
+  const rows = await withSystem('delete a workspace', async (tx) => {
     // One transaction for all of it: a large workspace takes longer than a request may.
     await tx.execute(sql`set local statement_timeout = '30min'`);
 
@@ -57,24 +65,37 @@ const purgeWorkspace = async (orgId: string) => {
       sql`select core_purge_organization(${orgId}) as rows`,
     );
 
+    if (!late) {
+      await workspaceDeletionJob.enqueue(tx, {
+        orgId,
+        payload: { late: true },
+        dedupeKey: `${deletionKey(orgId)}:late`,
+        runAt: new Date(Date.now() + LATE_ROWS_MS),
+      });
+    }
+
     return result.rows[0]?.rows ?? 0;
   });
 
   forgetEntitlements(orgId);
-  log.info({ orgId, pluginRows }, 'workspace deleted');
+
+  if (!late) log.info({ orgId, rows }, 'workspace deleted');
+  else if (rows) log.warn({ orgId, rows }, 'rows written after the workspace was deleted');
+
+  // Last, as only a removal that happened is told. One that fails is told again when the job retries.
+  await inOrder(extensions(), async ({ workspaces }) => workspaces?.removed?.(orgId));
 };
 
 /**
- * Removes a deleted workspace once its restore window ends: its stored files, its rows in plugin
- * tables, its data extension schema and the organisation, whose cascade takes the rest. Safe to
- * run again.
+ * Removes a deleted workspace once its restore window ends: its stored files, then its rows in
+ * every table, core's and plugins' (`core_purge_organization`). Safe to run again.
  */
 export const workspaceDeletionJob = defineJob({
   queue: 'saas.workspace.delete',
-  payload: z.object({}),
+  payload: z.object({ late: z.boolean().default(false) }),
   timeoutSeconds: 3600,
   concurrency: 1,
-  handle: ({ orgId }) => purgeWorkspace(orgId),
+  handle: ({ orgId, payload }) => purgeWorkspace(orgId, payload.late),
 });
 
 /**

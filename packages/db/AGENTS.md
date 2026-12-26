@@ -33,6 +33,9 @@ Drizzle schema, client and migrator for core's tables. Schema changes follow `.a
   (`drizzle/0059_plugin_migrations_table.sql`), which plugins run in CI after migrating; it skips the
   plugin's own `__drizzle_migrations_<plugin>`. `pnpm check:rls` fails a table with `org_id` and no forced RLS or
   no `core_tenant` policy. A table without `org_id` is listed in `tools/no-org-id.sql` with the reason.
+- `core_purge_organization` (`drizzle/0233_purge_leaves_nothing.sql`) removes an organisation from every
+  table, core's and plugins', with triggers off, so a guard or a log needs no exception for it.
+  Its owner is a superuser or has `SET` on `session_replication_role`. It fails when a row is left.
 - `runMigrations()` (`src/migrate.ts`) applies `drizzle/` in one transaction under an advisory
   transaction lock. Production runs it with `pnpm db:migrate`; the API runs it at startup only when
   `DATA_MIGRATE_ON_START` is on, the default outside production. A migration whose rows only the

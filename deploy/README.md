@@ -48,7 +48,8 @@ deploy/smoke.sh http://localhost:8080   # on an empty install only (it runs setu
   start under 18: `pg_dumpall` it on 16 and restore into the new volume.
 - Managed Postgres (Supabase, RDS): drop the `postgres` service and point
   `DATA_URL` / `DATA_MIGRATION_URL` at it, with `DATA_SSL=true` and its CA. The
-  owner in `DATA_MIGRATION_URL` must be able to create a BYPASSRLS role. Without a
+  owner in `DATA_MIGRATION_URL` must be able to create a BYPASSRLS role, and removing a workspace for good
+  needs `GRANT SET ON PARAMETER session_replication_role TO <owner>` unless it is a superuser. Without a
   superuser, `pnpm db:migrate` can't mark `lower`, `LIKE` and `ILIKE` LEAKPROOF, so
   search, "contains" filters and email lookups read every row (the API warns at
   start): run `ALTER FUNCTION lower(text) LEAKPROOF` and the same for

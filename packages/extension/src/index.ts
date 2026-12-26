@@ -52,6 +52,11 @@ export interface Extension {
   workspaces?: {
     created?: (workspace: { orgId: string; name: string; email: string }) => Promise<void>;
     /**
+     * It is gone for good, with every row core and its plugins had of it: delete what the extension
+     * keeps elsewhere. Called again a day later, and whenever it threw.
+     */
+    removed?: (orgId: string) => Promise<void>;
+    /**
      * The id of the sign-in method this person must use to open the workspace, or null when any
      * will do. `method` is the one they used; null for a password or an emailed code.
      */
