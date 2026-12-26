@@ -62,9 +62,15 @@ const save = async () => {
 const tierBox = (label: string, index: number) =>
   document.querySelectorAll(`li [aria-label="${label}"]`)[index];
 
-/** Types into the plugins picker and presses Enter, which picks the first match. */
-const pick = async (input: Element | null, text: string) => {
-  if (!(input instanceof HTMLInputElement)) throw new Error('Not a text box');
+/** Types into the picker labelled `label` once it is in, and presses Enter: the first match. */
+const pick = async (label: string, text: string) => {
+  const input = await vi.waitFor(() => {
+    const box = field(label);
+
+    if (!(box instanceof HTMLInputElement)) throw new Error('Not a text box');
+
+    return box;
+  });
 
   await act(async () => {
     input.focus();
@@ -143,7 +149,7 @@ describe('a loyalty programme’s form', () => {
 
     await typeText(field('Name'), 'Club');
     await typeText(field('One point is worth'), '1');
-    await pick(field('Plugins'), 'sal');
+    await pick('Plugins', 'sal');
     await save();
 
     await vi.waitFor(() => expect(callsTo('POST', '/loyalty/programs')).toHaveLength(1));
