@@ -6,7 +6,8 @@ import { startsWithPattern } from '~/lib/keyset';
 import { type CoreContext } from '~/orpc';
 import { previewAvatar } from '../personal/avatar';
 import { personOf } from '../personal/session';
-import { placesOf } from './places';
+import { hasRefused } from '../users/inviteAgain';
+import { isTaken, type Place, placesOf } from './places';
 
 /** A search per pause in typing, never enough to read the server's people out. */
 const countSearch = personLimit('people-search', [
@@ -34,6 +35,15 @@ const matching = (query: string) => {
   return USERNAME_START.test(start) ? like(accounts.username, startsWithPattern(start)) : undefined;
 };
 
+/** Why this person can't be invited now: their member's status, `disabled` once they declined for good. */
+const statusOf = (places: Place[]) => {
+  const taken = places.find(isTaken);
+
+  if (taken) return taken.member.status;
+
+  return hasRefused(places.map(({ member }) => member)) ? ('disabled' as const) : null;
+};
+
 /** People on this server to invite, each with where they stand in the caller's organisation. */
 export const searchPeople = async (context: CoreContext, query: string) => {
   const { accountId } = personOf(context);
@@ -58,14 +68,19 @@ export const searchPeople = async (context: CoreContext, query: string) => {
       .limit(PEOPLE_FOUND_MAX),
   );
 
-  const places = await withOrg(requestOrgId(), (tx) => placesOf(tx, found));
+  const places = await withOrg(requestOrgId(), (tx) =>
+    placesOf(
+      tx,
+      found.map(({ id, email }) => ({ accountId: id, email })),
+    ),
+  );
 
   // The output schema leaves the email out.
   return {
-    data: found.map((person) => ({
+    data: found.map((person, index) => ({
       ...person,
       avatarUrl: previewAvatar(person.id, person.avatarUrl),
-      status: places.get(person.id) ?? null,
+      status: statusOf(places[index] ?? []),
     })),
   };
 };

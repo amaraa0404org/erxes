@@ -8,7 +8,8 @@ import { recordAudit } from '~/modules/audit/audit.service';
 import { sendInvitations } from '~/modules/auth/tokens.service';
 import { assertAssignable } from '~/modules/roles/roles.service';
 import { profileChanges } from './userProfile';
-import { findUser, memberLabel, type UserRow } from './userRows';
+import { hasRefused, refusedBy } from './inviteAgain';
+import { findUser, memberLabel, NO_CREDENTIALS, type UserRow } from './userRows';
 
 /** Someone on the team who doesn't sign in: no invitation, no password, no seat. */
 const botPlugin = (bot: boolean | undefined) => {
@@ -73,6 +74,8 @@ export const allowSignIn = async (target: UserRow, email: string | undefined) =>
 
   if (!address) throw fail('EMAIL_REQUIRED', 'Give them an email to be invited at');
 
+  if (hasRefused([target])) throw refusedBy([memberLabel(target)]);
+
   const row = oneRow(
     await tx
       .update(users)
@@ -114,12 +117,7 @@ export const stopSignIn = async (target: UserRow) => {
       .set({
         canSignIn: false,
         ...(target.status === 'invited' ? { status: 'active' as const } : {}),
-        invitedAccountId: null,
-        passwordHash: null,
-        totpSecretId: null,
-        totpPendingSecretId: null,
-        totpEnabledAt: null,
-        recoveryCodes: null,
+        ...NO_CREDENTIALS,
         sessionVersion: sql`${users.sessionVersion} + 1`,
         updatedAt: sql`now()`,
       })

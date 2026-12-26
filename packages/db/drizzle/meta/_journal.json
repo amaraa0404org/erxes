@@ -1611,6 +1611,13 @@
       "when": 1798281723132,
       "tag": "0229_account_passkeys",
       "breakpoints": true
+    },
+    {
+      "idx": 230,
+      "version": "7",
+      "when": 1798283491861,
+      "tag": "0230_invitation_declines",
+      "breakpoints": true
     }
   ]
 }

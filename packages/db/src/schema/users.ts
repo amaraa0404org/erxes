@@ -134,6 +134,8 @@ export const users = pgTable(
      * null meanwhile: whoever invites them learns it only when they accept.
      */
     invitedAccountId: text(),
+    /** How often they declined an invitation here since they last joined. */
+    invitationDeclines: integer().default(0).notNull(),
     isSupport: boolean().default(false).notNull(),
     /**
      * The member's notification choices: `muted` lists kinds

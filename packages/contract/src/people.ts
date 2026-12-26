@@ -14,7 +14,10 @@ export const FoundPerson = createSelectSchema(accounts)
   .pick({ id: true, username: true, fullName: true, avatarUrl: true })
   .extend({
     username: z.string(),
-    /** Their member here already: invited, active or disabled. Null when there is none. */
+    /**
+     * Why they can't be invited now: `active` on the team, `invited` and still to answer, or
+     * `disabled` when they declined for good. Null when they can be.
+     */
     status: UserStatus.nullable(),
   });
 
@@ -42,7 +45,7 @@ export const peopleContract = {
       successStatus: 201,
       summary: 'Invite a person by their account',
       description:
-        'Invites someone `search` found. Their email stays hidden (`email: null`) until they accept. 409 TAKEN when they are a member or invited already, 429 TOO_MANY_REQUESTS past 60 an hour',
+        'Invites someone `search` found. Their email stays hidden (`email: null`) until they accept. Whoever declined, left or let an invitation run out can be invited again. 409 TAKEN when they are a member or invited already, 400 LIMIT_EXCEEDED when they declined 3 times, 429 TOO_MANY_REQUESTS past 60 an hour',
     })
     .input(z.object({ accountId: Id, role: InviteRole.default('member') }))
     .output(User),

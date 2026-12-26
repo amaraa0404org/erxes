@@ -308,8 +308,8 @@ describe('a person’s notifications in every workspace', () => {
     expect(await invitations(them.api)).toEqual([]);
 
     // Invited again, they join.
-    await adminDb().delete(users).where(eq(users.email, NARA.email));
     await inviteToAcme(NARA.email);
+    expect(await invitations(them.api)).toMatchObject([{ orgId: t.ids.acme }]);
     await them.api.personal.acceptInvitation({ organizationId: t.ids.acme });
 
     const after = await them.api.personal.inbox({});
