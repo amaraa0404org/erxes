@@ -96,6 +96,8 @@ export { Popover } from './components/popover';
 
 export { RadioGroup } from './components/radio-group';
 
+export { Rating } from './components/rating';
+
 export { ScrollArea } from './components/scroll-area';
 
 export { Select } from './components/select';

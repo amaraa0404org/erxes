@@ -266,6 +266,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `type PersonOption { id, name, detail, avatarUrl, isEmail, … }` Someone a `PeopleInput` offers or has picked: a person, or an email.
 - `Popover.{Trigger, Content, Close}` A floating box anchored to its trigger, for a picker or a few controls.
 - `RadioGroup.{Item}` A set of radio buttons where one value is picked.
+- `<Rating value onValueChange size disabled>` One to five stars: shown, or picked when `onValueChange` is there.
 - `Resizable` Side-by-side panels with handles that drag their sizes.
 - `ScrollArea.{Root, Viewport, Bar}` A scrolling box with thin scrollbars that show on hover or scroll.
 - `Select.{Group, Value, Trigger, Content, Label, …}` A dropdown to pick one value from a short fixed list.

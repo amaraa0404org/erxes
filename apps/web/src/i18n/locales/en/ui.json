@@ -355,6 +355,10 @@
     "select-many": "Select Products",
     "selected": "{{count}} products"
   },
+  "rating": {
+    "label": "Stars",
+    "stars": "{{stars}} out of 5 stars"
+  },
   "report": {
     "close": "Close",
     "every-page": "Show table layout on every page",

@@ -221,6 +221,7 @@ value Popover
 value PopoverScoped
 value ProductsInline
 value RadioGroup
+value Rating
 value ReceiptPrintSettings
 value RecordCardExtensions
 value RecordChip
