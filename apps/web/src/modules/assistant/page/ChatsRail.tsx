@@ -1,5 +1,5 @@
 import {
-  IconArrowLeft,
+  IconArrowsMinimize,
   IconBrain,
   IconEdit,
   IconLayoutSidebarLeftCollapse,
@@ -29,7 +29,8 @@ const railCollapsedState = stored({
 export interface RailProps {
   currentId: string | null;
   onDeleted: (threadId: string) => void;
-  onBack: () => void;
+  /** The page before, with the chat beside it in the side panel. */
+  onToPanel: () => void;
   onNewChat: () => void;
   onOpen: () => void;
 }
@@ -89,10 +90,10 @@ const SettingsLinks = ({ compact }: { compact: boolean }) => {
 };
 
 const CollapsedRail = ({
-  onBack,
+  onToPanel,
   onNewChat,
   onExpand,
-}: Pick<RailProps, 'onBack' | 'onNewChat'> & { onExpand: (search: boolean) => void }) => {
+}: Pick<RailProps, 'onToPanel' | 'onNewChat'> & { onExpand: (search: boolean) => void }) => {
   const { t } = useTranslation('assistant');
 
   return (
@@ -100,8 +101,8 @@ const CollapsedRail = ({
       aria-label={t('history', 'Conversations')}
       className="flex w-12 shrink-0 flex-col items-center gap-1 border-r bg-sidebar py-2"
     >
-      <IconAction label={t('back', 'Back')} onClick={onBack}>
-        <IconArrowLeft />
+      <IconAction label={t('to-panel', 'Open in side panel')} onClick={onToPanel}>
+        <IconArrowsMinimize />
       </IconAction>
       <IconAction label={t('show-chats', 'Show chats')} onClick={() => onExpand(false)}>
         <IconLayoutSidebarLeftExpand />
@@ -121,11 +122,11 @@ const CollapsedRail = ({
   );
 };
 
-/** The page's chats: back, new chat, a search that asks the server, the list and settings. */
+/** The page's chats: back to the side panel, new chat, a search that asks the server, the list and settings. */
 export const RailContent = ({
   currentId,
   onDeleted,
-  onBack,
+  onToPanel,
   onNewChat,
   onOpen,
   onCollapse,
@@ -136,17 +137,9 @@ export const RailContent = ({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-2">
       <div className="flex items-center gap-1">
-        <IconTip label={t('back', 'Back')}>
-          <Button
-            variant="ghost"
-            size="icon"
-            tone="muted"
-            aria-label={t('back', 'Back')}
-            onClick={onBack}
-          >
-            <IconArrowLeft />
-          </Button>
-        </IconTip>
+        <IconAction label={t('to-panel', 'Open in side panel')} onClick={onToPanel}>
+          <IconArrowsMinimize />
+        </IconAction>
         <AssistantAvatar size={22} state="idle" label={t('title', 'Assistant')} />
         <span className="flex-1 truncate pl-1 text-sm font-semibold">
           {t('title', 'Assistant')}
@@ -190,7 +183,7 @@ export const ChatsRail = (props: RailProps) => {
   if (collapsed) {
     return (
       <CollapsedRail
-        onBack={props.onBack}
+        onToPanel={props.onToPanel}
         onNewChat={props.onNewChat}
         onExpand={(search) => {
           setFocusSearch(search);

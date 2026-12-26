@@ -4,6 +4,7 @@ import { buttonVariants, forgetWorkspaceStorage } from 'erxes-ui';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AuthShell } from '~/modules/auth/components/AuthParts';
+import { ScreenBack } from '~/modules/navigation/Back';
 import { AccountFooter } from './WorkspaceChooser';
 
 /**
@@ -19,6 +20,7 @@ export const WorkspaceUnavailable = () => {
 
   return (
     <AuthShell title={t('unavailable-title')} subtitle={t('unavailable-subtitle')}>
+      <ScreenBack />
       <a href={paths.home} className={buttonVariants({ size: 'lg' })}>
         {t('open-yours')}
       </a>

@@ -116,7 +116,7 @@ const RecordView = ({
   record: DataExtensionRecord;
 }) => {
   const { t } = useTranslation('data', { keyPrefix: 'records' });
-  const [tab, setTab] = useQueryState('tab');
+  const [tab, setTab] = useQueryState('tab', { history: 'replace' });
   const fields = useFields(object.recordType);
   const title = record.label || t('untitled', 'Untitled');
   const canDelete = useCan()('objects.delete');

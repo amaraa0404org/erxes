@@ -36,7 +36,7 @@ export const FilterDialogStringView = ({
   const { t } = useTranslation();
   const { t: ui } = useTranslation('ui', { keyPrefix: 'filter' });
   const { setDialogView, setOpenDialog } = useFilterContext();
-  const [query, setQuery] = useQueryState(filterKey);
+  const [query, setQuery] = useQueryState(filterKey, { history: 'replace' });
   const [dialogSearch, setDialogSearch] = useState(query ?? '');
 
   const onSubmit = (e: React.SubmitEvent<HTMLFormElement>) => {

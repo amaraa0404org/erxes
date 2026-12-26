@@ -3,7 +3,7 @@
   "retry-alerts": "Could not load notification settings. Retry",
   "enable-alerts": "Turn on browser notifications",
   "blocked-alerts": "Browser notifications are blocked. Open notification settings",
-  "back": "Back",
+  "to-panel": "Open in side panel",
   "agent": {
     "off": "{{name}} is off",
     "refused": "Not allowed for you here",

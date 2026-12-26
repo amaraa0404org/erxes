@@ -59,7 +59,12 @@ const useUpcomingRuns = (
  */
 export const useBroadcastsCalendar = () => {
   const fmt = useFormat();
-  const [monthValue, setMonthValue] = useQueryState('month', parseAsString);
+
+  const [monthValue, setMonthValue] = useQueryState(
+    'month',
+    parseAsString.withOptions({ history: 'replace' }),
+  );
+
   const { shared } = useBroadcastsFilters();
   const { timezone } = useSession().organization;
   const month = parseMonth(monthValue);

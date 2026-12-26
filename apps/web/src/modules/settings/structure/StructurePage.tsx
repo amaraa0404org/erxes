@@ -16,7 +16,7 @@ import { SettingsActions } from '../components/SettingsPage';
 
 /** Branches or departments, from `?kind=`; branches when it names neither. */
 const useKindParam = (): [UnitKind, (kind: UnitKind) => void] => {
-  const [value, setValue] = useQueryState('kind');
+  const [value, setValue] = useQueryState('kind', { history: 'replace' });
   const parsed = UnitKind.safeParse(value);
 
   return [

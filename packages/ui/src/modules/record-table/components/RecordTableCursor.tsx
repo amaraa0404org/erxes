@@ -155,7 +155,12 @@ export const RecordTableCursorProvider = ({
   return (
     <RecordTableCursorContext.Provider value={cursor}>
       <ScrollArea.Root className="h-full w-full pb-2 pr-2 relative">
-        <ScrollArea.Viewport ref={mergeRefs(scrollRef, setViewport)} onScroll={handleScroll}>
+        <ScrollArea.Viewport
+          ref={mergeRefs(scrollRef, setViewport)}
+          // Web scrolls the pages someone goes back to by itself, but not a list that does.
+          data-keeps-scroll={sessionKey ? '' : undefined}
+          onScroll={handleScroll}
+        >
           <div className="min-h-table">{children}</div>
         </ScrollArea.Viewport>
 

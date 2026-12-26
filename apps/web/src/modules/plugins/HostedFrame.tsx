@@ -7,6 +7,9 @@ import {
   type ToFrame,
 } from './hostedFrameMessages';
 
+/** A page that goes on to another this soon did so by itself, faster than anyone clicks. */
+const AT_ONCE_MS = 500;
+
 interface HostedFrameProps {
   /** The plugin's name in the reader's language, for screen readers. */
   title: string;
@@ -17,7 +20,8 @@ interface HostedFrameProps {
   pages: string[];
   /** Core's 5-minute token for this plugin, never the member's own session. */
   getSession: () => Promise<FrameSession>;
-  onNavigate: (page: string) => void;
+  /** `atOnce`: the page only sends on to this one, so it is no page to go back to. */
+  onNavigate: (page: string, atOnce: boolean) => void;
   /** Its page keeps to the top bar's branch, or no longer. */
   onFollow: (branch: boolean) => void;
   onToast: (toast: { tone: 'success' | 'error'; text: string }) => void;
@@ -36,6 +40,7 @@ export const HostedFrame = (props: HostedFrameProps) => {
   const frame = useRef<HTMLIFrameElement>(null);
   const port = useRef<MessagePort | null>(null);
   const loads = useRef(0);
+  const opened = useRef({ page: context.page, at: 0 });
   const latest = useRef(props);
   const [left, setLeft] = useState(false);
 
@@ -46,8 +51,12 @@ export const HostedFrame = (props: HostedFrameProps) => {
   useEffect(() => {
     const now = latest.current.context;
 
-    if (said === JSON.stringify(now))
-      port.current?.postMessage({ type: 'context', context: now } satisfies ToFrame);
+    if (said !== JSON.stringify(now)) return;
+
+    if (now.page !== opened.current.page)
+      opened.current = { page: now.page, at: performance.now() };
+
+    port.current?.postMessage({ type: 'context', context: now } satisfies ToFrame);
   }, [said]);
 
   useEffect(() => () => port.current?.close(), []);
@@ -63,7 +72,7 @@ export const HostedFrame = (props: HostedFrameProps) => {
     const now = latest.current;
 
     if (message?.type === 'navigate' && now.pages.includes(message.page))
-      now.onNavigate(message.page);
+      now.onNavigate(message.page, performance.now() - opened.current.at < AT_ONCE_MS);
 
     if (message?.type === 'follows') now.onFollow(message.branch);
 
@@ -85,11 +94,12 @@ export const HostedFrame = (props: HostedFrameProps) => {
       return;
     }
 
-    const opened = frame.current?.contentWindow;
+    const shown = frame.current?.contentWindow;
 
-    if (!opened) return;
+    if (!shown) return;
 
-    port.current = handPort(opened, hear);
+    opened.current = { page: latest.current.context.page, at: performance.now() };
+    port.current = handPort(shown, hear);
     port.current.postMessage({
       type: 'context',
       context: latest.current.context,

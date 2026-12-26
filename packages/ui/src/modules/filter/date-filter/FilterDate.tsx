@@ -15,7 +15,7 @@ export const FilterPopoverDateView = ({
   label?: string;
 }) => {
   const { resetFilterState } = useFilterContext();
-  const [query, setQuery] = useQueryState(filterKey);
+  const [query, setQuery] = useQueryState(filterKey, { history: 'replace' });
 
   return (
     <DateFilterCommand
@@ -40,7 +40,7 @@ export const FilterBarDate = ({
   filterKey: string;
   label?: string;
 }) => {
-  const [query, setQuery] = useQueryState(filterKey);
+  const [query, setQuery] = useQueryState(filterKey, { history: 'replace' });
   const [open, setOpen] = useState(false);
   const labelOf = useDateFilterLabel();
 

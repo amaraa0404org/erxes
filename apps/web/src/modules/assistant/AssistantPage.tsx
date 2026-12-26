@@ -22,7 +22,7 @@ const cameFrom = z.object({ from: z.string().startsWith('/') });
 const ChatArea = lazyNamed(() => import('./page/ChatArea'), 'ChatArea');
 
 /** Back to the page the assistant opened from, with this chat open in the side panel. */
-const useBack = (chat: AssistantTab) => {
+const useToPanel = (chat: AssistantTab) => {
   const navigate = useNavigate();
   const location = useLocation();
   const [from] = useState(() => cameFrom.safeParse(location.state).data?.from ?? paths.home);
@@ -49,7 +49,7 @@ export const AssistantPage = () => {
   const { chat } = pageChat;
   const wide = useMediaQuery('(min-width: 768px)');
   const [sheetOpen, setSheetOpen] = useState(false);
-  const back = useBack(chat);
+  const toPanel = useToPanel(chat);
 
   const onDeleted = (threadId: string) => {
     if (threadId === chat.threadId) pageChat.newChat();
@@ -58,7 +58,7 @@ export const AssistantPage = () => {
   const rail: RailProps = {
     currentId: chat.threadId,
     onDeleted,
-    onBack: back,
+    onToPanel: toPanel,
     onNewChat: () => {
       setSheetOpen(false);
       pageChat.newChat();

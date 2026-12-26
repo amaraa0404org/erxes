@@ -25,7 +25,7 @@ export const FilterBarCloseButton = ({
 }: Except<React.ComponentPropsWithoutRef<typeof Button>, 'value'> & {
   filterKey?: string;
 } & React.RefAttributes<React.ComponentRef<typeof Button>>) => {
-  const [, setQuery] = useQueryState(filterKey ?? '');
+  const [, setQuery] = useQueryState(filterKey ?? '', { history: 'replace' });
   const { t } = useTranslation('views', { keyPrefix: 'filter' });
 
   return (

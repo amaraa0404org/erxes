@@ -122,26 +122,25 @@ const FullscreenToggle = () => {
 export const ChannelHeader = ({
   channel,
   onDetails,
-  onBack,
+  onList,
   onClose,
 }: {
   channel: ChatChannel | undefined;
   onDetails: (tab: DetailsTab) => void;
-  onBack: () => void;
+  onList: () => void;
   onClose: (() => void) | null;
 }) => {
   const { t } = useTranslation('chat');
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-background px-2">
-      <div className="contents @2xl/record-panel:hidden">
-        <HeaderAction
-          label={onClose ? t('all-conversations', 'All conversations') : t('back', 'Back')}
-          onClick={onBack}
-        >
-          <IconChevronLeft />
-        </HeaderAction>
-      </div>
+      {onClose && (
+        <div className="contents @2xl/record-panel:hidden">
+          <HeaderAction label={t('all-conversations', 'All conversations')} onClick={onList}>
+            <IconChevronLeft />
+          </HeaderAction>
+        </div>
+      )}
       {channel ? (
         <HeaderContent channel={channel} onDetails={onDetails} />
       ) : (

@@ -22,16 +22,14 @@ test('the assistant opens beside the page and covers none of it', async ({ page 
   await add.click({ trial: true });
 });
 
-test('back from the assistant page returns to the page it opened from, with the panel open', async ({
-  page,
-}) => {
+test('the assistant page folds back beside the page it opened from', async ({ page }) => {
   const panel = await openAssistant(page, '/contacts/customers');
 
   await panel.getByRole('button', { name: 'Open as a page' }).click();
   await expect(page).toHaveURL(/\/assistant$/);
   await expect(panel).toBeHidden();
 
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Open in side panel' }).click();
   await expect(page).toHaveURL(/\/contacts\/customers$/);
   await expect(panel).toBeVisible();
 });

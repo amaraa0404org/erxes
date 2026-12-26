@@ -9,7 +9,8 @@ import { useCursorList } from '~/lib/cursorList';
 const EXCHANGE_RATES_CURSOR_SESSION_KEY = 'exchangeRates_cursor';
 
 /** The list's search: either currency, from the address (`searchValue`). */
-export const useExchangeRateSearch = () => useQueryState('searchValue', parseAsString);
+export const useExchangeRateSearch = () =>
+  useQueryState('searchValue', parseAsString.withOptions({ history: 'replace' }));
 
 /** The organisation's rates, newest first, 30 at a time. */
 export const useExchangeRates = () => {

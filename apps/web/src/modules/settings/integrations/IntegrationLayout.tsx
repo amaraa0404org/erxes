@@ -20,7 +20,10 @@ export interface IntegrationTab {
 
 /** The tab in the address (`?tab=`), so a link or reload opens the same one. */
 export const useIntegrationTab = (first: string) => {
-  const [tab, setTab] = useQueryState('tab', parseAsString.withDefault(first));
+  const [tab, setTab] = useQueryState(
+    'tab',
+    parseAsString.withDefault(first).withOptions({ history: 'replace' }),
+  );
 
   return [tab, (next: string) => void setTab(next)] as const;
 };

@@ -117,6 +117,8 @@ export const paths = {
     teamMembers: '/settings/team-members',
     teamMember: (userId: string) => `/settings/team-members/${id(userId)}`,
     roles: '/settings/roles',
+    role: (roleKey: string) => `/settings/roles/${id(roleKey)}`,
+    roleNew: '/settings/roles/new',
     structure: '/settings/structure',
     exchangeRates: '/settings/exchange-rates',
     fileUpload: '/settings/file-upload',

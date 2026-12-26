@@ -213,8 +213,8 @@ const LeadReportSections = ({ report }: { report: LeadReport }) => {
  */
 export const LeadsReportPage = ({ inContacts = false }: { inContacts?: boolean }) => {
   const t = useLeadsT();
-  const [kind, setKind] = useQueryState('kind');
-  const [daysParam, setDays] = useQueryState('days');
+  const [kind, setKind] = useQueryState('kind', { history: 'replace' });
+  const [daysParam, setDays] = useQueryState('days', { history: 'replace' });
   const recordType = kind === 'companies' ? 'company' : 'customer';
   const days = REPORT_RANGES.find((range) => range === daysParam) ?? '30';
   const { data: report, error, isPending } = useLeadReportFor(recordType, Number(days));

@@ -74,7 +74,7 @@ const Screen = ({ name, title, screens, page }: HostedPlugin & { page: string })
       pages={screens.pages.map(({ path }) => path)}
       getSession={() => orpc.plugins.session.call({ name })}
       onFollow={(branch) => setFollowing(branch ? page : undefined)}
-      onNavigate={(next) => void navigate(paths.appPage(name, next))}
+      onNavigate={(next, atOnce) => void navigate(paths.appPage(name, next), { replace: atOnce })}
       onToast={({ tone, text }) =>
         toast({
           title,

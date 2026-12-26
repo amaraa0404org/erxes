@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { paths } from '~/lib/paths';
 import { AuthShell, TextButton } from '~/modules/auth/components/AuthParts';
 import { useSignOut } from '~/modules/auth/session';
+import { ScreenBack } from '~/modules/navigation/Back';
 import { WorkspaceList } from './WorkspaceList';
 import type { Workspaces } from './workspaces';
 
@@ -42,6 +43,7 @@ export const WorkspaceChooser = ({
 
   return (
     <AuthShell title={t('choose-title')} subtitle={notice}>
+      {notice && <ScreenBack />}
       <WorkspaceList organizations={organizations} path={path} />
       <AccountFooter />
     </AuthShell>

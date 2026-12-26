@@ -11,6 +11,8 @@ export { Aurora } from './components/aurora';
 
 export { Avatar, type AvatarProps } from './components/avatar';
 
+export { BackButton } from './components/back-button';
+
 export { Badge, type BadgeProps, badgeVariants } from './components/badge';
 
 export { Breadcrumb } from './components/breadcrumb';

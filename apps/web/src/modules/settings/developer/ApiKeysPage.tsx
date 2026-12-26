@@ -246,7 +246,7 @@ const useKeyTab = () => {
 
   const [chosen, setTab] = useQueryState(
     'tab',
-    parseAsStringLiteral(KEY_TABS).withDefault('members'),
+    parseAsStringLiteral(KEY_TABS).withDefault('members').withOptions({ history: 'replace' }),
   );
 
   const keys = useQuery(orpc.apiKeys.list.queryOptions());

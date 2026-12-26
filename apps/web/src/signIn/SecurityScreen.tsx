@@ -1,8 +1,7 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
-import { IconArrowLeft } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { buttonVariants } from 'erxes-ui';
+import { BackButton } from 'erxes-ui';
 import { parseAsString, useQueryState } from 'nuqs';
 import { useEffect } from 'react';
 import { FullScreenError, FullScreenSpinner, LoadPage } from '~/components/FullScreen';
@@ -15,26 +14,17 @@ import { useSecurityWords } from '~/modules/security/useSecurityWords';
 import { enterAddress, SECURITY, wayBack } from './request';
 
 /** Where they came from, whose page it is, and its language. */
-const Bar = ({ person, back }: { person: PersonalIdentity; back: string | null }) => {
-  const { t } = useSecurityWords();
-
-  return (
-    <header className="sticky top-0 z-10 border-b border-border/70 bg-background/90 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-4 sm:gap-4 sm:px-6">
-        <a href={wayBack(back)} className={buttonVariants({ variant: 'ghost' })}>
-          <IconArrowLeft />
-          <span className="max-sm:sr-only">{t('back')}</span>
-        </a>
-        <Logo aria-hidden className="h-6 w-auto shrink-0" />
-        <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
-          <LanguagePicker />
-          <span className="min-w-0 truncate text-sm">{person.email}</span>
-          <ProfileAvatar {...person} size="sm" />
-        </div>
-      </div>
-    </header>
-  );
-};
+const Bar = ({ person, back }: { person: PersonalIdentity; back: string | null }) => (
+  <header className="sticky top-0 z-10 flex h-12 items-center gap-2 border-b border-border/70 bg-background/90 px-2.5 backdrop-blur-md sm:px-3">
+    <BackButton href={wayBack(back)} />
+    <Logo aria-hidden className="h-6 w-auto shrink-0" />
+    <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
+      <LanguagePicker />
+      <span className="min-w-0 truncate text-sm">{person.email}</span>
+      <ProfileAvatar {...person} size="sm" />
+    </div>
+  </header>
+);
 
 /** The person's Password & security page, for erxes and every site that signs people in here. */
 export const SecurityScreen = () => {

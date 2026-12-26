@@ -1,6 +1,5 @@
 import {
   IconBolt,
-  IconChevronLeft,
   IconFolder,
   IconInfoCircle,
   IconMessageCircle,
@@ -105,14 +104,12 @@ const Who = ({
   return (
     <Breadcrumb className="min-w-0">
       <Breadcrumb.List className="flex-nowrap">
-        <Breadcrumb.Item>
+        <Breadcrumb.Item className="hidden sm:inline-flex">
           <Link
             to={paths.home}
-            aria-label={today}
             className={cn(buttonVariants({ variant: 'ghost' }), 'text-muted-foreground')}
           >
-            <IconChevronLeft className="sm:hidden" />
-            <span className="hidden sm:inline">{today}</span>
+            {today}
           </Link>
         </Breadcrumb.Item>
         <Breadcrumb.Separator className="hidden sm:block" />

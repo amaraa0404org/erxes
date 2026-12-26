@@ -214,12 +214,14 @@ export const McpPage = () => {
 
   const [client, setClient] = useQueryState(
     'client',
-    parseAsStringLiteral(CLIENT_KEYS).withDefault('claude-code'),
+    parseAsStringLiteral(CLIENT_KEYS)
+      .withDefault('claude-code')
+      .withOptions({ history: 'replace' }),
   );
 
   const [chosen, setMode] = useQueryState(
     'mode',
-    parseAsStringLiteral(MODES).withDefault('sign-in'),
+    parseAsStringLiteral(MODES).withDefault('sign-in').withOptions({ history: 'replace' }),
   );
 
   const [apiKey, setApiKey] = useState<string | null>(null);

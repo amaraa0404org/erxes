@@ -290,6 +290,7 @@ export const FlowCanvas = ({
     <div className="relative min-h-0 flex-1 bg-sidebar">
       <div
         ref={box}
+        data-keeps-scroll
         className={cn(
           'absolute inset-0 touch-none overflow-hidden select-none',
           panning ? 'cursor-grabbing' : 'cursor-grab',

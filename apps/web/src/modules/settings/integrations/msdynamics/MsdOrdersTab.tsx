@@ -109,7 +109,11 @@ const OrderRow = ({ order }: { order: MsdOrder }) => {
 /** 3.x's Check Orders: the sales orders paid invoices became, by state; a failed one can go again. */
 export const MsdOrdersTab = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations.msdynamics' });
-  const [status, setStatus] = useQueryState('status', parseAsStringLiteral(MsdOrderStatus.options));
+
+  const [status, setStatus] = useQueryState(
+    'status',
+    parseAsStringLiteral(MsdOrderStatus.options).withOptions({ history: 'replace' }),
+  );
 
   const orders = useInfiniteQuery(
     orpc.msdynamics.orders.infiniteOptions({

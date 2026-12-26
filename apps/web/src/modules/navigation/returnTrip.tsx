@@ -1,20 +1,20 @@
-import { IconArrowLeft, IconX } from '@tabler/icons-react';
-import { Button, buttonVariants, stored } from 'erxes-ui';
+import { stored } from 'erxes-ui';
 import { useAtom, useSetAtom, useStore } from 'jotai';
 import { type ComponentProps, type MouseEvent, useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
 import { Link, type Location as RouterLocation, useLocation, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { appOfPath, SETTINGS_APP, useCoreAppLabel, useNavApps } from './apps';
+import { currentPageKey, returnToPage } from './pageHistory';
 
 /**
  * A detour: the member left `from` (path and query, with the history `state` that holds a
- * side panel's tab) to make something in the `via` app; `away` once the page changed, since
- * the router moves in a transition after the click. Per browser tab, so an OAuth sign-in's
- * full reload keeps it.
+ * side panel's tab, and its `page` in the tab's history) to make something in the `via` app;
+ * `away` once the page changed, since the router moves in a transition after the click. Per
+ * browser tab, so an OAuth sign-in's full reload keeps it.
  */
 const tripSchema = z.object({
   from: z.string(),
+  page: z.string().nullable(),
   state: z.json().nullable(),
   via: z.string(),
   label: z.string().nullable(),
@@ -52,6 +52,7 @@ const useStartTrip = () => {
 
     setTrip({
       from: pathname + search,
+      page: currentPageKey(),
       state: kept.success ? kept.data : null,
       via: appSegmentOf(to),
       label: back ?? null,
@@ -93,7 +94,7 @@ export const DetourLink = ({
   );
 };
 
-/** Ends a detour by going back where it started; false when there is none, or it was dismissed. */
+/** Ends a detour by going back where it started; false when there is none. */
 export const useReturnTrip = () => {
   const store = useStore();
   const navigate = useNavigate();
@@ -104,59 +105,40 @@ export const useReturnTrip = () => {
     if (!trip) return false;
 
     store.set(tripState, null);
-    void navigate(trip.from, { state: trip.state });
+
+    // As it was left; after signing in at another site, its address again.
+    if (!returnToPage(trip.page)) void navigate(trip.from, { state: trip.state });
 
     return true;
   };
 };
 
-const useTripPlace = (from: string) => {
-  const { t } = useTranslation('common', { keyPrefix: 'navigation' });
+/** The name of the app `trip` started in, unless its start named the page itself. */
+const useTripPlace = (trip: Trip | null) => {
   const apps = useNavApps();
   const coreLabel = useCoreAppLabel();
-  const app = appOfPath(apps, pathnameOf(from));
 
-  if (app) return app.label;
+  if (!trip) return undefined;
 
-  return appOfPath([SETTINGS_APP], pathnameOf(from))
-    ? coreLabel(SETTINGS_APP)
-    : t('previous-page', 'previous page');
-};
+  if (trip.label) return trip.label;
 
-const ReturnBar = ({ trip }: { trip: Trip }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'navigation' });
-  const setTrip = useSetAtom(tripState);
-  const place = useTripPlace(trip.from);
+  const from = pathnameOf(trip.from);
 
   return (
-    <div className="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1 rounded-lg border bg-background p-1 shadow-lg">
-      <Link
-        className={buttonVariants()}
-        to={trip.from}
-        state={trip.state}
-        onClick={(event) => {
-          if (inThisTab(event)) setTrip(null);
-        }}
-      >
-        <IconArrowLeft />
-        {t('back-to', 'Back to {{place}}', { place: trip.label ?? place })}
-      </Link>
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label={t('stay-here', 'Stay here')}
-        onClick={() => setTrip(null)}
-      >
-        <IconX />
-      </Button>
-    </div>
+    appOfPath(apps, from)?.label ??
+    (appOfPath([SETTINGS_APP], from) ? coreLabel(SETTINGS_APP) : undefined)
   );
 };
 
-/** While on a detour, the way back; arriving back, or leaving for another app, ends it. */
-export const ReturnTrip = () => {
+/**
+ * The detour the member is on, by the name of the place it goes back to, for the bar's back
+ * button; null when on none. Arriving back, or leaving for another app, ends it.
+ */
+export const useTrip = () => {
   const [trip, setTrip] = useAtom(tripState);
   const { pathname, search } = useLocation();
+  const goBack = useReturnTrip();
+  const place = useTripPlace(trip);
   const here = appSegmentOf(pathname);
   const atStart = trip !== null && pathname + search === trip.from;
   const strayed = trip !== null && here !== appSegmentOf(trip.from) && here !== trip.via;
@@ -169,5 +151,5 @@ export const ReturnTrip = () => {
 
   if (!trip || !away || atStart || strayed) return null;
 
-  return <ReturnBar trip={trip} />;
+  return { place, from: trip.from, end: () => void goBack() };
 };
