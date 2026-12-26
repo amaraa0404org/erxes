@@ -113,6 +113,26 @@ test('a tab from before the last deploy still gets the scripts of its build', as
   expect(answer.headers.get('cache-control')).toContain('immutable');
 });
 
+test.each(['/', '/o/acme/notes?tab=mine', '/core/v1/auth/me', '/static/js/older.1a2b3c4d5e.js'])(
+  'plain http goes on to https: %s',
+  async (path) => {
+    const answer = await worker.fetch(
+      new Request(`http://acme.example${path}`, { headers: { 'cf-visitor': '{"scheme":"http"}' } }),
+      env,
+    );
+
+    expect(answer.status).toBe(301);
+    expect(answer.headers.get('location')).toBe(`https://acme.example${path}`);
+  },
+);
+
+test('a page tells the browser to stay on https', async () => {
+  const answer = await visit('/', { headers: { 'cf-visitor': '{"scheme":"https"}' } });
+
+  expect(answer.status).toBe(200);
+  expect(answer.headers.get('strict-transport-security')).toBe('max-age=31536000');
+});
+
 test('a script no build has is not found', async () => {
   expect((await visit('/static/js/gone.js')).status).toBe(404);
 });

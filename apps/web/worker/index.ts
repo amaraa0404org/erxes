@@ -1,3 +1,5 @@
+import { HSTS, toHttps } from '@erxes/core-contract/https';
+
 type Env = {
   /** Core's Worker: it has no public address. */
   CORE: { fetch: (request: Request) => Promise<Response> };
@@ -50,15 +52,15 @@ const toCore = (request: Request, url: URL) => {
  */
 const page = async (env: Env, url: URL) => {
   const file = await env.ASSETS.fetch(new URL('/', url));
-
-  if (!env.PLUGIN_FRAMES) return file;
-
   const answer = new Response(file.body, file);
 
-  answer.headers.set(
-    'Content-Security-Policy',
-    ["frame-src 'self'", ...VIDEO_FRAMES, env.PLUGIN_FRAMES].join(' '),
-  );
+  answer.headers.set('Strict-Transport-Security', HSTS);
+
+  if (env.PLUGIN_FRAMES)
+    answer.headers.set(
+      'Content-Security-Policy',
+      ["frame-src 'self'", ...VIDEO_FRAMES, env.PLUGIN_FRAMES].join(' '),
+    );
 
   return answer;
 };
@@ -96,6 +98,10 @@ const olderFile = async (env: Env, path: string) => {
  */
 export default {
   fetch: async (request: Request, env: Env) => {
+    const encrypted = toHttps(request);
+
+    if (encrypted) return encrypted;
+
     const url = new URL(request.url);
 
     if (isCore(url.pathname)) return env.CORE.fetch(toCore(request, url));
