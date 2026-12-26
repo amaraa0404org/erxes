@@ -30,6 +30,16 @@ const LoadPage = ({ href }: { href: string }) => {
   return <FullPageSpinner />;
 };
 
+/**
+ * The page of somebody another tab signed out: nothing of it shows any more, and it loads anew,
+ * without what this tab still knows, as sign-in or as whoever is signed in now.
+ */
+const EndedPage = () => {
+  useEffect(() => window.location.reload(), []);
+
+  return <FullPageSpinner />;
+};
+
 /** The organisation this tab opened, offered first after the next sign-in. */
 const RememberWorkspace = ({ orgId }: { orgId: string }) => {
   const setLast = useSetAtom(lastWorkspaceState);
@@ -58,9 +68,11 @@ const OwnStorage = ({
     return ids;
   });
 
-  useEffect(() => endWithPerson(members), [members]);
+  const [ended, setEnded] = useState(false);
 
-  return children;
+  useEffect(() => endWithPerson(members, () => setEnded(true)), [members]);
+
+  return ended ? <EndedPage /> : children;
 };
 
 const PersonalDefaults = ({ children }: { children: ReactNode }) => {
