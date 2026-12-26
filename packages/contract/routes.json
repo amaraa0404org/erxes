@@ -5741,6 +5741,28 @@
       }
     }
   },
+  "people": {
+    "search": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/people"
+        }
+      }
+    },
+    "invite": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/people/invitations"
+        }
+      }
+    }
+  },
   "views": {
     "list": {
       "~orpc": {
@@ -5975,6 +5997,26 @@
         "route": {
           "method": "POST",
           "path": "/personal/introduce"
+        }
+      }
+    },
+    "suggestUsername": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/personal/username"
+        }
+      }
+    },
+    "checkUsername": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/personal/username/check"
         }
       }
     },

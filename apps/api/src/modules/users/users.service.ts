@@ -1,6 +1,7 @@
 import type { CursorQuery, UserFields } from '@erxes/core-contract';
 import { accountMembers, caller, db, type Db, requestOrgId, users, withOrg } from '@erxes/core-db';
 import { and, eq, ilike, inArray, ne, or, type SQL, sql } from 'drizzle-orm';
+import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { diffRows } from '~/lib/changes';
 import { keysetPage } from '~/lib/keyset';
@@ -16,6 +17,7 @@ import {
   assertTeamManager,
   findUser,
   lockTeam,
+  memberLabel,
   otherActiveOwners,
   type UserRow,
 } from './userRows';
@@ -190,9 +192,23 @@ const announceUserChange = async (tx: Db, before: UserRow, after: UserRow) => {
     action: changes.role ? 'user.role_changed' : 'user.updated',
     targetType: 'user',
     targetId: after.id,
-    targetLabel: after.email ?? after.fullName ?? after.id,
+    targetLabel: memberLabel(after),
     changes,
   });
+};
+
+/**
+ * What a person's own account says about their member: their username, one of a kind on the server,
+ * and the email they join with when they were invited by their account.
+ */
+const assertNotTheirAccounts = (target: UserRow, input: UserFields) => {
+  if (config.auth.multiOrg && target.canSignIn && input.username !== undefined) {
+    throw fail('NOT_ALLOWED', 'People choose their own username in their profile');
+  }
+
+  if (target.invitedAccountId && input.email !== undefined) {
+    throw fail('NOT_ALLOWED', 'They join with the email of their own account');
+  }
 };
 
 /** Saves profile, email and role changes; whoever signs in keeps an email. */
@@ -234,6 +250,7 @@ export const updateUser = async (id: string, input: UserFields) => {
     const target = await findUser(tx, id, true);
 
     assertNotBot(target);
+    assertNotTheirAccounts(target, input);
     await checkUserChange(tx, target, {
       email: input.email?.trim().toLowerCase(),
       role: input.role,
@@ -301,7 +318,7 @@ export const setUserPassword = async (id: string, password: string) => {
           )
           .limit(1);
 
-        if (person) {
+        if (person || target.invitedAccountId) {
           throw fail(
             'NOT_ALLOWED',
             'This member signs in with a personal account and manages their password in Profile',

@@ -9,7 +9,14 @@ import type { Person } from './session';
 
 type IdentityFields = Pick<
   ProfileChange,
-  'fullName' | 'firstName' | 'lastName' | 'avatarUrl' | 'phone' | 'description' | 'links'
+  | 'username'
+  | 'fullName'
+  | 'firstName'
+  | 'lastName'
+  | 'avatarUrl'
+  | 'phone'
+  | 'description'
+  | 'links'
 >;
 
 type DeliveryFields = Pick<
@@ -20,6 +27,7 @@ type DeliveryFields = Pick<
 type SyncPatch = IdentityFields & DeliveryFields;
 
 const hasIdentityChange = (input: SyncPatch) =>
+  input.username !== undefined ||
   input.fullName !== undefined ||
   input.firstName !== undefined ||
   input.lastName !== undefined ||
@@ -110,6 +118,8 @@ export const applyPatchToMember = (orgId: string, userId: string, input: SyncPat
     if (!row) return;
 
     const set: Partial<typeof users.$inferInsert> = wantsIdentity ? namePatch(input, row) : {};
+
+    if (input.username !== undefined) set.username = input.username;
 
     if (input.avatarUrl !== undefined) set.avatarUrl = input.avatarUrl;
 

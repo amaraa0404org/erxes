@@ -112,6 +112,8 @@ const GROUP_RULES: Record<Group, GroupRule> = {
   workspaces: null,
   extensions: null,
   personal: null,
+  // Finds people across workspaces: only a signed-in person asks.
+  people: null,
   // Portals hold sign-in settings and portal keys: members set them up in erxes only.
   portals: null,
   portalAuth: null,

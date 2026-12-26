@@ -8,6 +8,7 @@ import {
   type MemberQueries,
   meFirst,
   memberName,
+  memberSearchText,
   useMeId,
   useMembersById,
 } from './members';
@@ -49,7 +50,7 @@ export const memberFamily = pickerFamily<{ members: MemberQueries }, Member>({
       error: team.error,
     };
   },
-  itemKey: (member) => ({ id: member.id, label: `${memberName(member)} ${member.email ?? ''}` }),
+  itemKey: (member) => ({ id: member.id, label: memberSearchText(member) }),
   Item: MemberItem,
   useTexts: () => {
     const { t } = useTranslation('ui', { keyPrefix: 'member' });

@@ -17,6 +17,7 @@ import {
   isAiMember,
   FullNameValue,
   MEMBER_CONTENT_TYPE,
+  memberName,
   readImage,
   RecordTable,
   RecordTableInlineCell,
@@ -68,7 +69,7 @@ const NameCell = ({ user }: { user: User }) => {
         openRecord({ contentType: MEMBER_CONTENT_TYPE, contentId: user.id });
       }}
     >
-      <FullNameValue empty={user.email} />
+      <FullNameValue empty={memberName(user)} />
     </Badge>
   );
 

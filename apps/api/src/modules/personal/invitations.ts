@@ -5,7 +5,7 @@ import { lockOrganization } from '~/lib/locks';
 import { recordAudit } from '../audit/audit.service';
 import { asMember } from '../auth/account.service';
 import { activateInvited } from '../auth/tokens.service';
-import { otherActiveOwners } from '../users/userRows';
+import { memberLabel, otherActiveOwners } from '../users/userRows';
 import { invitedAs, liveInvitation } from './invitationList';
 import { membershipsOf } from './membership';
 import type { Person } from './session';
@@ -13,12 +13,7 @@ import { assertNotMember, settleIn } from './spaces';
 
 /** The member `orgId` invited with the person's email, held until the answer is saved. */
 const invitedMember = async (tx: Db, person: Person) => {
-  const [member] = await tx
-    .select()
-    .from(users)
-    .where(invitedAs(person.email))
-    .for('update')
-    .limit(1);
+  const [member] = await tx.select().from(users).where(invitedAs(person)).for('update').limit(1);
 
   if (!member) throw fail('NOT_FOUND', 'Invitation is no longer available');
 
@@ -38,7 +33,7 @@ export const acceptPendingInvitation = async (person: Person, orgId: string) => 
       .where(and(eq(authTokens.userId, id), liveInvitation))
       .limit(1);
 
-    if (!link || !(await activateInvited(tx, id, { passwordHash: null }))) {
+    if (!link || !(await activateInvited(tx, id, { passwordHash: null, email: person.email }))) {
       throw fail('NOT_FOUND', 'Invitation has expired');
     }
 
@@ -71,7 +66,7 @@ export const declinePendingInvitation = (person: Person, orgId: string) =>
         action: 'user.invitation_declined',
         targetType: 'user',
         targetId: member.id,
-        targetLabel: member.email,
+        targetLabel: memberLabel(member),
       }),
     );
   });

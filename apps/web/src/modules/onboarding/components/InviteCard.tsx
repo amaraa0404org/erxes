@@ -1,19 +1,18 @@
 import { IconChevronRight, IconUserPlus } from '@tabler/icons-react';
-import { Button, Spinner } from 'erxes-ui';
+import { Button, PeopleInput, Spinner } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { EmailChipsField } from '~/modules/invite/EmailChipsField';
-import { useEmailChips } from '~/modules/invite/useEmailChips';
-import { useInviteEmails } from '~/modules/invite/useInviteEmails';
+import { useInvite } from '~/modules/invite/useInvite';
+import { useInvitees } from '~/modules/invite/useInvitees';
 
 export const InviteCard = () => {
   const { t } = useTranslation('common', { keyPrefix: 'invite' });
-  const chips = useEmailChips();
-  const invite = useInviteEmails(chips);
+  const people = useInvitees();
+  const invite = useInvite(people);
 
   const send = () => {
-    const emails = chips.collect();
+    const invitees = people.collect();
 
-    if (emails?.length) invite.mutate({ emails });
+    if (invitees?.length) invite.mutate({ invitees });
   };
 
   return (
@@ -24,13 +23,13 @@ export const InviteCard = () => {
         <IconChevronRight className="size-4 text-muted-foreground transition-transform group-open:rotate-90" />
       </summary>
       <div className="flex flex-col gap-2 px-4 pb-4">
-        <EmailChipsField chips={chips} label={t('title')} />
+        <PeopleInput {...people.field} aria-label={t('title')} />
         <Button
           type="button"
           variant="secondary"
           size="sm"
           onClick={send}
-          disabled={invite.isPending || chips.empty}
+          disabled={invite.isPending || people.empty}
         >
           {invite.isPending && <Spinner size="sm" />}
           {t('send')}

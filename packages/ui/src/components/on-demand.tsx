@@ -2,12 +2,14 @@ import {
   lazy,
   Suspense,
   use,
-  useEffect,
+  useCallback,
+  useLayoutEffect,
   useRef,
+  useState,
   type ComponentProps,
   type ComponentType,
   type LazyExoticComponent,
-  type RefObject,
+  type ReactNode,
 } from 'react';
 import type { IMaskInput } from 'react-imask';
 import { findFirstField } from 'erxes-ui/hooks/use-focus-first-field';
@@ -21,9 +23,9 @@ import type { SliderProps } from './slider';
 
 // erxes-ui is one shared chunk that every route loads. Components here are fetched the first
 // time one renders, because the library behind each serves only that component: Base UI's
-// Combobox (37 kB minified) for the multi-select, its Slider (17 kB) for the slider,
-// react-resizable-panels for Resizable, its OTP field (8 kB gzipped) for the code boxes, imask for masked inputs, and react-day-picker (21 kB
-// gzipped) for the calendar.
+// Combobox (37 kB minified) for the multi-select and the people field, its Slider (17 kB) for the
+// slider, react-resizable-panels for Resizable, its OTP field (8 kB gzipped) for the code boxes,
+// imask for masked inputs, and react-day-picker (21 kB gzipped) for the calendar.
 
 /**
  * A component whose code loads the first time one renders, showing nothing until then: for
@@ -85,54 +87,82 @@ export const MultipleSelector = (props: ComponentProps<typeof Selector>) => (
   </Suspense>
 );
 
-const OtpBoxes = lazy(async () => ({ default: (await import('./otp-input')).OtpInput }));
+/** The field that loaded: it says so once its boxes are on the page, before they are painted. */
+const LoadedField = ({ onLoaded, children }: { onLoaded: () => void; children: ReactNode }) => {
+  useLayoutEffect(onLoaded, [onLoaded]);
 
-/** The boxes, which take the cursor over from the field that `held` it while they loaded. */
-const LoadedOtpInput = ({ held, ...props }: OtpInputProps & { held: RefObject<boolean> }) => {
-  const ref = useRef<HTMLDivElement>(null);
+  return children;
+};
 
-  useEffect(() => {
-    if (held.current) findFirstField(ref.current)?.focus({ preventScroll: true });
-  }, [held]);
+/**
+ * A field whose code loads: until then, a read-only one of the same size holds the cursor for it.
+ * The cursor moves over before that one goes, as a dialog takes a cursor that is left nowhere.
+ */
+const LoadingField = ({
+  label,
+  className,
+  children,
+}: {
+  label?: string;
+  className?: string;
+  children: ReactNode;
+}) => {
+  const [loaded, setLoaded] = useState(false);
+  const holding = useRef<HTMLInputElement>(null);
+  const field = useRef<HTMLDivElement>(null);
+
+  const handOver = useCallback(() => {
+    if (holding.current && holding.current === document.activeElement) {
+      findFirstField(field.current)?.focus({ preventScroll: true });
+    }
+
+    setLoaded(true);
+  }, []);
 
   return (
-    <div ref={ref} className="contents">
-      <OtpBoxes {...props} />
-    </div>
+    <>
+      <div ref={field} className="contents">
+        <Suspense fallback={null}>
+          <LoadedField onLoaded={handOver}>{children}</LoadedField>
+        </Suspense>
+      </div>
+      {!loaded && (
+        <input
+          ref={holding}
+          readOnly
+          aria-label={label}
+          className={cn('w-full bg-background shadow-xs outline-hidden', className)}
+        />
+      )}
+    </>
   );
 };
+
+const PeopleField = lazy(async () => ({ default: (await import('./people-input')).PeopleInput }));
+
+/**
+ * Picks people in one field, as chips; `options` are the ones found.
+ * The caller looks people up; the text itself may become someone, such as an email. Arrow keys and
+ * Enter pick, Backspace takes the last one off. The code loads the first time one renders.
+ */
+export const PeopleInput = (props: ComponentProps<typeof PeopleField>) => (
+  <LoadingField label={props['aria-label']} className="h-10 rounded-md">
+    <PeopleField {...props} />
+  </LoadingField>
+);
+
+const OtpBoxes = lazy(async () => ({ default: (await import('./otp-input')).OtpInput }));
 
 /**
  * A one-time code, a box per digit. Paste, a phone's autofill and the arrow keys work across the
  * boxes; `onValueComplete` gets the code as its last digit lands. Until its code loads, a
  * read-only field of the same size holds the cursor for the first box.
  */
-export const OtpInput = (props: OtpInputProps) => {
-  const held = useRef(false);
-
-  return (
-    <Suspense
-      fallback={
-        <input
-          readOnly
-          aria-label={props.label}
-          onFocus={() => {
-            held.current = true;
-          }}
-          onBlur={() => {
-            held.current = false;
-          }}
-          className={cn(
-            'h-13 w-full rounded-lg bg-background shadow-xs outline-hidden',
-            props.className,
-          )}
-        />
-      }
-    >
-      <LoadedOtpInput {...props} held={held} />
-    </Suspense>
-  );
-};
+export const OtpInput = (props: OtpInputProps) => (
+  <LoadingField label={props.label} className={cn('h-13 rounded-lg', props.className)}>
+    <OtpBoxes {...props} />
+  </LoadingField>
+);
 
 let calendarModule: Promise<typeof CalendarModule> | undefined;
 

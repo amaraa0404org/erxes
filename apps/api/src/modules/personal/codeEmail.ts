@@ -1,9 +1,6 @@
 import { config } from '~/config';
-import { logger } from '~/logger';
-import { loggedEmails } from '../email/email';
+import { sendFromServer } from '../email/serverEmail';
 import { serverTransport } from '../email/transport';
-
-const log = logger.child({ component: 'account codes' });
 
 /** Whether this server can email a person before any organisation is known. */
 export const canEmailCodes = () =>
@@ -28,23 +25,5 @@ const codeEmail = (code: string, minutes: number) => {
 };
 
 /** Sends a code from the server itself: the person may have no workspace yet. */
-export const deliverCode = async (email: string, code: string, minutes: number) => {
-  const { subject, html, text } = codeEmail(code, minutes);
-
-  const transport = serverTransport();
-
-  if (!transport) {
-    loggedEmails.push({ to: email, subject, html, text });
-    log.info({ to: email, subject }, 'email (not sent: EMAIL_DRIVER=log)');
-
-    return;
-  }
-
-  await transport.sendMail({
-    from: config.email.from,
-    to: email,
-    subject,
-    html,
-    text,
-  });
-};
+export const deliverCode = (email: string, code: string, minutes: number) =>
+  sendFromServer({ to: email, ...codeEmail(code, minutes) });

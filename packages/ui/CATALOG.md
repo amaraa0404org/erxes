@@ -170,6 +170,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `<MemberInline memberId members placeholder size>` A member's avatar and name by id, or a placeholder without one.
 - `memberName(member)` How a member reads: the display name, else the username, else the email.
 - `type MemberQueries { team, byIds, me }` Where members come from, as TanStack query options.
+- `memberSearchText(member)` What a team search reads: a member's name, username and email.
 - `<NumberField placeholder value scope onSave onValueChange>` A number in a table cell or panel row that edits in a popover.
 - `<PhoneDisplay maxVisible primaryPhone phones phoneValidationStatus>` A record's phones as chips, the primary one with its validation mark.
 - `<PhoneField recordId onValueChange onValidationStatusChange primaryPhone phones>` An editable list of a record's phones, each with its own menu.
@@ -252,6 +253,8 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `<OtpInput {...OtpInputProps}>` A one-time code, a box per digit.
 - `<PasswordInput size>` A password with a button that shows it for 10 seconds.
 - `<PasswordStrength password>` Four bars that fill as the password gets harder to guess.
+- `<PeopleInput>` Picks people in one field, as chips; `options` are the ones found.
+- `type PersonOption { id, name, detail, avatarUrl, isEmail, … }` Someone a `PeopleInput` offers or has picked: a person, or an email.
 - `Popover.{Trigger, Content, Close}` A floating box anchored to its trigger, for a picker or a few controls.
 - `RadioGroup.{Item}` A set of radio buttons where one value is picked.
 - `Resizable` Side-by-side panels with handles that drag their sizes.

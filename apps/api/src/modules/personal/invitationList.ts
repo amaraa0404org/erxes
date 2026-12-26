@@ -1,5 +1,8 @@
 import { authTokens, organizations, users, withOrg, withSystem } from '@erxes/core-db';
-import { and, desc, eq, gt, isNull, type SQL, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, or, type SQL, sql } from 'drizzle-orm';
+import type { Person } from './session';
+
+type Invitee = Pick<Person, 'accountId' | 'email'>;
 
 /** A live invitation: the member still invited, its link unused and in time. */
 export const liveInvitation = and(
@@ -8,16 +11,16 @@ export const liveInvitation = and(
   gt(authTokens.expiresAt, sql`now()`),
 );
 
-/** The member an invitation to this email made. */
-export const invitedAs = (email: string): SQL | undefined =>
+/** The member an invitation to this person made, by their email or their account. */
+export const invitedAs = ({ accountId, email }: Invitee): SQL | undefined =>
   and(
     eq(users.status, 'invited'),
     eq(users.canSignIn, true),
-    sql`lower(${users.email}) = ${email}`,
+    or(eq(users.invitedAccountId, accountId), sql`lower(${users.email}) = ${email}`),
   );
 
-/** Lists active, unexpired workspace invitations addressed to an email. */
-export const invitationsFor = async (email: string) => {
+/** Lists a person's active, unexpired workspace invitations. */
+export const invitationsFor = async (person: Invitee) => {
   const rows = await withSystem('pending personal invitations', (tx) =>
     tx
       .select({
@@ -36,7 +39,7 @@ export const invitationsFor = async (email: string) => {
         authTokens,
         and(eq(authTokens.orgId, users.orgId), eq(authTokens.userId, users.id), liveInvitation),
       )
-      .where(invitedAs(email))
+      .where(invitedAs(person))
       .orderBy(desc(authTokens.expiresAt)),
   );
 

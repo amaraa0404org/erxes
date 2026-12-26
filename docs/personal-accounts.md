@@ -27,8 +27,8 @@ person who opens any other page is sent there, and back to that page after (`?ne
 
 1. The person types their email and gets a 6-digit code, new or not. A code lasts 10 minutes and
    allows 5 tries. "Use a password" asks for the password instead.
-2. The code makes a new person's account. They type their name, may choose a password, then create a
-   workspace or join one that invited them.
+2. The code makes a new person's account. They type their name, keep or change the username made
+   from it, may choose a password, then create a workspace or join one that invited them.
 3. Every workspace whose member has their proven email is theirs at once. A member with two-factor
    sign-in is added only after that member's own code.
 
@@ -45,6 +45,21 @@ Register `<APP_URL>/core/v1/sign-in/google/callback` (or `/oidc/callback`) at th
 Forgot the password: "Use a password", then "Forgot password?". A code to the same email sets a new one. Changing it needs the current password
 or a code, and signs out the other devices. Two-factor sign-in, its recovery codes and the devices
 signed in, each with a way to sign it out, are in **Profile › Password & security**.
+
+## Usernames and finding people
+
+An account has one username, unique on the server whatever its case: 3 to 30 of `a-z`, `0-9`, `_`
+and single dots inside. It is made from the person's full name, never from their email, and they
+change it in Profile. Their member in every workspace shows the same one. A server with one
+workspace has no accounts: there a username is the member's, set in Settings.
+
+Whoever may invite finds people across the server (`people.search`): by the start of a username, 2
+characters or more, or by a whole email address. They see a name, a picture and a username, never an
+email or a workspace, 6 people at most, 60 searches a minute.
+
+`people.invite` invites the account. Until the person accepts, their member has no email
+(`core_users.invited_account_id` says who it is) and the server itself sends the invitation, so the
+team list, the audit log and the workspace's email log never show the address.
 
 ## What proves what
 
@@ -63,7 +78,7 @@ signed in, each with a way to sign it out, are in **Profile › Password & secur
 
 | Table                                              | What it holds                                                                    |
 | -------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `core_accounts`, `core_account_events`             | Name, email, preferences, and what happened to the account                       |
+| `core_accounts`, `core_account_events`             | Name, username, email, preferences, and what happened to the account             |
 | `core_account_identities`                          | How they sign in: a password hash, or who they are at Google or another provider |
 | `core_account_sessions`                            | The browsers signed in                                                           |
 | `core_account_two_factors`                         | The authenticator's secret and the recovery codes, encrypted                     |

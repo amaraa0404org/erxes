@@ -11,7 +11,7 @@ import {
   customerTitle,
 } from '../records/contacts';
 import { type ProductChoice, type ProductSearchQueries, productTitle } from '../records/products';
-import { type Member, type MemberQueries, memberName } from './members';
+import { type Member, type MemberQueries, memberName, memberSearchText } from './members';
 
 /** A tag as the pickers show one: core's `Tag` has these fields and more. */
 export interface Tag {
@@ -25,8 +25,15 @@ export interface Tag {
  */
 export type TagsQuery = RowsQuery<Tag>;
 
+type LookupOption = {
+  value: string;
+  label: string;
+  /** What a search matches; the label by default. */
+  search?: string;
+};
+
 type LookupOptions = {
-  options: { value: string; label: string }[];
+  options: LookupOption[];
   loading: boolean;
   error: Error | null;
 };
@@ -36,7 +43,7 @@ type RowsQuery<T> = UseQueryOptions<{ data: T[] }, Error, { data: T[] }>;
 const useLookup = <T,>(
   query: RowsQuery<T> | undefined,
   enabled: boolean,
-  option: (row: T) => { value: string; label: string },
+  option: (row: T) => LookupOption,
 ): LookupOptions => {
   // A lookup the screen didn't give: no options, no request.
   const options: RowsQuery<T> = query
@@ -52,6 +59,7 @@ const useLookup = <T,>(
 const memberOption = (member: Member) => ({
   value: member.id,
   label: memberName(member),
+  search: memberSearchText(member),
 });
 
 const tagOption = (tag: Tag) => ({ value: tag.id, label: tag.name });
@@ -188,7 +196,7 @@ export const LookupPicker = ({
   // row under its id, so it can still be unpicked.
   const missing = value
     .filter((id) => !options.some((option) => option.value === id))
-    .map((id) => ({ value: id, label: id }));
+    .map((id): LookupOption => ({ value: id, label: id }));
 
   const items = [...missing, ...options];
   const labels = value.map((id) => items.find((option) => option.value === id)?.label ?? id);
@@ -202,7 +210,8 @@ export const LookupPicker = ({
         <EntityPicker
           multiple={multiple}
           items={items}
-          itemKey={(option) => ({ id: option.value, label: option.label })}
+          itemKey={(option) => ({ id: option.value, label: option.search ?? option.label })}
+          renderItem={(option) => option.label}
           value={value}
           onValueChange={(next) => {
             onValueChange(next);

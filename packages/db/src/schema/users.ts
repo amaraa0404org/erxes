@@ -20,6 +20,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { inList, orgIdColumn, pgTable } from '../table';
+import { accounts } from './accounts';
 import { organizations } from './organizations';
 import { plugins } from './plugins';
 import { secrets } from './secrets';
@@ -128,6 +129,11 @@ export const users = pgTable(
     /** SHA-256 hashes of unused recovery codes. */
     recoveryCodes: text().array(),
     invitedBy: text(),
+    /**
+     * The person invited by their account rather than an address, until they join. `email` stays
+     * null meanwhile: whoever invites them learns it only when they accept.
+     */
+    invitedAccountId: text(),
     isSupport: boolean().default(false).notNull(),
     /**
      * The member's notification choices: `muted` lists kinds
@@ -153,6 +159,15 @@ export const users = pgTable(
     // Sign-in finds a member by email before the organisation is known.
     index('core_users_email_idx').on(sql`lower(${table.email})`),
     uniqueIndex('core_users_org_email_key').on(table.orgId, sql`lower(${table.email})`),
+    // A person's invitations, everywhere; one in each organisation.
+    uniqueIndex('core_users_invited_account_key')
+      .on(table.invitedAccountId, table.orgId)
+      .where(sql`${table.invitedAccountId} is not null`),
+    foreignKey({
+      columns: [table.invitedAccountId],
+      foreignColumns: [accounts.id],
+      name: 'core_users_invited_account_id_fkey',
+    }).onDelete('set null'),
     index('core_users_org_status_idx').on(table.orgId, table.status),
     check('core_users_kind_check', inList(table.kind, USER_KINDS)),
     check(
@@ -200,10 +215,10 @@ export const users = pgTable(
       name: 'core_users_totp_pending_secret_id_fkey',
     }),
     check('core_users_status_check', inList(table.status, USER_STATUSES)),
-    // Whoever signs in has an email, and only they are invited.
+    // Whoever signs in has an email, once they joined, and only they are invited.
     check(
       'core_users_sign_in_check',
-      sql`not ${table.canSignIn} and ${table.status} <> 'invited' or ${table.canSignIn} and ${table.email} is not null`,
+      sql`not ${table.canSignIn} and ${table.status} <> 'invited' or ${table.canSignIn} and (${table.email} is not null or ${table.status} <> 'active')`,
     ),
   ],
 );

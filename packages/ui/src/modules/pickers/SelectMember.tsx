@@ -24,6 +24,7 @@ import {
   type MemberQueries,
   meFirst,
   memberName,
+  memberSearchText,
   useMeId,
   useMembersById,
 } from './members';
@@ -81,7 +82,7 @@ export const MemberInline = ({
   );
 };
 
-/** Active members, searched on their name and email; picking one reports its id. */
+/** Active members, searched on their name, username and email; picking one reports its id. */
 const MemberList = ({
   value,
   members,
@@ -99,7 +100,7 @@ const MemberList = ({
       items={meFirst(team.data?.data ?? [], meId)}
       itemKey={(member) => ({
         id: member.id,
-        label: `${memberName(member)} ${member.email ?? ''}`,
+        label: memberSearchText(member),
       })}
       renderItem={(member) => (
         <MemberInline

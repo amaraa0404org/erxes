@@ -2,7 +2,7 @@ import type { User } from '@erxes/core-contract';
 import { memberQueries } from '@erxes/core-contract/client';
 import { IconCheck, IconX } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, cn, Command, isAiMember, memberName } from 'erxes-ui';
+import { Badge, cn, Command, isAiMember, memberName, memberSearchText } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { UserAvatar } from '~/components/UserAvatar';
 import { useSession } from '~/modules/auth/session';
@@ -96,7 +96,7 @@ export const PeoplePicker = ({
             return (
               <Command.Item
                 key={person.id}
-                value={`${memberName(person)} ${person.email ?? ''} ${person.id}`}
+                value={`${memberSearchText(person)} ${person.id}`}
                 disabled={!on && full}
                 onSelect={() => toggle(person.id)}
               >

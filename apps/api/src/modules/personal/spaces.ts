@@ -17,6 +17,7 @@ type Profile = Awaited<ReturnType<typeof profileOf>>;
 /** The person's own details on their new member in a workspace. */
 const seedNewMember = (orgId: string, userId: string, profile: Profile) =>
   applyPatchToMember(orgId, userId, {
+    username: profile.username ?? undefined,
     fullName: profile.fullName,
     firstName: profile.firstName,
     lastName: profile.lastName,
@@ -119,7 +120,7 @@ export const joinInvitation = async (person: Person, token: string) => {
 
   await assertNotMember(person, orgId);
 
-  const joined = await joinWithInvitation({ token });
+  const joined = await joinWithInvitation({ token, email: person.email });
 
   return settleIn(person, joined.orgId, joined.userId);
 };

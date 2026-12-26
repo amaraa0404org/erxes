@@ -2,6 +2,7 @@ import type { coreContract } from '@erxes/core-contract';
 import type { AUTH_TOKEN_PURPOSES } from '@erxes/core-db/enums';
 import type { InferContractRouterInputs } from '@orpc/contract';
 import {
+  accounts,
   authTokens,
   caller,
   type Db,
@@ -19,6 +20,7 @@ import { fail } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { appPageLink, sendEmail } from '~/modules/email/email';
 import { hashPassword, randomToken, safeEqual, sha256 } from '~/lib/crypto';
+import { memberLabel } from '~/modules/users/userRows';
 import { asMember } from './account.service';
 
 const INVITE_DAYS = 7;
@@ -97,11 +99,8 @@ export const redeem = async (token: string, purpose: (typeof AUTH_TOKEN_PURPOSES
   return row;
 };
 
-/** Called when members are invited without a password: their invitation emails, sent at once. */
-export const sendInvitations = async (tx: Db, invited: { id: string; email: string }[]) => {
-  if (!invited.length) return;
-
-  const orgId = requestOrgId();
+/** The emails that invite these members, each with a new link of its own. */
+export const invitationEmails = async (tx: Db, invited: { id: string; email: string }[]) => {
   const issued = await issue(tx, invited, 'invite');
 
   const [org] = await tx.select({ name: organizations.name }).from(organizations).limit(1);
@@ -114,53 +113,63 @@ export const sendInvitations = async (tx: Db, invited: { id: string; email: stri
 
   const app = await appPageLink(tx, '');
 
-  await sendEmail(
-    tx,
-    orgId,
-    issued.map((user) => ({
-      to: user.email,
-      template: 'invitation' as const,
-      data: {
-        organization: org?.name ?? 'erxes',
-        inviter: inviter?.name || inviter?.email || 'A teammate',
-        link: `${app}/accept-invitation?token=${encodeURIComponent(user.token)}`,
-        days: INVITE_DAYS,
-      },
-    })),
-    { source: 'account' },
-  );
+  return issued.map((user) => ({
+    to: user.email,
+    template: 'invitation' as const,
+    data: {
+      organization: org?.name ?? 'erxes',
+      inviter: inviter?.name || inviter?.email || 'A teammate',
+      link: `${app}/accept-invitation?token=${encodeURIComponent(user.token)}`,
+      days: INVITE_DAYS,
+    },
+  }));
 };
 
-export const resendInvitation = async (tx: Db, userId: string) => {
-  const [user] = await tx
-    .select({ id: users.id, email: users.email, status: users.status })
-    .from(users)
-    .where(eq(users.id, userId))
-    .limit(1);
+/** Called when members are invited without a password: their invitation emails, sent at once. */
+export const sendInvitations = async (tx: Db, invited: { id: string; email: string }[]) => {
+  if (!invited.length) return;
 
-  if (!user) throw fail('NOT_FOUND', 'Team member not found');
+  await sendEmail(tx, requestOrgId(), await invitationEmails(tx, invited), { source: 'account' });
+};
 
+export const recordInvitationSent = (tx: Db, user: typeof users.$inferSelect) =>
+  recordAudit(tx, {
+    action: 'user.invitation_sent',
+    targetType: 'user',
+    targetId: user.id,
+    targetLabel: memberLabel(user),
+  });
+
+export const resendByEmail = async (tx: Db, user: typeof users.$inferSelect) => {
   if (user.status !== 'invited' || !user.email) {
     throw fail('NOT_INVITED', 'This member has already joined');
   }
 
   await sendInvitations(tx, [{ id: user.id, email: user.email }]);
-  await recordAudit(tx, {
-    action: 'user.invitation_sent',
-    targetType: 'user',
-    targetId: user.id,
-    targetLabel: user.email,
-  });
+  await recordInvitationSent(tx, user);
 
   return { ok: true as const };
 };
 
+const emailOfAccount = async (accountId: string) => {
+  const [account] = await withSystem('the email of an invited person', (tx) =>
+    tx.select({ email: accounts.email }).from(accounts).where(eq(accounts.id, accountId)).limit(1),
+  );
+
+  return account?.email;
+};
+
+/** What the page an invitation link opens shows: only its holder, the invited person, asks. */
 export const invitationInfo = async (token: string) => {
   const row = await redeem(token, 'invite');
 
-  return withOrg(row.orgId, async (tx) => {
+  const { accountId, ...invitation } = await withOrg(row.orgId, async (tx) => {
     const [user] = await tx
-      .select({ email: users.email, invitedBy: users.invitedBy })
+      .select({
+        email: users.email,
+        accountId: users.invitedAccountId,
+        invitedBy: users.invitedBy,
+      })
       .from(users)
       .where(eq(users.id, row.userId))
       .limit(1);
@@ -175,15 +184,22 @@ export const invitationInfo = async (token: string) => {
           .limit(1)
       : [];
 
-    if (!user?.email || !org) throw invalidLink();
+    if (!user || !org) throw invalidLink();
 
     return {
       orgId: row.orgId,
       organization: org.name,
       email: user.email,
+      accountId: user.accountId,
       inviter: inviter?.name || inviter?.email || null,
     };
   });
+
+  const email = invitation.email ?? (accountId && (await emailOfAccount(accountId)));
+
+  if (!email) throw invalidLink();
+
+  return { ...invitation, email };
 };
 
 /** An invited member becomes active, and their other invitation links stop working. */
@@ -196,6 +212,7 @@ export const activateInvited = async (
     .update(users)
     .set({
       ...changes,
+      invitedAccountId: null,
       status: 'active',
       sessionVersion: sql`${users.sessionVersion} + 1`,
       updatedAt: sql`now()`,
@@ -231,6 +248,8 @@ interface Joining {
   token: string;
   /** Null for a person whose own account signs them in (CORE_MULTI_ORG). */
   passwordHash?: string | null;
+  /** The email of the account that joins; a member invited by their account gets it only now. */
+  email?: string;
   firstName?: string;
   lastName?: string;
 }
@@ -251,6 +270,7 @@ export const joinWithInvitation = async (input: Joining) => {
 
     const joined = await activateInvited(tx, row.userId, {
       passwordHash: input.passwordHash ?? null,
+      email: input.email,
       ...(input.firstName ? { firstName: input.firstName } : {}),
       ...(input.lastName ? { lastName: input.lastName } : {}),
       ...(fullName ? { fullName } : {}),

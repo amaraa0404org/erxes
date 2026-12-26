@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { config } from '~/config';
 import { noteBlockText } from '~/modules/activities/noteBlockText';
 import { splitConnectionValues } from '~/modules/integrations/splitConnectionValues';
+import { nameAccounts } from '~/modules/personal/usernameMigration';
 
 /**
  * Applies core's migrations as the owner (DATA_MIGRATION_URL, else DATA_URL, never as
@@ -12,6 +13,7 @@ import { splitConnectionValues } from '~/modules/integrations/splitConnectionVal
 export const MIGRATION_STEPS: MigrationSteps = {
   '0119_connection_settings': splitConnectionValues,
   '0172_note_block_text': noteBlockText,
+  '0225_usernames': nameAccounts,
 };
 
 export const migrateAsOwner = async (applicationName: string) => {

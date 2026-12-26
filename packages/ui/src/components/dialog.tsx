@@ -19,7 +19,7 @@ const dialogContentVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-background p-6 shadow-xl',
+        default: 'relative bg-background p-6 shadow-xl',
         /** No panel: what it holds, such as an image in a lightbox, floats on the backdrop. */
         bare: '',
       },

@@ -39,7 +39,7 @@ export const User = createSelectSchema(users, {
   updatedAt: isoDate,
 }).pick({
   id: true,
-  /** How they sign in; may be empty for a member who doesn't. */
+  /** How they sign in; empty for a member who doesn't, or one invited by their account until they accept. */
   email: true,
   /** Signs in to erxes. Off for people on the team without an account (they use a plugin's own app, or nothing): no seat, no sign-in. */
   canSignIn: true,
@@ -95,7 +95,7 @@ export const DateOnly = z
 const name = (value: z.ZodString) => value.trim().max(100);
 
 /** Where a member signs in and gets email. */
-const Email = z.string().trim().check(z.email()).max(254);
+export const UserEmail = z.string().trim().check(z.email()).max(254);
 
 /**
  * What a member's update may set. The names are never cleared; the profile
@@ -123,7 +123,7 @@ export const UserFields = createUpdateSchema(users, {
   description: (value) => value.trim().max(DESCRIPTION_MAX),
   /** Sets the given links; an empty string or `null` removes one. Others stay. */
   links: z.partialRecord(UserLinkName, z.string().trim().max(500).nullable()).optional(),
-  email: () => Email.nullish(),
+  email: () => UserEmail.nullish(),
   avatarUrl: () => ImageAddress,
   role: () => RoleKey,
 }).pick({
@@ -148,7 +148,7 @@ export const UserFields = createUpdateSchema(users, {
 export type UserFields = z.infer<typeof UserFields>;
 
 const InviteEntry = z.object({
-  email: Email,
+  email: UserEmail,
   role: InviteRole.default('member'),
   /** Given: the member can sign in at once (active). Otherwise they stay invited. */
   password: NewPassword.optional(),
@@ -285,7 +285,7 @@ export const usersContract = {
       description:
         'Let a member who doesn’t sign in join: they are invited at their email (or the one given). 400 EMAIL_REQUIRED without one',
     })
-    .input(z.object({ id: Id, email: Email.optional() }))
+    .input(z.object({ id: Id, email: UserEmail.optional() }))
     .output(User),
   stopSignIn: base
     .route({

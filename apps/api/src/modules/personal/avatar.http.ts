@@ -1,5 +1,5 @@
 import { accounts, users, withAccount, withOrg } from '@erxes/core-db';
-import { and, eq, like, or } from 'drizzle-orm';
+import { and, eq, like, ne, or } from 'drizzle-orm';
 import { type Request, Router } from 'express';
 import { z } from 'zod';
 import { config } from '~/config';
@@ -8,7 +8,7 @@ import { sessionClaims } from '~/http/auth';
 import { fail, notFound } from '~/http/errors';
 import { memberOf } from '~/http/members';
 import { storage } from '../files/storage';
-import { AVATAR_PREFIX } from './avatar';
+import { AVATAR_PREFIX, isPreview } from './avatar';
 import { membershipsOf } from './membership';
 
 const AccountId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
@@ -46,7 +46,8 @@ const sharedWithOrg = async (targetAccountId: string, orgIds: string[]) => {
           .from(users)
           .where(
             and(
-              eq(users.status, 'active'),
+              // Someone invited shows with the picture they were found by.
+              ne(users.status, 'disabled'),
               or(eq(users.avatarUrl, base), like(users.avatarUrl, `${base}?%`)),
             ),
           )
@@ -59,8 +60,9 @@ const sharedWithOrg = async (targetAccountId: string, orgIds: string[]) => {
 };
 
 /**
- * `GET /core/v1/avatars/:accountId`: serves a personal profile photo to the person themselves
- * or any signed-in teammate in a shared workspace, redirecting to a short-lived storage link.
+ * `GET /core/v1/avatars/:accountId`: serves a personal profile photo to the person themselves,
+ * a signed-in teammate in a shared workspace, or whoever found them to invite, redirecting to a
+ * short-lived storage link.
  */
 export const personalAvatarRouter = Router();
 
@@ -73,7 +75,9 @@ personalAvatarRouter.get('/avatars/:accountId', async (req, res) => {
   const access = await callerAccess(req);
 
   const allowed =
-    access.accountId === targetAccountId || (await sharedWithOrg(targetAccountId, access.orgIds));
+    access.accountId === targetAccountId ||
+    isPreview(targetAccountId, req.query.preview) ||
+    (await sharedWithOrg(targetAccountId, access.orgIds));
 
   if (!allowed) throw notFound('Avatar');
 

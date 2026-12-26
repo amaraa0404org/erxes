@@ -6,6 +6,7 @@ import type { Session } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { AvatarEditor } from '~/components/AvatarEditor';
 import { useSession } from '~/modules/auth/session';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { ONBOARDING_NS } from '../i18n';
 import { profileChanges } from '../profile';
 import { Question } from './Question';
@@ -15,6 +16,7 @@ import { ThemePicker } from './ThemePicker';
 const useProfileSave = () => {
   const { t } = useTranslation(ONBOARDING_NS);
   const { user } = useSession();
+  const personal = useWorkspaces()?.personal === true;
   const client = useQueryClient();
 
   const writeUser = (id: string, change: (current: Session['user']) => Session['user']) =>
@@ -50,7 +52,7 @@ const useProfileSave = () => {
   );
 
   const save = (name: string, then: () => void) => {
-    const changes = profileChanges(user, name);
+    const changes = profileChanges(user, name, personal);
 
     if (changes) update.mutate(changes, { onSuccess: then });
     else then();

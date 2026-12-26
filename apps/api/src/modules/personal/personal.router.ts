@@ -66,7 +66,7 @@ export const personalRouter = {
     completeAvatarUpload(personOf(context), input.token),
   ),
   avatarRemove: api.avatarRemove.handler(({ context }) => removeAvatar(personOf(context))),
-  invitations: api.invitations.handler(({ context }) => invitationsFor(personOf(context).email)),
+  invitations: api.invitations.handler(({ context }) => invitationsFor(personOf(context))),
   acceptInvitation: api.acceptInvitation.handler(({ context, input }) =>
     moving(context, acceptPendingInvitation(personOf(context), input.organizationId)),
   ),

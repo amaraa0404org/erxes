@@ -47,6 +47,12 @@ export const useMeId = (members: MemberQueries) =>
 export const memberName = (member: Pick<Member, 'fullName' | 'username' | 'email'>) =>
   member.fullName || member.username || member.email || '';
 
+/** What a team search reads: a member's name, username and email. */
+export const memberSearchText = (member: Pick<Member, 'fullName' | 'username' | 'email'>) =>
+  [memberName(member), member.username && `@${member.username}`, member.email]
+    .filter(Boolean)
+    .join(' ');
+
 /** Members by id, any status. The active team answers most; only the rest are fetched. */
 export const useMembersById = (ids: (string | null | undefined)[], members: MemberQueries) => {
   const team = useQuery(members.team);

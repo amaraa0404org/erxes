@@ -37,6 +37,7 @@ type MemberQueries
 type MultiSelectOption
 type NextPage
 type NumberDigits
+type PersonOption
 type PluginLiveMessage
 type PluginRuntime
 type PluginSession
@@ -206,6 +207,7 @@ value PanelLabel
 value PanelSection
 value PasswordInput
 value PasswordStrength
+value PeopleInput
 value PhoneDisplay
 value PhoneField
 value PhoneInput
@@ -296,6 +298,7 @@ value loadPhoneFormatter
 value localTimeZone
 value meFirst
 value memberName
+value memberSearchText
 value mountedForms
 value oneOf
 value parseDateRangeFromString

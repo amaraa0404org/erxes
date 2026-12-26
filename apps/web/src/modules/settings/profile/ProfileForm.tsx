@@ -14,6 +14,7 @@ import type { ReactNode } from 'react';
 import { type RegisterOptions, type UseFormReturn, useForm, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { isApiError, messageOf, orpc } from '@erxes/core-contract/client';
+import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { PROFILE_FIELDS, type ProfileValues, patchOf, valuesOf } from './profileValues';
 
 const LINK_ICONS: Record<UserLinkName, Icon> = {
@@ -164,6 +165,7 @@ const PictureSection = () => {
 
 const BasicSection = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'profile' });
+  const personal = useWorkspaces()?.personal === true;
 
   return (
     <Form.Section
@@ -185,13 +187,16 @@ const BasicSection = () => {
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <TextInput name="shortName" label={t('short-name', 'Short name')} autoComplete="nickname" />
-        <TextInput
-          name="username"
-          label={t('username', 'Username')}
-          placeholder="bold.bat"
-          autoComplete="username"
-          rules={{ required: t('username-required', 'Enter a username') }}
-        />
+        {/* With an account, it is the person's in every workspace: their own profile has it. */}
+        {!personal && (
+          <TextInput
+            name="username"
+            label={t('username', 'Username')}
+            placeholder="bold.bat"
+            autoComplete="username"
+            rules={{ required: t('username-required', 'Enter a username') }}
+          />
+        )}
         <TextInput
           name="email"
           type="email"

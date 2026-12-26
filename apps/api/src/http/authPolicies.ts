@@ -5,6 +5,8 @@ export const AUTH_ACCESS = {
   'personal.start': PUBLIC,
   'personal.verify': PUBLIC,
   'personal.introduce': { personal: true },
+  'personal.suggestUsername': { personal: true },
+  'personal.checkUsername': { personal: true },
   'personal.sessions': { personal: true },
   'personal.endSession': { personal: true },
   'personal.disconnectMethod': { personal: true },

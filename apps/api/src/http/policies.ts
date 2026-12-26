@@ -243,6 +243,9 @@ export const ACCESS = {
   'trash.restore': needs('contacts.delete'),
   'trash.purge': needs('trash.purge'),
 
+  'people.search': needs('team.invite'),
+  'people.invite': needs('team.invite'),
+
   'users.list': { member: 'team.view', plugin: 'users:read' },
   'users.get': { member: 'team.view', plugin: 'users:read' },
   'users.invite': needs('team.invite'),

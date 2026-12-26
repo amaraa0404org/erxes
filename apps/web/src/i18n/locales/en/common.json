@@ -870,17 +870,19 @@
   },
   "invite": {
     "title": "Invite teammates",
-    "emails": "Emails",
     "placeholder": "name@company.com",
-    "several": "Separate several with a space or comma, or paste a list.",
     "send": "Send invites",
     "invalid": "Enter a valid email",
     "added": "Already added",
-    "remove": "Remove {{email}}",
     "sent_one": "Invited {{count}} teammate",
     "sent_other": "Invited {{count}} teammates",
-    "failed": "Could not invite {{emails}}",
+    "failed": "Could not invite {{names}}",
     "password": "Password (optional)",
-    "password-hint": "With a password they can sign in right away. Tell them yourself: it isn’t emailed."
+    "people": "People",
+    "person": "Username or email",
+    "nobody": "Nobody found",
+    "unknown": "Pick a person or enter an email",
+    "on-team": "On the team",
+    "invited": "Invited"
   }
 }

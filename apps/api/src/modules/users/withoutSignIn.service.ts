@@ -8,9 +8,7 @@ import { recordAudit } from '~/modules/audit/audit.service';
 import { sendInvitations } from '~/modules/auth/tokens.service';
 import { assertAssignable } from '~/modules/roles/roles.service';
 import { profileChanges } from './userProfile';
-import { findUser, type UserRow } from './userRows';
-
-const labelOf = (row: UserRow) => row.email ?? row.fullName ?? row.id;
+import { findUser, memberLabel, type UserRow } from './userRows';
 
 /** Someone on the team who doesn't sign in: no invitation, no password, no seat. */
 const botPlugin = (bot: boolean | undefined) => {
@@ -54,7 +52,7 @@ export const addMember = async (client: Db, { bot, ...input }: NewMember) => {
     action: 'user.added',
     targetType: 'user',
     targetId: row.id,
-    targetLabel: labelOf(row),
+    targetLabel: memberLabel(row),
     metadata: { role, canSignIn: false, ...(plugin ? { bot: plugin } : {}) },
   });
 
@@ -96,7 +94,7 @@ export const allowSignIn = async (target: UserRow, email: string | undefined) =>
     action: 'user.sign_in_allowed',
     targetType: 'user',
     targetId: row.id,
-    targetLabel: labelOf(row),
+    targetLabel: memberLabel(row),
   });
 
   return row;
@@ -116,6 +114,7 @@ export const stopSignIn = async (target: UserRow) => {
       .set({
         canSignIn: false,
         ...(target.status === 'invited' ? { status: 'active' as const } : {}),
+        invitedAccountId: null,
         passwordHash: null,
         totpSecretId: null,
         totpPendingSecretId: null,
@@ -133,7 +132,7 @@ export const stopSignIn = async (target: UserRow) => {
     action: 'user.sign_in_stopped',
     targetType: 'user',
     targetId: row.id,
-    targetLabel: labelOf(row),
+    targetLabel: memberLabel(row),
   });
 
   return row;

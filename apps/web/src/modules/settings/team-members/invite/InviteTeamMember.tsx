@@ -1,11 +1,10 @@
 import { IconPlus, IconSend } from '@tabler/icons-react';
 import { NewPassword } from '@erxes/core-contract';
-import { Button, Dialog, Input, Label, Spinner } from 'erxes-ui';
+import { Button, Dialog, Input, Label, PeopleInput, Spinner } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { EmailChipsField } from '~/modules/invite/EmailChipsField';
-import { useEmailChips } from '~/modules/invite/useEmailChips';
-import { useInviteEmails } from '~/modules/invite/useInviteEmails';
+import { useInvite } from '~/modules/invite/useInvite';
+import { useInvitees } from '~/modules/invite/useInvitees';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { useInviteRoles } from '../../roles/useRoles';
 import { MemberRoleField } from './MemberRoleField';
@@ -32,15 +31,14 @@ const PasswordField = ({
         autoComplete="new-password"
         value={value}
         aria-invalid={error !== undefined}
-        aria-describedby={`${id}-hint`}
+        aria-describedby={error && `${id}-error`}
         onChange={(event) => onChange(event.target.value)}
       />
-      <p
-        id={`${id}-hint`}
-        className={error ? 'text-xs text-destructive-text' : 'text-xs text-muted-foreground'}
-      >
-        {error ?? t('password-hint')}
-      </p>
+      {error && (
+        <p id={`${id}-error`} className="text-xs text-destructive-text">
+          {error}
+        </p>
+      )}
     </div>
   );
 };
@@ -48,8 +46,8 @@ const PasswordField = ({
 /** Mounted while the dialog is open, so closing it drops what was typed. */
 const InviteForm = ({ onDone }: { onDone: () => void }) => {
   const { t } = useTranslation('common', { keyPrefix: 'invite' });
-  const chips = useEmailChips();
-  const invite = useInviteEmails(chips, onDone);
+  const people = useInvitees();
+  const invite = useInvite(people, onDone);
   const { defaultRole } = useInviteRoles();
   const [picked, setPicked] = useState<string | null>(null);
   const [password, setPassword] = useState('');
@@ -59,7 +57,7 @@ const InviteForm = ({ onDone }: { onDone: () => void }) => {
   const role = picked ?? defaultRole;
 
   const send = () => {
-    const emails = chips.collect();
+    const invitees = people.collect();
 
     const problem = password
       ? NewPassword.safeParse(password).error?.issues[0]?.message
@@ -67,9 +65,9 @@ const InviteForm = ({ onDone }: { onDone: () => void }) => {
 
     setPasswordError(problem);
 
-    if (!emails?.length || problem) return;
+    if (!invitees?.length || problem) return;
 
-    invite.mutate({ emails, role, ...(password ? { password } : {}) });
+    invite.mutate({ invitees, role, ...(password ? { password } : {}) });
   };
 
   return (
@@ -81,10 +79,7 @@ const InviteForm = ({ onDone }: { onDone: () => void }) => {
         send();
       }}
     >
-      <div className="grid gap-1.5">
-        <EmailChipsField chips={chips} label={t('emails')} />
-        <p className="text-xs text-muted-foreground">{t('several')}</p>
-      </div>
+      <PeopleInput {...people.field} aria-label={t('people')} />
       <MemberRoleField role={role} onChange={setPicked} />
       {givesPasswords && (
         <PasswordField
@@ -96,10 +91,12 @@ const InviteForm = ({ onDone }: { onDone: () => void }) => {
           }}
         />
       )}
-      <Button type="submit" disabled={!role || chips.empty || invite.isPending}>
-        {invite.isPending ? <Spinner size="sm" /> : <IconSend />}
-        {t('send')}
-      </Button>
+      <Dialog.Footer>
+        <Button type="submit" disabled={!role || people.empty || invite.isPending}>
+          {invite.isPending ? <Spinner size="sm" /> : <IconSend />}
+          {t('send')}
+        </Button>
+      </Dialog.Footer>
     </form>
   );
 };

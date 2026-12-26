@@ -144,10 +144,14 @@ const dropEnded = (tx: Transaction, accountId: string) =>
       ),
     );
 
-/** A member added by an email alone gets the name and picture the person goes by. */
+/**
+ * A member gets the person's username, and one added by an email alone also the name and picture
+ * they go by.
+ */
 const nameMember = async (tx: Transaction, accountId: string, member: Member) => {
   const [person] = await tx
     .select({
+      username: accounts.username,
       fullName: accounts.fullName,
       firstName: accounts.firstName,
       lastName: accounts.lastName,
@@ -159,12 +163,16 @@ const nameMember = async (tx: Transaction, accountId: string, member: Member) =>
 
   if (!person?.fullName) return;
 
-  await withOrg(member.orgId, (scoped) =>
-    scoped
+  const { username, ...names } = person;
+
+  await withOrg(member.orgId, async (scoped) => {
+    if (username) await scoped.update(users).set({ username }).where(eq(users.id, member.id));
+
+    await scoped
       .update(users)
-      .set({ ...person, avatarUrl: sql`coalesce(${users.avatarUrl}, ${person.avatarUrl})` })
-      .where(and(eq(users.id, member.id), isNull(users.fullName))),
-  );
+      .set({ ...names, avatarUrl: sql`coalesce(${users.avatarUrl}, ${names.avatarUrl})` })
+      .where(and(eq(users.id, member.id), isNull(users.fullName)));
+  });
 };
 
 /** Makes the member the person's, whoever's it was: only after they proved it is theirs. */

@@ -2,7 +2,7 @@ import type { User } from '@erxes/core-contract';
 import { useQuery } from '@tanstack/react-query';
 import { type KeyboardEvent, type RefObject, useState } from 'react';
 import { memberQueries } from '@erxes/core-contract/client';
-import { memberName } from 'erxes-ui';
+import { memberName, memberSearchText } from 'erxes-ui';
 
 interface MentionAt {
   query: string;
@@ -111,7 +111,7 @@ export const useMentions = ({
     query === undefined
       ? []
       : members
-          .filter((member) => `${memberName(member)} ${member.email}`.toLowerCase().includes(query))
+          .filter((member) => memberSearchText(member).toLowerCase().includes(query))
           .slice(0, 6);
 
   const pick = (member: User) => {

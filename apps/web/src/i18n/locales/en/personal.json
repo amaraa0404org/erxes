@@ -199,5 +199,9 @@
   "removeLink": "Remove {{name}}",
   "connectName": "Connect {{name}}",
   "getKey": "Get a key",
-  "makeDefault": "Make default"
+  "makeDefault": "Make default",
+  "username": "Username",
+  "usernameTaken": "This username is taken",
+  "usernameInvalid": "Use 3–30 letters, numbers, dots or underscores",
+  "usernameFree": "Free"
 }

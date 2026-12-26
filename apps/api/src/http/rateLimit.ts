@@ -1,4 +1,4 @@
-import { getPool, rateLimits } from '@erxes/core-db';
+import { getPool, perHost, rateLimits } from '@erxes/core-db';
 import { getTableName } from 'drizzle-orm';
 import type { NextFunction, Request, Response } from 'express';
 import ipaddr from 'ipaddr.js';
@@ -36,6 +36,28 @@ export const fixedWindow = (options: { windowSeconds: number; max: number }) => 
       if (!(rejection instanceof RateLimiterRes)) throw rejection;
 
       return Math.ceil(rejection.msBeforeNext / 1000);
+    }
+  };
+};
+
+/**
+ * Counts what one person does (by their account, whichever workspace they do it in) and answers
+ * 429 TOO_MANY_REQUESTS once one of the windows is used up.
+ */
+export const personLimit = (what: string, windows: { windowSeconds: number; max: number }[]) => {
+  const counters = perHost(() => windows.map((window) => fixedWindow(window)));
+
+  return async (accountId: string) => {
+    const waits = await Promise.all(
+      counters
+        .get()
+        .map((count, index) => count(`${what}:${windows[index]?.windowSeconds}:${accountId}`)),
+    );
+
+    const wait = Math.max(...waits.map((seconds) => seconds ?? 0));
+
+    if (wait > 0) {
+      throw fail('TOO_MANY_REQUESTS', `Too many requests: try again in ${wait} seconds`);
     }
   };
 };
