@@ -186,6 +186,8 @@ export const ERRORS = {
   VIEW_NOT_SHARED: { status: 403 },
   /** Draft or scheduled broadcasts send to the view: change their audience first. */
   VIEW_IN_USE: { status: 409, data: z.object({ count: z.int() }) },
+  // `shared`: the workspace has its most shared views; otherwise the creator has their most own ones.
+  VIEW_LIMIT: { status: 409, data: z.object({ shared: z.boolean(), max: z.int() }) },
 
   // Products and stock.
   ...PRODUCT_ERRORS,

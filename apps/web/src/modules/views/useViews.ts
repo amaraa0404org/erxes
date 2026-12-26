@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from 'erxes-ui';
 import { useQueryStates } from 'nuqs';
 import { useTranslation } from 'react-i18next';
-import { messageOf, orpc } from '@erxes/core-contract/client';
+import { isApiError, messageOf, orpc } from '@erxes/core-contract/client';
 import { useCan, useSession } from '~/modules/auth/session';
 import { isPluginList, listQuery } from './viewLinks';
 
@@ -58,11 +58,14 @@ export const useListQuery = () => {
   };
 };
 
-/** Saved views of a list; one cache entry per record type. */
-const viewsQuery = (recordType: ViewListType) =>
-  orpc.views.list.queryOptions({ input: { recordType }, staleTime: 30_000 });
+/** The saved views of every list: the page starts with them (`beginWithStart`). */
+const viewsQuery = orpc.views.list.queryOptions({ input: {} });
 
-export const useViews = (recordType: ViewListType) => useQuery(viewsQuery(recordType));
+export const useViews = (recordType: ViewListType) =>
+  useQuery({
+    ...viewsQuery,
+    select: ({ data }) => data.filter((view) => view.recordType === recordType),
+  });
 
 export const useFilterFields = (recordType: ViewRecordType) => {
   const { currency } = useSession().organization;
@@ -91,7 +94,7 @@ const sameFilter = (saved: View['filter'], shown: View['filter']) => {
 /** Whether the list shows something other than the selected view (or anything, without one). */
 export const useViewState = (recordType: ViewListType) => {
   const viewsList = useViews(recordType);
-  const views = viewsList.data?.data ?? [];
+  const views = viewsList.data ?? [];
   const query = useListQuery();
   const current = views.find((view) => view.id === query.viewId) ?? null;
   const filtered = query.advanced !== null || Boolean(query.search);
@@ -113,11 +116,11 @@ export const useViewState = (recordType: ViewListType) => {
   };
 };
 
-export const useViewMutations = (recordType: ViewListType) => {
+export const useViewMutations = () => {
   const client = useQueryClient();
   const { toast } = useToast();
   const { t } = useTranslation('views');
-  const { queryKey } = viewsQuery(recordType);
+  const { queryKey } = viewsQuery;
 
   // The sidebar changes at once; the refetch confirms it.
   const patch = (change: (list: View[]) => View[]) => {
@@ -125,12 +128,16 @@ export const useViewMutations = (recordType: ViewListType) => {
     void client.invalidateQueries({ queryKey });
   };
 
+  const reason = (error: Error) => {
+    if (!isApiError(error, 'VIEW_LIMIT')) return messageOf(error);
+
+    const { shared, max } = error.data;
+
+    return shared ? t('shared-limit', { max }) : t('own-limit', { max });
+  };
+
   const onError = (error: Error) =>
-    toast({
-      variant: 'destructive',
-      title: t('save-failed'),
-      description: messageOf(error),
-    });
+    toast({ variant: 'destructive', title: t('save-failed'), description: reason(error) });
 
   return {
     create: useMutation(

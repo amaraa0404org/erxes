@@ -1,15 +1,18 @@
 import { VIEW_RECORD_TYPES } from '@erxes/core-db/enums';
-import type {
-  ConditionGroup,
-  ViewFields,
-  ViewListType,
-  ViewRecordType,
+import {
+  type ConditionGroup,
+  OWN_VIEWS_MAX,
+  SHARED_VIEWS_MAX,
+  type ViewFields,
+  type ViewListType,
+  type ViewRecordType,
 } from '@erxes/core-contract';
-import { broadcasts, caller, type Db, newId, views } from '@erxes/core-db';
-import { and, asc, count, eq, getTableColumns, inArray, or, sql } from 'drizzle-orm';
+import { broadcasts, caller, type Db, newId, requestOrgId, views } from '@erxes/core-db';
+import { and, asc, count, eq, getTableColumns, inArray, notInArray, or, sql } from 'drizzle-orm';
 import { wholeList } from '~/lib/keyset';
 import { callerCan } from '~/http/access';
 import { fail, notAllowed, notFound } from '~/http/errors';
+import { lockKeys } from '~/lib/locks';
 import { oneRow } from '~/lib/rows';
 import { DATA_PATH } from '~/modules/dataExtensions/hostFilters';
 import { dataSort } from './dataFilterFields';
@@ -62,22 +65,34 @@ const withEditable = () => {
   };
 };
 
+/** The views of one list, or of every list the member may see. */
+const ofLists = (recordType: ViewListType | undefined) => {
+  if (recordType) {
+    assertSees(recordType);
+
+    return eq(views.recordType, recordType);
+  }
+
+  const unseen = VIEW_RECORD_TYPES.filter((type) => {
+    const { see } = CORE_PERMISSIONS[type];
+
+    return see !== null && !callerCan(see);
+  });
+
+  return notInArray(views.recordType, unseen);
+};
+
 /** The member's own views and the team's shared ones, shared first, then by name; a plugin's: the shared ones. */
-export const listViews = async (client: Db, recordType: ViewListType) => {
+export const listViews = async (client: Db, recordType?: ViewListType) => {
   if (caller().type === 'plugin') return listSharedViews(client, recordType);
 
-  assertSees(recordType);
+  const ofTheirs = ofLists(recordType);
 
   const rows = await wholeList((limit) =>
     client
       .select(withEditable())
       .from(views)
-      .where(
-        and(
-          eq(views.recordType, recordType),
-          or(eq(views.shared, true), eq(views.createdBy, caller('user').userId)),
-        ),
-      )
+      .where(and(ofTheirs, or(eq(views.shared, true), eq(views.createdBy, caller('user').userId))))
       .orderBy(sql`${views.shared} desc`, asc(sql`lower(${views.name})`))
       .limit(limit),
   );
@@ -91,6 +106,28 @@ const assertShareable = (recordType: ViewListType, shared: boolean | undefined) 
 
   if (shared && share && !callerCan(share)) {
     throw notAllowed(share, `Sharing a view with the team needs ${share}`);
+  }
+};
+
+/** One change of how many views there are at a time, so two at once can't pass the limit. */
+const lockViews = (client: Db) => lockKeys(client, [`views:${requestOrgId()}`]);
+
+/**
+ * Room for one more shared view, or one more of `createdBy`'s own: a page starts with every view
+ * its member sees. Under `lockViews`.
+ */
+const assertRoom = async (client: Db, shared: boolean, createdBy: string) => {
+  const max = shared ? SHARED_VIEWS_MAX : OWN_VIEWS_MAX;
+  const theirs = shared ? undefined : eq(views.createdBy, createdBy);
+
+  if ((await client.$count(views, and(eq(views.shared, shared), theirs))) >= max) {
+    throw fail(
+      'VIEW_LIMIT',
+      shared
+        ? `A workspace has at most ${max} shared views. Delete ones nobody uses first`
+        : `A member has at most ${max} views of their own. Delete ones they don't use first`,
+      { shared, max },
+    );
   }
 };
 
@@ -120,6 +157,12 @@ export const createView = async (
   await assertFilter(client, input.recordType, input.filter ?? null);
   await assertSort(client, input.recordType, input.sort);
 
+  const createdBy = caller('user').userId;
+  const shared = input.shared ?? false;
+
+  await lockViews(client);
+  await assertRoom(client, shared, createdBy);
+
   const row = oneRow(
     await client
       .insert(views)
@@ -131,8 +174,8 @@ export const createView = async (
         search: input.search || null,
         columns: input.columns ?? null,
         sort: input.sort ?? null,
-        shared: input.shared ?? false,
-        createdBy: caller('user').userId,
+        shared,
+        createdBy,
       })
       .returning(withEditable()),
   );
@@ -158,6 +201,8 @@ const notEditable = (what: string) =>
   );
 
 export const updateView = async (client: Db, id: string, { search, ...input }: ViewFields) => {
+  if (input.shared !== undefined) await lockViews(client);
+
   const row = await viewOrThrow(client, id);
 
   if (!row.editable) throw notEditable('change');
@@ -167,6 +212,10 @@ export const updateView = async (client: Db, id: string, { search, ...input }: V
   if (input.filter !== undefined) await assertFilter(client, row.recordType, input.filter);
 
   await assertSort(client, row.recordType, input.sort);
+
+  if (input.shared !== undefined && input.shared !== row.shared) {
+    await assertRoom(client, input.shared, row.createdBy);
+  }
 
   const next = oneRow(
     await client
