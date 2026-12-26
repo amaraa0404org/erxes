@@ -12,7 +12,16 @@ import {
   type TAX_RECEIPT_ISSUERS,
 } from '../enums';
 import { sql } from 'drizzle-orm';
-import { check, foreignKey, index, jsonb, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  check,
+  foreignKey,
+  index,
+  jsonb,
+  primaryKey,
+  text,
+  timestamp,
+} from 'drizzle-orm/pg-core';
 import { inList, orgIdColumn, pgTable } from '../table';
 import { accounts } from './accounts';
 import { type ContentType, createdAt, type PluginListType, updatedAt } from './common';
@@ -235,6 +244,8 @@ export const plugins = pgTable(
      * `manifest`. Null: nothing is released, or it is the server's own, so `manifest` is everybody's.
      */
     latest: text(),
+    /** Only workspaces its extension let in (`core_plugin_access`), and those listed, may have it. */
+    needsAccess: boolean().default(false).notNull(),
     secretHash: text(),
     previousSecretHash: text(),
     previousSecretExpiresAt: timestamptz(),

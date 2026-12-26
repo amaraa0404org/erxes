@@ -17,7 +17,10 @@ export interface Installation {
 
 /** Where the server's plugins are installed, for an extension that lists or reviews them. */
 export interface Installations {
-  /** Every plugin somebody installed. It names no workspace, and leaves deleted ones out. */
+  /**
+   * Every plugin somebody installed. It names no workspace, and leaves out deleted ones and those a
+   * plugin is listed for (`plugins.put`'s `audience`): its own people's.
+   */
   counts: () => Promise<PluginUse[]>;
   /** Null when the workspace never had it. */
   find: (orgId: string, plugin: string) => Promise<Installation | null>;

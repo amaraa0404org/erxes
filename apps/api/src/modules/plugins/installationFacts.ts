@@ -1,6 +1,12 @@
-import { organizations, pluginInstallations, withOrg, withSystem } from '@erxes/core-db';
+import {
+  organizations,
+  pluginAudience,
+  pluginInstallations,
+  withOrg,
+  withSystem,
+} from '@erxes/core-db';
 import type { Installations } from '@erxes/extension';
-import { asc, count, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, eq, isNull, sql } from 'drizzle-orm';
 
 /** Where plugins are installed, for extensions. */
 export const installationFacts: Installations = {
@@ -17,7 +23,14 @@ export const installationFacts: Installations = {
         })
         .from(pluginInstallations)
         .innerJoin(organizations, eq(organizations.id, pluginInstallations.orgId))
-        .where(isNull(organizations.deletedAt))
+        .leftJoin(
+          pluginAudience,
+          and(
+            eq(pluginAudience.orgId, pluginInstallations.orgId),
+            eq(pluginAudience.plugin, pluginInstallations.plugin),
+          ),
+        )
+        .where(and(isNull(organizations.deletedAt), isNull(pluginAudience.plugin)))
         .groupBy(pluginInstallations.plugin)
         .orderBy(asc(pluginInstallations.plugin)),
     ),

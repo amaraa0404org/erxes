@@ -1,6 +1,7 @@
 import { type Db, pluginInstallations, plugins, pluginVersions } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
 import { installedManifest, itsVersion } from './installedVersion';
+import { accessHere } from './pluginAccess';
 
 /**
  * The plugin `name` when it is active and this organisation has it installed and running, with
@@ -12,6 +13,7 @@ export const installedPlugin = async (client: Db, name: string) => {
       plugin: plugins,
       manifest: installedManifest,
       grantedSites: pluginInstallations.grantedSites,
+      access: accessHere(client),
     })
     .from(plugins)
     .innerJoin(pluginInstallations, eq(pluginInstallations.plugin, plugins.name))
@@ -25,7 +27,11 @@ export const installedPlugin = async (client: Db, name: string) => {
     )
     .limit(1);
 
-  return row && { ...row.plugin, manifest: row.manifest, grantedSites: row.grantedSites };
+  if (!row) return undefined;
+
+  const { plugin, ...here } = row;
+
+  return { ...plugin, ...here };
 };
 
 /** Every plugin that is active and that this organisation has installed and running. */

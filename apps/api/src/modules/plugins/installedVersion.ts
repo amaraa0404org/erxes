@@ -1,3 +1,4 @@
+import type { PluginAccess } from '@erxes/core-contract';
 import {
   type Db,
   pluginAudience,
@@ -46,11 +47,15 @@ export interface PluginRun {
   version: string;
   /** The sites it may call from here: those this version names and the owner said yes to. */
   sites: string[];
+  /** What it may do here, for one that needs access; a session's `access` is its member's or key's. */
+  standing?: PluginAccess;
 }
 
 /** Null for the server's own plugins, which run where they are deployed. */
 export const pluginRun = (row: {
   publisher: string | null;
+  needsAccess: boolean;
+  access: PluginAccess;
   grantedSites: string[];
   manifest: Pick<StoredPluginManifest, 'version' | 'network'> | null;
 }): PluginRun | null =>
@@ -58,6 +63,7 @@ export const pluginRun = (row: {
     ? {
         version: row.manifest.version,
         sites: (row.manifest.network ?? []).filter((site) => row.grantedSites.includes(site)),
+        ...(row.needsAccess && { standing: row.access }),
       }
     : null;
 

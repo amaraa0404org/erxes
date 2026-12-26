@@ -4,6 +4,7 @@ import { sha256 } from '~/lib/crypto';
 import { postOutbound } from '~/lib/outbound';
 import { signJwt } from '~/lib/signing';
 import { installedManifest, itsVersion, type PluginRun, pluginRun } from './installedVersion';
+import { accessHere } from './pluginAccess';
 
 /** Installations of the plugin (or of any), joined to it, where both are active. */
 export const installedWhere = (plugin?: string) =>
@@ -23,13 +24,15 @@ export const manifestParts = <Part extends keyof Manifest>(...parts: Part[]) =>
   sql<Pick<Manifest, Part> | null>`(select jsonb_object_agg(part.key, part.value)
     from jsonb_each(${installedManifest}) as part where ${inArray(sql`part.key`, parts)})`;
 
-/** The plugin's installation in the scope's organisation, when both are active. */
+/** The plugin's installation in the scope's organisation, when both are active and it may run there. */
 export const activeInstallation = async (tx: Db, plugin: string) => {
   const [row] = await tx
     .select({
       publisher: plugins.publisher,
+      needsAccess: plugins.needsAccess,
       scopes: pluginInstallations.grantedScopes,
       grantedSites: pluginInstallations.grantedSites,
+      access: accessHere(tx),
       manifest: manifestParts(
         'version',
         'network',
@@ -46,7 +49,9 @@ export const activeInstallation = async (tx: Db, plugin: string) => {
     .where(installedWhere(plugin))
     .limit(1);
 
-  return row && { scopes: row.scopes, manifest: row.manifest, run: pluginRun(row) };
+  if (!row || row.access === 'off') return undefined;
+
+  return { scopes: row.scopes, manifest: row.manifest, run: pluginRun(row) };
 };
 
 interface Delivery {

@@ -168,7 +168,11 @@ await plugins.put({
 - A page that shows a branch's records may follow the top bar's branch: it posts
   `{ type: 'follows', branch: true }` through its port, and its context has `branchIds` (the branch
   and the ones under it) while one is picked. Every page says so for itself.
-- Plans neither sell it nor turn it off, and auto-install leaves it alone.
+- Plans neither sell it nor turn it off, and auto-install leaves it alone. Your extension may:
+  `limitAccess` says that it needs access from now on. The workspaces it runs in at that moment keep
+  it for good, and any other needs `setAccess` before it can install. `read_only` lets it read, `off`
+  turns it off with its data kept, and `full` turns it on again. Core keeps what you said last and
+  changes nothing by its own clock. `openAccess` ends it.
 - `CORE_PLUGIN_KEYS` wins: a plugin of the server's own takes the name, and the kept one goes.
 
 `people.workspacesOwnedBy(accountId)` says which workspaces a person owns at that moment.
@@ -181,7 +185,8 @@ await plugins.put({
 
 `store(name)` keeps small values in core's database; `take` reads one and removes it in the same step,
 for what may be used once. `workspaces` lists, creates, suspends, removes
-and restores every workspace on the server. An extension with more data than that has its own
+and restores every workspace on the server, and `workspaces.tell` puts a notice in the inbox and
+email of everybody who may install plugins in one. An extension with more data than that has its own
 database, or calls a service of its own.
 
 `fetch`, `publicFetch` and `jobs` use web-standard `Request` and `Response`. Keep to them and to

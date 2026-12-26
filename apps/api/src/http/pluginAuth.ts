@@ -4,6 +4,7 @@ import type { Request } from 'express';
 import { fail } from '~/http/errors';
 import { verifyJwt } from '~/lib/signing';
 import { manifestOf } from '~/modules/plugins/installedVersion';
+import { accessHere } from '~/modules/plugins/pluginAccess';
 import { requestedScopes } from '~/modules/plugins/requestedScopes';
 import { PLUGIN_TOKEN, PluginClaims } from './pluginToken';
 
@@ -55,13 +56,15 @@ export const resolvePlugin = async (
     return { caller: { type: 'plugin', plugin: claims.sub, scopes: [] }, orgId: null };
   }
 
-  const scopes = await withOrg(org, async (tx) => {
+  const { scopes, access } = await withOrg(org, async (tx) => {
     const [installation] = await tx
       .select({
         status: pluginInstallations.status,
         grantedScopes: pluginInstallations.grantedScopes,
+        access: accessHere(tx),
       })
       .from(pluginInstallations)
+      .innerJoin(plugins, eq(plugins.name, pluginInstallations.plugin))
       .where(eq(pluginInstallations.plugin, claims.sub))
       .limit(1);
 
@@ -70,10 +73,13 @@ export const resolvePlugin = async (
     const granted = new Set(installation.grantedScopes);
     const carried = (claims.scope ?? '').split(' ').filter((scope) => granted.has(scope));
 
-    return [
-      ...carried,
-      ...(await grantedSince(tx, claims.sub, installation.grantedScopes, new Set(carried))),
-    ];
+    return {
+      access: installation.access,
+      scopes: [
+        ...carried,
+        ...(await grantedSince(tx, claims.sub, installation.grantedScopes, new Set(carried))),
+      ],
+    };
   });
 
   req.log.setBindings({ orgId: org, actorId: claims.sub });
@@ -83,7 +89,7 @@ export const resolvePlugin = async (
       type: 'plugin',
       plugin: claims.sub,
       scopes,
-      ...(plugin.publisher ? { managed: true as const } : {}),
+      ...(plugin.publisher && { access }),
     },
     orgId: org,
   };

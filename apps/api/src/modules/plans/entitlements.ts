@@ -240,7 +240,7 @@ export const refreshAllEntitlements = async () => {
 /** Before installing: only plugins in the plan (402; the Marketplace sells the rest). */
 export const assertPluginInPlan = async (
   orgId: string,
-  plugin: { name: string; publisher: string | null },
+  plugin: Parameters<typeof accessOfPlugin>[1],
 ) => {
   const access = accessOfPlugin(await entitlementsOf(orgId), plugin);
 

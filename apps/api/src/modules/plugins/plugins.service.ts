@@ -26,6 +26,7 @@ import { grantDefaultPermissions } from '~/modules/roles/defaultGrants';
 import { manifestOf } from './installedVersion';
 import { checkManifest } from './manifestChecks';
 import { manifestWarnings } from './manifestWarnings';
+import { accessHere } from './pluginAccess';
 import { installJobs, queueInstallJobs, schedulePluginJobs } from './pluginJobs';
 import { requestedScopes } from './requestedScopes';
 
@@ -256,16 +257,24 @@ export const installPluginsForNewOrganization = async (tx: Db, orgId: string) =>
 
 const invalidClient = () => fail('INVALID_CLIENT', 'Unknown plugin or wrong client secret');
 
-/** The scopes the organisation granted that the plugin still asks for (it must be installed there). */
-const grantedScopes = async (row: PluginRow, org: string) => {
-  const { installation, manifest } = await withOrg(org, async (tx) => {
+/**
+ * The scopes the organisation granted that the plugin still asks for (it must be installed there), and
+ * what one that needs access may do.
+ */
+const grantedHere = async (row: PluginRow, org: string) => {
+  const { installation, manifest, standing } = await withOrg(org, async (tx) => {
     const [found] = await tx
       .update(pluginInstallations)
       .set({ lastTokenAt: sql`now()` })
       .where(eq(pluginInstallations.plugin, row.name))
       .returning();
 
-    return { installation: found, manifest: await manifestOf(tx, row.name) };
+    const [here] = await tx
+      .select({ standing: accessHere(tx) })
+      .from(plugins)
+      .where(and(eq(plugins.name, row.name), eq(plugins.needsAccess, true)));
+
+    return { installation: found, manifest: await manifestOf(tx, row.name), ...here };
   });
 
   if (installation?.status !== 'active') {
@@ -274,7 +283,10 @@ const grantedScopes = async (row: PluginRow, org: string) => {
 
   const requested = new Set(requestedScopes({ manifest }));
 
-  return installation.grantedScopes.filter((scope) => requested.has(scope));
+  return {
+    scope: installation.grantedScopes.filter((scope) => requested.has(scope)).join(' '),
+    standing,
+  };
 };
 
 /**
@@ -307,7 +319,7 @@ export const issuePluginToken = async (input: {
 
   if (!current && !previous) throw invalidClient();
 
-  const scope = input.org ? (await grantedScopes(row, input.org)).join(' ') : '';
+  const { scope, ...here } = input.org ? await grantedHere(row, input.org) : { scope: 'manifest' };
 
   await db()
     .update(plugins)
@@ -315,7 +327,7 @@ export const issuePluginToken = async (input: {
     .where(eq(plugins.name, row.name));
 
   const access_token = await signJwt(
-    input.org ? { org: input.org, scope } : { scope: 'manifest' },
+    { org: input.org, scope },
     {
       ...PLUGIN_TOKEN,
       subject: row.name,
@@ -327,7 +339,8 @@ export const issuePluginToken = async (input: {
     access_token,
     token_type: 'Bearer' as const,
     expires_in: PLUGIN_TOKEN_TTL_SECONDS,
-    scope: input.org ? scope : 'manifest',
+    scope,
+    ...here,
   };
 };
 

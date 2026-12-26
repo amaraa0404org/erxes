@@ -31,6 +31,16 @@ export interface WorkspaceSearch {
   limit?: number;
 }
 
+/** What a workspace is told, in both of erxes' languages. */
+export interface WorkspaceNotice {
+  /** Told once: a repeat with the same key adds nothing. */
+  key: string;
+  en: { title: string; body?: string };
+  mn: { title: string; body?: string };
+  /** The page it opens: `/marketplace`. */
+  link: string;
+}
+
 /** Every workspace on the server, for an extension that manages them. */
 export interface Workspaces {
   /** By name. */
@@ -49,4 +59,9 @@ export interface Workspaces {
   restore: (orgId: string) => Promise<void>;
   /** Reads its plan again now: something was bought. */
   refreshPlan: (orgId: string) => Promise<void>;
+  /**
+   * Tells everybody who may install plugins there, in erxes and by email. Nobody can turn it off:
+   * keep it to what they must know or decide.
+   */
+  tell: (orgId: string, notice: WorkspaceNotice) => Promise<void>;
 }

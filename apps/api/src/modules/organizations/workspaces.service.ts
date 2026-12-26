@@ -16,6 +16,7 @@ import { recordAudit } from '~/modules/audit/audit.service';
 import { forgetEntitlements, refreshEntitlements } from '~/modules/plans/entitlements';
 import { restoreWorkspace, startWorkspaceDeletion } from './deletion';
 import { insertOrganization } from './organizations.service';
+import { tellPluginManagers } from './workspaceNotices';
 
 const PAGE = 50;
 const PAGE_MAX = 200;
@@ -202,4 +203,5 @@ export const allWorkspaces: Workspaces = {
     forgetEntitlements(orgId);
     await refreshEntitlements(orgId);
   },
+  tell: tellPluginManagers,
 };

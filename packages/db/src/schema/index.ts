@@ -16,6 +16,8 @@ export * from './notes';
 
 export * from './events';
 
+export * from './pluginAccess';
+
 export * from './plugins';
 
 export * from './webhooks';

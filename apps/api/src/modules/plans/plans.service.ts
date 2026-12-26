@@ -50,7 +50,7 @@ const refusalOf = (req: GuardedRequest, row: EntitlementRow | null) => {
 
   if (who.type !== 'plugin') return null;
 
-  const access = who.managed ? 'full' : accessOf(row, who.plugin);
+  const access = who.access ?? accessOf(row, who.plugin);
 
   if (access === 'off')
     return fail('NOT_IN_PLAN', `${who.plugin} is not in this organisation's plan`);
@@ -143,10 +143,10 @@ export const subscriptionInfo = async (): Promise<SubscriptionInfo> => {
 };
 
 export const pluginPlan = async (): Promise<PluginPlan> => {
-  const { plugin, managed } = caller('plugin');
+  const { plugin, access: itsAccess } = caller('plugin');
   const row = await entitlementsOf(requestOrgId());
   const plan = planOfPlugin(row, plugin);
-  const access = managed ? 'full' : accessOf(row, plugin);
+  const access = itsAccess ?? accessOf(row, plugin);
 
   return {
     ...plan,

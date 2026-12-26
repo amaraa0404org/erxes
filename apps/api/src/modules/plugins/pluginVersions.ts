@@ -2,6 +2,7 @@ import type { PluginManifest } from '@erxes/core-contract';
 import { type Db, pluginAudience, pluginInstallations, pluginVersions } from '@erxes/core-db';
 import { and, eq, notInArray, sql } from 'drizzle-orm';
 import { inOrder } from '~/lib/sequence';
+import { NOT_IN_PLAN } from '~/modules/plans/access';
 import { installJobs, queueInstallJobs, schedulePluginJobs } from './pluginJobs';
 import { scopesIn, sitesIn } from './requestedScopes';
 
@@ -90,14 +91,18 @@ const queueNewJobs = async (
   });
 };
 
-/** Drops the versions nobody runs or is listed for any more but `kept`, and schedules the jobs of the rest. */
+/**
+ * Drops the versions nobody is listed for or runs any more, or ran until its access ended, but
+ * `kept`, and schedules the jobs of the rest.
+ */
 const tidyVersions = async (tx: Db, plugin: string, kept: string[]) => {
   await tx.delete(pluginVersions).where(
     and(
       eq(pluginVersions.plugin, plugin),
       notInArray(pluginVersions.version, kept),
       sql`not exists (select 1 from ${pluginInstallations} where ${pluginInstallations.plugin} = ${plugin}
-          and ${pluginInstallations.status} = 'active' and ${pluginInstallations.version} = ${pluginVersions.version})`,
+          and (${pluginInstallations.status} = 'active' or ${pluginInstallations.statusReason} = ${NOT_IN_PLAN})
+          and ${pluginInstallations.version} = ${pluginVersions.version})`,
       sql`not exists (select 1 from ${pluginAudience} where ${pluginAudience.plugin} = ${plugin}
           and ${pluginAudience.version} = ${pluginVersions.version})`,
     ),
