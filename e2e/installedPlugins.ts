@@ -1,16 +1,18 @@
+import type { PluginOutline } from '@erxes/core-contract';
 import type { Page } from '@playwright/test';
 
 interface InstalledPlugin {
   config: { name: string; path: string; onboarding?: unknown };
   icon: string;
+  outline?: PluginOutline;
 }
 
-const registered = ({ config: { name } }: InstalledPlugin) => ({
+const registered = ({ config: { name }, outline }: InstalledPlugin) => ({
   name,
   manifest: {
     title: name,
     version: '1.0.0',
-    ui: { remote: `${name}_ui`, entry: `https://plugins.e2e.test/${name}_ui.js` },
+    ui: { remote: `${name}_ui`, entry: `https://plugins.e2e.test/${name}_ui.js`, outline },
   },
   installation: {
     status: 'active',
