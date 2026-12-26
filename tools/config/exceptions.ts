@@ -57,6 +57,12 @@ export const exceptions = [
     rules: { 'typescript/no-unsafe-type-assertion': 'off' },
   },
   {
+    // Runs in the page's head before any other script, so before stored() exists. It only reads,
+    // a list that stored() wrote.
+    files: ['apps/web/src/start/openPluginFiles.ts'],
+    rules: { 'no-restricted-globals': 'off' },
+  },
+  {
     // The files that write the value lists out.
     files: [
       'packages/db/src/enums.ts',
