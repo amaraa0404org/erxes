@@ -282,13 +282,10 @@
     "menu": "{{name}}, workspace menu",
     "menu-unread_one": "{{name}}, workspace menu, {{count}} unread in other workspaces",
     "menu-unread_other": "{{name}}, workspace menu, {{count}} unread in other workspaces",
-    "invite": "Invite people",
     "settings": "Workspace settings",
-    "billing": "Billing",
     "leave": "Leave workspace",
     "leave-title": "Leave {{name}}?",
-    "leave-help": "You lose access at once, and need a new invitation to come back.",
-    "marketplace": "Marketplace"
+    "leave-help": "You lose access at once, and need a new invitation to come back."
   },
   "extension": {
     "unavailable": "This part can’t load right now",

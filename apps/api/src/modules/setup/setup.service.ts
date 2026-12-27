@@ -39,6 +39,7 @@ export const runSetup = async (
     subdomain?: string;
     country?: string;
     currency?: string;
+    timezone?: string;
     firstName: string;
     lastName?: string;
     email: string;
@@ -66,6 +67,7 @@ export const runSetup = async (
         subdomainServed(input.subdomain, host) || subdomainFromName(input.organizationName),
       country: input.country,
       currency: input.currency,
+      timezone: input.timezone,
       owner: {
         email: input.email,
         fullName: [input.firstName, input.lastName].filter(Boolean).join(' '),

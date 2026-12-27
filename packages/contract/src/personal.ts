@@ -97,10 +97,10 @@ export const personalContract = {
       path: '/personal/workspace',
       summary: 'Create a workspace',
       description:
-        'Provision a workspace with the signed-in person as owner when registration is enabled. 400 LIMIT_EXCEEDED once they own `workspaceLimit`; ones they were invited to don’t count',
+        'Provision a workspace with the signed-in person as owner when registration is enabled. `timezone` sets its clock, and its country and currency when the zone belongs to one country; an unknown zone is taken as UTC. 400 LIMIT_EXCEEDED once they own `workspaceLimit`; ones they were invited to don’t count',
     })
     .errors({ LIMIT_EXCEEDED: ERRORS.LIMIT_EXCEEDED })
-    .input(z.object({ name }))
+    .input(z.object({ name, timezone: z.string().max(60).optional() }))
     .output(z.object({ orgId: Id })),
   join: route
     .route({

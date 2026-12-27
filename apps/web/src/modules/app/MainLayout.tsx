@@ -15,7 +15,6 @@ import { usePluginTranslations } from '~/modules/plugins/pluginText';
 import { ClosedBar } from '~/modules/navigation/ClosedBar';
 import { CoreTab } from '~/modules/navigation/CoreTab';
 import { useIsClosed } from '~/modules/plan/usePlan';
-import { useSettingsReturn } from '~/modules/settings/components/settingsReturn';
 import { PanelRecordOpener } from '~/modules/side-panel/PanelRecordOpener';
 import { SidePanelLayout } from '~/modules/side-panel/SidePanelLayout';
 import { LIST_VIEWS } from '~/modules/views/listViews';
@@ -118,7 +117,6 @@ const PageArea = ({ closed }: { closed: boolean }) => (
 export const MainLayout = () => {
   // Inbox and timelines update as changes happen (one stream per browser).
   useLiveUpdates();
-  useSettingsReturn();
   // Plugins' words from their manifests, in the member's language.
   usePluginTranslations();
 

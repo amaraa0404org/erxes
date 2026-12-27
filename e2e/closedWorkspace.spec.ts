@@ -85,9 +85,7 @@ test('a closed workspace keeps what works, and the rest is back when it opens', 
   await page.getByRole('button', { name: /workspace menu/ }).click();
   await expect(page.getByRole('menuitem', { name: /Гоби Кашемир/ })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Leave workspace' })).toBeVisible();
-  await expect(
-    page.getByRole('menuitem', { name: /^(Home|Invite people|Marketplace|Settings)$/ }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: /^(Home|Workspace settings)$/ })).toHaveCount(0);
   await page.keyboard.press('Escape');
 
   workspace.open();

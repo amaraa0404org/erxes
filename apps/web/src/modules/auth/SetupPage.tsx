@@ -1,7 +1,7 @@
 import { NewPassword } from '@erxes/core-contract';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Form, Input } from 'erxes-ui';
+import { Form, Input, localTimeZone } from 'erxes-ui';
 import { useForm } from 'react-hook-form';
 import { useAuthWords } from '~/modules/auth/useAuthWords';
 import { z } from 'zod';
@@ -161,6 +161,7 @@ export const SetupPage = () => {
         lastName: lastName || undefined,
         country: country || undefined,
         currency: currency || undefined,
+        timezone: localTimeZone(),
       }),
   );
 

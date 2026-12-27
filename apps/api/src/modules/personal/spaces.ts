@@ -33,7 +33,10 @@ const seedNewMember = (orgId: string, userId: string, profile: Profile) =>
   });
 
 /** A new workspace the person owns. */
-export const createSpace = async (person: Person, name: string) => {
+export const createSpace = async (
+  person: Person,
+  { name, timezone }: { name: string; timezone?: string },
+) => {
   if (!registrationOpen()) throw fail('NOT_ENABLED', 'New workspaces are not open here');
 
   const profile = await profileOf(person);
@@ -44,6 +47,7 @@ export const createSpace = async (person: Person, name: string) => {
 
     const created = await insertOrganization(tx, {
       name,
+      timezone,
       subdomain: `org-${newId().toLowerCase()}`,
       owner: { email: person.email, fullName: profile.fullName ?? person.email },
     });

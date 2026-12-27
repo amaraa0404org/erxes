@@ -55,7 +55,7 @@ export const personalRouter = {
     done(updateIdentity(personOf(context), input)),
   ),
   create: api.create.handler(({ context, input }) =>
-    moving(context, createSpace(personOf(context), input.name)),
+    moving(context, createSpace(personOf(context), input)),
   ),
   join: api.join.handler(({ context, input }) =>
     moving(context, joinInvitation(personOf(context), input.token)),

@@ -1,7 +1,9 @@
 import {
   type Icon,
+  IconAdjustments,
   IconBuilding,
   IconPlug,
+  IconShieldLock,
   IconSparkles,
   IconUserCircle,
 } from '@tabler/icons-react';
@@ -15,9 +17,11 @@ export interface PersonalPage {
   to: string;
   label: string;
   icon: Icon;
+  /** Listed in the account menu too: the top bar has no button of its own for it. */
+  inMenu?: true;
 }
 
-/** The person's own pages the top bar reaches from anywhere: Profile and what it holds. */
+/** The person's own pages, reached from anywhere: search finds them all. */
 export const usePersonalPages = (): PersonalPage[] => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
 
@@ -29,9 +33,22 @@ export const usePersonalPages = (): PersonalPage[] => {
       icon: IconBuilding,
     },
     {
+      to: paths.personal.preferences,
+      label: t('personal-preferences', 'Preferences'),
+      icon: IconAdjustments,
+      inMenu: true,
+    },
+    {
+      to: paths.personal.security,
+      label: t('personal-security', 'Password & security'),
+      icon: IconShieldLock,
+      inMenu: true,
+    },
+    {
       to: paths.personal.integrations,
       label: t('personal-integrations', 'Personal integrations'),
       icon: IconPlug,
+      inMenu: true,
     },
     {
       to: paths.personal.assistant,

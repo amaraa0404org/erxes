@@ -1,5 +1,6 @@
 import { orpc } from '@erxes/core-contract/client';
 import { useMutation } from '@tanstack/react-query';
+import { localTimeZone } from 'erxes-ui';
 import { useSetAtom } from 'jotai';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,7 +22,7 @@ export const CreateWorkspace = ({ onOpen }: { onOpen: (orgId: string) => void })
     event.preventDefault();
     setSubmitted(true);
 
-    if (name.trim()) create.mutate({ name: name.trim() });
+    if (name.trim()) create.mutate({ name: name.trim(), timezone: localTimeZone() });
   };
 
   return (

@@ -41,7 +41,7 @@ const IdentityCard = ({ identity, personal }: { identity: Identity; personal: bo
 
 /** With linked organisations: the person's own pages, under their name. */
 const PersonalItems = () => {
-  const [, ...pages] = usePersonalPages();
+  const pages = usePersonalPages().filter(({ inMenu }) => inMenu);
 
   return (
     <>
@@ -58,7 +58,7 @@ const PersonalItems = () => {
 
 /**
  * What the account menu holds: who is signed in, the person's pages (with linked
- * organisations), theme, how records open, language, and sign out. Loaded when the menu opens.
+ * organisations), theme, language, and sign out. Loaded when the menu opens.
  */
 export const CoreTabUserMenuPanel = ({
   identity,

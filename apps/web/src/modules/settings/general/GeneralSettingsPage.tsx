@@ -85,12 +85,6 @@ const OtherCurrenciesField = ({ disabled }: { disabled: boolean }) => {
               onChange={(options) => field.onChange(options.map((option) => option.value))}
             />
           </Form.Control>
-          <Form.Description>
-            {t(
-              'currencies-help',
-              'Plugins offer these besides the main currency, such as for accounts and deals.',
-            )}
-          </Form.Description>
         </Form.Item>
       )}
     />
@@ -112,12 +106,6 @@ const TimeZoneField = ({ disabled }: { disabled: boolean }) => {
           <Form.Control>
             <TimeZoneSelect value={field.value} disabled={disabled} onChange={field.onChange} />
           </Form.Control>
-          <Form.Description>
-            {t(
-              'timezone-help',
-              'Automation schedules, scheduled broadcasts and the daily email limit run by this clock. A new zone moves automation schedules to the same time on its clock.',
-            )}
-          </Form.Description>
         </Form.Item>
       )}
     />

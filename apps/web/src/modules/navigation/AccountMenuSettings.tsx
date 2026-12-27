@@ -2,8 +2,6 @@ import {
   type Icon,
   IconChevronRight,
   IconDeviceLaptop,
-  IconLayoutSidebarRight,
-  IconMaximize,
   IconMoon,
   IconSun,
 } from '@tabler/icons-react';
@@ -11,7 +9,6 @@ import { DropdownMenu, LANGUAGES, ThemeOption, themeState } from 'erxes-ui';
 import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { useChangeLanguage } from '~/modules/personal/personalSave';
-import { RecordOpenMode, recordOpenModeState } from '~/modules/side-panel/useSidePanel';
 
 interface PreferenceOption {
   value: string;
@@ -78,28 +75,6 @@ const ThemeSelector = () => {
   );
 };
 
-/** Whether records open in the side panel or full screen, on their own page. */
-const RecordOpenModeSelector = () => {
-  const [mode, setMode] = useAtom(recordOpenModeState);
-  const { t } = useTranslation('organization');
-
-  return (
-    <PreferenceMenu
-      label={t('open-records')}
-      value={mode}
-      options={[
-        { value: 'panel', label: t('open-in-side-panel'), icon: IconLayoutSidebarRight },
-        { value: 'page', label: t('open-full-screen'), icon: IconMaximize },
-      ]}
-      onChange={(next) => {
-        const option = RecordOpenMode.safeParse(next);
-
-        if (option.success) setMode(option.data);
-      }}
-    />
-  );
-};
-
 /** The person's language with linked organisations, this browser's alone. */
 const SelectLanguages = () => {
   const { t, i18n } = useTranslation('organization');
@@ -115,11 +90,10 @@ const SelectLanguages = () => {
   );
 };
 
-/** The account menu's own preferences: theme, how records open, language. */
+/** The account menu's own preferences: theme and language. */
 export const AccountMenuSettings = () => (
   <>
     <ThemeSelector />
-    <RecordOpenModeSelector />
     <SelectLanguages />
   </>
 );

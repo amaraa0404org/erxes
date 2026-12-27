@@ -66,6 +66,29 @@ describe('one account in many workspaces', () => {
     });
   });
 
+  it('starts a workspace on the browser’s clock, in its country and currency', async () => {
+    const browser = t.server.browser();
+
+    await signUp(browser.api, { ...login, email: 'saraa@example.test' });
+
+    const startedIn = async (name: string, timezone: string) => {
+      const { orgId } = await browser.api.personal.create({ name, timezone });
+
+      return browser.inOrg(orgId).organizations.current({});
+    };
+
+    expect(await startedIn('Steppe', 'Asia/Ulaanbaatar')).toMatchObject({
+      timezone: 'Asia/Ulaanbaatar',
+      country: 'MN',
+      currency: 'MNT',
+    });
+    expect(await startedIn('Nowhere', 'Mars/Olympus')).toMatchObject({
+      timezone: 'UTC',
+      country: null,
+      currency: 'USD',
+    });
+  });
+
   it('lets a person own three workspaces, or as many as their account says', async () => {
     const { api } = t.server.browser();
 

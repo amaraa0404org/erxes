@@ -1,13 +1,12 @@
-import { IconApps, IconArrowUpRight, IconX } from '@tabler/icons-react';
+import { IconApps, IconArrowUpRight } from '@tabler/icons-react';
 import { NavigationMenuLinkItem, Sidebar } from 'erxes-ui';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useHref, useLocation, useNavigate } from 'react-router-dom';
+import { useHref, useLocation } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { usePluginSettingsLinks } from '~/modules/plugins/pluginSettingsLinks';
 import { UNTOLD_PLUGINS } from '~/modules/plugins/usePlugins';
 import { isUnder, useOpenSettingsPage, useSettingsGroups } from './settingsMenu';
-import { settingsReturnTo } from './settingsReturn';
 
 const Group = ({ name, children }: { name: string; children: ReactNode }) => (
   <Sidebar.Group variant="compact">
@@ -35,25 +34,6 @@ const useItemInView = (address: string) => {
   return content;
 };
 
-/** Closes settings, however many were opened: to where they were opened from, else home. */
-const ExitButton = () => {
-  const navigate = useNavigate();
-  const { t } = useTranslation('common', { keyPrefix: 'sidebar' });
-
-  return (
-    <Sidebar.Header variant="sticky">
-      <Sidebar.Menu>
-        <Sidebar.MenuItem>
-          <Sidebar.MenuButton onClick={() => void navigate(settingsReturnTo())}>
-            <IconX />
-            <span>{t('exit-settings')}</span>
-          </Sidebar.MenuButton>
-        </Sidebar.MenuItem>
-      </Sidebar.Menu>
-    </Sidebar.Header>
-  );
-};
-
 /** The installed plugins' own settings pages; an arrow marks those outside Settings. */
 const PluginLinks = () => {
   const { t } = useTranslation('common', { keyPrefix: 'sidebar' });
@@ -79,7 +59,7 @@ const PluginLinks = () => {
   );
 };
 
-/** The way back, core's settings by what they are about, then the plugins'. */
+/** Core's settings by what they are about, then the plugins'. */
 export const SettingsSidebar = () => {
   const groups = useSettingsGroups();
   const { pathname } = useLocation();
@@ -87,24 +67,21 @@ export const SettingsSidebar = () => {
   const content = useItemInView(open?.to ?? pathname);
 
   return (
-    <>
-      <ExitButton />
-      <Sidebar.Content ref={content}>
-        {groups.map(({ key, name, pages }) => (
-          <Group key={key} name={name}>
-            {pages.map((page) => (
-              <NavigationMenuLinkItem
-                key={page.key}
-                to={page.to}
-                name={page.name}
-                icon={page.icon}
-                isActive={page.key === open?.key}
-              />
-            ))}
-          </Group>
-        ))}
-        <PluginLinks />
-      </Sidebar.Content>
-    </>
+    <Sidebar.Content ref={content}>
+      {groups.map(({ key, name, pages }) => (
+        <Group key={key} name={name}>
+          {pages.map((page) => (
+            <NavigationMenuLinkItem
+              key={page.key}
+              to={page.to}
+              name={page.name}
+              icon={page.icon}
+              isActive={page.key === open?.key}
+            />
+          ))}
+        </Group>
+      ))}
+      <PluginLinks />
+    </Sidebar.Content>
   );
 };
