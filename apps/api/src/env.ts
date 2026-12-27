@@ -149,6 +149,8 @@ const Env = z
     ERXES_URL: baseUrl('https://erxes.io'),
     // erxes.io's public keys for "Open as support" links: a JSON array of P-256 JWKs with `kid`.
     SUPPORT_LOGIN_JWKS: supportJwks,
+    // Where refused "Open as support" links return (`/support-access/result`); defaults to ERXES_URL.
+    SUPPORT_RESULT_URL: overrideUrl,
     // Self-hosted: the erxes license (a JWT) given by hand, or the server's activation key, with
     // which core fetches it from erxes.io every day. Core verifies it with keys built into it.
     ERXES_LICENSE: text,

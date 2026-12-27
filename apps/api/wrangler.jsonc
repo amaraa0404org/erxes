@@ -51,6 +51,8 @@
     "CORE_ACCOUNT_REGISTRATION": "true",
     // Where core runs: the region nearest to Postgres (Durable Objects' location hints).
     "CORE_LOCATION": "apac-ne",
+    // Refused "Open as support" links return to the admin console, not erxes.io.
+    "SUPPORT_RESULT_URL": "https://admin.amartuvshin.com",
   },
   // Our own lines and uncaught errors, but not each request: its address can hold names and codes.
   "observability": {

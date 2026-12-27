@@ -268,6 +268,8 @@ export const config = {
     aiToken: env.ASSISTANT_ERXES_TOKEN,
     /** The keys that sign "Open as support" links (ES256, by `kid`); none: nobody enters. */
     supportKeys: env.SUPPORT_LOGIN_JWKS,
+    /** Where refused support links return (`/support-access/result`); defaults to `url`. */
+    supportResultUrl: env.SUPPORT_RESULT_URL ?? env.ERXES_URL,
   },
   /**
    * The erxes license (`ERXES_LICENSE`, a JWT erxes signs) and erxes' public keys

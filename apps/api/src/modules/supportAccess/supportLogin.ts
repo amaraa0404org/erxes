@@ -195,11 +195,11 @@ const organizationAt = async (subdomain: string) => {
   return row?.id;
 };
 
-/** Back to erxes.io, which tells the admin why they didn't get in. */
+/** Back to the admin console, which tells the admin why they didn't get in. */
 const refused = (res: Response, subdomain: string, status: 'off' | 'invalid') =>
   res.redirect(
     302,
-    `${config.erxes.url}/support-access/result?${new URLSearchParams({ subdomain, status }).toString()}`,
+    `${config.erxes.supportResultUrl}/support-access/result?${new URLSearchParams({ subdomain, status }).toString()}`,
   );
 
 /**

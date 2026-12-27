@@ -90,6 +90,18 @@ describe('erxes support visits', { timeout: 300_000 }, () => {
     });
     expect((await open(await link())).location).toBe(refusedWith('off'));
 
+    const prevResultUrl = config.erxes.supportResultUrl;
+
+    config.erxes.supportResultUrl = 'https://admin.example.test';
+
+    try {
+      expect((await open(await link())).location).toBe(
+        'https://admin.example.test/support-access/result?subdomain=acme&status=off',
+      );
+    } finally {
+      config.erxes.supportResultUrl = prevResultUrl;
+    }
+
     await t.owner().supportAccess.updateSettings({ enabled: true });
   });
 
