@@ -1,9 +1,10 @@
 import { entitlements, organizations, type Transaction, users, withOrg } from '@erxes/core-db';
 import type { LANGUAGES } from '@erxes/core-db/enums';
-import { and, eq, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { config } from '~/config';
 import { appPageLink, sendEmail } from '~/modules/email/email';
 import { languagesIn, spokenBy } from './languages';
+import { ownersOf } from './owners';
 
 type Language = (typeof LANGUAGES)[number];
 
@@ -16,6 +17,8 @@ interface Standing {
   /** Why it is closed; null while it is open. */
   reason: string | null;
   open: boolean;
+  /** It was deleted until just now. */
+  restored: boolean;
   /** The owner who deleted it, or who restored it just now; null: whoever runs the server did. */
   by: string | null;
 }
@@ -54,7 +57,7 @@ const deletedWords = ({ name, timezone, reason, by }: Standing, purgeAt: Date): 
 
 /** What the owners read: that it was deleted, why it is closed, or that it is open. */
 const words = (org: Standing): Said => {
-  const { name, purgeAt, reason, open, by } = org;
+  const { name, purgeAt, reason, open, restored, by } = org;
 
   if (purgeAt) return deletedWords(org, purgeAt);
 
@@ -62,13 +65,16 @@ const words = (org: Standing): Said => {
     ? { en: 'Work goes on where it stopped.', mn: 'Ажил зогссон газраасаа үргэлжилнэ.' }
     : { en: reason ?? '', mn: reason ?? '' };
 
-  if (by) {
+  if (by || (restored && !open)) {
     const still = open ? { en: '', mn: '' } : { en: 'It is still closed.', mn: 'Хаалттай хэвээр.' };
 
     return {
-      en: { subject: `${by} restored ${name}`, body: `${still.en} ${now.en}`.trim() },
+      en: {
+        subject: by ? `${by} restored ${name}` : `${name} was restored`,
+        body: `${still.en} ${now.en}`.trim(),
+      },
       mn: {
-        subject: `${by} “${name}” ажлын орчныг сэргээлээ`,
+        subject: by ? `${by} “${name}” ажлын орчныг сэргээлээ` : `${name} сэргээгдлээ`,
         body: `${still.mn} ${now.mn}`.trim(),
       },
     };
@@ -84,20 +90,6 @@ const words = (org: Standing): Said => {
         mn: { subject: `${name} хаагдлаа`, body: now.mn },
       };
 };
-
-const ownersOf = (tx: Transaction, orgId: string) =>
-  tx
-    .select({ id: users.id, email: users.email })
-    .from(users)
-    .innerJoin(organizations, and(eq(organizations.id, users.orgId), eq(organizations.id, orgId)))
-    .where(
-      and(
-        eq(users.role, 'owner'),
-        eq(users.status, 'active'),
-        eq(users.canSignIn, true),
-        eq(users.isSupport, false),
-      ),
-    );
 
 /** What a member goes by: their name, or their email without one. */
 const nameOf = async (tx: Transaction, userId: string) => {
@@ -119,14 +111,14 @@ const linkFor = async (tx: Transaction, { open, purgeAt, by }: Standing) => {
 
 /**
  * Emails the owners how the organisation stands now, in the transaction that changed it
- * (`withSystem`); not the one who restored it, `restoredBy`. An account email, so it goes out while the organisation
- * is closed. It names its organisation, as the statements that close one do (`deletion.ts`): never
- * another's owners.
+ * (`withSystem`). `restored`: it was deleted until now, and the owner who restored it (`by`) isn't
+ * told. An account email, so it goes out while the organisation is closed. It names its organisation,
+ * as the statements that close one do (`deletion.ts`): never another's owners.
  */
 export const tellOwnersOfStanding = async (
   system: Transaction,
   orgId: string,
-  restoredBy?: string,
+  restored?: { by?: string },
 ) => {
   const languages = await languagesIn(system, orgId);
 
@@ -148,17 +140,18 @@ export const tellOwnersOfStanding = async (
 
     if (!org) return;
 
-    const doer = restoredBy ?? org.deletedBy;
+    const doer = restored?.by ?? org.deletedBy;
 
     const standing = {
       ...org,
       open: (org.status ?? 'active') === 'active',
+      restored: restored !== undefined,
       by: doer && (await nameOf(tx, doer)),
     };
 
     const said = words(standing);
     const button = await linkFor(tx, standing);
-    const owners = (await ownersOf(tx, orgId)).filter(({ id }) => id !== restoredBy);
+    const owners = (await ownersOf(tx, orgId)).filter(({ id }) => id !== restored?.by);
 
     await sendEmail(
       tx,

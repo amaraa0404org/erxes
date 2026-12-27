@@ -6,6 +6,7 @@ import {
   authTokens,
   caller,
   type Db,
+  entitlements,
   newId,
   organizations,
   requestOrgId,
@@ -21,6 +22,7 @@ import { recordAudit } from '~/modules/audit/audit.service';
 import { appPageLink, sendEmail } from '~/modules/email/email';
 import { hashPassword, randomToken, safeEqual, sha256 } from '~/lib/crypto';
 import { notDeleted } from '~/modules/organizations/live';
+import { requireOpenToPrograms } from '~/modules/plans/programs';
 import { memberLabel } from '~/modules/users/userRows';
 import { asMember } from './account.service';
 
@@ -71,6 +73,13 @@ export const issue = async <T extends { id: string }>(
   return tokens.map(({ member, id, secret }) => ({ ...member, token: `${id}.${secret}` }));
 };
 
+/** An invitation doesn't run out while its organisation is closed: it gets the time back. */
+const inTime = (purpose: (typeof AUTH_TOKEN_PURPOSES)[number]) =>
+  gt(
+    authTokens.expiresAt,
+    purpose === 'invite' ? sql`coalesce(${entitlements.closedAt}, now())` : sql`now()`,
+  );
+
 /**
  * Finds a valid, unused link. The id says where to look (the one lookup
  * before the organisation is known); the secret must match its hash.
@@ -85,12 +94,13 @@ export const redeem = async (token: string, purpose: (typeof AUTH_TOKEN_PURPOSES
       .select(getTableColumns(authTokens))
       .from(authTokens)
       .innerJoin(organizations, and(eq(organizations.id, authTokens.orgId), notDeleted))
+      .leftJoin(entitlements, eq(entitlements.orgId, authTokens.orgId))
       .where(
         and(
           eq(authTokens.id, id),
           eq(authTokens.purpose, purpose),
           isNull(authTokens.usedAt),
-          gt(authTokens.expiresAt, sql`now()`),
+          inTime(purpose),
         ),
       )
       .limit(1),
@@ -161,9 +171,18 @@ const emailOfAccount = async (accountId: string) => {
   return account?.email;
 };
 
+/** An invitation's link, while its organisation is open: nobody joins a closed one. */
+const invitationOf = async (token: string) => {
+  const row = await redeem(token, 'invite');
+
+  await requireOpenToPrograms(row.orgId);
+
+  return row;
+};
+
 /** What the page an invitation link opens shows: only its holder, the invited person, asks. */
 export const invitationInfo = async (token: string) => {
-  const row = await redeem(token, 'invite');
+  const row = await invitationOf(token);
 
   const { accountId, ...invitation } = await withOrg(row.orgId, async (tx) => {
     const [user] = await tx
@@ -259,7 +278,7 @@ interface Joining {
 
 /** Joins with an invitation link: the member becomes active and the link is used up. */
 export const joinWithInvitation = async (input: Joining) => {
-  const row = await redeem(input.token, 'invite');
+  const row = await invitationOf(input.token);
   const fullName = [input.firstName, input.lastName].filter(Boolean).join(' ') || undefined;
 
   await withOrg(row.orgId, async (tx) => {

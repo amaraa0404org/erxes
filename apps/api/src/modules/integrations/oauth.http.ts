@@ -7,6 +7,7 @@ import { config } from '~/config';
 import { memberOf } from '~/http/members';
 import { membersOfSession } from '~/http/auth';
 import { appLink, appPageLink } from '~/modules/email/email';
+import { requireOpenToPrograms } from '~/modules/plans/programs';
 import { exchangeCode, openState, signInApp } from './oauth';
 import { saveSignIn } from './signIns';
 
@@ -38,11 +39,16 @@ const refuse = (res: Response, status: number, text: string) => {
   res.status(status).type('text/plain').send(text);
 };
 
-/** The member who started the sign-in, if this browser's session still works as them. */
+/**
+ * The member who started the sign-in, if this browser's session still works as them; a workspace
+ * closed meanwhile connects nothing.
+ */
 export const startedHere = async (req: Request, state: Pick<State, 'userId' | 'orgId'>) => {
   const mine = (await membersOfSession(req)).find(
     ({ orgId, userId }) => orgId === state.orgId && userId === state.userId,
   );
+
+  if (mine) await requireOpenToPrograms(mine.orgId);
 
   return mine ? memberOf(mine.orgId, mine.userId, mine.sessionVersion) : null;
 };

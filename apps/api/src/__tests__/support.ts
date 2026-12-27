@@ -160,10 +160,11 @@ export const useTestServer = (log?: Logger) => {
 /**
  * Two organisations on a test server: Acme with its owner, an active member and
  * a disabled one, and Globex with its owner. `owner()`, `member()` and `other()`
- * are those members' clients, `hr(org)` the test plugin's for Acme or `org`.
+ * are those members' clients, `hr(org)` the test plugin's for Acme or `org`. `log` as in
+ * `useTestServer`.
  */
-export const useTwoOrgs = () => {
-  const server = useTestServer();
+export const useTwoOrgs = (log?: Logger) => {
+  const server = useTestServer(log);
   const ids = { org: '', otherOrg: '', owner: '', member: '', disabled: '', otherOwner: '' };
 
   beforeAll(async () => {

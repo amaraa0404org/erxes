@@ -12,6 +12,7 @@ import { AssistantHost } from '~/modules/assistant/AssistantHost';
 import { pickingState } from '~/modules/assistant/pickerSession';
 import { ChatHost } from '~/modules/chat/ChatHost';
 import { usePluginTranslations } from '~/modules/plugins/pluginText';
+import { ClosedBar } from '~/modules/navigation/ClosedBar';
 import { CoreTab } from '~/modules/navigation/CoreTab';
 import { useIsClosed } from '~/modules/plan/usePlan';
 import { useSettingsReturn } from '~/modules/settings/components/settingsReturn';
@@ -62,8 +63,7 @@ const PageProviders = ({ children }: PropsWithChildren) => (
 );
 
 /** The open page; of a closed workspace only Billing, where it may be opened again. */
-const Page = () => {
-  const closed = useIsClosed();
+const Page = ({ closed }: { closed: boolean }) => {
   const onBilling = useMatch(paths.settings.billing) !== null;
 
   if (!closed || onBilling) return <PageOutlet />;
@@ -75,8 +75,11 @@ const Page = () => {
   );
 };
 
-/** The open page with the panels beside it: what the page picker selects parts of. */
-const PageArea = () => (
+/**
+ * The open page with the panels beside it: what the page picker selects parts of. A closed
+ * workspace has no panels; the ones open at the closing are back when it opens.
+ */
+const PageArea = ({ closed }: { closed: boolean }) => (
   <div
     data-pick-area
     className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden print:block print:overflow-visible"
@@ -88,24 +91,29 @@ const PageArea = () => (
         className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background outline-none print:block print:overflow-visible"
       >
         <PageProviders>
-          <Page />
+          <Page closed={closed} />
         </PageProviders>
       </main>
+      {!closed && (
+        <div className="contents print:hidden">
+          <AssistantHost />
+          <ChatHost />
+        </div>
+      )}
+    </div>
+    {!closed && (
       <div className="contents print:hidden">
-        <AssistantHost />
-        <ChatHost />
+        <SidePanelLayout />
       </div>
-    </div>
-    <div className="contents print:hidden">
-      <SidePanelLayout />
-    </div>
+    )}
   </div>
 );
 
 /**
  * The signed-in frame: the top bar, then the open
  * app, which draws its own sidebar (AppLayout) or, for plugins, everything. Plugins' floating
- * widgets sit beside it, so a navigation keeps them mounted.
+ * widgets sit beside it, so a navigation keeps them mounted. Closed, the workspace is its page, a
+ * bar with what still works and the person's own notifications.
  */
 export const MainLayout = () => {
   // Inbox and timelines update as changes happen (one stream per browser).
@@ -115,19 +123,23 @@ export const MainLayout = () => {
   usePluginTranslations();
 
   const appearance = useMemberAppearance();
+  const closed = useIsClosed();
+  const Bar = closed ? ClosedBar : CoreTab;
 
   return (
     <FramedShell
       appearance={appearance}
-      renderBar={({ vertical, atEnd }) => <CoreTab vertical={vertical} atEnd={atEnd} />}
+      renderBar={({ vertical, atEnd }) => <Bar vertical={vertical} atEnd={atEnd} />}
       outside={
-        <div className="contents print:hidden">
-          <PageProviders>
-            <LoadingBoundary fallback={null}>
-              <PluginFloatingWidgets />
-            </LoadingBoundary>
-          </PageProviders>
-        </div>
+        !closed && (
+          <div className="contents print:hidden">
+            <PageProviders>
+              <LoadingBoundary fallback={null}>
+                <PluginFloatingWidgets />
+              </LoadingBoundary>
+            </PageProviders>
+          </div>
+        )
       }
     >
       <div className="contents print:hidden">
@@ -135,12 +147,12 @@ export const MainLayout = () => {
           <Banners />
         </LoadingBoundary>
       </div>
-      <BranchLine rail={appearance.layout === 'sidebar'} />
-      <PageArea />
+      {!closed && <BranchLine rail={appearance.layout === 'sidebar'} />}
+      <PageArea closed={closed} />
       <LoadingBoundary fallback={null}>
         <NotificationAlerts />
       </LoadingBoundary>
-      <PickerHost />
+      {!closed && <PickerHost />}
     </FramedShell>
   );
 };

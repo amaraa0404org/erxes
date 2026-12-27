@@ -137,9 +137,12 @@ describe('every workspace, as an extension manages them', { timeout: 120_000 }, 
     expect(loggedEmails[0]?.text).toContain('Write to billing@shop.test.');
 
     expect(await t.owner().saas.plan({})).toMatchObject({ closedReason: reason });
+    // Whoever doesn't own it sees whom to ask.
+    expect(await t.owner().saas.plan({})).toMatchObject({ owners: [] });
     expect(await t.member().saas.plan({})).toMatchObject({
       organizationStatus: 'suspended',
       closedReason: null,
+      owners: [{ id: t.ids.owner, email: 'owner@acme.mn', fullName: null, avatarUrl: null }],
     });
 
     expect(await allWorkspaces.get(t.ids.org)).toMatchObject({
@@ -154,6 +157,7 @@ describe('every workspace, as an extension manages them', { timeout: 120_000 }, 
     await allWorkspaces.setStatus(t.ids.org, 'active');
     await settle();
     expect(told()).toEqual(['owner@acme.mn: Acme is closed', 'owner@acme.mn: Acme is open again']);
+    expect(await t.member().saas.plan({})).toMatchObject({ owners: [] });
     expect(await allWorkspaces.get(t.ids.org)).toMatchObject({ closedReason: null });
 
     const { data } = await t.owner().audit.list({ action: 'organization.status_changed' });
@@ -165,6 +169,15 @@ describe('every workspace, as an extension manages them', { timeout: 120_000 }, 
     await expect(allWorkspaces.setStatus('nobody', 'active')).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
+  });
+
+  it('closes none without a word why', async () => {
+    for (const reason of ['', ' \n '])
+      await expect(
+        allWorkspaces.setStatus(t.ids.org, 'suspended', { reason }),
+      ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+
+    expect(await allWorkspaces.get(t.ids.org)).toMatchObject({ status: 'active' });
   });
 
   it('keeps one closed that was closed before it was deleted and restored', async () => {
@@ -185,10 +198,13 @@ describe('every workspace, as an extension manages them', { timeout: 120_000 }, 
     await settle();
     expect(told().toSorted()).toEqual([
       'owner@acme.mn: Acme is closed',
-      'owner@acme.mn: Acme is closed',
       'owner@acme.mn: Acme is open again',
       'owner@acme.mn: Acme was deleted',
+      'owner@acme.mn: Acme was restored',
     ]);
+    expect(loggedEmails.find(({ subject }) => subject === 'Acme was restored')?.text).toContain(
+      'It is still closed. Unpaid',
+    );
   });
 });
 

@@ -3,6 +3,7 @@ import { requestSerializers } from '@erxes/plugin-sdk/logger';
 import type { Logger, SerializedRequest } from 'pino';
 import { pinoHttp } from 'pino-http';
 import { randomUUID } from '~/lib/crypto';
+import { closedCodeOf } from './closedDoor';
 
 const REQUEST_ID = /^[\w.:-]{8,100}$/;
 
@@ -39,10 +40,12 @@ export const requestLogger = (log: Logger) =>
       ignore: (req) => req.url === '/health' || req.url === '/ready',
     },
     customLogLevel: (_req, res, error) => {
-      if (error || res.statusCode >= 500) return 'error';
+      if (error || (res.statusCode >= 500 && !closedCodeOf(res))) return 'error';
 
       return res.statusCode >= 400 ? 'warn' : 'info';
     },
+    customErrorMessage: (_req, res) =>
+      closedCodeOf(res) ? 'request completed' : 'request errored',
     serializers: {
       ...requestSerializers,
       // oRPC's logging plugin binds a `req` too, with `url` as a URL.
@@ -56,8 +59,9 @@ export const requestLogger = (log: Logger) =>
       ...line,
       req,
     }),
-    customErrorObject: (req, _res, _error, line: Record<string, unknown>) => ({
-      ...line,
-      req,
-    }),
+    customErrorObject: (req, res, _error, { err, ...line }: Record<string, unknown>) => {
+      const code = closedCodeOf(res);
+
+      return { ...line, ...(code ? { code } : { err }), req };
+    },
   });

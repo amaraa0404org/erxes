@@ -23,6 +23,29 @@ export const age = (orgId: string, hours: number) =>
     where data->>'orgId' = ${orgId} and state < 'active'
   `);
 
+/** This many hours go by while the organisation is closed: everything with a time is that much older. */
+export const passWhileClosed = async (orgId: string, hours: number) => {
+  const earlier = (column: string) =>
+    sql`${sql.identifier(column)} = ${sql.identifier(column)} - make_interval(hours => ${hours})`;
+
+  await adminDb().execute(sql`
+    update core_queue.job set ${earlier('start_after')}
+    where data->>'orgId' = ${orgId} and state < 'active'
+  `);
+
+  for (const [table, column] of [
+    ['core_entitlements', 'closed_at'],
+    ['core_automation_runs', 'waiting_until'],
+    ['core_agent_escalations', 'expires_at'],
+    ['core_auth_tokens', 'expires_at'],
+    ['core_oauth_refresh_tokens', 'expires_at'],
+  ] as const) {
+    await adminDb().execute(
+      sql`update ${sql.identifier(table)} set ${earlier(column)} where org_id = ${orgId}`,
+    );
+  }
+};
+
 /** Acme and Globex (`useAutomations`), a system that takes posts, and Acme's closing and opening. */
 export const useClosing = () => {
   const t = useAutomations();

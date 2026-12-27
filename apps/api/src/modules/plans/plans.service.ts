@@ -11,8 +11,10 @@ import {
 import { eq, isNull } from 'drizzle-orm';
 import { config } from '~/config';
 import { planSource } from '~/extensions/extensions';
+import { fromBrowser } from '~/http/access';
 import { fail } from '~/http/errors';
 import { isModelSelectionLocked } from '~/modules/assistant/locked';
+import { ownersOf } from '~/modules/organizations/owners';
 import {
   accessOf,
   type EntitlementRow,
@@ -21,6 +23,7 @@ import {
   readOnlyUntil,
 } from './access';
 import { entitlementsOf } from './entitlements';
+import { requireOpenToPrograms } from './programs';
 
 /** What members still reach in a closed organisation: why, the pages that reopen it, signing out. */
 const CLOSED_ALLOWED = [
@@ -67,7 +70,8 @@ const refusalOf = (req: GuardedRequest, row: EntitlementRow | null) => {
 
 /**
  * After authentication: a closed organisation (`inactive` or `suspended`)
- * lets no member or plugin in; a plugin that is `off` is refused, and a
+ * lets no member or plugin in, and answers an API key or a connected app as it does every
+ * program outside (`requireOpenToPrograms`); a plugin that is `off` is refused, and a
  * `read_only` one can read but not change anything in core (402).
  */
 export const standingGuard = async (
@@ -75,10 +79,16 @@ export const standingGuard = async (
   _res: unknown,
   next: (error?: unknown) => void,
 ) => {
-  const { type } = caller();
-  const orgId = (type === 'user' || type === 'plugin') && scopedOrgId();
+  const who = caller();
+  const orgId = (who.type === 'user' || who.type === 'plugin') && scopedOrgId();
 
   if (!orgId) return next();
+
+  if (who.type === 'user' && !fromBrowser(who)) {
+    await requireOpenToPrograms(orgId);
+
+    return next();
+  }
 
   const plan = await (req.path === PAGE_START ? entitlementsOf(orgId, 0) : entitlementsOf(orgId));
   const refusal = refusalOf(req, plan);
@@ -138,6 +148,7 @@ export const subscriptionInfo = async (): Promise<SubscriptionInfo> => {
   const who = caller();
   const row = await entitlementsOf(orgId);
   const planned = planSource() !== null;
+  const asks = organizationDisabled(row) && who.type === 'user' && who.role !== 'owner';
 
   return {
     saas: planned,
@@ -146,6 +157,7 @@ export const subscriptionInfo = async (): Promise<SubscriptionInfo> => {
     aiLocked: isModelSelectionLocked(),
     organizationStatus: row?.orgStatus ?? 'active',
     closedReason: who.type === 'user' && RUN_IT.has(who.role) ? (row?.closedReason ?? null) : null,
+    owners: asks ? await withOrg(orgId, (tx) => ownersOf(tx, orgId)) : [],
     plugins: planned ? await withOrg(orgId, (tx) => planPlugins(tx, row)) : [],
     checkedAt: planned ? (row?.fetchedAt?.toISOString() ?? null) : null,
   };

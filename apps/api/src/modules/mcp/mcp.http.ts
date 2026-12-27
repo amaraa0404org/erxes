@@ -1,5 +1,6 @@
 import { caller, enterScope, requestOrgId, withOrg } from '@erxes/core-db';
 import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node';
+import { PAUSED_RETRY_AFTER } from '@erxes/plugin-sdk/standing';
 import { ORPCError } from '@orpc/server';
 import {
   type NextFunction,
@@ -9,11 +10,11 @@ import {
   Router,
 } from 'express';
 import { mcpCallerOf } from '~/http/auth';
+import { answersClosed, closedDoorOf } from '~/http/closedDoor';
 import { installedPlugins } from '~/modules/apiTools/plugins';
 import { getSettings } from '~/modules/assistant/settings.service';
 import { APP_SCOPES, apiBaseOf, mcpResourceOf, originOf } from '~/modules/oauth/oauthClients';
-import { organizationDisabled } from '~/modules/plans/access';
-import { entitlementsOf } from '~/modules/plans/entitlements';
+import { requireOpenToPrograms } from '~/modules/plans/programs';
 import { mcpServer } from './mcpServer';
 
 /** Where an MCP client finds how to get a token for the server (RFC 9728). */
@@ -35,8 +36,21 @@ const protectedResource = (req: Request, res: Response) => {
 };
 
 /** A JSON-RPC error with no request id, as the transport answers what it can't take. */
-const rpcError = (res: Response, status: number, message: string) =>
-  res.status(status).json({ jsonrpc: '2.0', error: { code: -32_000, message }, id: null });
+const rpcError = (res: Response, status: number, message: string, data?: { code: string }) =>
+  res.status(status).json({ jsonrpc: '2.0', error: { code: -32_000, message, data }, id: null });
+
+/** The refusal of a closed organisation (`requireOpenDoor`) MCP's way, its code as the data. */
+const answerClosed = (error: unknown, _req: Request, res: Response, next: NextFunction) => {
+  const closed = closedDoorOf(error);
+
+  if (!closed || !(error instanceof ORPCError)) return next(error);
+
+  answersClosed(res, error);
+
+  if (closed === 'paused') res.set('Retry-After', String(PAUSED_RETRY_AFTER));
+
+  return rpcError(res, error.status, error.message, { code: String(error.code) });
+};
 
 /**
  * A page on another site must not reach the server through its visitor's browser (DNS
@@ -80,8 +94,7 @@ const authenticateMcp = async (req: Request, res: Response, next: NextFunction) 
 
   if (!resolved?.orgId || resolved.caller.type !== 'user') return challenge(req, res);
 
-  if (organizationDisabled(await entitlementsOf(resolved.orgId)))
-    return rpcError(res, 403, 'This workspace is closed');
+  await requireOpenToPrograms(resolved.orgId);
 
   return enterScope(resolved.caller, resolved.orgId, next);
 };
@@ -127,7 +140,7 @@ export const mcpRoutes = (limits: { calls: RequestHandler }) => {
   const routes = Router();
 
   routes.get(METADATA_PATH, protectedResource);
-  routes.post('/core/v1/mcp', sameOrigin, limits.calls, authenticateMcp, serve);
+  routes.post('/core/v1/mcp', sameOrigin, limits.calls, authenticateMcp, serve, answerClosed);
   // No server-sent stream without sessions: every answer comes back on its own POST.
   routes.all('/core/v1/mcp', (_req, res) => rpcError(res, 405, 'Send JSON-RPC as a POST'));
 

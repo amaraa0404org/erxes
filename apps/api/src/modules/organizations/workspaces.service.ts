@@ -17,6 +17,7 @@ import { forgetEntitlements, refreshEntitlements } from '~/modules/plans/entitle
 import { tellOwnersOfStanding } from './closingNotices';
 import { restoreWorkspace, startWorkspaceDeletion } from './deletion';
 import { insertOrganization } from './organizations.service';
+import { giveTimeBack } from './timeBack';
 import { tellPluginManagers } from './workspaceNotices';
 
 const PAGE = 50;
@@ -163,8 +164,18 @@ const create: Workspaces['create'] = async ({ name, subdomain, country, owner })
   return { orgId: organization.id };
 };
 
+const requireReason = (reason: string) => {
+  if (reason.trim()) return;
+
+  const message = 'Say why it is closed: its owners read it';
+
+  throw fail('INVALID_INPUT', message, { issues: [{ path: ['reason'], message }] });
+};
+
 /** Opens or closes a workspace. One waiting to be removed opens only by restoring it. */
 const setStatus: Workspaces['setStatus'] = async (orgId, ...[status, why]) => {
+  if (why) requireReason(why.reason);
+
   const reason = why?.reason ?? null;
 
   const change = () =>
@@ -192,6 +203,8 @@ const setStatus: Workspaces['setStatus'] = async (orgId, ...[status, why]) => {
       const was = { status: before?.status ?? 'active', reason: before?.reason ?? null };
 
       if (was.status === status && was.reason === reason) return false;
+
+      if (status === 'active') await giveTimeBack(tx, orgId);
 
       const now = { orgStatus: status, closedReason: reason };
 

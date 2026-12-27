@@ -2,6 +2,7 @@ import { accounts, aiUsage, users } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
+import { allWorkspaces } from '~/modules/organizations/workspaces.service';
 import { adminDb, useTestDatabase } from './db';
 import { settle } from './settle';
 import { fakeModel } from './fakeModel';
@@ -227,6 +228,20 @@ describe('one account in many workspaces', () => {
         api.send({ message: 'Hello', workspaceId: t.ids.initech }),
       ).rejects.toMatchObject({ code: 'NOT_CONNECTED' });
 
+      // Nor does a closed one, which is no longer read either.
+      await allWorkspaces.setStatus(t.ids.acme, 'suspended', { reason: 'Unpaid' });
+
+      const chats = gateway.chats().length;
+
+      await expect(api.send({ message: 'More', workspaceId: t.ids.acme })).rejects.toMatchObject({
+        code: 'NOT_CONNECTED',
+      });
+      await expect(
+        api.send({ message: 'Who?', workspaceId: t.ids.acme, organizationIds: [t.ids.acme] }),
+      ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+      expect(gateway.chats()).toHaveLength(chats);
+      await allWorkspaces.setStatus(t.ids.acme, 'active');
+
       const buyUrl = 'https://app.example.test/billing';
 
       gateway.script(() => ({
@@ -275,6 +290,13 @@ describe('one account in many workspaces', () => {
       expect((await pat.inOrg(t.ids.globex).personal.history({ id: reply.id })).messages).toEqual(
         reply.messages,
       );
+      // Out of sight while one of them is closed.
+      await allWorkspaces.setStatus(t.ids.globex, 'suspended', { reason: 'Unpaid' });
+      await expect(api.history({ id: reply.id })).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+      expect(await api.threads({})).toEqual([]);
+      await allWorkspaces.setStatus(t.ids.globex, 'active');
+      expect(await api.threads({})).toHaveLength(1);
+
       await api.leave({ organizationId: t.ids.globex });
       await expect(api.history({ id: reply.id })).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
       expect(await api.threads({})).toEqual([]);

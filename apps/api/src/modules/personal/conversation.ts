@@ -14,7 +14,7 @@ import { fail } from '~/http/errors';
 import { memberOf } from '~/http/members';
 import { searchRecords } from '../search/search.service';
 import { answerFor } from './answer';
-import { accessible } from './membership';
+import { openNow } from './openNow';
 import type { Person } from './session';
 
 type Input = InferContractRouterInputs<typeof coreContract>['personal']['send'];
@@ -30,7 +30,7 @@ const changed = () =>
   fail('TAKEN', 'This chat changed. Reopen it before sending again.', { field: 'revision' });
 
 const permissions = async (person: Person) => {
-  const spaces = await accessible(person);
+  const spaces = await openNow(person);
 
   const entries = await Promise.all(
     spaces.map(async (space) => {

@@ -7,6 +7,7 @@ import { config } from '~/config';
 import { membersOfSession } from '~/http/auth';
 import { requestedOrg } from '~/http/requestedOrg';
 import { ISSUER, verifyJwt } from '~/lib/signing';
+import { requireOpenToPrograms } from '~/modules/plans/programs';
 import { actsNow } from '~/modules/supportAccess/onVisit';
 import { registerClient } from './oauthApps';
 import {
@@ -49,7 +50,7 @@ const CONSENT_PAGE = '/connect';
 /**
  * The member an app would act as: the session's one, or the signed-in person's in the workspace
  * they chose (`erxesOrg`) or the app belongs to. `choose` when they work in several and named none;
- * `outsider` when they are signed in and not a member there.
+ * `outsider` when they are signed in and not a member there. A closed workspace refuses by itself.
  */
 const memberOfSession = async (req: Request, client: OAuthClient) => {
   const mine = await membersOfSession(req);
@@ -58,6 +59,9 @@ const memberOfSession = async (req: Request, client: OAuthClient) => {
   if (!orgId && mine.length > 1) return 'choose';
 
   const session = orgId ? mine.find((row) => row.orgId === orgId) : mine[0];
+  const chosen = orgId ?? session?.orgId;
+
+  if (chosen) await requireOpenToPrograms(chosen);
 
   if (!session) return mine.length ? 'outsider' : null;
 
@@ -277,6 +281,8 @@ oauthRouter.get('/userinfo', async (req, res) => {
 
     return;
   }
+
+  await requireOpenToPrograms(claims.org);
 
   const scopes = (claims.scope ?? '').split(' ');
 

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { orpc } from '@erxes/core-contract/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -48,8 +49,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+interface Standing {
+  organizationStatus?: 'active' | 'suspended';
+  /** An extension sells the workspace's plan: it has a Billing page. */
+  billing?: boolean;
+}
+
 /** The workspace's button in the bar; three things are unread in Northwind. */
-const render = async (state: WorkspaceState) => {
+const render = async (
+  state: WorkspaceState,
+  { organizationStatus = 'active', billing = false }: Standing = {},
+) => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async () =>
@@ -69,6 +79,31 @@ const render = async (state: WorkspaceState) => {
 
   const container = document.createElement('div');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+  client.setQueryData(orpc.saas.plan.queryKey(), {
+    saas: false,
+    owners: [],
+    pluginsManaged: false,
+    aiManaged: false,
+    aiLocked: false,
+    organizationStatus,
+    closedReason: null,
+    plugins: [],
+    checkedAt: null,
+  });
+  client.setQueryData(orpc.extensions.slots.queryKey(), {
+    store: null,
+    marketplace: [],
+    plugin: [],
+    billing: billing
+      ? {
+          extension: 'shop',
+          manifestUrl: '/shop/manifest.json',
+          remote: 'shop',
+          module: './Billing',
+        }
+      : null,
+  });
 
   document.body.append(container);
   root = createRoot(container);
@@ -140,5 +175,19 @@ describe('the workspace menu', () => {
 
     expect(items()[0]?.name).toBe('Invite people');
     expect(items().map(({ name }) => name)).not.toContain('Add a workspace');
+  });
+
+  it('keeps what works in a closed workspace: the others, Billing and leaving', async () => {
+    const closed = { organizationStatus: 'suspended', billing: true } as const;
+
+    await open(await render(stateOf(true, ACME, NORTHWIND), closed));
+
+    expect(items().map(({ name }) => name)).toEqual([
+      'Acme, Owner',
+      'Northwind, Member, 3 unread',
+      'Add a workspace',
+      'Billing',
+      'Leave workspace',
+    ]);
   });
 });
