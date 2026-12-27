@@ -1,82 +1,14 @@
-import { once } from 'node:events';
-import { createServer, type Server } from 'node:http';
 import { chatCallPeople, chatCalls, newId, users } from '@erxes/core-db';
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { jwtVerify } from 'jose';
-import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
-import { z } from 'zod';
+import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
 import { allWorkspaces } from '~/modules/organizations/workspaces.service';
 import { adminDb, useTestDatabase } from './db';
+import { opens, useLiveKit } from './liveKit';
 import { makeDue, settle } from './settle';
 import { useTwoOrgs } from './support';
 
 const TWO_MINUTES_AGO = sql`now() - interval '2 minutes'`;
-
-const SECRET = 'a-test-secret-of-thirty-two-characters';
-
-/** LiveKit's room service as core uses it: opening and closing rooms. */
-const useLiveKit = () => {
-  const opened: string[] = [];
-  const closed: string[] = [];
-  const state = { down: false };
-  let server: Server;
-
-  const answer = (path: string, body: unknown): [number, unknown] => {
-    if (state.down) return [400, { code: 'invalid_argument', msg: 'down' }];
-
-    if (path.endsWith('/CreateRoom')) {
-      opened.push(z.object({ name: z.string() }).parse(body).name);
-
-      return [200, {}];
-    }
-
-    closed.push(z.object({ room: z.string() }).parse(body).room);
-
-    return [200, {}];
-  };
-
-  beforeAll(async () => {
-    server = createServer((req, res) => {
-      let body = '';
-
-      req.on('data', (chunk: Buffer) => {
-        body += chunk.toString();
-      });
-      req.on('end', () => {
-        const [status, data] = answer(req.url ?? '', JSON.parse(body));
-
-        res.writeHead(status, { 'content-type': 'application/json' });
-        res.end(JSON.stringify(data));
-      });
-    }).listen(0);
-    await once(server, 'listening');
-
-    const address = server.address();
-
-    if (!address || typeof address === 'string') throw new Error('not listening on a port');
-
-    Object.assign(config.chat.calls, {
-      url: `http://127.0.0.1:${address.port}`,
-      apiKey: 'test-key',
-      apiSecret: SECRET,
-    });
-  });
-
-  afterAll(() => {
-    Object.assign(config.chat.calls, { url: undefined, apiKey: undefined, apiSecret: undefined });
-    server.close();
-  });
-
-  return { opened, closed, state };
-};
-
-/** What a member's key to a call lets them do. */
-const opens = async (token: string) => {
-  const { payload } = await jwtVerify(token, new TextEncoder().encode(SECRET));
-
-  return payload;
-};
 
 /** Two minutes go by for a call; `silent` people sent no sign of life meanwhile. */
 const passTime = async (callId: string, silent: string[]) => {
