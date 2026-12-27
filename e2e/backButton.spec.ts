@@ -167,7 +167,7 @@ test('back from a detour returns to the automation with its draft', async ({ pag
   await expect(name).toHaveValue(draft);
 });
 
-for (const width of [390, 360, 320]) {
+for (const width of [390, 375, 360, 320]) {
   test(`every button of the bar fits a phone ${width} px wide`, async ({ page }) => {
     await page.setViewportSize({ width, height: 780 });
 

@@ -2,6 +2,7 @@ import { orgBasePath, orpc, scopeCoreAddress, workspaceOrgId } from '@erxes/core
 import { orgOfPath, ownPage } from '@erxes/core-contract/workspacePaths';
 import { useQuery } from '@tanstack/react-query';
 import { stored } from 'erxes-ui';
+import { useAtomValue } from 'jotai';
 import { createContext, useContext } from 'react';
 import { z } from 'zod';
 import { nextPage } from '~/lib/nextPage';
@@ -38,6 +39,13 @@ export const lastWorkspaceState = stored<string | null>({
   schema: z.string().nullable(),
   initial: null,
 });
+
+/** The one of a person's `organizations` used last, else their first; undefined with none. */
+export const useLastWorkspace = <T extends { orgId: string }>(organizations: T[]) => {
+  const last = useAtomValue(lastWorkspaceState);
+
+  return organizations.find(({ orgId }) => orgId === last) ?? organizations[0];
+};
 
 /**
  * What a signed-out page sends to name its organisation (sign-in providers, password reset): the

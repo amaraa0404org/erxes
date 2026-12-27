@@ -1,7 +1,6 @@
 import {
   IconBuildingStore,
   IconCreditCard,
-  IconHome,
   IconLogout,
   IconSettings,
   IconUserPlus,
@@ -41,10 +40,6 @@ export const WorkspaceMenuItems = () => {
 
   return (
     <>
-      <DropdownMenu.LinkItem render={<Link to={paths.home} />}>
-        <IconHome />
-        {t('home')}
-      </DropdownMenu.LinkItem>
       {can('team.invite') && (
         <DropdownMenu.LinkItem render={<Link to={paths.settings.teamMembers} />}>
           <IconUserPlus />

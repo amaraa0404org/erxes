@@ -282,7 +282,6 @@
     "menu": "{{name}}, workspace menu",
     "menu-unread_one": "{{name}}, workspace menu, {{count}} unread in other workspaces",
     "menu-unread_other": "{{name}}, workspace menu, {{count}} unread in other workspaces",
-    "home": "Home",
     "invite": "Invite people",
     "settings": "Workspace settings",
     "billing": "Billing",

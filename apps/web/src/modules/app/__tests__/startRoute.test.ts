@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { i18nReady } from '~/i18n';
+import { HOME_ITSELF } from '~/lib/landing';
 import { paths } from '~/lib/paths';
 import { StartRoute } from '../StartRoute';
 
@@ -92,6 +93,13 @@ describe('opening erxes', () => {
   it('shows Home when the member’s role no longer opens the start page', async () => {
     member.startPage = 'automations';
     await open('/');
+
+    await vi.waitFor(() => expect(shown()).toBe('Home'));
+  });
+
+  it('shows Home in a new tab that was opened for it', async () => {
+    member.startPage = 'contacts';
+    await open(HOME_ITSELF);
 
     await vi.waitFor(() => expect(shown()).toBe('Home'));
   });

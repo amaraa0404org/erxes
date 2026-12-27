@@ -15,10 +15,11 @@ import { CoreTabAppTabs } from './CoreTabAppTabs';
 import { CoreTabActions, CoreTabBar, CoreTabDivider, CoreTabSettingsButton } from './CoreTabBar';
 import { CoreTabPickerTab } from './CoreTabPickerTab';
 import { CoreTabUserMenu } from './CoreTabUserMenu';
+import { WorkspaceHome } from './HomeButton';
 import { useAppTabs } from './useAppTabs';
 
 /**
- * The workspace's own bar: the way back, its name, the app launcher and open app tabs, then search,
+ * The workspace's own bar: the way back, Home, its name, the app launcher and open app tabs, then search,
  * assistant, notifications and settings, as a bar or (sidebar layout) a rail of icons. Each app
  * draws its own sidebar. The person sits at the end.
  */
@@ -37,7 +38,12 @@ export const CoreTab = ({
   usePluginsAhead();
 
   return (
-    <CoreTabBar vertical={vertical} atEnd={atEnd} back={<WorkspaceBack apps={apps} />}>
+    <CoreTabBar
+      vertical={vertical}
+      atEnd={atEnd}
+      back={<WorkspaceBack apps={apps} />}
+      home={<WorkspaceHome picking={picking} />}
+    >
       <WorkspaceMenu />
       {!vertical && <BranchInBar />}
       <CoreTabAppSwitcher
