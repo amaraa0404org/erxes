@@ -3,6 +3,7 @@ import { customerCodes } from '@erxes/core-db';
 import { createORPCClient } from '@orpc/client';
 import { OpenAPILink } from '@orpc/openapi-client/fetch';
 import { sql } from 'drizzle-orm';
+import type { Logger } from 'pino';
 import { beforeAll } from 'vite-plus/test';
 import { loggedEmails } from '~/modules/email/email';
 import { loggedSms } from '~/modules/sms/sms';
@@ -44,8 +45,8 @@ export const lastCode = async (to: string) => {
  * Acme and Globex (`useTwoOrgs`), where the test plugin `hr` keeps portals
  * (Acme's shop and outlet, Globex's shop), and a portal as a browser would call core.
  */
-export const useCustomers = () => {
-  const t = useTwoOrgs();
+export const useCustomers = (log?: Logger) => {
+  const t = useTwoOrgs(log);
   const sites: Record<Site, string> = { acme: '', outlet: '', globex: '' };
   /** Each portal's publishable key, as its apps ship it. */
   const keys: Record<Site, string> = { acme: '', outlet: '', globex: '' };

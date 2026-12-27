@@ -1,4 +1,4 @@
-import { orpc } from '@erxes/core-contract/client';
+import { isApiError, orpc } from '@erxes/core-contract/client';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { parseAsString, useQueryState } from 'nuqs';
 import { FullScreenSpinner } from '~/components/FullScreen';
@@ -61,6 +61,14 @@ export const AcceptInvitationPage = () => {
 
   if (info.isPending || setup.isPending || (multiOrg && me.isPending)) {
     return <FullScreenSpinner />;
+  }
+
+  if (isApiError(info.error, 'WORKSPACE_PAUSED')) {
+    return (
+      <AuthShell title={t('invite-closed', 'This workspace is closed for now')}>
+        <BackToSignIn />
+      </AuthShell>
+    );
   }
 
   if (info.isError) {

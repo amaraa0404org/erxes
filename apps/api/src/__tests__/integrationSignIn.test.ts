@@ -6,6 +6,7 @@ import { config } from '~/config';
 import { hashPassword, randomToken } from '~/lib/crypto';
 import { keyedOf } from '~/modules/integrations/registry';
 import { connectionKeys } from '~/modules/integrations/subscriptionState';
+import { allWorkspaces } from '~/modules/organizations/workspaces.service';
 import { createOrganization } from '~/modules/organizations/organizations.service';
 import { adminDb, useTestDatabase } from './db';
 import { urlOf } from './fakeGateway';
@@ -153,6 +154,15 @@ describe('Signing in to an app from Settings', { timeout: 300_000 }, () => {
     expect((await member.api.integrations.connections({ key: 'googlesheets' })).data).toEqual([
       expect.objectContaining({ id: connectedIn(started), name: 'Sales' }),
     ]);
+  });
+
+  it('connects nothing to a workspace that was closed meanwhile', async () => {
+    const callback = await startSignIn('Closed');
+
+    await allWorkspaces.setStatus(orgId, 'suspended', { reason: 'Unpaid' });
+    expect((await back(callback, member.cookie())).status).toBe(503);
+    await allWorkspaces.setStatus(orgId, 'active');
+    expect(await connections()).toHaveLength(1);
   });
 
   it('comes back to the page that started the sign-in, keeping its query', async () => {

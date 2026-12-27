@@ -2,9 +2,11 @@ import { agentEscalations, newId, users } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
+import { allWorkspaces } from '~/modules/organizations/workspaces.service';
+import { passWhileClosed } from './closing.fixture';
 import { adminDb, useTestDatabase } from './db';
 import { connectProvider, fakeModel, lastToolResult, type Script, userTextOf } from './fakeModel';
-import { settle } from './settle';
+import { makeDue, settle } from './settle';
 import { type CoreClient, useTwoOrgs } from './support';
 import { giveEmployeeRole, teamAgent } from './teamAgent';
 
@@ -200,6 +202,27 @@ describe('an AI employee refused what its giver lacks', { timeout: 120_000 }, ()
       status: 403,
       code: 'NOT_ALLOWED',
     });
+  });
+
+  it('waits its whole week for an answer, whatever time the workspace is closed', async () => {
+    const work = await refusedFor('emp-35');
+
+    await t.member().assistantWorks.escalate({ id: work.id });
+    await allWorkspaces.setStatus(t.ids.org, 'suspended', { reason: 'Unpaid' });
+    await passWhileClosed(t.ids.org, 8 * 24);
+    await allWorkspaces.setStatus(t.ids.org, 'active');
+    await settle();
+
+    const { escalation } = await workOn(t.owner(), 'emp-35');
+    const left = Date.parse(escalation?.expiresAt ?? '') - Date.now();
+
+    expect(escalation).toMatchObject({ status: 'open', canDecide: true });
+    expect(left / 86_400_000).toBeCloseTo(7, 1);
+
+    // The week is over now.
+    await makeDue();
+    await settle();
+    expect((await workOn(t.member(), 'emp-35')).escalation).toMatchObject({ status: 'expired' });
   });
 
   it('asks only holders who may also see the record', async () => {

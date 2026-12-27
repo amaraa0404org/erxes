@@ -1,6 +1,7 @@
 import { authTokens, organizations, roles, users, withSystem } from '@erxes/core-db';
 import { and, desc, eq, gt, isNull, or, type SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { openOrg } from '~/modules/plans/standing';
 import type { Person } from './session';
 
 type Invitee = Pick<Person, 'accountId' | 'email'>;
@@ -22,7 +23,7 @@ export const invitedAs = ({ accountId, email }: Invitee): SQL | undefined =>
     or(eq(users.invitedAccountId, accountId), sql`lower(${users.email}) = ${email}`),
   );
 
-/** Lists a person's active, unexpired workspace invitations. */
+/** Lists a person's active, unexpired workspace invitations; a closed workspace's wait unseen. */
 export const invitationsFor = async (person: Invitee) => {
   const rows = await withSystem('pending personal invitations', (tx) =>
     tx
@@ -45,7 +46,7 @@ export const invitationsFor = async (person: Invitee) => {
         and(eq(authTokens.orgId, users.orgId), eq(authTokens.userId, users.id), liveInvitation),
       )
       .leftJoin(inviters, and(eq(inviters.orgId, users.orgId), eq(inviters.id, users.invitedBy)))
-      .where(invitedAs(person))
+      .where(and(invitedAs(person), openOrg(users)))
       .orderBy(desc(authTokens.expiresAt), desc(authTokens.id)),
   );
 

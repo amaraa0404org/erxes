@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { useBillingEnabled } from '~/modules/extensions/useExtensionSlots';
+import { ClosedOwners } from './ClosedOwners';
 import { deleteAddress } from '~/modules/workspaces/delete/deleteLink';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { usePlan } from './usePlan';
@@ -14,7 +15,7 @@ import { usePlan } from './usePlan';
 export const ClosedWorkspace = () => {
   const { t } = useTranslation('workspace', { keyPrefix: 'closed' });
   const billing = useBillingEnabled();
-  const reason = usePlan().data?.closedReason;
+  const { closedReason: reason, owners = [] } = usePlan().data ?? {};
   const current = useWorkspaces()?.current;
   const isOwner = current?.owner === true;
   const person = useQuery(orpc.personal.get.queryOptions({ enabled: isOwner, retry: false }));
@@ -33,6 +34,11 @@ export const ClosedWorkspace = () => {
             <Empty.Description className="whitespace-pre-line">{reason}</Empty.Description>
           )}
         </Empty.Header>
+        {owners.length > 0 && (
+          <Empty.Content>
+            <ClosedOwners owners={owners} />
+          </Empty.Content>
+        )}
         {(billing || mayDelete) && (
           <Empty.Content>
             {billing && (

@@ -14,6 +14,7 @@ import { recordAudit } from '../audit/audit.service';
 import { asMember } from '../auth/account.service';
 import { activateInvited } from '../auth/tokens.service';
 import { notDeleted } from '../organizations/live';
+import { requireOpenToPrograms } from '../plans/programs';
 import { memberLabel, otherActiveOwners } from '../users/userRows';
 import { invitedAs, liveInvitation } from './invitationList';
 import { membershipsOf } from './membership';
@@ -38,6 +39,9 @@ const invitedMember = async (tx: Db, person: Person) => {
 /** Accepts an invitation from Profile, without its link: the email is the person's own. */
 export const acceptPendingInvitation = async (person: Person, orgId: string) => {
   await assertNotMember(person, orgId);
+  // Whoever isn't invited learns nothing of the workspace.
+  await withOrg(orgId, (tx) => invitedMember(tx, person));
+  await requireOpenToPrograms(orgId);
 
   const userId = await withOrg(orgId, async (tx) => {
     const { id } = await invitedMember(tx, person);

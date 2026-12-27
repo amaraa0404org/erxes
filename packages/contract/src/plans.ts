@@ -7,6 +7,7 @@ import {
 import { oc } from '@orpc/contract';
 import { COMMON_ERRORS, ERRORS } from './errors';
 import { z } from 'zod';
+import { User } from './users';
 
 /**
  * The plugin tiers, lowest first. erxes.io's lowest is Free, never billed; new.erxes.io has no Free
@@ -39,6 +40,8 @@ export const SubscriptionInfo = z.object({
   organizationStatus: OrganizationStatus,
   /** Why it is closed, for its owners and admins; null to everybody else. */
   closedReason: z.string().nullable(),
+  /** Whom to ask while it is closed; empty while it is open, and for an owner. */
+  owners: z.array(User.pick({ id: true, fullName: true, email: true, avatarUrl: true })),
   plugins: z.array(
     z.object({
       code: z.string(),

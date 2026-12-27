@@ -247,7 +247,10 @@ describe('who gets into a workspace', { timeout: 120_000 }, () => {
       await standing('suspended');
 
       try {
-        expect(await all()).toEqual(each('ORGANIZATION_DISABLED'));
+        expect(await all()).toEqual({
+          ...each('ORGANIZATION_DISABLED'),
+          key: 'WORKSPACE_PAUSED',
+        });
         await expect(pat.api.organizations.current({})).resolves.toBeDefined();
       } finally {
         await standing('active');
@@ -346,7 +349,7 @@ describe('who gets into a workspace', { timeout: 120_000 }, () => {
       expect(await list(t.ids.acme)).toBe(403);
 
       await allWorkspaces.setStatus(t.ids.globex, 'suspended', { reason: 'Unpaid' });
-      expect(await list()).toBe(403);
+      expect(await list()).toBe(503);
       await allWorkspaces.setStatus(t.ids.globex, 'active');
       expect(await list()).toBe(200);
 

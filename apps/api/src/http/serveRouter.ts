@@ -5,6 +5,7 @@ import { OpenAPIHandler } from '@orpc/openapi/node';
 import type { AnyContractRouter } from '@orpc/contract';
 import { type Router, onError, ORPCError, ValidationError } from '@orpc/server';
 import type { RequestHandler } from 'express';
+import { answersClosed, closedDoorOf } from '~/http/closedDoor';
 import { invalidInput } from '~/http/errors';
 import { logger } from '~/logger';
 import type { CoreContext } from '~/orpc';
@@ -24,8 +25,10 @@ export const serveRouter = (router: Router<AnyContractRouter, CoreContext>): Req
     clientInterceptors: [
       onError((error, { context }) => {
         // A paused organisation (`requireOpenDoor`): when to ask again.
-        if (error instanceof ORPCError && error.code === 'WORKSPACE_PAUSED')
+        if (closedDoorOf(error) === 'paused')
           context.res?.set('Retry-After', String(PAUSED_RETRY_AFTER));
+
+        if (context.res) answersClosed(context.res, error);
 
         // Input that fails the contract: one stable code, with zod's issues.
         if (error instanceof ORPCError && error.cause instanceof ValidationError) {

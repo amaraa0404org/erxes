@@ -4,6 +4,7 @@ import { memberOf } from '~/http/members';
 import { sha256 } from '~/lib/crypto';
 import { logger } from '~/logger';
 import { recordAudit } from '~/modules/audit/audit.service';
+import { requireOpenToPrograms } from '~/modules/plans/programs';
 import { markClientUsed } from './oauthApps';
 import { type OAuthClient, sameHash, splitCredential, usable } from './oauthClients';
 import { issueTokens } from './oauthTokens';
@@ -18,7 +19,10 @@ type Tokens = NonNullable<Awaited<ReturnType<typeof issueTokens>>>;
 const granted = (tokens: Tokens | null, refused: string): Grant =>
   tokens ? { tokens } : { refused };
 
-/** Tokens for an authorization code: once, by the client it was given to, with the PKCE verifier. */
+/**
+ * Tokens for an authorization code: once, by the client it was given to, with the PKCE verifier.
+ * A closed organisation's answer says so and leaves the code unused.
+ */
 export const exchangeCode = async (
   client: OAuthClient,
   form: { code?: string; redirect_uri?: string; code_verifier?: string; resource?: string },
@@ -46,6 +50,8 @@ export const exchangeCode = async (
   if (!form.code_verifier || sha256(form.code_verifier, 'base64url') !== code.codeChallenge) {
     return { refused: 'The PKCE verifier does not match' };
   }
+
+  await requireOpenToPrograms(code.orgId);
 
   const tokens = await withOrg(code.orgId, async (tx) => {
     const [used] = await tx
@@ -79,7 +85,11 @@ export const exchangeCode = async (
   return granted(tokens, 'The code is not valid');
 };
 
-/** Rotates a refresh token; a reused one revokes its whole family. */
+/**
+ * Rotates a refresh token; a reused one revokes its whole family. A closed organisation's answer
+ * is never that the token isn't valid, on which an app forgets its connection: the token stays as
+ * it is, for when the organisation opens.
+ */
 export const refreshGrant = async (
   client: OAuthClient,
   form: { refresh_token?: string; resource?: string },
@@ -101,6 +111,8 @@ export const refreshGrant = async (
   ) {
     return { refused: 'The refresh token is not valid' };
   }
+
+  await requireOpenToPrograms(token.orgId);
 
   const tokens = await withOrg(token.orgId, async (tx) => {
     const [current] = await tx

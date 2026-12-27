@@ -1,6 +1,5 @@
 import { isSameName } from '@erxes/core-contract';
 import {
-  authTokens,
   entitlements,
   files,
   organizations,
@@ -12,7 +11,7 @@ import {
   withOrg,
   withSystem,
 } from '@erxes/core-db';
-import { and, count, eq, gt, isNotNull, isNull, lte, ne, sql } from 'drizzle-orm';
+import { and, count, eq, gt, isNotNull, lte, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
 import { extensions } from '~/extensions/extensions';
@@ -26,6 +25,7 @@ import { recordAccountEvent } from '~/modules/personal/activity';
 import { assertPlaceFor, holdPlaces } from '~/modules/personal/places';
 import { forgetEntitlements } from '~/modules/plans/entitlements';
 import { tellOwnersOfStanding } from './closingNotices';
+import { giveTimeBack } from './timeBack';
 
 const log = logger.child({ component: 'workspaces' });
 
@@ -272,20 +272,24 @@ export const startWorkspaceDeletion = async (orgId: string, how: Deletion) => {
   return deleted;
 };
 
-/** Waiting invitations lost no time while nobody could accept them. */
-const extendInvitations = (tx: Transaction, deletedAt: Date) =>
-  tx
-    .update(authTokens)
-    .set({
-      expiresAt: sql`${authTokens.expiresAt} + (now() - ${deletedAt.toISOString()}::timestamptz)`,
-    })
-    .where(
-      and(
-        eq(authTokens.purpose, 'invite'),
-        isNull(authTokens.usedAt),
-        gt(authTokens.expiresAt, deletedAt),
-      ),
-    );
+/** Opens a restored workspace, unless it was closed for a reason before it was deleted. */
+const openRestored = async (tx: Transaction, orgId: string) => {
+  const [standing] = await tx
+    .select({ reason: entitlements.closedReason })
+    .from(entitlements)
+    .innerJoin(organizations, eq(organizations.id, entitlements.orgId))
+    .where(isWorkspace(orgId))
+    .limit(1);
+
+  if (!standing || standing.reason !== null) return;
+
+  await giveTimeBack(tx, orgId);
+  await tx
+    .update(entitlements)
+    .set({ orgStatus: 'active' })
+    .from(organizations)
+    .where(and(isWorkspace(orgId), eq(entitlements.orgId, organizations.id)));
+};
 
 /**
  * What an owner's restoring needs besides being in time: a workspace the server deleted isn't
@@ -312,10 +316,8 @@ export const restoreWorkspace = async (orgId: string, by?: ByOwner) => {
 
     if (!org) throw fail('NOT_FOUND', 'No such workspace');
 
-    const { deletedAt } = org;
-
     // Not deleted: nothing to undo.
-    if (!deletedAt) return false;
+    if (!org.deletedAt) return false;
 
     if (by) await assertMayRestore(tx, by, org.deletedBy);
 
@@ -331,20 +333,9 @@ export const restoreWorkspace = async (orgId: string, by?: ByOwner) => {
         throw fail('RESTORE_TOO_LATE', 'Its restore window ended: it is being removed');
       }
 
-      await scoped
-        .update(entitlements)
-        .set({ orgStatus: 'active' })
-        .from(organizations)
-        .where(
-          and(
-            isWorkspace(orgId),
-            eq(entitlements.orgId, organizations.id),
-            isNull(entitlements.closedReason),
-          ),
-        );
-      await extendInvitations(scoped, deletedAt);
+      await openRestored(scoped, orgId);
     });
-    await tellOwnersOfStanding(tx, orgId, by?.userId);
+    await tellOwnersOfStanding(tx, orgId, { by: by?.userId });
     await record(tx, { orgId, name: org.name, by }, 'restored');
 
     return true;

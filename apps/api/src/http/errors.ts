@@ -5,6 +5,7 @@ import { ORPCError, type ValidationError } from '@orpc/server';
 import type { NextFunction, Request, Response } from 'express';
 import { DatabaseError } from 'pg';
 import { z } from 'zod';
+import { answersClosed, closedDoorOf } from './closedDoor';
 
 type DataOf<C extends ErrorCode> = (typeof ERRORS)[C] extends { data: infer S extends z.ZodType }
   ? z.input<S>
@@ -240,12 +241,6 @@ const fromBodyParser = (error: unknown) => {
   return fail('REQUEST_TOO_LARGE', `Requests can be up to ${maxSizeMb} MB`, { maxSizeMb });
 };
 
-/** What a caller from outside gets of a closed organisation (`requireOpenDoor`). */
-const CLOSED = new Map<string, 'paused' | 'deleted'>([
-  ['WORKSPACE_PAUSED', 'paused'],
-  ['WORKSPACE_GONE', 'deleted'],
-]);
-
 /**
  * Express's error handler, for what fails outside oRPC (Express routes, auth,
  * body parsing): the same body oRPC sends, a page of a closed organisation where a
@@ -253,7 +248,7 @@ const CLOSED = new Map<string, 'paused' | 'deleted'>([
  */
 export const answerError = (error: unknown, req: Request, res: Response, _next: NextFunction) => {
   const known = fromBodyParser(error);
-  const closed = known instanceof ORPCError ? CLOSED.get(String(known.code)) : undefined;
+  const closed = closedDoorOf(known);
 
   const answer =
     closed &&
@@ -264,6 +259,7 @@ export const answerError = (error: unknown, req: Request, res: Response, _next: 
     });
 
   if (answer) {
+    answersClosed(res, known);
     res.status(answer.status).set(answer.headers).send(answer.body);
 
     return;

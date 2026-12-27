@@ -299,6 +299,8 @@
   },
   "closed": {
     "title": "This workspace is closed",
+    "owners_one": "Owner",
+    "owners_other": "Owners",
     "open-billing": "Open Billing",
     "delete": "Delete workspace"
   },

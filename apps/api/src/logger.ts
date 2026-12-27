@@ -3,6 +3,7 @@ import { lineWithoutValues, LOG_REDACT, withoutValues } from '@erxes/plugin-sdk/
 import { ORPCError } from '@orpc/server';
 import pino, { type LoggerOptions } from 'pino';
 import { config } from '~/config';
+import { closedDoorOf } from '~/http/closedDoor';
 import { onWorkers } from '~/lib/platform';
 
 /**
@@ -21,13 +22,13 @@ export const loggerOptions: LoggerOptions = {
   // Shared with plugins' loggers.
   redact: LOG_REDACT,
   hooks: {
-    // oRPC's logging plugin logs every error a procedure throws. A 4xx is an
-    // answer to the caller, not a failure: it goes out at info with its code. Any other error
-    // goes out without the values of a statement that failed.
+    // oRPC's logging plugin logs every error a procedure throws. A 4xx or a closed
+    // organisation's 503 is an answer to the caller, not a failure: it goes out at info with its
+    // code. Any other error goes out without the values of a statement that failed.
     logMethod(args, method) {
       const [first, ...rest] = args;
 
-      if (first instanceof ORPCError && first.status < 500) {
+      if (first instanceof ORPCError && (first.status < 500 || closedDoorOf(first))) {
         this.info({ code: first.code, status: first.status }, first.message);
 
         return;

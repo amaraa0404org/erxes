@@ -1,7 +1,8 @@
-import { authTokens, newId, organizations, users } from '@erxes/core-db';
+import { newId, organizations, users } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { allWorkspaces } from '~/modules/organizations/workspaces.service';
+import { passWhileClosed } from './closing.fixture';
 import { adminDb, useTestDatabase } from './db';
 import { rowOf, useOwners } from './ownDeletion.fixture';
 import { signUp } from './people';
@@ -90,12 +91,7 @@ describe('a workspace its owner deleted', { timeout: 120_000 }, () => {
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
 
     // Ten days pass, more than an invitation lasts.
-    await adminDb().execute(sql`
-      update core_organizations set deleted_at = deleted_at - interval '10 days'
-      where id = ${orgId}`);
-    await adminDb()
-      .update(authTokens)
-      .set({ expiresAt: sql`${authTokens.expiresAt} - interval '10 days'` });
+    await passWhileClosed(orgId, 240);
     expect(await guest.api.personal.invitations({})).toEqual([]);
 
     await restore(owner, orgId);

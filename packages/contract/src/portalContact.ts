@@ -1,7 +1,7 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { EmailAddress } from './common';
-import { CLOSED_ERRORS, COMMON_ERRORS, ERRORS } from './errors';
+import { COMMON_ERRORS, ERRORS } from './errors';
 
 const { CONTACT_UNAVAILABLE, ORIGIN_NOT_ALLOWED, UNKNOWN_PORTAL } = ERRORS;
 
@@ -29,7 +29,6 @@ export const portalContactContract = {
   send: oc
     .errors({
       ...COMMON_ERRORS,
-      ...CLOSED_ERRORS,
       CONTACT_UNAVAILABLE,
       ORIGIN_NOT_ALLOWED,
       UNKNOWN_PORTAL,

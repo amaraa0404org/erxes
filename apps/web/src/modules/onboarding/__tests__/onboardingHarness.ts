@@ -59,6 +59,7 @@ export {
 
 const fresh = () => ({
   saas: true,
+  owners: [],
   providers: [] as { provider: string; label: string }[],
   providersHang: false,
   providersGate: null as Promise<void> | null,

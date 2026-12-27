@@ -40,6 +40,7 @@ export const TASKS = plugin('tasks', 'Tasks');
 
 const NO_PLANS: SubscriptionInfo = {
   saas: false,
+  owners: [],
   pluginsManaged: false,
   aiManaged: false,
   aiLocked: false,

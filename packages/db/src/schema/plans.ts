@@ -27,6 +27,8 @@ export const entitlements = pgTable(
     orgStatus: text({ enum: ORGANIZATION_STATUSES }).default('active').notNull(),
     /** Why it is closed, as its owners were told; null while it is open. */
     closedReason: text(),
+    /** Since when it is closed: Postgres sets and clears it with `org_status` (drizzle/0237). */
+    closedAt: timestamptz(),
     plugins: jsonb().$type<EntitledPlugin[]>().default([]).notNull(),
     /** One code per live bundle item (`business-school-10-people`); a bundle bought twice is listed twice. */
     bundles: jsonb().$type<string[]>().default([]).notNull(),
