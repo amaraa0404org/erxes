@@ -46,7 +46,7 @@ export const authContract = {
       successStatus: 201,
       summary: 'Set up the first organisation',
       description:
-        'First run: create the organisation and its owner, and sign in. 409 SETUP_DONE once an organisation exists; 403 SETUP_DISABLED where organisations come from the SaaS side',
+        'First run: create the organisation and its owner, and sign in. `timezone` sets its clock, and its country when none is given; an unknown zone is taken as UTC. 409 SETUP_DONE once an organisation exists; 403 SETUP_DISABLED where organisations come from the SaaS side',
     })
     .input(
       OrganizationRegion.extend({
@@ -62,6 +62,7 @@ export const authContract = {
         lastName: z.string().trim().max(100).optional(),
         email: z.string().trim().check(z.email()).max(254),
         password: NewPassword,
+        timezone: z.string().max(60).optional(),
       }),
     )
     .output(Session),

@@ -13,6 +13,7 @@ import { rescheduleBroadcasts } from '~/modules/broadcasts/schedules.service';
 import { carryRampDay } from '~/modules/email/ramp';
 import { installPluginsForNewOrganization } from '~/modules/plugins/plugins.service';
 import { seedRoles } from '~/modules/roles/roles.service';
+import { countryOfZone, postgresKnowsZone, startingZone } from './zones';
 
 const SUBDOMAIN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
@@ -43,6 +44,8 @@ interface NewOrganization extends Region {
   id?: string;
   subdomain: string;
   name: string;
+  /** The creator's browser zone; it also says the country when none is given. */
+  timezone?: string;
   owner: { email: string; fullName?: string; passwordHash?: string };
 }
 
@@ -54,6 +57,9 @@ export const insertOrganization = async (tx: Db, input: NewOrganization) => {
     throw fail('INVALID_SUBDOMAIN', 'Use letters, digits and dashes (1–63)');
   }
 
+  const timezone = await startingZone(tx, input.timezone);
+  const country = input.country ?? countryOfZone(timezone);
+
   const organization = oneRow(
     await tx
       .insert(organizations)
@@ -61,8 +67,12 @@ export const insertOrganization = async (tx: Db, input: NewOrganization) => {
         id: input.id ?? newId(),
         subdomain,
         name: input.name.trim(),
-        country: input.country ?? null,
-        currency: currencyFor(input, { country: null, currency: 'USD' }),
+        country: country ?? null,
+        currency: currencyFor(
+          { country, currency: input.currency },
+          { country: null, currency: 'USD' },
+        ),
+        timezone,
       })
       .returning(),
   );
@@ -95,13 +105,9 @@ export const insertOrganization = async (tx: Db, input: NewOrganization) => {
 export const createOrganization = (input: NewOrganization) =>
   withSystem('create organization', (tx) => insertOrganization(tx, input));
 
-/** Postgres reads the zone too (the email ramp's day): one its time zone data lacks is refused. */
+/** A change to a zone Postgres lacks is refused. */
 const assertKnownZone = async (tx: Db, timezone: string) => {
-  const { rows } = await tx.execute<{ known: boolean }>(
-    sql`select exists (select 1 from pg_timezone_names where name = ${timezone}) as known`,
-  );
-
-  if (rows[0]?.known) return;
+  if (await postgresKnowsZone(tx, timezone)) return;
 
   const message = 'a time zone like Asia/Ulaanbaatar or UTC';
 

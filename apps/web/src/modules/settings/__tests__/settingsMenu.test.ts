@@ -57,7 +57,7 @@ describe('the settings menu', () => {
 
     expect(menu(container)).toEqual([
       ['Profile'],
-      ['General', 'Team', 'Payments', 'Marketplace'],
+      ['General', 'Team', 'Payments'],
       ['Integrations', 'Email', 'Portals'],
       ['AI', 'Data model', 'Developer', 'Audit log', 'Recycle bin'],
       ['Pms', 'Tms'],
@@ -81,7 +81,7 @@ describe('the settings menu', () => {
 
     expect(menu(container).slice(0, -1)).toEqual([
       ['Profile'],
-      ['General', 'Team', 'Payments', 'Marketplace'],
+      ['General', 'Team', 'Payments'],
       ['Developer'],
     ]);
     expect(links(container)).toEqual(

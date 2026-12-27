@@ -17,11 +17,7 @@ import { serverPageIcon, serverPageTitle } from '~/modules/extensions/serverPage
 import { Link, useLocation } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { shownCount, useUnread } from '~/modules/notifications/useInbox';
-import { WorkspaceBadge } from '~/modules/workspaces/WorkspaceBadge';
-import { useLastWorkspace, workspaceAddress } from '~/modules/workspaces/workspaces';
 import type { CameFrom } from './cameFrom';
-import { PlainLink } from './personalLinks';
-import { ProfileAvatar } from './ProfileAvatar';
 
 const p = paths.personal;
 
@@ -101,54 +97,9 @@ const NavGroup = ({ label, children }: PropsWithChildren<{ label: string }>) => 
   </Sidebar.Group>
 );
 
-/** Out of Profile, into the workspace used last, or the first one; none without a workspace. */
-const BackToWorkspace = ({ person }: { person: PersonalIdentity }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'navigation' });
-  const workspace = useLastWorkspace(person.organizations);
-
-  if (!workspace) return null;
-
-  return (
-    <Sidebar.Header variant="sticky">
-      <Sidebar.Menu>
-        <Sidebar.MenuItem>
-          <Sidebar.MenuButton render={<PlainLink to={workspaceAddress(workspace.orgId)} />}>
-            <WorkspaceBadge name={workspace.name} logoUrl={workspace.logoUrl} size="sm" />
-            <span className="min-w-0 truncate">
-              {t('back-to-app', 'Back to {{name}}', { name: workspace.name })}
-            </span>
-          </Sidebar.MenuButton>
-        </Sidebar.MenuItem>
-      </Sidebar.Menu>
-      <SidebarIdentity person={person} />
-    </Sidebar.Header>
-  );
-};
-
-/** Compact identity badge grounding the sidebar in the signed-in person. */
-const SidebarIdentity = ({ person }: { person: PersonalIdentity }) => {
-  const shown = person.fullName || person.email;
-
-  return (
-    <div className="flex items-center gap-2.5 rounded-lg border border-border/70 bg-background/80 px-2.5 py-2 shadow-2xs dark:bg-background/50">
-      <ProfileAvatar
-        fullName={person.fullName}
-        email={person.email}
-        avatarUrl={person.avatarUrl}
-        size="sm"
-      />
-      <div className="grid min-w-0 flex-1 gap-0.5 leading-tight">
-        <span className="truncate text-sm font-semibold">{shown}</span>
-        <span className="truncate text-xs text-muted-foreground">{person.email}</span>
-      </div>
-    </div>
-  );
-};
-
-/** Profile's sidebar: back to a workspace, personal identity card, then account, tools and workspaces. */
+/** Profile's sidebar: account, tools and workspaces. */
 export const ProfileSidebar = ({ person }: { person: PersonalIdentity }) => {
   const { t, i18n } = useTranslation('personal');
-  const hasWorkspace = person.organizations.length > 0;
   const { total: unread } = useUnread();
 
   const badgeFor = (to: string) => {
@@ -160,36 +111,26 @@ export const ProfileSidebar = ({ person }: { person: PersonalIdentity }) => {
   };
 
   return (
-    <>
-      {hasWorkspace ? (
-        <BackToWorkspace person={person} />
-      ) : (
-        <Sidebar.Header variant="sticky">
-          <SidebarIdentity person={person} />
-        </Sidebar.Header>
+    <Sidebar.Content>
+      {PROFILE_GROUPS.map(({ group, pages }) => (
+        <NavGroup key={group} label={t(group)}>
+          {pages.map(({ to, key, icon }) => (
+            <ProfileNavItem key={to} to={to} name={t(key)} icon={icon} count={badgeFor(to)} />
+          ))}
+        </NavGroup>
+      ))}
+      {person.serverPages.length > 0 && (
+        <NavGroup label={t('group-server')}>
+          {person.serverPages.map((page) => (
+            <ProfileNavItem
+              key={`${page.extension}/${page.path}`}
+              to={paths.serverPage(page.extension, page.path)}
+              name={serverPageTitle(page, i18n.language)}
+              icon={serverPageIcon}
+            />
+          ))}
+        </NavGroup>
       )}
-      <Sidebar.Separator />
-      <Sidebar.Content>
-        {PROFILE_GROUPS.map(({ group, pages }) => (
-          <NavGroup key={group} label={t(group)}>
-            {pages.map(({ to, key, icon }) => (
-              <ProfileNavItem key={to} to={to} name={t(key)} icon={icon} count={badgeFor(to)} />
-            ))}
-          </NavGroup>
-        ))}
-        {person.serverPages.length > 0 && (
-          <NavGroup label={t('group-server')}>
-            {person.serverPages.map((page) => (
-              <ProfileNavItem
-                key={`${page.extension}/${page.path}`}
-                to={paths.serverPage(page.extension, page.path)}
-                name={serverPageTitle(page, i18n.language)}
-                icon={serverPageIcon}
-              />
-            ))}
-          </NavGroup>
-        )}
-      </Sidebar.Content>
-    </>
+    </Sidebar.Content>
   );
 };

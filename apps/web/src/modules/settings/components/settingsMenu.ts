@@ -1,7 +1,6 @@
 import { orpc } from '@erxes/core-contract/client';
 import {
   type Icon,
-  IconBuildingStore,
   IconCash,
   IconCode,
   IconCreditCard,
@@ -145,12 +144,6 @@ const useWorkspacePages = (): Maybe<SettingsPage>[] => {
     usePaymentsPage(),
     billing &&
       single({ key: 'billing', name: t('billing'), icon: IconCreditCard, to: PAGES.billing }),
-    single({
-      key: 'marketplace',
-      name: t('marketplace'),
-      icon: IconBuildingStore,
-      to: paths.marketplace.root,
-    }),
   ];
 };
 

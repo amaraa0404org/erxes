@@ -148,7 +148,7 @@ describe('the workspace menu', () => {
       { name: 'Acme, Owner', href: '/o/o1/', current: true },
       { name: 'Northwind, Member, 3 unread', href: '/o/northwind/', current: false },
       { name: 'Add a workspace', href: null, current: false },
-      { name: 'Invite people', href: '/settings/team-members', current: false },
+      { name: 'Workspace settings', href: '/settings/general', current: false },
     ]);
   });
 
@@ -173,11 +173,11 @@ describe('the workspace menu', () => {
   it('has no workspaces to pick on a server with one and no accounts', async () => {
     await open(await render(stateOf(false, ACME)));
 
-    expect(items()[0]?.name).toBe('Invite people');
+    expect(items()[0]?.name).toBe('Workspace settings');
     expect(items().map(({ name }) => name)).not.toContain('Add a workspace');
   });
 
-  it('keeps what works in a closed workspace: the others, Billing and leaving', async () => {
+  it('keeps what works in a closed workspace: the others and leaving', async () => {
     const closed = { organizationStatus: 'suspended', billing: true } as const;
 
     await open(await render(stateOf(true, ACME, NORTHWIND), closed));
@@ -186,7 +186,6 @@ describe('the workspace menu', () => {
       'Acme, Owner',
       'Northwind, Member, 3 unread',
       'Add a workspace',
-      'Billing',
       'Leave workspace',
     ]);
   });

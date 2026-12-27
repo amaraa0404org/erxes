@@ -81,22 +81,24 @@ export const FileUploadSettingsPage = () => {
     <ScrollArea className="flex-1">
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-6">
         <QueryState query={settings} className="py-12">
-          {(data) => (
-            <>
-              {!canEdit && (
-                <p className="rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground">
-                  {t('read-only', 'Only owners and admins can change these settings.')}
-                </p>
-              )}
-              <LimitsForm settings={data} canEdit={canEdit} />
-              {data.bucketAllowed ? (
-                <BucketForm settings={data} canEdit={canEdit} />
-              ) : (
-                <StorageInfo settings={data} />
-              )}
-              <TryUpload />
-            </>
-          )}
+          {(data) => {
+            // Hosted: the service's own storage, nothing about it for the workspace to see.
+            const hosted = !data.bucketAllowed && data.storage === 'cloudflare';
+
+            return (
+              <>
+                {!canEdit && (
+                  <p className="rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground">
+                    {t('read-only', 'Only owners and admins can change these settings.')}
+                  </p>
+                )}
+                <LimitsForm settings={data} canEdit={canEdit} />
+                {data.bucketAllowed && <BucketForm settings={data} canEdit={canEdit} />}
+                {!data.bucketAllowed && !hosted && <StorageInfo settings={data} />}
+                {!hosted && <TryUpload />}
+              </>
+            );
+          }}
         </QueryState>
       </div>
     </ScrollArea>

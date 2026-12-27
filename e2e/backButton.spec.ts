@@ -61,9 +61,7 @@ test('back leads through records to the list as it was left', async ({ page, api
   await expect.poll(async () => Math.abs(((await place()) ?? 0) - (left ?? 0))).toBeLessThan(2);
 });
 
-test('back goes through settings one page at a time, and Exit settings leaves them', async ({
-  page,
-}) => {
+test('back goes through settings one page at a time', async ({ page }) => {
   await page.goto('/contacts/companies');
   await page.getByRole('button', { name: /settings$/i }).click();
 
@@ -84,8 +82,6 @@ test('back goes through settings one page at a time, and Exit settings leaves th
   await back(page).click();
   await expect(page).toHaveURL(visited[0] ?? '');
   await expectAccessible(page);
-  await page.getByRole('button', { name: 'Exit settings' }).click();
-  await expect(page).toHaveURL(/\/contacts\/companies/);
 });
 
 test('a page opened from a link goes a level up, never off erxes', async ({ page, api }) => {

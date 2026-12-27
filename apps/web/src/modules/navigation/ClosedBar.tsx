@@ -1,4 +1,3 @@
-import { useBillingEnabled } from '~/modules/extensions/useExtensionSlots';
 import { NotificationsBell } from '~/modules/notifications/NotificationsBell';
 import { WorkspaceMenu } from '~/modules/workspaces/WorkspaceMenu';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
@@ -12,11 +11,10 @@ import { CoreTabUserMenu } from './CoreTabUserMenu';
  */
 export const ClosedBar = ({ vertical, atEnd }: { vertical: boolean; atEnd: boolean }) => {
   const personal = useWorkspaces()?.personal === true;
-  const billing = useBillingEnabled();
 
   return (
     <CoreTabBar vertical={vertical} atEnd={atEnd} back={<WorkspaceBack apps={[]} />} home={null}>
-      {(personal || billing) && <WorkspaceMenu />}
+      {personal && <WorkspaceMenu />}
       <CoreTabActions>
         {personal && <NotificationsBell />}
         <CoreTabUserMenu />
