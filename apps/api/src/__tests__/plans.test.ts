@@ -160,7 +160,13 @@ describe('plans decided by an extension', { timeout: 300_000 }, () => {
     await refresh();
     expect(await hrEntry()).toMatchObject({ access: 'read_only' });
 
+    // So does the server's own rule, over what the source says.
     source.start();
+    await allWorkspaces.setRules({ unpaidGraceDays: 10 });
+    await refresh();
+    expect(await hrEntry()).toMatchObject({ access: 'read_only' });
+
+    await allWorkspaces.setRules({ unpaidGraceDays: 7 });
     await refresh();
     expect(await hrInstallation()).toMatchObject({
       installation: { status: 'disabled', statusReason: 'Not in your plan' },

@@ -7,6 +7,7 @@ import { postOutbound } from '~/lib/outbound';
 import { signJwt } from '~/lib/signing';
 import { logger } from '~/logger';
 import { licenseAccess, stricter } from '~/modules/license/license';
+import { unpaidGraceDays } from '~/modules/organizations/serverRules';
 import { installedWhere } from '~/modules/plugins/pluginDelivery';
 import { accessOf } from '~/modules/plans/access';
 import { entitlementsOf } from '~/modules/plans/entitlements';
@@ -35,12 +36,16 @@ export const providersOf = async (orgId: string) => {
   );
 
   const plan = await entitlementsOf(orgId);
+  const graceDays = await unpaidGraceDays();
 
   const providers = await Promise.all(
     rows.map(async ({ plugin, manifest }) => {
       if (!manifest?.signIn || !manifest.api) return [];
 
-      const access = stricter(accessOf(plan, plugin), await licenseAccess(plugin, manifest));
+      const access = stricter(
+        accessOf(plan, plugin, graceDays),
+        await licenseAccess(plugin, manifest),
+      );
 
       return access === 'off'
         ? []

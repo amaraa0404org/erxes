@@ -2,6 +2,7 @@ import { organizations, pluginInstallations, plugins, withOrg, withSystem } from
 import { eq } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { licenseAccess, stricter } from '~/modules/license/license';
+import { unpaidGraceDays } from '~/modules/organizations/serverRules';
 import { installedWhere } from '~/modules/plugins/pluginDelivery';
 import { accessOf } from '~/modules/plans/access';
 import { entitlementsOf } from '~/modules/plans/entitlements';
@@ -21,6 +22,7 @@ const employeeApisOf = async (orgId: string) => {
   );
 
   const plan = await entitlementsOf(orgId);
+  const graceDays = await unpaidGraceDays();
 
   const apis = await Promise.all(
     rows.map(async ({ plugin, manifest }) => {
@@ -28,7 +30,10 @@ const employeeApisOf = async (orgId: string) => {
 
       if (!manifest?.api || !doc) return [];
 
-      const access = stricter(accessOf(plan, plugin), await licenseAccess(plugin, manifest));
+      const access = stricter(
+        accessOf(plan, plugin, graceDays),
+        await licenseAccess(plugin, manifest),
+      );
 
       return access === 'off' ? [] : [{ plugin, docs: `${manifest.api.url}${doc.path}` }];
     }),

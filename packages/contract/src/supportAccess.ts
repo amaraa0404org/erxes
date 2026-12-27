@@ -45,7 +45,7 @@ const base = oc.errors(COMMON_ERRORS);
 /**
  * erxes support's visits (SaaS): an erxes.io admin opens the workspace as their own support
  * member, an owner in all but team, roles, API keys and audit settings, for
- * `SUPPORT_VISIT_HOURS`. Owners turn it off, see each visit and end one early.
+ * `SUPPORT_VISIT_HOURS`, when an owner turned it on. Owners see each visit and end one early.
  */
 export const supportAccessContract = {
   settings: base

@@ -63,6 +63,11 @@ export const rememberWorkspaces = async (req: Request, res: Response, accountId:
   res.cookie(WORKSPACES_COOKIE, token, sessionCookieOptions(req));
 };
 
+/** This browser's calls no longer say which workspaces a person has. */
+export const forgetWorkspaces = (req: Request, res: Response) => {
+  res.clearCookie(WORKSPACES_COOKIE, { ...sessionCookieOptions(req), maxAge: undefined });
+};
+
 const readSession = async (req: Request, disableRefresh: boolean) => {
   // Most calls carry another kind of cookie or none: no need to ask.
   if (!config.auth.multiOrg || !readCookies(req.headers.cookie)[config.auth.accountCookie])
@@ -151,5 +156,5 @@ export const endAccountSession = async (req: Request, res: Response) => {
     .api.signOut({ headers: sessionHeaders(req), returnHeaders: true });
 
   forwardCookies(res, headers);
-  res.clearCookie(WORKSPACES_COOKIE, { ...sessionCookieOptions(req), maxAge: undefined });
+  forgetWorkspaces(req, res);
 };

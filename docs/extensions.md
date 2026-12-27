@@ -89,6 +89,11 @@ one, every workspace has every plugin.
 
 `plans.prices` says what each plugin costs a month at least, for its card on the Marketplace.
 
+`workspaces.setRules` changes, without a deploy, what every workspace lives by: the storage its files
+may take, how many a person owns, the read-only days of an unpaid plugin and the days a deleted
+workspace can be restored. A core that runs beside this one follows within 30 seconds.
+`workspaces.setStorageOverride` allows one workspace more storage until a day, for a reason.
+
 ## Show something
 
 `web` names a Module Federation build. Host it yourself, or answer its files from `publicFetch`: a

@@ -73,8 +73,9 @@ const RestoreButton = ({
 };
 
 /** How much of its time is left. */
-const DaysLeft = ({ owned: { purgeAt, timezone } }: { owned: Owned }) => {
+const DaysLeft = ({ owned }: { owned: Owned }) => {
   const { t } = useTranslation('workspace', { keyPrefix: 'delete' });
+  const { purgeAt, timezone } = owned;
   const dayThere = useDayThere();
 
   return (
@@ -85,7 +86,7 @@ const DaysLeft = ({ owned: { purgeAt, timezone } }: { owned: Owned }) => {
       >
         <span
           className="w-(--left) rounded-full bg-success/70"
-          style={{ '--left': `${shareLeft(purgeAt)}%` }}
+          style={{ '--left': `${shareLeft(owned)}%` }}
         />
       </span>
       <span className="whitespace-nowrap tabular-nums">

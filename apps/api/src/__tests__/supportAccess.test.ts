@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
 import { READ_CONTACTS } from './apiKeySupport';
 import { useTestDatabase } from './db';
+import { emailedCode } from './people';
 import { useTwoOrgs } from './support';
 
 const KID = 'erxes-io-2026';
@@ -19,6 +20,14 @@ interface LinkOptions {
   staff?: string;
   lifetime?: string;
 }
+
+/** Posts to core as its own page does, so that every cookie it sets can be read. */
+const post = (origin: string, path: string, body: Record<string, string>) =>
+  fetch(`${origin}/core/v1${path}`, {
+    method: 'POST',
+    headers: { origin, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
 
 describe('erxes support visits', { timeout: 300_000 }, () => {
   useTestDatabase();
@@ -73,6 +82,16 @@ describe('erxes support visits', { timeout: 300_000 }, () => {
 
     return { location: response.headers.get('location'), support: t.browser(cookie).api };
   };
+
+  it('keeps support out of a new workspace until an owner turns it on', async () => {
+    expect(await t.owner().supportAccess.settings({})).toEqual({
+      enabled: false,
+      available: true,
+    });
+    expect((await open(await link())).location).toBe(refusedWith('off'));
+
+    await t.owner().supportAccess.updateSettings({ enabled: true });
+  });
 
   it('signs the admin in as their own support member, an owner without team, role, key and audit settings', async () => {
     const { location, support } = await open(await link());
@@ -237,6 +256,53 @@ describe('erxes support visits', { timeout: 300_000 }, () => {
       id: user.id,
       fullName: 'Bat Again (erxes support)',
     });
+  });
+
+  it('takes over a browser signed in as a person, who keeps no list of workspaces', async () => {
+    const { multiOrg } = config.auth;
+
+    config.auth.multiOrg = true;
+
+    try {
+      const email = 'owner@globex.mn';
+
+      await post(t.url(''), '/personal/start', { email });
+
+      const signedIn = await post(t.url(''), '/personal/verify', {
+        email,
+        code: emailedCode(email),
+      });
+
+      const cookies = signedIn.headers.getSetCookie().map((set) => set.split(';')[0] ?? '');
+
+      expect(cookies).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/^erxes_session=./),
+          expect.stringMatching(/^erxes_workspaces=./),
+        ]),
+      );
+
+      const response = await fetch(
+        t.url(`/core/v1/support-login?workspace=acme&token=${await link({ staff: 'staff07' })}`),
+        { redirect: 'manual', headers: { cookie: cookies.join('; ') } },
+      );
+
+      const set = response.headers.getSetCookie();
+
+      const session = set.find((item) => item.startsWith('erxes_session='))?.split(';')[0];
+
+      expect(response.headers.get('location')).toBe(`/o/${t.ids.org}`);
+      expect(set).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/^erxes_workspaces=;.*Expires=Thu, 01 Jan 1970/),
+        ]),
+      );
+      await expect(t.browser(session).inOrg(t.ids.org).auth.me({})).resolves.toMatchObject({
+        user: { isSupport: true },
+      });
+    } finally {
+      config.auth.multiOrg = multiOrg;
+    }
   });
 
   it("never shows or ends another organisation's visits", async () => {

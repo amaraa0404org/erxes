@@ -7,14 +7,15 @@ import {
   pluginInstallations,
   plugins,
   pluginVersions,
+  supportVisits,
   type Transaction,
   users,
   withOrg,
   withSystem,
+  workspaceOverrides,
 } from '@erxes/core-db';
 import type { WorkspaceDetails, WorkspacePerson, WorkspacePlugin } from '@erxes/extension';
-import { and, asc, eq, isNotNull, or, type SQL } from 'drizzle-orm';
-import { config } from '~/config';
+import { and, asc, desc, eq, isNotNull, or, type SQL } from 'drizzle-orm';
 import { isActive, limitOf, rampMode, rampOf } from '~/modules/email/ramp';
 import { windowStart, windowStats } from '~/modules/email/rampEvaluation';
 import { hearsOfSending } from '~/modules/email/rampNotices';
@@ -22,9 +23,15 @@ import { accessOfPlugin, NOT_IN_PLAN } from '~/modules/plans/access';
 import { installedManifest, itsVersion } from '~/modules/plugins/installedVersion';
 import { accessHere } from '~/modules/plugins/pluginAccess';
 import { isPerson, isTheirMember } from '~/modules/personal/membership';
+import { visitInProgress } from '~/modules/supportAccess/onVisit';
+import { supportAccessSettings } from '~/modules/supportAccess/visits';
 import { spokenBy } from './languages';
+import { effectiveStorageLimitMb, overrideInForce, unpaidGraceDays } from './serverRules';
 
 const MB = 1024 * 1024;
+
+/** The visits shown of those in progress: one an admin, and a server has few. */
+const VISITS_SHOWN = 20;
 
 /** Those of its people who can sign in, the first one first. */
 const peopleIn = async (
@@ -77,6 +84,7 @@ const emailsIn = async (client: Db): Promise<Omit<WorkspaceDetails['emails'], 'r
 /** Those it installed that run, and those that something other than its own admin turned off. */
 const pluginsIn = async (client: Db): Promise<WorkspacePlugin[]> => {
   const [plan] = await client.select().from(entitlements).limit(1);
+  const graceDays = await unpaidGraceDays();
 
   const rows = await client
     .select({
@@ -103,25 +111,67 @@ const pluginsIn = async (client: Db): Promise<WorkspacePlugin[]> => {
       name: plugin.name,
       title: { en: title, mn: manifest?.translations?.mn?.[title] ?? title },
       publisher: plugin.publisher,
-      access: runs ? accessOfPlugin(plan ?? null, plugin) : 'off',
+      access: runs ? accessOfPlugin(plan ?? null, plugin, graceDays) : 'off',
       stopped: runs || reason === NOT_IN_PLAN ? null : reason,
     };
   });
 };
 
+/** The override in force, if it has one. */
+const overrideIn = async (client: Db): Promise<WorkspaceDetails['storageOverride']> => {
+  const [row] = await client
+    .select({
+      limitMb: workspaceOverrides.storageLimitMb,
+      reason: workspaceOverrides.reason,
+      expiresAt: workspaceOverrides.expiresAt,
+      grantedBy: workspaceOverrides.grantedBy,
+    })
+    .from(workspaceOverrides)
+    .where(overrideInForce)
+    .limit(1);
+
+  return row ? { ...row, expiresAt: row.expiresAt.toISOString() } : null;
+};
+
+/** Whether erxes support may come in, and who is in now. */
+const supportIn = async (client: Db): Promise<WorkspaceDetails['supportAccess']> => {
+  const { enabled } = await supportAccessSettings(client);
+
+  const visits = await client
+    .select({
+      staffName: supportVisits.staffName,
+      staffEmail: supportVisits.staffEmail,
+      reason: supportVisits.reason,
+      endsAt: supportVisits.endsAt,
+    })
+    .from(supportVisits)
+    .where(visitInProgress)
+    .orderBy(desc(supportVisits.startedAt))
+    .limit(VISITS_SHOWN);
+
+  return {
+    enabled,
+    activeVisits: visits.map((visit) => ({ ...visit, endsAt: visit.endsAt.toISOString() })),
+  };
+};
+
 /** One workspace's owners, limits, emails and plugins: why something doesn't work there. */
 export const workspaceDetails = async (orgId: string): Promise<WorkspaceDetails> => {
-  const { maxTotalMb } = config.files;
-
   const { owners, readers } = await withSystem('the people of a workspace', async (tx) => ({
     owners: await peopleIn(tx, orgId, eq(users.role, 'owner')),
     readers: await peopleIn(tx, orgId, hearsOfSending(tx)),
   }));
 
-  return withOrg(orgId, async (tx) => ({
-    owners,
-    storageLimit: maxTotalMb ? maxTotalMb * MB : null,
-    emails: { ...(await emailsIn(tx)), readers },
-    plugins: await pluginsIn(tx),
-  }));
+  return withOrg(orgId, async (tx) => {
+    const limitMb = await effectiveStorageLimitMb(tx);
+
+    return {
+      owners,
+      storageLimit: limitMb === null ? null : limitMb * MB,
+      storageOverride: await overrideIn(tx),
+      supportAccess: await supportIn(tx),
+      emails: { ...(await emailsIn(tx)), readers },
+      plugins: await pluginsIn(tx),
+    };
+  });
 };

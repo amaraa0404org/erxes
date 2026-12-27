@@ -14,6 +14,7 @@ import { fail } from '~/http/errors';
 import { unique } from '~/lib/contacts';
 import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
+import { effectiveStorageLimitMb } from '~/modules/organizations/serverRules';
 import { bucketAllowed, bucketRow } from './bucket';
 import type { FileStore } from './storage';
 
@@ -129,22 +130,27 @@ export const onServer = sql`${files.storage} is distinct from 'bucket'`;
  * server's storage. Its own bucket has no limit.
  */
 export const assertRoomFor = async (client: Db, storage: FileStore, size: number) => {
-  const { maxTotalMb } = config.files;
+  if (storage === 'bucket') return;
 
-  if (!maxTotalMb || storage === 'bucket') return;
+  const limitMb = await effectiveStorageLimitMb(client);
+
+  if (limitMb === null) return;
 
   const [used] = await client
     .select({ bytes: sum(files.size).mapWith(Number) })
     .from(files)
     .where(onServer);
 
-  if ((used?.bytes ?? 0) + size > maxTotalMb * MB) {
+  if ((used?.bytes ?? 0) + size > limitMb * MB) {
     throw fail(
       'LIMIT_EXCEEDED',
-      `This workspace's files can take up to ${maxTotalMb / 1024} GB: delete some first`,
+      `This workspace's files can take up to ${inUnits(limitMb)}: delete some first`,
     );
   }
 };
+
+/** "5 GB", "1.5 GB", "100 MB". */
+const inUnits = (mb: number) => (mb < 1024 ? `${mb} MB` : `${Number((mb / 1024).toFixed(1))} GB`);
 
 export const updateFileSettings = async (
   client: Db,

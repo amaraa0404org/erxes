@@ -1,4 +1,4 @@
-import type { SupportVisit } from '@erxes/core-contract';
+import { SUPPORT_VISIT_HOURS, type SupportVisit } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { IconLifebuoy } from '@tabler/icons-react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -46,17 +46,18 @@ const AccessSwitch = () => {
     <QueryState query={settings}>
       {({ enabled, available }) => (
         <section className="space-y-2 rounded-lg border p-4">
-          <label htmlFor={id} className="flex cursor-pointer items-start gap-4">
+          <label htmlFor={id} className="flex cursor-pointer items-center gap-4">
             <span className="min-w-0 flex-1 space-y-1">
               <span className="block text-sm font-medium">
                 {t('switch', 'Let erxes support in')}
               </span>
-              <span className="block text-sm text-muted-foreground">
-                {t(
-                  'switch-description',
-                  'erxes staff open your workspace from erxes.io when you ask them for help, to set it up or fix it. They act as an owner for 4 hours and can change anything except this setting. You get an email each time.',
-                )}
-              </span>
+              {enabled && (
+                <span className="block text-sm text-muted-foreground">
+                  {t('on', 'On — erxes support can open this workspace for {{hours}} hours', {
+                    hours: SUPPORT_VISIT_HOURS,
+                  })}
+                </span>
+              )}
             </span>
             <Switch
               id={id}
@@ -65,11 +66,6 @@ const AccessSwitch = () => {
               onCheckedChange={(next) => save.mutate({ enabled: next })}
             />
           </label>
-          {!enabled && (
-            <p className="text-sm text-warning-text">
-              {t('off', 'Off: erxes support can’t enter, even when you ask them for help.')}
-            </p>
-          )}
           {!available && (
             <p className="text-sm text-muted-foreground">
               {t('unavailable', 'This server doesn’t take erxes support visits.')}
@@ -142,9 +138,6 @@ const NoVisits = () => {
           <IconLifebuoy />
         </Empty.Media>
         <Empty.Title>{t('no-visits', 'erxes support hasn’t visited yet')}</Empty.Title>
-        <Empty.Description>
-          {t('no-visits-description', 'Each visit shows here, with who came in and why.')}
-        </Empty.Description>
       </Empty.Header>
     </Empty>
   );

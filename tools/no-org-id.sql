@@ -18,5 +18,6 @@ insert into no_org_id (table_name, tenant_key, reason) values
   ('core_rate_limits', null, 'Request counts per client address, shared by every replica, before any organisation is known.'),
   ('core_oauth_clients', null, 'Apps that registered themselves for OAuth, before any organisation is known.'),
   ('core_server_license', null, 'The server''s one erxes license, fetched from erxes.io: it covers every organisation.'),
+  ('core_server_rules', null, 'The limits every organisation of this server lives by: one row for the deployment.'),
   ('core_accounts', null, 'People''s own accounts, apart from any organisation so they outlive one: the forced core_account policy keys on id (app.account_id).'),
   ('core_account_events', null, 'A personal account''s own log: the forced core_account policy keys on account_id (app.account_id).');

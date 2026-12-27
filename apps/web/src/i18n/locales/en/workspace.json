@@ -210,8 +210,7 @@
   "support": {
     "failed": "Couldn't save",
     "switch": "Let erxes support in",
-    "switch-description": "erxes staff open your workspace from erxes.io when you ask them for help, to set it up or fix it. They act as an owner for 4 hours and can change anything except this setting. You get an email each time.",
-    "off": "Off: erxes support can’t enter, even when you ask them for help.",
+    "on": "On — erxes support can open this workspace for {{hours}} hours",
     "unavailable": "This server doesn’t take erxes support visits.",
     "visits": "Visits",
     "in-progress": "In progress",
@@ -220,7 +219,6 @@
     "started-ended": "{{start}} to {{end}}",
     "end": "End visit",
     "no-visits": "erxes support hasn’t visited yet",
-    "no-visits-description": "Each visit shows here, with who came in and why.",
     "more": "Show older visits",
     "banner-self": "You’re in as erxes support, with an owner’s rights, until {{until}}.",
     "banner-owner": "erxes support is in your workspace: {{names}}, until {{until}}.",

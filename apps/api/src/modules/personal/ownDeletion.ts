@@ -10,7 +10,7 @@ import {
 import { and, eq, ne, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { workspaceUnavailable } from '~/http/requestedOrg';
-import { LAST_MOMENT, restoreWorkspace, startWorkspaceDeletion } from '../organizations/deletion';
+import { lastMoment, restoreWorkspace, startWorkspaceDeletion } from '../organizations/deletion';
 import { standingNow } from '../plans/standing';
 import { otherActiveOwners } from '../users/userRows';
 import { requireConfirmed } from './confirm';
@@ -42,6 +42,8 @@ export const deletionOf = async (person: Person, orgId: string) => {
   const { userId } = await ownedBy(person, orgId);
 
   return withOrg(orgId, async (tx) => {
+    const windowEnds = await lastMoment();
+
     const [org] = await tx
       .select({
         orgId: organizations.id,
@@ -50,7 +52,7 @@ export const deletionOf = async (person: Person, orgId: string) => {
         timezone: organizations.timezone,
         deletedAt: organizations.deletedAt,
         standing: standingNow(eq(entitlements.orgId, organizations.id)),
-        purgeAt: LAST_MOMENT.mapWith(organizations.createdAt),
+        purgeAt: windowEnds.mapWith(organizations.createdAt),
         people: sql<number>`(
           select count(*)::int from ${users}
           where ${and(ne(users.status, 'disabled'), eq(users.kind, 'member'), eq(users.isSupport, false))}

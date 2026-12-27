@@ -18,6 +18,7 @@ import { callerOfRow } from '~/http/members';
 import { workspaceUnavailable } from '~/http/requestedOrg';
 import { inTurn } from '~/lib/inTurn';
 import { notDeleted } from '~/modules/organizations/live';
+import { currentServerRules } from '~/modules/organizations/serverRules';
 import { heardStanding, standingNow } from '~/modules/plans/standing';
 import type { Person } from './session';
 
@@ -149,7 +150,7 @@ export const ownWorkspaces = async (tx: Transaction, accountId: string) => {
 
   return {
     ownedWorkspaces: owned?.count ?? 0,
-    workspaceLimit: account?.limit ?? config.auth.workspacesPerPerson,
+    workspaceLimit: account?.limit ?? (await currentServerRules()).workspacesPerPerson,
   };
 };
 

@@ -93,8 +93,12 @@ export interface WorkspacePerson {
 /** Why something doesn't work in one workspace. */
 export interface WorkspaceDetails {
   owners: WorkspacePerson[];
-  /** Bytes its files may take; null: no limit. */
+  /** Bytes its files may take, an override counted in; null: no limit. */
   storageLimit: number | null;
+  /** The override in force; null: none. */
+  storageOverride: StorageOverride | null;
+  /** Whether an owner lets erxes support in, and who is in now. */
+  supportAccess: { enabled: boolean; activeVisits: SupportVisitNow[] };
   emails: {
     sentToday: number;
     /** Emails a day; null: no limit. */
@@ -108,6 +112,40 @@ export interface WorkspaceDetails {
     readers: WorkspacePerson[];
   };
   plugins: WorkspacePlugin[];
+}
+
+/**
+ * What every workspace of the server lives by. Each is what `setRules` set, else what the server's
+ * settings say.
+ */
+export interface ServerRules {
+  /** MB a workspace's files may take in the server's storage; null: no limit. */
+  storageLimitMb: number | null;
+  /** Workspaces a person may own. */
+  workspacesPerPerson: number;
+  /** Days a plugin that left the plan stays read-only before it turns off. */
+  unpaidGraceDays: number;
+  /** Days a deleted workspace can be restored before it is removed. */
+  deleteRestoreDays: number;
+}
+
+/** More storage for one workspace than the rules give, until `expiresAt`. */
+export interface StorageOverride {
+  limitMb: number;
+  reason: string;
+  expiresAt: string;
+  /** Who allowed it, as the server's console names them. */
+  grantedBy: string;
+}
+
+export interface StorageOverrideRow extends StorageOverride, Workspace {}
+
+/** A visit of erxes support that still lets its member in. */
+export interface SupportVisitNow {
+  staffName: string;
+  staffEmail: string;
+  reason: string;
+  endsAt: string;
 }
 
 /** What a workspace is told, in both of erxes' languages. */
@@ -133,6 +171,22 @@ export interface Workspaces {
   get: (orgId: string) => Promise<WorkspaceRow | null>;
   totals: (since: { createdSince: Date; usedSince: Date }) => Promise<WorkspaceTotals>;
   details: (orgId: string) => Promise<WorkspaceDetails | null>;
+  /** The rules in force on this server. */
+  rules: () => Promise<ServerRules>;
+  /**
+   * Changes the rules given, without a deploy: a server beside this one follows within 30 seconds.
+   * A null `storageLimitMb` goes back to the server's own setting. INVALID_INPUT out of bounds.
+   */
+  setRules: (next: Partial<ServerRules>) => Promise<ServerRules>;
+  /** The overrides in force, the soonest to end first. */
+  listStorageOverrides: () => Promise<StorageOverrideRow[]>;
+  /**
+   * More storage for one workspace until a day, in place of any it had, and said in its audit log.
+   * NOT_FOUND for one that is deleted or gone, INVALID_INPUT for a day that is past.
+   */
+  setStorageOverride: (orgId: string, override: StorageOverride) => Promise<void>;
+  /** Back to the rules. Nothing to do where there is no override. */
+  clearStorageOverride: (orgId: string) => Promise<void>;
   /** Makes a workspace and its owner, who signs in with that email. */
   create: (workspace: {
     name: string;
@@ -157,8 +211,9 @@ export interface Workspaces {
    */
   resumeEmails: (orgId: string, why: { reason: string }) => Promise<void>;
   /**
-   * Locks it now and removes it with all its data in 30 days, or at once with `now`. Its owners
-   * can't restore it, not even one they had deleted themselves. They are emailed the `reason`.
+   * Locks it now and removes it with all its data when the restore window of the rules ends, or at
+   * once with `now`. Its owners can't restore it, not even one they had deleted themselves. They are
+   * emailed the `reason`.
    */
   remove: (
     orgId: string,
