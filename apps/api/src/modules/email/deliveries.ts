@@ -19,6 +19,7 @@ import { inOrder } from '~/lib/sequence';
 import { recordActivity } from '~/modules/activities/record';
 import { openOrg } from '~/modules/plans/standing';
 import { recordSent, suppressedOf } from './addresses';
+import { hasNoMailbox } from './noMailbox';
 import { admitEmails, countSent, type RampHold } from './ramp';
 
 type EmailSource = (typeof EMAIL_SOURCES)[number];
@@ -90,7 +91,8 @@ export type DeliveryHold = { status: 'suppressed'; reason: SuppressionReason } |
  * bounce, a complaint or a member's entry, not for an unsubscribe. Its row
  * says `suppressed`, the reason in `error`, and goes on the customer's
  * timeline. The rest pass the sending ramp (`ramp.ts`), which counts them
- * and may hold them (`held`: their job waits until `until`) or cap them.
+ * and may hold them (`held`: their job waits until `until`) or cap them, but for those no
+ * mailbox can exist for: no server is asked for them.
  * Answers the ids not queued now, with why: the caller sends the rest.
  */
 export const queueDeliveries = async (
@@ -121,7 +123,7 @@ export const queueDeliveries = async (
     : await admitEmails(
         client,
         origin.source,
-        emails.filter((email) => !holds.has(email.id)),
+        emails.filter((email) => !holds.has(email.id) && !hasNoMailbox(email.to)),
       );
 
   for (const [id, hold] of ramped) holds.set(id, hold);
@@ -151,17 +153,20 @@ export const queueDeliveries = async (
   return holds;
 };
 
-/** One try of a queued email: sent, or refused (`final`: no retry follows). */
+/** One try of a queued email: sent, refused (`final`: no retry follows), or never tried, and why. */
 export type EmailTry = { provider: DeliveryProvider | null } & (
   | { sent: true }
   | { sent: false; error: string; final: boolean }
+  | { sent: false; skipped: string }
 );
 
 /** What the provider's events already told stays: a fast event can beat the try's own settling. */
 const REPORTED = inArray(emailDeliveries.status, [...EMAIL_REPORTED_STATUSES]);
 
-const settledValues = (outcome: EmailTry) =>
-  outcome.sent
+const settledValues = (outcome: EmailTry) => {
+  if ('skipped' in outcome) return { status: 'suppressed' as const, error: outcome.skipped };
+
+  return outcome.sent
     ? {
         status: sql`case when ${REPORTED} then ${emailDeliveries.status} else 'sent' end`,
         error: null,
@@ -171,6 +176,7 @@ const settledValues = (outcome: EmailTry) =>
         status: outcome.final ? ('failed' as const) : ('queued' as const),
         error: outcome.error.slice(0, 2000),
       };
+};
 
 /**
  * Settles tries of queued emails in the caller's transaction, one update for
@@ -189,7 +195,7 @@ export const settleTries = async (client: Db, tries: (EmailTry & { id: string })
     const rows = await client
       .update(emailDeliveries)
       .set({
-        attempts: sql`${emailDeliveries.attempts} + 1`,
+        attempts: sql`${emailDeliveries.attempts} + ${'skipped' in first ? 0 : 1}`,
         provider: first.provider,
         updatedAt: new Date(),
         ...settledValues(first),

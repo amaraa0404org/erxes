@@ -1,6 +1,7 @@
 import { files, withOrg } from '@erxes/core-db';
 import { and, eq, inArray } from 'drizzle-orm';
 import { storage } from '~/modules/files/storage';
+import type { InlineImage } from './templates';
 
 /** A stored file sent with an email, as nodemailer takes it. */
 export interface FileAttachment {
@@ -45,3 +46,18 @@ export const readAttachments = async (
       })),
   );
 };
+
+/** Nodemailer's attachments: images the HTML shows by their content id, then the files. */
+export const attachmentsOf = (
+  images: InlineImage[] | undefined,
+  attached: FileAttachment[] | undefined,
+) => [
+  ...(images ?? []).map(({ cid, filename, base64 }) => ({
+    cid,
+    filename,
+    content: Buffer.from(base64, 'base64'),
+    contentType: 'image/png',
+    contentDisposition: 'inline' as const,
+  })),
+  ...(attached ?? []),
+];

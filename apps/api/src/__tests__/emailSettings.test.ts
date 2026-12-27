@@ -62,25 +62,25 @@ describe('organization email settings', () => {
   it('sends the organisation’s emails from its address through its server', async () => {
     await t.owner().emails.saveSettings({ ...ownServer('pa55word'), username: '' });
 
-    const answer = await t.owner().emails.sendTest({ to: 'someone@example.com' });
+    const answer = await t.owner().emails.sendTest({ to: 'someone@mail.mn' });
 
     expect(answer).toEqual({ ok: true, error: null });
 
     const [mail] = smtp.received.slice(-1);
 
     expect(mail?.from).toContain('hello@acme.mn');
-    expect(mail?.to.join()).toContain('someone@example.com');
+    expect(mail?.to.join()).toContain('someone@mail.mn');
     expect(mail?.data).toContain('Test email from erxes');
     expect(mail?.data).toContain('From: Acme <hello@acme.mn>');
 
     // No name of its own: the organisation's, as the editors show it.
     await t.owner().emails.saveSettings({ ...ownServer(), fromName: '', username: '' });
     expect(await t.owner().emails.sender({})).toMatchObject({ name: 'Acme' });
-    await t.owner().emails.sendTest({ to: 'someone@example.com' });
+    await t.owner().emails.sendTest({ to: 'someone@mail.mn' });
     expect(smtp.received.at(-1)?.data).toContain('From: Acme <hello@acme.mn>');
     // The delivery log says what it went through.
     expect(
-      (await t.owner().emails.deliveries({ search: 'someone@example.com' })).data[0],
+      (await t.owner().emails.deliveries({ search: 'someone@mail.mn' })).data[0],
     ).toMatchObject({ provider: 'smtp', status: 'sent' });
 
     // Removed: back to the server's (the log driver here), still answering.
@@ -92,7 +92,7 @@ describe('organization email settings', () => {
   it('says why a test failed, and refuses a server core may not reach in production', async () => {
     await t.owner().emails.saveSettings({ ...ownServer('pa55word'), smtpPort: 1 });
 
-    const answer = await t.owner().emails.sendTest({ to: 'someone@example.com' });
+    const answer = await t.owner().emails.sendTest({ to: 'someone@mail.mn' });
 
     expect(answer.ok).toBe(false);
     expect(answer.error).toBeTruthy();

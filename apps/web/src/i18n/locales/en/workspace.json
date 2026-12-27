@@ -192,7 +192,8 @@
       "unsubscribed": "unsubscribed",
       "bounced": "bounced",
       "complained": "marked as spam",
-      "manual": "added by the team"
+      "manual": "added by the team",
+      "no_mailbox": "no mailbox can exist there"
     },
     "source": {
       "account": "Account",

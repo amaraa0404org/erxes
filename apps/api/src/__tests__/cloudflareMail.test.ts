@@ -59,9 +59,9 @@ describe('email through Cloudflare', () => {
 
     setBindings({ sendMail: async (message) => sent.push(message) });
     expect(canEmailCodes()).toBe(true);
-    await deliverCode('nara@example.test', '123456', 10);
+    await deliverCode('nara@mail.mn', '123456', 10);
 
-    expect(sent).toMatchObject([{ to: 'nara@example.test' }]);
+    expect(sent).toMatchObject([{ to: 'nara@mail.mn' }]);
     expect(sent[0]?.raw).toContain('Subject: 123456 is your erxes code');
   });
 });
