@@ -345,7 +345,7 @@ export * from './agents';
 
 export * from './client';
 
-export type { DeliveredEvent } from './deliveredEvent';
+export { DeliveredEvent } from './deliveredEvent';
 
 export { payloadFields } from '@erxes/core-contract';
 

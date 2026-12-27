@@ -1,6 +1,8 @@
+import { entitlements } from '@erxes/core-db';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { coreOfOrg } from '~/worker/route';
-import { useTestDatabase } from './db';
+import { adminDb, useTestDatabase } from './db';
 import { pluginApi } from './pluginApi';
 import { useTwoOrgs } from './support';
 import { useWorkers } from './workers';
@@ -34,6 +36,7 @@ describe('plugins and a core that sleeps', { timeout: 150_000 }, () => {
       api: { url: api.url },
       scopes: ['customers:read'],
       jobs: [{ name: 'clock', cron: '* * * * *' }],
+      publicPaths: ['/hook'],
     });
   });
 
@@ -54,6 +57,19 @@ describe('plugins and a core that sleeps', { timeout: 150_000 }, () => {
       interval: 500,
     });
     expect(await isAwake()).toBe(false);
+  });
+
+  it('leave it asleep while it is closed, and a caller from outside gets an answer', async () => {
+    // Not `allWorkspaces.setStatus`: the workspace's own core would mail its owners.
+    await adminDb().insert(entitlements).values({ orgId: t.ids.org, orgStatus: 'suspended' });
+
+    const closed = await fetch(worker.url(`/core/v1/plugins/hr/public/${t.ids.org}/hook`));
+
+    expect(closed.status).toBe(503);
+    expect(closed.headers.get('retry-after')).toBe('3600');
+    expect(closed.headers.get('x-test-core')).toMatch(/\/(?:public:\d+|background)$/);
+    expect(await isAwake()).toBe(false);
+    await adminDb().delete(entitlements).where(eq(entitlements.orgId, t.ids.org));
   });
 
   it('use it while somebody is there', async () => {
