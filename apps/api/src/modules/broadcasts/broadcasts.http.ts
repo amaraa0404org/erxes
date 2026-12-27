@@ -12,6 +12,7 @@ import { type Request, Router } from 'express';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
 import { escapeHtml } from '~/modules/email/templates';
+import { requireOpenDoor, standingOf } from '~/modules/plans/doors';
 import { organizationName } from './broadcasts.service';
 import { publishSuppressed } from './lists';
 import { isRecipientSignature, isTargetSignature } from './links';
@@ -26,13 +27,13 @@ const recipientOf = async (req: Request) => {
 
   const [owner] = await withSystem('broadcast link lookup', (tx) =>
     tx
-      .select({ orgId: broadcastRecipients.orgId })
+      .select({ orgId: broadcastRecipients.orgId, standing: standingOf(broadcastRecipients) })
       .from(broadcastRecipients)
       .where(eq(broadcastRecipients.id, recipientId))
       .limit(1),
   );
 
-  return owner ? { recipientId, orgId: owner.orgId } : null;
+  return owner ? { recipientId, ...owner } : null;
 };
 
 /** Sets a recipient's first-time column (opened, clicked); later ones keep the first. */
@@ -106,6 +107,9 @@ const PIXEL = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBR
  * - `GET open.gif` counts the first open.
  * - `GET click?u=&s=` counts the first click and redirects to `u`, which the
  *   copy signed, so the address redirects nowhere else.
+ *
+ * While the organisation is closed, its links and pictures are too (`requireOpenDoor`);
+ * unsubscribing works: a person may always say no.
  */
 export const broadcastLinksRouter = Router();
 
@@ -155,7 +159,10 @@ broadcastLinksRouter.post('/b/:recipientId/:sig/unsubscribe', async (req, res) =
 broadcastLinksRouter.get('/b/:recipientId/:sig/open.gif', async (req, res) => {
   const found = await recipientOf(req);
 
-  if (found) await withOrg(found.orgId, (tx) => markFirst(tx, found.recipientId, 'openedAt'));
+  if (found) {
+    requireOpenDoor(found.standing);
+    await withOrg(found.orgId, (tx) => markFirst(tx, found.recipientId, 'openedAt'));
+  }
 
   res.set('Cache-Control', 'no-store').type('gif').send(PIXEL);
 });
@@ -174,6 +181,7 @@ broadcastLinksRouter.get('/b/:recipientId/:sig/click', async (req, res) => {
 
   // A click shows the email was opened too, even when its pictures weren't.
   if (found) {
+    requireOpenDoor(found.standing);
     await withOrg(found.orgId, async (tx) => {
       await markFirst(tx, found.recipientId, 'clickedAt');
       await markFirst(tx, found.recipientId, 'openedAt');

@@ -6,6 +6,7 @@ import { fail } from '~/http/errors';
 import { forwardedHeaders, SANDBOXED_ANSWER } from '~/http/forwarded';
 import { safeEqual } from '~/lib/crypto';
 import { publishCoreEvents } from '~/modules/events/events.service';
+import { requireOpenDoor, standingOf } from '~/modules/plans/doors';
 import { publishedEvents } from './apps';
 import { type AppEvent, type Delivery, DeliveryRefused } from '@erxes/plugin-sdk/integrations';
 import { connectionOn, delivered, subscriptionState } from './subscriptionState';
@@ -26,13 +27,18 @@ const ownerOf = async (req: Request) => {
 
   const [owner] = await withSystem('integration webhook lookup', (tx) =>
     tx
-      .select({ orgId: integrationSubscriptions.orgId })
+      .select({
+        orgId: integrationSubscriptions.orgId,
+        standing: standingOf(integrationSubscriptions),
+      })
       .from(integrationSubscriptions)
       .where(eq(integrationSubscriptions.id, id))
       .limit(1),
   );
 
   if (!owner) throw noHook();
+
+  requireOpenDoor(owner.standing);
 
   return { id, orgId: owner.orgId };
 };

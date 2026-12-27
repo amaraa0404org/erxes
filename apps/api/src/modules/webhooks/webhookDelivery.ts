@@ -21,6 +21,7 @@ import { logger } from '~/logger';
 import { isPluginOnly } from '~/modules/events/addressed';
 import type { EventConsumer } from '~/modules/events/consumers';
 import { describeError, defineJob } from '~/modules/jobs/jobs';
+import { openOrg } from '~/modules/plans/standing';
 import { openSecret } from '~/modules/secrets/vault';
 import { findWebhook, matchesPattern } from './webhooks.service';
 
@@ -319,11 +320,13 @@ export const webhooksConsumer: EventConsumer = {
   },
 };
 
-/** Deliveries older than the retention are removed (system scope). */
+/** Deliveries older than the retention are removed (system scope). A closed organisation's wait. */
 export const pruneDeliveries = async (client: Db, days: number) => {
   const result = await client.execute(sql`
     delete from ${webhookDeliveries} where id in (
-      select id from ${webhookDeliveries} where created_at < now() - make_interval(days => ${days}) limit 10000
+      select id from ${webhookDeliveries}
+      where created_at < now() - make_interval(days => ${days}) and ${openOrg(webhookDeliveries)}
+      limit 10000
     )
   `);
 

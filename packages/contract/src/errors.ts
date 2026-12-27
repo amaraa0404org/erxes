@@ -43,6 +43,9 @@ export const ERRORS = {
   OWN_ROLE: { status: 403 },
   OWN_ACCOUNT: { status: 403 },
   ORGANIZATION_DISABLED: { status: 403 },
+  // The same to customers and other callers from outside: closed for now (`Retry-After`), or deleted.
+  WORKSPACE_PAUSED: { status: 503 },
+  WORKSPACE_GONE: { status: 410 },
   NOT_IN_PLAN: { status: 402 },
   READ_ONLY: { status: 402 },
   // The workspace's Erxes AI has no credits left; `buyUrl` is where to buy more.
@@ -359,7 +362,12 @@ const {
   INVALID_REFERENCE,
   INVALID_FILTER,
   FILTER_TOO_SLOW,
+  WORKSPACE_PAUSED,
+  WORKSPACE_GONE,
 } = ERRORS;
+
+/** What a customer's procedure answers with while the organisation is closed. */
+export const CLOSED_ERRORS = { WORKSPACE_PAUSED, WORKSPACE_GONE };
 
 /** What any procedure can answer with: access, standing, input, a missing record, a unique or reference conflict, a list filter. */
 export const COMMON_ERRORS = {

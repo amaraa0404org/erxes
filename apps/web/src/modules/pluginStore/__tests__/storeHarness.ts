@@ -44,6 +44,7 @@ const NO_PLANS: SubscriptionInfo = {
   aiManaged: false,
   aiLocked: false,
   organizationStatus: 'active',
+  closedReason: null,
   plugins: [],
   checkedAt: null,
 };

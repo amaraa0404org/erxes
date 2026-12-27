@@ -345,7 +345,7 @@ describe('who gets into a workspace', { timeout: 120_000 }, () => {
       expect(await list(t.ids.globex)).toBe(200);
       expect(await list(t.ids.acme)).toBe(403);
 
-      await allWorkspaces.setStatus(t.ids.globex, 'suspended');
+      await allWorkspaces.setStatus(t.ids.globex, 'suspended', { reason: 'Unpaid' });
       expect(await list()).toBe(403);
       await allWorkspaces.setStatus(t.ids.globex, 'active');
       expect(await list()).toBe(200);

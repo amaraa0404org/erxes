@@ -114,6 +114,7 @@ const SendInput = z.object({
 
 const sendMessage = appAction<WebhookKeys, z.output<typeof SendInput>>({
   key: 'send_message',
+  toPeople: true,
   label: 'Send a message',
   description: "Posts a message to the app's incoming webhook",
   fields: [

@@ -99,6 +99,8 @@ export interface AppAction<C> {
   description: string;
   fields: ActionField[];
   outputs?: DataField[];
+  /** It writes to a person: an automation that was held for over 24 hours leaves the step out. */
+  toPeople?: boolean;
   input: z.ZodType;
   run(call: ActionCall<C, unknown>): Promise<Record<string, unknown>>;
 }
@@ -109,6 +111,7 @@ export const appAction = <C, T>(definition: {
   description: string;
   fields: ActionField[];
   outputs?: DataField[];
+  toPeople?: boolean;
   input: z.ZodType<T>;
   run(call: ActionCall<C, T>): Promise<Record<string, unknown>>;
 }): AppAction<C> => ({

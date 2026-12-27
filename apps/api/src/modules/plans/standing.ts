@@ -1,11 +1,23 @@
-import { entitlements, perHost } from '@erxes/core-db';
-import { type SQL, sql } from 'drizzle-orm';
+import { type Db, entitlements, perHost } from '@erxes/core-db';
+import { getTableName, type SQL, sql, type Table } from 'drizzle-orm';
+import { WorkspaceClosed } from '~/modules/jobs/jobs';
+import { type LiveSignal, liveHub } from '~/modules/live/hub';
 import type { EntitlementRow } from './access';
 
-/** The plan of each organisation this process served lately (`entitlementsOf`). */
-export const keptPlans = perHost(
-  () => new Map<string, { row: EntitlementRow | null; at: number }>(),
-);
+/**
+ * The plan of each organisation this process served lately (`entitlementsOf`), until it hears that
+ * one was opened or closed.
+ */
+export const keptPlans = perHost(() => {
+  const kept = new Map<string, { row: EntitlementRow | null; at: number }>();
+
+  liveHub().on('signal', (signal: LiveSignal) => {
+    if (signal.k === 'standing') kept.delete(signal.o);
+  });
+  liveHub().on('resync', () => kept.clear());
+
+  return kept;
+});
 
 const OPEN = 'active';
 
@@ -15,6 +27,25 @@ const OPEN = 'active';
  */
 export const standingNow = (its: SQL) =>
   sql<string>`coalesce((select ${entitlements.orgStatus} from ${entitlements} where ${its}), ${OPEN})`;
+
+/** Only rows of open organisations, for a statement that walks over all of them. */
+export const openOrg = (rows: Table) =>
+  sql<boolean>`not exists (
+    select 1 from ${entitlements} standing
+    where ${sql.identifier(getTableName(rows))}.org_id = standing.org_id and standing.org_status <> ${OPEN}
+  )`;
+
+/**
+ * Between two steps of long work, in the organisation's scope: stops it once the organisation is
+ * closed (`WorkspaceClosed`).
+ */
+export const requireOpen = async (tx: Db) => {
+  const { rows } = await tx.execute(
+    sql`select 1 from ${entitlements} where ${entitlements.orgStatus} <> ${OPEN} limit 1`,
+  );
+
+  if (rows.length) throw new WorkspaceClosed();
+};
 
 /**
  * Takes what `standingNow` read. Another process may have closed, deleted or reopened the

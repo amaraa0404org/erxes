@@ -16,6 +16,12 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      and `core_erase_record_history` (`packages/db/drizzle/0196_erase_record_history_keeps_events.sql`),
      which erases a record the plugin deleted for good from core's timelines and notifications; its
      events stay for deliveries still due, without their timeline line, until retention.
+     `core_workspace_standing(org_id)` (`open`, `paused`, `deleted`; null: none) and
+     `core_workspace_open(org_id)` (`packages/db/drizzle/0234_closed_means_stopped.sql`) tell a plugin
+     how a workspace stands, in the statement that finds whose outside call it is; the SDK's
+     `closedAnswer` is what it answers then. Core holds a closed one's events and jobs, and one
+     delivered over 24 hours late carries `late`, when it was due: the plugin does the work, and
+     writes to no person about it;
      Core's own events name the record (`entityId`, `subjectId`) and what changed, never the row:
      a subscriber reads the record from core. A plugin event with a `summary` goes on the
      timeline of the record it names: `entityType` (a type the plugin's manifest declares in

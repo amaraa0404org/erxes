@@ -93,6 +93,7 @@ export const MESSAGE_ACTIONS: CoreAction[] = [
   },
   {
     type: 'core.email.send',
+    toPeople: true,
     label: 'Send an email',
     description: 'To the customer (their email) or to addresses you give',
     subject: null,

@@ -19,6 +19,7 @@
     "./agents": "./src/agents.ts",
     "./client": "./src/client.ts",
     "./coreToken": "./src/coreToken.ts",
+    "./deliveredEvent": "./src/deliveredEvent.ts",
     "./filter": "./src/filter.ts",
     "./integrations": "./src/integrations.ts",
     "./jobs": "./src/jobs.ts",
@@ -29,6 +30,7 @@
     "./portal": "./src/portal.ts",
     "./rpc": "./src/rpc.ts",
     "./signIn": "./src/signIn.ts",
+    "./standing": "./src/standing.ts",
     "./testing": "./src/testing.ts",
     "./verify": "./src/verify.ts",
     "./package.json": "./package.json"
@@ -39,6 +41,7 @@
       "./agents": "./dist/agents.js",
       "./client": "./dist/client.js",
       "./coreToken": "./dist/coreToken.js",
+      "./deliveredEvent": "./dist/deliveredEvent.js",
       "./filter": "./dist/filter.js",
       "./integrations": "./dist/integrations.js",
       "./jobs": "./dist/jobs.js",
@@ -49,6 +52,7 @@
       "./portal": "./dist/portal.js",
       "./rpc": "./dist/rpc.js",
       "./signIn": "./dist/signIn.js",
+      "./standing": "./dist/standing.js",
       "./testing": "./dist/testing.js",
       "./verify": "./dist/verify.js",
       "./package.json": "./package.json"

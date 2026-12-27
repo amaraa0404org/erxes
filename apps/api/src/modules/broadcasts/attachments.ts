@@ -1,11 +1,5 @@
 import { BROADCAST_ATTACHMENTS_MAX_MB } from '@erxes/core-contract';
-import {
-  type BroadcastChannel,
-  broadcastRecipients,
-  broadcasts,
-  type Db,
-  files,
-} from '@erxes/core-db';
+import { type BroadcastChannel, type Db, files } from '@erxes/core-db';
 import { and, eq, inArray } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 
@@ -53,25 +47,4 @@ export const assertAttachments = async (
       { maxSizeMb: BROADCAST_ATTACHMENTS_MAX_MB },
     );
   }
-};
-
-/** Stops a sending broadcast whose attachment is gone; recipients still waiting are skipped. */
-export const failForAttachment = async (tx: Db, broadcastId: string, reason: string) => {
-  const failed = await tx
-    .update(broadcasts)
-    .set({ status: 'failed', error: reason, finishedAt: new Date(), updatedAt: new Date() })
-    .where(and(eq(broadcasts.id, broadcastId), eq(broadcasts.status, 'sending')))
-    .returning({ id: broadcasts.id });
-
-  if (!failed.length) return;
-
-  await tx
-    .update(broadcastRecipients)
-    .set({ status: 'skipped', reason, updatedAt: new Date() })
-    .where(
-      and(
-        eq(broadcastRecipients.broadcastId, broadcastId),
-        eq(broadcastRecipients.status, 'queued'),
-      ),
-    );
 };

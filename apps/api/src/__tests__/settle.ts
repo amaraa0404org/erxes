@@ -8,12 +8,12 @@ const waiting = sql`state::text in (${sql.join(
   sql`, `,
 )})`;
 
-/** Whether work is left: a job that is due, or one running. */
+/** Whether work is left: a job that is due (a closed organisation's are held), or one running. */
 const pending = async () => {
   const { rows } = await adminDb().execute<{ pending: boolean }>(sql`
     select exists (
       select 1 from core_queue.job
-      where (${waiting} and start_after <= now()) or state = 'active'
+      where (${waiting} and start_after <= now() and not blocked) or state = 'active'
     ) as pending
   `);
 

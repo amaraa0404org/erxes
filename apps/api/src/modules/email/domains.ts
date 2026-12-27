@@ -6,6 +6,7 @@ import { requestOutbound } from '~/lib/outbound';
 import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { defineSchedule, describeError } from '~/modules/jobs/jobs';
+import { openOrg } from '~/modules/plans/standing';
 import { openSecret } from '~/modules/secrets/vault';
 import { getSettings } from './settings.service';
 import { type EmailSettingsRow, ownSettingsAndSecret } from './transport';
@@ -101,10 +102,10 @@ export const checkDomains = async (orgId: string) => {
   });
 };
 
-/** Every organisation with settings of its own, each alone; one that fails doesn't stop the rest. */
+/** Every open organisation with settings of its own, each alone; one that fails doesn't stop the rest. */
 const checkAllDomains = async () => {
   const rows = await withSystem('email domains', (tx) =>
-    tx.select({ orgId: emailSettings.orgId }).from(emailSettings),
+    tx.select({ orgId: emailSettings.orgId }).from(emailSettings).where(openOrg(emailSettings)),
   );
 
   await inOrder(rows, async ({ orgId }) => {

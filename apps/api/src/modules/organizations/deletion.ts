@@ -6,7 +6,7 @@ import {
   withOrg,
   withSystem,
 } from '@erxes/core-db';
-import { and, count, eq, gt, isNotNull, lte, ne, sql } from 'drizzle-orm';
+import { and, count, eq, gt, isNotNull, isNull, lte, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
 import { extensions } from '~/extensions/extensions';
@@ -15,6 +15,7 @@ import { logger } from '~/logger';
 import { purgeDeletedFiles } from '~/modules/files/cleanup';
 import { defineJob } from '~/modules/jobs/jobs';
 import { forgetEntitlements } from '~/modules/plans/entitlements';
+import { tellOwnersOfStanding } from './closingNotices';
 
 const log = logger.child({ component: 'workspaces' });
 
@@ -121,6 +122,7 @@ export const workspaceDeletionJob = defineJob({
   payload: z.object({ late: z.boolean().default(false) }),
   timeoutSeconds: 3600,
   concurrency: 1,
+  whileClosed: 'a deleted workspace is closed, and this removes it',
   handle: ({ orgId, payload }) => purgeWorkspace(orgId, payload.late),
 });
 
@@ -131,6 +133,14 @@ export const workspaceDeletionJob = defineJob({
  */
 export const startWorkspaceDeletion = async (orgId: string, { now }: { now: boolean }) => {
   const deleted = await withSystem('delete a workspace', async (tx) => {
+    const [before] = await withOrg(orgId, (scoped) =>
+      scoped
+        .select({ deletedAt: organizations.deletedAt })
+        .from(organizations)
+        .where(isWorkspace(orgId))
+        .for('update'),
+    );
+
     const [org] = await withOrg(orgId, (scoped) =>
       scoped
         .update(organizations)
@@ -155,7 +165,16 @@ export const startWorkspaceDeletion = async (orgId: string, { now }: { now: bool
     await tx
       .insert(entitlements)
       .values({ orgId, orgStatus: 'inactive', fetchedAt: new Date(0) })
-      .onConflictDoUpdate({ target: entitlements.orgId, set: { orgStatus: 'inactive' } });
+      // One that was closed before keeps its reason, which `restoreWorkspace` goes by.
+      .onConflictDoUpdate({
+        target: entitlements.orgId,
+        set: { orgStatus: 'inactive' },
+        setWhere: eq(entitlements.orgStatus, 'active'),
+      });
+
+    // Removed at once, there is nothing they could still do.
+    if (!before?.deletedAt && !now)
+      await withOrg(orgId, (scoped) => tellOwnersOfStanding(scoped, orgId));
 
     await workspaceDeletionJob.enqueueAt(tx, {
       orgId,
@@ -173,9 +192,10 @@ export const startWorkspaceDeletion = async (orgId: string, { now }: { now: bool
 };
 
 /**
- * Undoes a deletion within its restore window: the workspace opens again. Its waiting job finds
- * nothing to do. RESTORE_TOO_LATE once the window ended, NOT_FOUND once it is gone, and TAKEN
- * when another workspace has its subdomain now.
+ * Undoes a deletion within its restore window: the workspace opens again, unless it was closed for
+ * a reason before (`setStatus` opens that one). Its waiting job finds nothing to do.
+ * RESTORE_TOO_LATE once the window ended, NOT_FOUND once it is gone, and TAKEN when another
+ * workspace has its subdomain now.
  */
 export const restoreWorkspace = async (orgId: string) => {
   const state = await withOrg(orgId, async (tx) => {
@@ -202,7 +222,14 @@ export const restoreWorkspace = async (orgId: string) => {
       .update(entitlements)
       .set({ orgStatus: 'active' })
       .from(organizations)
-      .where(and(isWorkspace(orgId), eq(entitlements.orgId, organizations.id)));
+      .where(
+        and(
+          isWorkspace(orgId),
+          eq(entitlements.orgId, organizations.id),
+          isNull(entitlements.closedReason),
+        ),
+      );
+    await tellOwnersOfStanding(tx, orgId);
 
     return 'restored';
   });

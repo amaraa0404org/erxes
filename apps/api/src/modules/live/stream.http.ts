@@ -1,10 +1,11 @@
-import { caller, requestOrgId, users, withOrg } from '@erxes/core-db';
+import { caller, entitlements, requestOrgId, users, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { Router, type Request } from 'express';
 import { sessionLives } from '~/http/accountSession';
 import { sessionClaims } from '~/http/auth';
 import { fail } from '~/http/errors';
 import { membershipsOf } from '~/modules/personal/membership';
+import { standingNow } from '~/modules/plans/standing';
 import type { LiveSignal } from './hub';
 import { type Listening, openEvents } from './openEvents';
 
@@ -25,7 +26,9 @@ type Member = ReturnType<typeof listenerOf>;
 const hear = (member: Member, signal: LiveSignal, tell: Listening) => {
   if (signal.o !== member.orgId) return;
 
-  if (signal.k === 'resync') tell.resync();
+  // A closed organisation refuses the next stream (`standingGuard`).
+  if (signal.k === 'standing') tell.end();
+  else if (signal.k === 'resync') tell.resync();
   else if (signal.k === 'topic') {
     if (!signal.u || signal.u.includes(member.userId)) tell.changed(signal.t);
   } else if (
@@ -53,7 +56,11 @@ const endReason = async (req: Request, member: Member) => {
 
   const [user] = await withOrg(member.orgId, (tx) =>
     tx
-      .select({ status: users.status, sessionVersion: users.sessionVersion })
+      .select({
+        status: users.status,
+        sessionVersion: users.sessionVersion,
+        standing: standingNow(eq(entitlements.orgId, users.orgId)),
+      })
       .from(users)
       .where(eq(users.id, member.userId))
       .limit(1),
@@ -64,7 +71,8 @@ const endReason = async (req: Request, member: Member) => {
   // Password changed, reset, or signed out everywhere.
   if (user.sessionVersion !== req.sessionVersion) return 'session-ended';
 
-  return null;
+  // Closed, and the signal didn't reach this server.
+  return user.standing === 'active' ? null : 'reconnect';
 };
 
 /**

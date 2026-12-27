@@ -48,6 +48,7 @@ const UNREACHABLE_GRACE_MS = 60 * 60_000;
  */
 export const paymentCheckJob = defineJob({
   queue: 'payment.check',
+  whileClosed: 'the customer paid already: the money is recorded, and what follows waits',
   retry: { attempts: 3 },
   payload: z.object({ invoiceId: z.string(), round: z.number(), late: z.boolean().optional() }),
   async handle(job) {

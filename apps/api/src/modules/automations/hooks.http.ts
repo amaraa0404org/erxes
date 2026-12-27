@@ -15,6 +15,7 @@ import { forwardedHeaders, SANDBOXED_ANSWER } from '~/http/forwarded';
 import { safeEqual } from '~/lib/crypto';
 import { repeatWhile } from '~/lib/sequence';
 import { type LiveSignal, liveHub } from '~/modules/live/hub';
+import { requireOpenDoor, standingOf } from '~/modules/plans/doors';
 import { Reply } from './actions/reply';
 import { HookRequest, hookSignature, replySteps, saveHookSample, startHookRun } from './hooks';
 import { noHookSubject } from './hookSubject';
@@ -51,13 +52,15 @@ const hookOf = async (req: Request): Promise<Hook> => {
 
   const [owner] = await withSystem('automation webhook lookup', (tx) =>
     tx
-      .select({ orgId: automations.orgId })
+      .select({ orgId: automations.orgId, standing: standingOf(automations) })
       .from(automations)
       .where(eq(automations.id, id))
       .limit(1),
   );
 
   if (!owner) throw noHook();
+
+  requireOpenDoor(owner.standing);
 
   return { id, orgId: owner.orgId };
 };

@@ -129,9 +129,13 @@ const planPlugins = async (client: Db, row: EntitlementRow | null) => {
   });
 };
 
+/** The roles that read why the organisation is closed. */
+const RUN_IT = new Set(['owner', 'admin']);
+
 /** The member's plan: reads the plan source first if needed, then the plugins in a short scope. */
 export const subscriptionInfo = async (): Promise<SubscriptionInfo> => {
   const orgId = requestOrgId();
+  const who = caller();
   const row = await entitlementsOf(orgId);
   const planned = planSource() !== null;
 
@@ -141,6 +145,7 @@ export const subscriptionInfo = async (): Promise<SubscriptionInfo> => {
     aiManaged: Boolean(config.erxes.aiToken),
     aiLocked: isModelSelectionLocked(),
     organizationStatus: row?.orgStatus ?? 'active',
+    closedReason: who.type === 'user' && RUN_IT.has(who.role) ? (row?.closedReason ?? null) : null,
     plugins: planned ? await withOrg(orgId, (tx) => planPlugins(tx, row)) : [],
     checkedAt: planned ? (row?.fetchedAt?.toISOString() ?? null) : null,
   };

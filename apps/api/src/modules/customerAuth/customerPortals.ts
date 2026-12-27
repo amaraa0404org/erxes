@@ -1,7 +1,8 @@
 import { pluginInstallations, plugins, portalPlugins, portals, withSystem } from '@erxes/core-db';
-import { and, arrayContains, eq, exists } from 'drizzle-orm';
+import { and, arrayContains, eq, exists, getTableColumns } from 'drizzle-orm';
 import type { NextFunction, Request, Response } from 'express';
 import { fail } from '~/http/errors';
+import { requireOpenDoor, standingOf } from '~/modules/plans/doors';
 
 /**
  * Portals customers sign in to (decision 42): a call names one, and the
@@ -16,12 +17,12 @@ export const unknownPortal = () =>
 
 /**
  * A portal that signs customers in now, with its settings: one of its plugins is active and
- * installed in its organisation.
+ * installed in its organisation. Refused while the organisation is closed (`requireOpenDoor`).
  */
 export const livePortal = async (id: string) => {
   const [row] = await withSystem('customer portal', (tx) =>
     tx
-      .select()
+      .select({ ...getTableColumns(portals), standing: standingOf(portals) })
       .from(portals)
       .where(
         and(
@@ -49,7 +50,11 @@ export const livePortal = async (id: string) => {
       .limit(1),
   );
 
-  return row ?? null;
+  if (!row) return null;
+
+  requireOpenDoor(row.standing);
+
+  return row;
 };
 
 export type LivePortal = NonNullable<Awaited<ReturnType<typeof livePortal>>>;

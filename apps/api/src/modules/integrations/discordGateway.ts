@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { sha256 } from '~/lib/crypto';
 import { logger } from '~/logger';
 import type { AppEvent } from '@erxes/plugin-sdk/integrations';
+import { openOrg } from '~/modules/plans/standing';
 import { publishReceived } from './appHooks.http';
 import { HOOK_CHANNEL } from './apps';
 import { discord } from './apps/discord';
@@ -172,6 +173,7 @@ const loadTargets = async () => {
           eq(integrationSubscriptions.channel, HOOK_CHANNEL),
           eq(integrationSubscriptions.status, 'listening'),
           gt(sql`cardinality(${integrationSubscriptions.triggers})`, 0),
+          openOrg(integrationSubscriptions),
         ),
       ),
   );

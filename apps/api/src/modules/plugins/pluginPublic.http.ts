@@ -5,6 +5,7 @@ import { forwardedHeaders, SANDBOXED_ANSWER } from '~/http/forwarded';
 import { sha256 } from '~/lib/crypto';
 import { requestOutbound } from '~/lib/outbound';
 import { signJwt } from '~/lib/signing';
+import { requireOpenDoor } from '~/modules/plans/doors';
 import type { PluginRun } from './installedVersion';
 import { activeInstallation } from './pluginDelivery';
 
@@ -54,6 +55,8 @@ const findRoute: RequestHandler = async (req, res, next) => {
   const apiUrl = installation?.manifest?.api?.url;
 
   if (!apiUrl || !isPublic(installation.manifest?.publicPaths, path)) throw notFound();
+
+  requireOpenDoor(installation.standing);
 
   res.locals.target = `${apiUrl.replace(/\/+$/, '')}/public${path}`;
   res.locals.run = installation.run;

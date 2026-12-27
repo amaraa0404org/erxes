@@ -6,6 +6,7 @@ import {
   type StoredPluginManifest,
 } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
+import { lateSince } from '~/lib/lateness';
 import { postOutbound } from '~/lib/outbound';
 import { signJwt } from '~/lib/signing';
 import { type CallContext, idempotencyKey, parseBody } from './context';
@@ -39,7 +40,7 @@ export const pluginForAction = async (tx: Db, type: string) => {
 };
 
 /**
- * A plugin's action: POST `{ input, context }` to
+ * A plugin's action: POST `{ input, context, late? }` to
  * `<api.url>/automations/actions/<type>` with a 5-minute core token (`aud` the
  * plugin) and an `Idempotency-Key` (`<run>:<step>`), so a retry is safe.
  */
@@ -69,6 +70,7 @@ export const runPluginAction = async (ctx: CallContext, plugin: ActionPlugin, ty
     JSON.stringify({
       input: ctx.input,
       context: { event: ctx.context.event, subject: ctx.context.subject, steps: ctx.context.steps },
+      late: lateSince()?.toISOString(),
     }),
     {
       'Content-Type': 'application/json',

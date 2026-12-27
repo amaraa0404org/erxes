@@ -14,6 +14,7 @@ import { and, asc, eq, ilike, isNotNull, isNull, ne, or, type SQL, sql } from 'd
 import { fail, fromDatabase } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { forgetEntitlements, refreshEntitlements } from '~/modules/plans/entitlements';
+import { tellOwnersOfStanding } from './closingNotices';
 import { restoreWorkspace, startWorkspaceDeletion } from './deletion';
 import { insertOrganization } from './organizations.service';
 import { tellPluginManagers } from './workspaceNotices';
@@ -66,6 +67,7 @@ const rowsWhere = async (where: SQL | undefined, limit: number): Promise<Workspa
         name: organizations.name,
         subdomain: organizations.subdomain,
         status: standing,
+        closedReason: entitlements.closedReason,
         ownerEmail,
         seats,
         timezone: organizations.timezone,
@@ -156,7 +158,9 @@ const create: Workspaces['create'] = async ({ name, subdomain, country, owner })
 };
 
 /** Opens or closes a workspace. One waiting to be removed opens only by restoring it. */
-const setStatus = async (orgId: string, status: WorkspaceStatus) => {
+const setStatus: Workspaces['setStatus'] = async (orgId, ...[status, why]) => {
+  const reason = why?.reason ?? null;
+
   await runAs(system('server console'), () =>
     withOrg(orgId, async (tx) => {
       const [org] = await tx
@@ -173,26 +177,31 @@ const setStatus = async (orgId: string, status: WorkspaceStatus) => {
       }
 
       const [before] = await tx
-        .select({ orgStatus: entitlements.orgStatus })
+        .select({ status: entitlements.orgStatus, reason: entitlements.closedReason })
         .from(entitlements)
         .innerJoin(organizations, eq(organizations.id, entitlements.orgId))
         .where(eq(organizations.id, orgId))
         .limit(1);
 
-      if ((before?.orgStatus ?? 'active') === status) return;
+      const was = { status: before?.status ?? 'active', reason: before?.reason ?? null };
+
+      if (was.status === status && was.reason === reason) return;
+
+      const now = { orgStatus: status, closedReason: reason };
 
       await tx
         .insert(entitlements)
-        .values({ orgId, orgStatus: status })
-        .onConflictDoUpdate({ target: entitlements.orgId, set: { orgStatus: status } });
+        .values({ orgId, ...now })
+        .onConflictDoUpdate({ target: entitlements.orgId, set: now });
 
       await recordAudit(tx, {
         action: 'organization.status_changed',
         targetType: 'organization',
         targetId: orgId,
         targetLabel: org.name,
-        changes: { status: [before?.orgStatus ?? 'active', status] },
+        changes: { status: [was.status, status], reason: [was.reason, reason] },
       });
+      await tellOwnersOfStanding(tx, orgId);
     }),
   );
   forgetEntitlements(orgId);

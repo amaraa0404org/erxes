@@ -2,6 +2,7 @@ import { type Db, integrationConnections, withOrg } from '@erxes/core-db';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { config } from '~/config';
+import { lateSince } from '~/lib/lateness';
 import { logger } from '~/logger';
 import { clientOf, connectionsWithSecret } from '~/modules/integrations/connections';
 import { keyedOf, SMS_KEYS } from '~/modules/integrations/registry';
@@ -14,6 +15,8 @@ const SmsPayload = z.object({
   text: z.string(),
   /** The SMS connection to text through (a portal's); while it isn't active, the oldest. */
   connectionId: z.string().optional(),
+  /** Not sent after this: the code in it no longer works. */
+  until: z.string().optional(),
 });
 
 type SmsPayload = z.infer<typeof SmsPayload>;
@@ -87,8 +90,16 @@ export const smsJob = defineJob({
   timeoutSeconds: 60,
   retry: { attempts: 4 },
   payload: SmsPayload,
-  async handle(job) {
-    await deliverSms(job.orgId, job.payload);
+  async handle({ id, orgId, payload }) {
+    const late = lateSince();
+
+    if (late || (payload.until && new Date(payload.until) < new Date())) {
+      log.warn({ job: id, orgId, due: late }, 'text not sent: it is too late');
+
+      return;
+    }
+
+    await deliverSms(orgId, payload);
   },
 });
 

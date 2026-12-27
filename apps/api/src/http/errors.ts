@@ -1,5 +1,6 @@
 import { ERRORS, type ErrorCode } from '@erxes/core-contract';
 import { caller } from '@erxes/core-db';
+import { closedAnswer } from '@erxes/plugin-sdk/standing';
 import { ORPCError, type ValidationError } from '@orpc/server';
 import type { NextFunction, Request, Response } from 'express';
 import { DatabaseError } from 'pg';
@@ -223,10 +224,6 @@ export const fromDatabase = (error: unknown) => {
   return error;
 };
 
-/**
- * Express's error handler, for what fails outside oRPC (Express routes, auth,
- * body parsing): the same body oRPC sends, or a logged 500.
- */
 const TooLarge = z.object({ type: z.literal('entity.too.large'), limit: z.number() });
 
 const fromBodyParser = (error: unknown) => {
@@ -243,8 +240,34 @@ const fromBodyParser = (error: unknown) => {
   return fail('REQUEST_TOO_LARGE', `Requests can be up to ${maxSizeMb} MB`, { maxSizeMb });
 };
 
+/** What a caller from outside gets of a closed organisation (`requireOpenDoor`). */
+const CLOSED = new Map<string, 'paused' | 'deleted'>([
+  ['WORKSPACE_PAUSED', 'paused'],
+  ['WORKSPACE_GONE', 'deleted'],
+]);
+
+/**
+ * Express's error handler, for what fails outside oRPC (Express routes, auth,
+ * body parsing): the same body oRPC sends, a page of a closed organisation where a
+ * browser asked for one, or a logged 500.
+ */
 export const answerError = (error: unknown, req: Request, res: Response, _next: NextFunction) => {
   const known = fromBodyParser(error);
+  const closed = known instanceof ORPCError ? CLOSED.get(String(known.code)) : undefined;
+
+  const answer =
+    closed &&
+    closedAnswer(closed, {
+      method: req.method,
+      accept: req.get('accept'),
+      acceptLanguage: req.get('accept-language'),
+    });
+
+  if (answer) {
+    res.status(answer.status).set(answer.headers).send(answer.body);
+
+    return;
+  }
 
   if (known instanceof ORPCError) {
     res.status(known.status).json(known.toJSON());

@@ -1,5 +1,5 @@
 import { files, requestOrgId, withOrg, withSystem } from '@erxes/core-db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, getTableColumns } from 'drizzle-orm';
 import { z } from 'zod';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -9,6 +9,7 @@ import { config } from '~/config';
 import { enforceKeyAccess } from '~/http/access';
 import { fail, notFound } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
+import { requireOpenDoor, standingOf } from '~/modules/plans/doors';
 import { downloadUrlOf, readyFile } from './files.service';
 import { contentDisposition } from './disposition';
 import { type FileGrant, readGrant } from './grants';
@@ -140,7 +141,7 @@ publicFilesRouter.get('/files/public/:id', async (req, res) => {
   const [row] = id.success
     ? await withSystem('public file lookup', (tx) =>
         tx
-          .select()
+          .select({ ...getTableColumns(files), standing: standingOf(files) })
           .from(files)
           .where(and(eq(files.id, id.data), eq(files.public, true), eq(files.status, 'ready')))
           .limit(1),
@@ -148,6 +149,8 @@ publicFilesRouter.get('/files/public/:id', async (req, res) => {
     : [];
 
   if (!row) throw notFound('File');
+
+  requireOpenDoor(row.standing);
 
   res.setHeader('Cache-Control', 'public, max-age=300');
   res.redirect(302, await withOrg(row.orgId, (tx) => downloadUrlOf(tx, row, false)));

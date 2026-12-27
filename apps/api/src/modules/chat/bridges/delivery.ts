@@ -6,10 +6,14 @@ import { z } from 'zod';
 import { appPageLink } from '~/modules/email/email';
 import { readFileBytes } from '~/modules/files/files.service';
 import { defineJob } from '~/modules/jobs/jobs';
+import { lateSince } from '~/lib/lateness';
 import { inOrder } from '~/lib/sequence';
+import { logger } from '~/logger';
 import { CHAT_BRIDGE_QUEUE } from '../names';
 import { bridgeKeys } from './bridges.service';
 import { DRIVERS, type Outgoing, type OutgoingFile, type Provider, refusalOf } from './senders';
+
+const log = logger.child({ component: 'chat-bridges' });
 
 const Payload = z.object({ messageId: z.string(), bridgeId: z.string() });
 
@@ -201,6 +205,17 @@ export const chatBridgeJob = defineJob({
   payload: Payload,
   retry: { attempts: 6, delay: 15, maxDelay: 1800 },
   async handle({ orgId, payload }) {
+    const late = lateSince();
+
+    if (late) {
+      log.warn(
+        { orgId, ...payload, due: late },
+        'chat message not sent to the app: it is too late',
+      );
+
+      return;
+    }
+
     const found = await loadOutgoing(orgId, payload).catch(async (error: unknown) => {
       // The connection is off or gone: say so on the bridge.
       await settle(

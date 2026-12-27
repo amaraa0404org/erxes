@@ -138,12 +138,27 @@ export const continueAfter = async (
   run: RunRow,
   step: AutomationStep,
   context: RunContext,
-  entry: { input: unknown; output: unknown; next: Cursor | null; attempt: number; startedAt: Date },
+  entry: {
+    input: unknown;
+    output: unknown;
+    next: Cursor | null;
+    attempt: number;
+    startedAt: Date;
+    /** Why the step did nothing. */
+    skipped?: string;
+  },
 ) => {
   const steps = z.record(z.string(), z.unknown()).safeParse(context.steps).data ?? {};
   const updated = { ...context, steps: { ...steps, [step.id]: { output: entry.output } } };
 
-  await logStep(tx, run, step, { status: 'succeeded', ...entry });
+  const { next: _next, skipped, ...logged } = entry;
+
+  await logStep(
+    tx,
+    run,
+    step,
+    skipped ? { ...logged, status: 'skipped', error: skipped } : { ...logged, status: 'succeeded' },
+  );
 
   if (!entry.next) {
     await finishRun(tx, run.id, 'succeeded', { context: updated });

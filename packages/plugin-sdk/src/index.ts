@@ -335,6 +335,8 @@ export * from './agents';
 
 export * from './client';
 
+export type { DeliveredEvent } from './deliveredEvent';
+
 export { payloadFields } from '@erxes/core-contract';
 
 export * from './jobs';
@@ -344,5 +346,7 @@ export { PluginCallError } from './pluginCalls';
 export * from './portal';
 
 export * from './signIn';
+
+export * from './standing';
 
 export * from './verify';

@@ -46,6 +46,9 @@ oRPC and Drizzle. `ui/` is the Module Federation remote web loads. Read the
   their own document with that `audience`, listed in the manifest's `api.docs`. Renaming a procedure breaks those scripts. A caller outside erxes (a webhook) reaches a path
   the manifest's `publicPaths` lists through core, which names the organisation:
   check it with `verifyPublicCall` (`@erxes/plugin-sdk`'s overview has the route).
+- An address of the plugin's own (a hook, a page, a widget) asks `core_workspace_standing(org_id)` in the
+  query that finds the workspace, and answers with the SDK's `closedAnswer` when it is closed. A job or
+  event that carries `late` waited out a closed workspace: do its work, but write to no person about it.
 - Skills in `.agents/skills/`: `endpoint` for a procedure, `schema-change` for a
   table or column, `ui-patterns` for any page (lists, filters, forms, record
   details look like core's), `stock` for products and anything that moves goods, `verify`

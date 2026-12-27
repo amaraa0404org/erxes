@@ -188,7 +188,7 @@ describe('what an extension adds to erxes', { timeout: 120_000 }, () => {
   it('stays open to the members of a closed workspace', async () => {
     const pat = await t.pat();
 
-    await allWorkspaces.setStatus(t.ids.acme, 'suspended');
+    await allWorkspaces.setStatus(t.ids.acme, 'suspended', { reason: 'Unpaid' });
 
     try {
       const headers = signedIn(pat.cookie(), t.ids.acme);

@@ -45,6 +45,7 @@ const keyedAction = (action: AppAction<unknown>): KeyedAction<unknown> => ({
   label: action.label,
   description: action.description,
   outputs: action.outputs,
+  toPeople: action.toPeople,
   subject: null,
   fields: [CONNECTION_FIELD, ...action.fields],
   async call(ctx) {
@@ -133,6 +134,7 @@ const keyedActions = (integration: KeyedIntegration): CoreAction[] => {
     fields: action.fields,
     outputs: action.outputs,
     check: action.check,
+    toPeople: action.toPeople,
     integration: owner,
     call: (ctx) =>
       action.call({ ...ctx, integration: owner, connection: () => open(ctx, integration) }),

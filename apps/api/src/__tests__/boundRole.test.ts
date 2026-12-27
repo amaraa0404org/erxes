@@ -60,7 +60,7 @@ const useThreeWorkspaces = () => {
 
     for (const id of [t.ids.org, t.ids.otherOrg, orgId]) {
       await addFile(id);
-      await allWorkspaces.setStatus(id, 'suspended');
+      await allWorkspaces.setStatus(id, 'suspended', { reason: 'Unpaid' });
       await allWorkspaces.setStatus(id, 'active');
     }
 
@@ -99,7 +99,7 @@ describe('a role that row level security does not hold', { timeout: 120_000 }, (
       () => withAccount('someone', note('account')),
       () => allWorkspaces.remove(org),
       () => allWorkspaces.remove(org, { now: true }),
-      () => allWorkspaces.setStatus(org, 'suspended'),
+      () => allWorkspaces.setStatus(org, 'suspended', { reason: 'Unpaid' }),
       () => allWorkspaces.restore(otherOrg),
       () => allWorkspaces.create({ name: 'New', owner: { email: 'new@new.test' } }),
       () => purgeDeletedFiles(0, org),
@@ -171,8 +171,11 @@ describe('closing, removing and reopening a workspace', { timeout: 120_000 }, ()
       expect.arrayContaining(['core_entitlements', 'core_files', 'core_organizations']),
     );
 
-    await allWorkspaces.setStatus(org, 'suspended');
+    await allWorkspaces.setStatus(org, 'suspended', { reason: 'Unpaid' });
     expect(await mine()).toEqual({ deleted: false, status: 'suspended' });
+    expect(await others()).toEqual(before);
+
+    await allWorkspaces.setStatus(org, 'active');
     expect(await others()).toEqual(before);
 
     await allWorkspaces.remove(org);

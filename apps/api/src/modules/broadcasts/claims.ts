@@ -194,6 +194,31 @@ export const hasWaiting = async (tx: Db, broadcastId: string) =>
       .limit(1)
   ).length > 0;
 
+/**
+ * Ends a sending broadcast that can't go on (an attachment is gone, or it is too late to send);
+ * recipients still waiting are skipped.
+ */
+export const stopSending = async (tx: Db, broadcastId: string, reason: string) => {
+  const stopped = await tx
+    .update(broadcasts)
+    .set({ status: 'failed', error: reason, finishedAt: new Date(), updatedAt: new Date() })
+    .where(and(eq(broadcasts.id, broadcastId), eq(broadcasts.status, 'sending')))
+    .returning({ id: broadcasts.id });
+
+  if (!stopped.length) return;
+
+  await tx
+    .update(broadcastRecipients)
+    .set({
+      status: 'skipped',
+      reason,
+      claim: null,
+      claimedUntil: null,
+      updatedAt: new Date(),
+    })
+    .where(takeable(broadcastId));
+};
+
 /** Done when no recipient is waiting or being sent. Once: a conditional update. */
 export const finishIfDone = (tx: Db, broadcastId: string) =>
   tx

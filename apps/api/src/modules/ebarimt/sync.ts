@@ -384,6 +384,7 @@ const syncReceipt = async (orgId: string, invoiceId: string) => {
 /** Syncs an invoice's receipt; tried again while another sync holds the invoice or PosAPI is down. */
 export const ebarimtSyncJob = defineJob({
   queue: 'ebarimt.sync',
+  whileClosed: 'the money moved already: its tax receipt is due',
   retry: { attempts: 6, delay: 30, maxDelay: 1800 },
   payload: z.object({ invoiceId: z.string() }),
   async handle(job) {

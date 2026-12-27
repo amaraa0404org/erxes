@@ -3,6 +3,7 @@ import { type automations, type Db, runAs, savepoint } from '@erxes/core-db';
 import { ORPCError } from '@orpc/server';
 import { fromDatabase } from '~/http/errors';
 import { withRunCause } from '~/lib/causation';
+import { lateSince, MISSED } from '~/lib/lateness';
 import { coreAction } from './actions/catalog';
 import type { ActionContext } from './actions/context';
 import { type Cursor, enterArm, nextCursor, splitPath } from './cursor';
@@ -12,7 +13,8 @@ import { automationMember, type RunContext, type RunRow, subjectRefOf } from './
 import { render } from './templates';
 
 export type StepOutcome =
-  | { kind: 'done'; input: unknown; output: unknown; next: Cursor | null }
+  /** `skipped`: why the step did nothing. */
+  | { kind: 'done'; input: unknown; output: unknown; next: Cursor | null; skipped?: string }
   | { kind: 'wait'; until: Date; event: string | null }
   /** The step calls another system: the call job runs it outside this transaction. */
   | { kind: 'call' }
@@ -82,6 +84,19 @@ const done = (output: unknown, next: Cursor | null): StepOutcome => ({
   input: null,
   output,
   next,
+});
+
+/** A message to a person whose time passed while the organisation was closed. */
+export const isMissed = (step: AutomationStep) =>
+  step.type === 'action' && lateSince() !== null && coreAction(step.action)?.toPeople === true;
+
+/** The run goes on without the step: its log says why. */
+export const missed = ({ steps, run }: Pick<StepState, 'steps' | 'run'>) => ({
+  kind: 'done' as const,
+  input: null,
+  output: null,
+  skipped: MISSED,
+  next: nextCursor(steps, run.cursor),
 });
 
 /** Runs a core action that changes core's data, in the step's transaction. */
@@ -200,6 +215,8 @@ export const runStep = async (state: StepState, step: AutomationStep): Promise<S
     }
 
     case 'action': {
+      if (isMissed(step)) return missed(state);
+
       const action = coreAction(step.action);
 
       if (action && 'run' in action) return runLocalAction(state, step, action.run);

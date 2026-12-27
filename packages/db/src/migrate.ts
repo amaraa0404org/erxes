@@ -122,6 +122,19 @@ BEGIN
 END $leak$;
 `;
 
+/**
+ * Puts the triggers that hold a closed organisation's jobs back on pg-boss's job table, in case the
+ * upgrade before this built it anew (drizzle/0234_closed_means_stopped.sql).
+ */
+const GUARD_QUEUE = `
+DO $guard$
+BEGIN
+  IF to_regprocedure('public.core_guard_queue()') IS NOT NULL THEN
+    PERFORM public.core_guard_queue();
+  END IF;
+END $guard$;
+`;
+
 /** The `LEAKPROOF_FUNCTIONS` this server has not marked: searches on them can't use an index. */
 export const blockedIndexFunctions = async (): Promise<string[]> => {
   const { rows } = await drizzle(getPool()).execute<{ fn: string }>(
@@ -203,6 +216,7 @@ export const runMigrations = async (
     );
 
     await tx.execute(sql.raw(MARK_LEAKPROOF));
+    await tx.execute(sql.raw(GUARD_QUEUE));
 
     if (!pending.length) return [];
 

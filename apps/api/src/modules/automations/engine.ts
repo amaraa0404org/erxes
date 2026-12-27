@@ -1,24 +1,12 @@
-import {
-  automationRuns,
-  automationRunSteps,
-  automations,
-  type Db,
-  enterScope,
-  withOrg,
-} from '@erxes/core-db';
+import { automationRuns, automationRunSteps, automations, type Db, withOrg } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { AGENT_JOB, defineJob } from '~/modules/jobs/jobs';
 import type { AutomationStep, JobRetry } from '@erxes/core-contract';
-import { ORPCError } from '@orpc/server';
 import { coreAction } from './actions/catalog';
-import { type AiStep, aiGoal, askEmployee } from './aiStep';
-import { type CallContext, text } from './actions/context';
-import { actionSender } from './actions/sender';
 import { automationChecker } from './conditionCheck';
-import { type Cursor, enterArm, nextCursor, sameCursor, stepAt } from './cursor';
-import { type DecideStep, decide, decisionOutput } from './decide';
-import { rememberActionOutput, rememberStepOutput } from './eventData';
+import { sameCursor, stepAt } from './cursor';
+import { calls, type CallSetup, type PreparedCall, prepareStep } from './preparedCall';
 import {
   ADVANCE_QUEUE,
   automationMember,
@@ -28,14 +16,11 @@ import {
   finishRun,
   lockLiveRun,
   queueAdvance,
-  type RunContext,
   RunPayload,
   type RunRow,
-  subjectRefOf,
 } from './runs';
 import { subjectOf } from './subjects';
-import { renderActionInput, renderWords } from './stepInput';
-import { armConditions, finalError, runStep } from './steps';
+import { armConditions, finalError, isMissed, missed, runStep } from './steps';
 
 /** A run that loops through steps (branches can't, but be safe) stops after this many. */
 const MAX_STEPS_PER_RUN = 500;
@@ -165,122 +150,15 @@ const callJobFor = (step: AutomationStep) => {
   return action !== undefined && 'call' in action && action.slow === true ? slowCallJob : callJob;
 };
 
-interface PreparedCall {
-  step: AutomationStep;
-  input: unknown;
-  call(): Promise<{ output: unknown; next: Cursor | null }>;
-  remember?(tx: Db, output: unknown): Promise<void>;
-  /** The message of an error of this call a retry can't fix, besides `finalError`'s. */
-  finalError?(error: unknown): string | null;
-}
-
-interface CallSetup {
-  jobId: string;
-  orgId: string;
-  run: RunRow;
-  automation: typeof automations.$inferSelect;
-  steps: AutomationStep[];
-  context: RunContext;
-  member: Awaited<ReturnType<typeof automationMember>>;
-}
-
-const prepareAction = async (
-  tx: Db,
-  { orgId, run, automation, steps, context, member }: CallSetup,
-  step: Extract<AutomationStep, { type: 'action' }>,
-): Promise<PreparedCall> => {
-  const { fields, send, learns } = await actionSender(tx, step.action);
-  const { input } = await renderActionInput(tx, step, { context, steps }, fields);
-
-  const ctx: CallContext = {
-    orgId,
-    automation: { id: automation.id, name: automation.name },
-    run: { id: run.id, depth: run.depth },
-    step: { id: step.id },
-    subject: subjectRefOf(run),
-    input,
-    context,
-  };
-
-  return {
-    step,
-    input,
-    call: async () => ({
-      output: await enterScope(member, orgId, () => send(ctx)),
-      next: nextCursor(steps, run.cursor),
-    }),
-    async remember(rememberTx, output) {
-      await rememberStepOutput(rememberTx, automation.id, step, output);
-
-      if (learns) await rememberActionOutput(rememberTx, step.action, output);
-    },
-  };
-};
-
-const prepareDecision = async (
-  tx: Db,
-  { orgId, run, steps, context, member }: CallSetup,
-  step: DecideStep,
-): Promise<PreparedCall> => {
-  const words = { question: step.question, state: step.state };
-  const filled = await renderWords(tx, words, { context, steps });
-
-  const asked = {
-    question: text(filled.question) ?? '',
-    state: text(filled.state) || JSON.stringify({ subject: context.subject, event: context.event }),
-  };
-
-  return {
-    step,
-    input: asked,
-    call: async () => {
-      const decision = await enterScope(member, orgId, () => decide(orgId, step, asked));
-      const { arm, output } = decisionOutput(step, decision);
-
-      return { output, next: enterArm(steps, run.cursor, arm) };
-    },
-  };
-};
-
-const prepareAi = async (
-  tx: Db,
-  { jobId, orgId, run, automation, steps, context, member }: CallSetup,
-  step: AiStep,
-): Promise<PreparedCall> => {
-  const goal = await aiGoal(tx, step, { context, steps });
-  const workflow = { id: automation.id, name: automation.name };
-
-  return {
-    step,
-    input: { agentId: step.agentId, goal },
-    call: async () => ({
-      output: await enterScope(member, orgId, () =>
-        askEmployee(orgId, workflow, step, goal, context, jobId),
-      ),
-      next: nextCursor(steps, run.cursor),
-    }),
-    // The run's own answer: asking it again gives the same.
-    finalError: (error) => (error instanceof ORPCError ? error.message : null),
-  };
-};
-
-const prepareFor = (tx: Db, setup: CallSetup, step: CallStep) => {
-  if (step.type === 'decide') return prepareDecision(tx, setup, step);
-
-  if (step.type === 'ai') return prepareAi(tx, setup, step);
-
-  return prepareAction(tx, setup, step);
-};
-
-type CallStep = Extract<AutomationStep, { type: 'action' | 'decide' | 'ai' }>;
-
-const calls = (step: AutomationStep): step is CallStep =>
-  step.type === 'action' || step.type === 'decide' || step.type === 'ai';
-
 /** What a call needs, read in a short transaction; null when the run moved on. */
 const prepareCall = async (
   tx: Db,
-  { id, orgId, payload }: { id: string; orgId: string; payload: z.output<typeof CallPayload> },
+  {
+    id,
+    orgId,
+    payload,
+    attempt,
+  }: { id: string; orgId: string; payload: z.output<typeof CallPayload>; attempt: number },
 ): Promise<PreparedCall | null> => {
   const run = await lockLiveRun(tx, payload.runId);
 
@@ -293,17 +171,30 @@ const prepareCall = async (
   const { automation, steps } = loaded;
   const step = loaded.step;
 
+  const context = {
+    ...run.context,
+    subject: await subjectOf(tx, run.subjectType, run.subjectId),
+  };
+
+  if (isMissed(step)) {
+    const entry = { ...missed({ steps, run }), attempt, startedAt: new Date() };
+
+    await continueAfter(tx, run, step, context, entry);
+
+    return null;
+  }
+
   const setup: CallSetup = {
     jobId: id,
     orgId,
     run,
     automation,
     steps,
-    context: { ...run.context, subject: await subjectOf(tx, run.subjectType, run.subjectId) },
+    context,
     member: await automationMember(orgId, automation.activatedBy),
   };
 
-  return prepareFor(tx, setup, step);
+  return prepareStep(tx, setup, step);
 };
 
 /**

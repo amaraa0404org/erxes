@@ -6,11 +6,12 @@ import type {
   InputSubmissionDraft,
   SettledSubmissionRecord,
 } from '@earendil-works/pi-durable';
-import { newId, perHost } from '@erxes/core-db';
+import { newId, perHost, withOrg } from '@erxes/core-db';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { fixedWindow } from '~/http/rateLimit';
 import { bindings } from '~/lib/platform';
+import { requireOpen } from '~/modules/plans/standing';
 import type { Agent, AgentScope } from './agent';
 import { runEntries, shownBlocks } from './blocks';
 import { isAtWork, withHarness } from './host';
@@ -196,8 +197,10 @@ export const askAgentRun = async (
 
   const { settled, run } = await answered(agent, messageFor(agent, scope, input, change));
 
-  if (settled.status !== 'done')
+  if (settled.status !== 'done') {
+    await withOrg(scope.orgId, requireOpen);
     throw fail('AGENT_RUN_FAILED', runFailureText(settled.reason, settled.detail));
+  }
 
   const answer = settled.type === 'input' ? replyOf(run, settled.answer) : '';
 

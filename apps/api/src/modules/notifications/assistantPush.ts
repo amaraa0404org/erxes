@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { config } from '~/config';
 import { notAllowed } from '~/http/errors';
 import { sha256 } from '~/lib/crypto';
+import { lateSince } from '~/lib/lateness';
 import { logger } from '~/logger';
 import { openSecret, saveSecret } from '~/modules/secrets/vault';
 import { defineJob } from '~/modules/jobs/jobs';
@@ -92,6 +93,9 @@ export const assistantPushJob = defineJob({
   payload: z.object({ deviceId: z.string(), notificationId: z.string() }),
   retry: { attempts: 5 },
   async handle({ orgId, payload: { deviceId, notificationId } }) {
+    // The notification itself waits in erxes.
+    if (lateSince()) return;
+
     const [row] = await withOrg(orgId, (tx) =>
       tx
         .select({

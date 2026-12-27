@@ -3,7 +3,15 @@ import { type JobWithMetadata, PgBoss } from 'pg-boss';
 import { config } from '~/config';
 import { onWorkers } from '~/lib/platform';
 import { logger } from '~/logger';
-import { connection, describeError, JobData, type JobQueue, queue, type RunningJob } from './jobs';
+import {
+  connection,
+  describeError,
+  JobData,
+  type JobQueue,
+  queue,
+  type RunningJob,
+  WorkspaceClosed,
+} from './jobs';
 
 const log = logger.child({ component: 'jobs' });
 
@@ -41,6 +49,27 @@ export const addQueues = async (list: JobQueue[], { schedule }: { schedule: bool
     );
 };
 
+/**
+ * One more attempt for a job on its last one that stopped or failed because its organisation was
+ * closed. Postgres then holds it, and doesn't count this attempt (`core_hold_job`). A job that is
+ * never tried twice isn't here either, unless it stopped by itself.
+ */
+const spare = async (name: string, job: RunningJob, stopped: boolean) => {
+  const orgId = JobData.safeParse(job.data).data?.orgId;
+  const lastOfSeveral = job.retryLimit > 0 && job.retryCount >= job.retryLimit;
+
+  if (!orgId || (!stopped && !lastOfSeveral)) return false;
+
+  const { rowCount } = await getPool().query(
+    `update ${QUEUE_SCHEMA}.job set retry_limit = retry_limit + 1
+     where name = $1 and id = $2::uuid and state = 'active' and retry_count = $3
+       and ($4 or not core_workspace_open($5))`,
+    [name, job.id, job.retryCount, stopped, orgId],
+  );
+
+  return Boolean(rowCount);
+};
+
 /** Runs one job: its outcome for pg-boss, the error stored as its output (the failures list shows it). */
 const settle = async (name: string, job: RunningJob) => {
   try {
@@ -54,7 +83,17 @@ const settle = async (name: string, job: RunningJob) => {
   } catch (error) {
     const facts = { queue: name, job: job.id, attempt: job.retryCount + 1, err: error };
 
-    if (job.retryCount >= job.retryLimit) log.error(facts, 'job gave up');
+    const stopped = error instanceof WorkspaceClosed;
+
+    const spared = await spare(name, job, stopped).catch((err: unknown) => {
+      log.error({ ...facts, err }, 'could not keep a job of a closed workspace');
+
+      return false;
+    });
+
+    if (stopped || spared)
+      log.info(facts, 'job stopped: it goes on when its workspace is open again');
+    else if (job.retryCount >= job.retryLimit) log.error(facts, 'job gave up');
     else log.warn(facts, 'job failed; retrying');
 
     return { id: job.id, status: 'failed' as const, output: { message: describeError(error) } };

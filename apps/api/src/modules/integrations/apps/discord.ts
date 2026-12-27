@@ -60,6 +60,7 @@ const Sent = z.object({ id: Text, channel_id: Text });
 
 const sendMessage = appAction<DiscordKeys, z.output<typeof SendInput>>({
   key: 'send_message',
+  toPeople: true,
   label: 'Send a message',
   description: 'The bot posts a message in a channel',
   fields: [

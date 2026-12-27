@@ -37,6 +37,8 @@ export const SubscriptionInfo = z.object({
   aiLocked: z.boolean(),
   /** Anything but `active` keeps everyone out. */
   organizationStatus: OrganizationStatus,
+  /** Why it is closed, for its owners and admins; null to everybody else. */
+  closedReason: z.string().nullable(),
   plugins: z.array(
     z.object({
       code: z.string(),
