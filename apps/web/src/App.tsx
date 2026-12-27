@@ -17,18 +17,21 @@ import { queryClient } from '~/lib/queryClient';
 import { useLastError } from '~/lib/useLastError';
 import { ThemeEffect } from '~/modules/app/ThemeEffect';
 import { isSignedOut, SessionProvider, useSessionQuery } from '~/modules/auth/session';
-import { GoOn, SignedOut } from '~/modules/auth/SignedOut';
 import { isAuthorizeRequest } from '~/modules/workspaces/authorizeRequest';
 import { WorkspaceGate } from '~/modules/workspaces/WorkspaceGate';
 import { WorkspaceRouter } from '~/modules/workspaces/WorkspaceRouter';
 import { isPersonalPage } from '~/modules/workspaces/workspaces';
 import { i18n } from './i18n';
 
-// Sign-in is the first page signed out; the rarer pages load when needed. The app's code starts
-// loading now, while the session is checked, since most visits are signed in.
+// The rarer pages load when needed, sign-in among them. The app's code starts loading now, while
+// the session is checked, since most visits are signed in.
 const AppRoutes = lazyNamed(() => import('~/modules/app/AppRoutes'), 'AppRoutes');
 
 AppRoutes.preload();
+
+const SignedOut = lazyNamed(() => import('~/modules/auth/SignedOut'), 'SignedOut');
+
+const GoOn = lazyNamed(() => import('~/modules/auth/SignedOut'), 'GoOn');
 
 const WorkspaceUnavailable = lazyNamed(
   () => import('~/modules/workspaces/WorkspaceUnavailable'),

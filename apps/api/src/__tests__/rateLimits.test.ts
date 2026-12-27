@@ -51,6 +51,12 @@ describe('rate limits', () => {
     expect(await signIn('::ffff:198.51.100.8')).toBe(429);
   });
 
+  it('lets an office come from its old address in one minute', async () => {
+    expect(
+      await refusedAfter(601, () => post('/arrive/finish', '198.51.100.10', { ticket: '' })),
+    ).toBe(1);
+  });
+
   it("counts a portal's visitors on that portal alone", async () => {
     expect(await refusedAfter(11, () => contactOn('acme'))).toBe(1);
     expect(await contactOn('globex')).not.toBe(429);

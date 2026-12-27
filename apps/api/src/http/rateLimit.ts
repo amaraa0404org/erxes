@@ -164,6 +164,12 @@ const signInLimits = () => ({
     max: 60,
     key: (req) => `sign-in-method:${ip(req)}`,
   }),
+  /** Pages opened at a workspace's old address, two calls each: 600 a minute per address (an office). */
+  arrive: rateLimit({
+    windowSeconds: 60,
+    max: 600,
+    key: (req) => `arrive:${ip(req)}`,
+  }),
   /** Links that open another of a member's organisations: 60 a minute per address (an office). */
   organizationSwitch: rateLimit({
     windowSeconds: 60,

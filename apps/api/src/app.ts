@@ -113,7 +113,7 @@ export const createApp = (log: Logger = logger): Express => {
   app.use(requestContext);
 
   // A workspace's old address: people's pages go on to today's, calls are answered as here.
-  app.use('/core/v1/arrive', limit.signInMethod);
+  app.use('/core/v1/arrive', limit.arrive);
   app.use(movingRouter);
 
   // Signed file links stream bytes: before the JSON parser and sign-in.

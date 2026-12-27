@@ -47,15 +47,19 @@ export const isSignedOut = (error: unknown) => isApiError(error, 'UNAUTHORIZED')
 
 /**
  * Starts the app with the session a sign-in (or setup, or invitation) returned. That session is
- * the home organisation's, so a page under `/o/<orgId>/` asks again as its own organisation.
+ * the home organisation's, so a page under `/o/<orgId>/` asks again as its own organisation. The
+ * browser may have been in other workspaces already: which ones it is in now is asked again too.
  */
 export const useSignedIn = () => {
   const client = useQueryClient();
 
-  return (session: Session) =>
-    workspaceOrgId && workspaceOrgId !== session.organization.id
-      ? void client.resetQueries({ queryKey: orpc.auth.me.queryKey(), exact: true })
-      : client.setQueryData(orpc.auth.me.queryKey(), session);
+  return (session: Session) => {
+    void client.resetQueries({ queryKey: orpc.workspaces.list.queryKey() });
+
+    if (workspaceOrgId && workspaceOrgId !== session.organization.id)
+      void client.resetQueries({ queryKey: orpc.auth.me.queryKey(), exact: true });
+    else client.setQueryData(orpc.auth.me.queryKey(), session);
+  };
 };
 
 const SessionContext = createContext<Session | null>(null);
