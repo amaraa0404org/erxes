@@ -1,10 +1,20 @@
 import { expect, expectAccessibleInBothThemes, test, unique } from './fixtures';
-import { OWNER } from './owner';
+import { signUp } from './person';
+
+// Somebody of their own: how many workspaces the owner of the other tests has decides where they land.
+test.use({ storageState: { cookies: [], origins: [] } });
 
 test('an owner deletes their workspace, and restores it', async ({ page, api }) => {
   test.slow();
 
-  const name = `Lake House ${unique()}`;
+  const id = unique();
+  const name = `Lake House ${id}`;
+  const password = `E2e-lake-pass-${id}`;
+
+  await signUp(api, { email: `lake-${id}@e2e.test`, password });
+  await api.personal.introduce({ fullName: 'Nara Lake' });
+  await api.personal.create({ name: `North Shop ${id}` });
+
   const { orgId } = await api.personal.create({ name });
   const dialog = page.getByRole('dialog');
 
@@ -18,22 +28,15 @@ test('an owner deletes their workspace, and restores it', async ({ page, api }) 
     await expect(dialog).toHaveCount(0);
   });
 
-  await test.step('it asks who they are, and the name', async () => {
+  await test.step('it asks who they are, then the name', async () => {
     await page.goto(`/profile/workspaces?delete=${orgId}`);
+    await dialog.getByLabel('Password', { exact: true }).fill(password);
+    await dialog.getByRole('button', { name: 'Confirm' }).click();
 
-    const password = dialog.getByLabel('Password', { exact: true });
     const typed = dialog.getByLabel(`Type “${name}”`);
-
-    // Another test of this browser's person may have confirmed a moment ago.
-    await expect(password.or(typed)).toBeVisible();
-
-    if (await password.isVisible()) {
-      await password.fill(OWNER.password);
-      await dialog.getByRole('button', { name: 'Confirm' }).click();
-    }
-
     const remove = dialog.getByRole('button', { name: 'Delete workspace' });
 
+    await expect(typed).toBeVisible();
     await expect(remove).toBeDisabled();
     await expectAccessibleInBothThemes(page);
     await typed.fill(name.toLowerCase());
