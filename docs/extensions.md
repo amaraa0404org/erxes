@@ -190,7 +190,8 @@ await plugins.put({
 - `CORE_PLUGIN_KEYS` wins: a plugin of the server's own takes the name, and the kept one goes.
 
 `people.workspacesOwnedBy(accountId)` says which workspaces a person owns at that moment, and
-`allWorkspacesOwnedBy` has the closed and deleted ones too.
+`allWorkspacesOwnedBy` has the closed and deleted ones too. `ensureOwnWorkspace(accountId, { name })`
+makes one for a person who owns none, and answers with the one they own otherwise.
 
 `installations.counts()` says how many workspaces have each plugin, without naming them, and
 `installations.find(orgId, plugin)` when one workspace installed it and removed it. The `Visitor`'s

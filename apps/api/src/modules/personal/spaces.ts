@@ -1,4 +1,5 @@
-import { newId, runAs, users, withOrg, withSystem } from '@erxes/core-db';
+import { newId, runAs, type Transaction, users, withOrg, withSystem } from '@erxes/core-db';
+import type { People } from '@erxes/extension';
 import { eq } from 'drizzle-orm';
 import { extensions } from '~/extensions/extensions';
 import { fail } from '~/http/errors';
@@ -8,7 +9,7 @@ import { asMember } from '../auth/account.service';
 import { invitationInfo, joinWithInvitation } from '../auth/tokens.service';
 import { insertOrganization } from '../organizations/organizations.service';
 import { attach } from './claimMembers';
-import { membershipsOf } from './membership';
+import { membershipsOf, ownWorkspaces, workspacesOwnedBy } from './membership';
 import { assertPlaceFor, holdPlaces } from './places';
 import { profileOf } from './profile';
 import { type Person, registrationOpen } from './session';
@@ -32,48 +33,101 @@ const seedNewMember = (orgId: string, userId: string, profile: Profile) =>
     notificationGroups: profile.notificationGroups,
   });
 
-/** A new workspace the person owns. */
-export const createSpace = async (
-  person: Person,
-  { name, timezone }: { name: string; timezone?: string },
-) => {
-  if (!registrationOpen()) throw fail('NOT_ENABLED', 'New workspaces are not open here');
+interface NewSpace {
+  name: string;
+  timezone?: string;
+}
 
-  const profile = await profileOf(person);
+/** Their places are held (`holdPlaces`), so what is counted here is still so when it is saved. */
+const insertSpace = async (tx: Transaction, profile: Profile, { name, timezone }: NewSpace) => {
+  await assertPlaceFor(tx, profile.id);
 
-  const { owner, organization } = await withSystem('new workspace', async (tx) => {
-    await holdPlaces(tx, person.accountId);
-    await assertPlaceFor(tx, person.accountId);
-
-    const created = await insertOrganization(tx, {
-      name,
-      timezone,
-      subdomain: `org-${newId().toLowerCase()}`,
-      owner: { email: person.email, fullName: profile.fullName ?? person.email },
-    });
-
-    await attach(tx, person.accountId, created.owner);
-
-    return created;
+  const created = await insertOrganization(tx, {
+    name,
+    timezone,
+    subdomain: `org-${newId().toLowerCase()}`,
+    owner: { email: profile.email, fullName: profile.fullName ?? profile.email },
   });
 
-  await seedNewMember(owner.orgId, owner.id, profile);
-  await withOrg(organization.id, (tx) =>
+  await attach(tx, profile.id, created.owner);
+
+  return created;
+};
+
+/** Once it is saved: its owner's details, its audit log and the extensions hear of it. */
+const settleSpace = async (
+  profile: Profile,
+  { owner, organization }: Awaited<ReturnType<typeof insertSpace>>,
+) => {
+  const { id: orgId, name } = organization;
+
+  await seedNewMember(orgId, owner.id, profile);
+  await withOrg(orgId, (tx) =>
     runAs(asMember(owner), () =>
       recordAudit(tx, {
         action: 'organization.created',
         targetType: 'organization',
-        targetId: organization.id,
+        targetId: orgId,
         targetLabel: name,
       }),
     ),
   );
 
   await inTurn(extensions(), ({ workspaces }) =>
-    workspaces?.created?.({ orgId: organization.id, name, email: person.email }),
+    workspaces?.created?.({ orgId, name, email: profile.email }),
   );
 
-  return { orgId: organization.id };
+  return { orgId, name };
+};
+
+const assertOpen = () => {
+  if (!registrationOpen()) throw fail('NOT_ENABLED', 'New workspaces are not open here');
+};
+
+/** A new workspace the person owns. */
+export const createSpace = async (person: Person, input: NewSpace) => {
+  assertOpen();
+
+  const profile = await profileOf(person);
+
+  const created = await withSystem('new workspace', async (tx) => {
+    await holdPlaces(tx, profile.id);
+
+    return insertSpace(tx, profile, input);
+  });
+
+  const { orgId } = await settleSpace(profile, created);
+
+  return { orgId };
+};
+
+/** Null when they own one already; of two calls at once, the second sees what the first made. */
+const createFirstSpace = async (accountId: string, input: NewSpace) => {
+  assertOpen();
+
+  const profile = await profileOf({ accountId });
+
+  const created = await withSystem('first workspace', async (tx) => {
+    await holdPlaces(tx, accountId);
+
+    const { ownedWorkspaces } = await ownWorkspaces(tx, accountId);
+
+    return ownedWorkspaces ? null : insertSpace(tx, profile, input);
+  });
+
+  return created && settleSpace(profile, created);
+};
+
+/** The workspace this person owns, the first by name; a new one when they own none. */
+export const ensureOwnWorkspace: People['ensureOwnWorkspace'] = async (accountId, input) => {
+  const owned = async () => (await workspacesOwnedBy(accountId))[0];
+
+  const workspace =
+    (await owned()) ?? (await createFirstSpace(accountId, input)) ?? (await owned());
+
+  if (!workspace) throw fail('WORKSPACE_CHANGED', 'Their workspace went away meanwhile');
+
+  return workspace;
 };
 
 /** The member who just joined is the person's from now on, with their details. */
