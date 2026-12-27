@@ -128,8 +128,8 @@ const stopWork = async () => {
 /**
  * Starts the one core that works for every organisation, as `src/main.ts` does in Node. It listens
  * for live updates, which the relay sends to the others: they wait for it, so it answers at once.
- * `work` is the rest: it fetches jobs, which each organisation's core runs, keeps the schedules
- * and holds the Discord connections. `newHost` makes what each shift of it keeps its state in. A
+ * `work` is the rest: it fetches jobs, which each organisation's core runs, or this one those that
+ * run `anywhere` (plugins' jobs and events), keeps the schedules and holds the Discord connections. `newHost` makes what each shift of it keeps its state in. A
  * pooler can't pass on the notices it listens for, so it connects to Postgres itself.
  */
 const startBackground = (newHost: () => Host) => {
@@ -138,6 +138,11 @@ const startBackground = (newHost: () => Host) => {
   const relay = startRelay();
 
   liveHub().start({ stream: postgres });
+
+  // It answers people too, while the core they call starts (`awakeCore`).
+  joinJobs(QUEUES).catch((error: unknown) => {
+    log.error({ err: error }, 'the background core can add no jobs for the people it answers');
+  });
 
   return { relay, work: backgroundWork(server, newHost) };
 };

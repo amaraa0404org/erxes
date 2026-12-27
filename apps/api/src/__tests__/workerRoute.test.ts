@@ -22,13 +22,16 @@ const pem = () =>
 describe('the core a person’s call goes to', () => {
   const signingKey = config.auth.signingKey ?? '';
 
-  const coreOf = async (headers: Record<string, string>, path = '', key = signingKey) =>
+  const destinationOf = async (headers: Record<string, string>, path = '', key = signingKey) =>
     coreFor(
       new Request(`https://erxes.example/core/v1/auth/me${path}`, {
         headers: { cookie: `${WORKSPACES_COOKIE}=${await cookie([OURS])}`, ...headers },
       }),
       { jwtSecret: config.auth.jwtSecret, signingKey: key },
     );
+
+  const coreOf = async (...call: Parameters<typeof destinationOf>) =>
+    (await destinationOf(...call)).role;
 
   it('is the named workspace’s, in a header or in the address', async () => {
     expect(await coreOf({ 'x-erxes-org': OURS })).toBe(`org:${OURS}`);
@@ -48,7 +51,7 @@ describe('the core a person’s call goes to', () => {
 
     const authorization = `Bearer ${token}`;
 
-    expect(await coreOf({ authorization })).toBe(`org:${OURS}`);
+    expect(await destinationOf({ authorization })).toEqual({ role: `org:${OURS}`, isPlugin: true });
     expect(await coreOf({ authorization }, '', pem())).toMatch(/^public:/);
   });
 

@@ -4,28 +4,24 @@ import { runInHost } from '@erxes/core-db/host';
 import type { HandMessage } from '~/modules/agents/agentRun';
 import type { Conversation } from '~/modules/agents/recovery';
 import type { RunningJob } from '~/modules/jobs/jobs';
-import { askServer } from './askServer';
+import { askServer, onceSent } from './askServer';
+import { awakeTime, awakeUntil } from './awake';
 import type { BackgroundWork } from './backgroundWork';
 import {
-  askDeploys,
   coreNamed,
   deployBefore,
   deploysCore,
   hostOf,
   isSettled,
   readName,
+  whetherRun,
 } from './cores';
 import { announce, readDeploys, type Word } from './deploys';
 import { logFailedStart } from './failedStart';
-import type { Relay } from './liveRelay';
+import type { Asks, Relay } from './liveRelay';
 import { BACKGROUND } from './route';
 import type { Server } from './server';
-
-/** How often a core with work goes on: Cloudflare stops one nothing has called for a while. */
-const TICK_MS = 30_000;
-
-/** How long after its last tick a core that still has work counts as replaced: one may be missed. */
-const REPLACED_MS = 2.5 * TICK_MS;
+import { TICK_MS, tickWatch } from './tick';
 
 /** How long nothing may call a core before it stops. */
 const QUIET_MS = 1000;
@@ -51,16 +47,16 @@ export class Core extends DurableObject {
   private readonly hasOwnCode = this.name.deploy === this.deploy;
   private host = this.newHost();
   private started: Promise<Started> | null = null;
-  /** Whether its deploy ran, now or before; null until somebody says so. */
-  private hasRun: boolean | null = null;
+  private readonly askWhetherRun = whetherRun(this.deploy);
   /** Whether it has started, hears live updates and its deploy ran. */
   private isReady = false;
   /** The relay that sends this core live updates, while it asks for them. */
   private relay: string | null = null;
   /** The calls waiting for the next alarm to follow live updates. */
   private asked: PromiseWithResolvers<void> | null = null;
-  /** Ends the streams of a core that ticks no more (`awaitTick`). */
-  private noTick: NodeJS.Timeout | undefined;
+  /** Notices that it ticks no more. */
+  private readonly nextTick = tickWatch();
+  private readonly awake = awakeTime();
   /** How many calls it answers now. */
   private calls = 0;
   private stopping: NodeJS.Timeout | undefined;
@@ -75,8 +71,14 @@ export class Core extends DurableObject {
     // Core's modules take longer to load than a Worker may take to start.
     const { server } = await import('./server');
 
-    if (this.name.role === BACKGROUND)
-      return { server, background: server.startBackground(() => this.newHost()) };
+    if (this.name.role === BACKGROUND) {
+      const background = server.startBackground(() => this.newHost());
+
+      // Its first tick starts the rest of its work, whoever's call started it.
+      if (this.hasOwnCode) await this.ctx.storage.setAlarm(Date.now());
+
+      return { server, background };
+    }
 
     await server.startServing();
 
@@ -164,18 +166,6 @@ export class Core extends DurableObject {
     });
   }
 
-  private async askWhetherRun() {
-    if (this.hasRun) return true;
-
-    const deploys = await askDeploys();
-
-    if (deploys)
-      this.hasRun =
-        deploys.newest !== null && Date.parse(this.deploy) <= Date.parse(deploys.newest);
-
-    return this.hasRun;
-  }
-
   /**
    * Follows live updates from the alarm. Cloudflare allows 16 calls in a chain and counts a core's
    * calls from the newest one it got: following from inside a job would put the background core's
@@ -191,23 +181,20 @@ export class Core extends DurableObject {
     return promise;
   }
 
-  /**
-   * Cloudflare may start another copy of a core, after a deploy or on another machine, and leave
-   * this one running while it has something open. Alarms, calls and live updates reach only the
-   * new one: without its next tick this one ends its streams, which browsers open there, or, as
-   * the background core, its work.
-   */
-  private awaitTick(end: () => void) {
-    clearTimeout(this.noTick);
-    this.noTick = setTimeout(end, REPLACED_MS);
+  /** Whether it stays awake: a browser listens, an agent works, or a person called it lately. */
+  private isHeld(server: Server) {
+    return server.isBusy() || (this.awake.isOn() && !server.liveHub().isReplaced);
   }
 
   /** Only the alarm calls it. */
   private async listen(server: Server) {
-    this.awaitTick(() => runInHost(this.host, () => server.liveHub().setReplaced(true)));
+    this.nextTick.waitFor(() => runInHost(this.host, () => server.liveHub().setReplaced(true)));
 
     try {
-      this.relay = await server.followRelay(this.name.role, this.relay);
+      this.relay = await server.followRelay(
+        { role: this.name.role, isHeld: this.isHeld(server) },
+        this.relay,
+      );
       await this.ctx.storage.setAlarm(Date.now() + TICK_MS);
       this.asked?.resolve();
     } catch (error) {
@@ -229,21 +216,11 @@ export class Core extends DurableObject {
       throw error;
     });
 
-    if (!this.shouldStop() || !sending.body) {
-      this.endCall();
+    if (this.shouldStop()) return onceSent(sending, () => this.endCall());
 
-      return sending;
-    }
+    this.endCall();
 
-    const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
-
-    // Fails when the caller goes away: that ends the call too.
-    sending.body
-      .pipeTo(writable)
-      .catch(() => null)
-      .finally(() => this.endCall());
-
-    return new Response(readable, sending);
+    return sending;
   }
 
   /**
@@ -251,6 +228,8 @@ export class Core extends DurableObject {
    * code, when this one can't start or its deploy never took over: nothing has begun here.
    */
   private async answer(request: Request): Promise<Response> {
+    this.awake.extend(awakeUntil(request));
+
     const failure: { error?: unknown } = {};
 
     const server = await this.serve((started) => started).catch((error: unknown) => {
@@ -285,10 +264,10 @@ export class Core extends DurableObject {
     if (!this.started) return;
 
     await this.run(async ({ server }) => {
-      if (this.asked || server.isBusy()) await this.listen(server);
+      if (this.asked || this.isHeld(server)) await this.listen(server);
       else {
         this.relay = null;
-        clearTimeout(this.noTick);
+        this.nextTick.stop();
       }
     });
   }
@@ -317,7 +296,7 @@ export class Core extends DurableObject {
 
     if (!started) return;
 
-    this.awaitTick(() => {
+    this.nextTick.waitFor(() => {
       this.endBackground(started).catch((error: unknown) => {
         started.server.log.error({ err: error }, 'a replaced background core could not end');
       });
@@ -330,7 +309,7 @@ export class Core extends DurableObject {
    */
   private async work(byCron: boolean) {
     // However long the work takes to start: it counts from the end of the tick.
-    clearTimeout(this.noTick);
+    this.nextTick.stop();
     await this.ctx.storage.setAlarm(Date.now() + TICK_MS);
 
     try {
@@ -386,7 +365,9 @@ export class Core extends DurableObject {
     if (this.isReady) return Promise.resolve('ready');
 
     this.serve(async () => {
-      this.isReady = this.relay !== null && (await this.askWhetherRun()) === true;
+      const isTold = this.relay !== null || this.name.role === BACKGROUND;
+
+      this.isReady = isTold && (await this.askWhetherRun()) === true;
     }).catch(() => {
       // Logged as it failed. A call sent here gets the same error.
       this.isReady = false;
@@ -414,26 +395,39 @@ export class Core extends DurableObject {
     return Promise.resolve(this.started !== null);
   }
 
-  /** Sends the core with this role live updates for a while: only the background core can. */
-  async follow(role: string) {
+  /** Answers once it has started, and stays awake `until` then (`awakeUntil`). */
+  async wakeUp(until: number) {
+    this.awake.extend(until);
+    await this.serve(() => null);
+  }
+
+  /** The cores somebody or something in them keeps awake: only the background core knows. */
+  async heldCores() {
+    const background = this.hasOwnCode ? (await this.started)?.background : null;
+
+    return background?.relay.held() ?? [];
+  }
+
+  /** Sends a core live updates for a while: only the background core can. */
+  async follow(asks: Asks) {
+    // It started on newer code, so its deploy is over, and so is the core that asks.
+    if (this.shouldStop()) {
+      this.stopOnceQuiet();
+
+      return { relay: null, connected: false, isReplaced: true };
+    }
+
     if (!this.hasOwnCode) {
       this.stopOnceQuiet();
 
       throw new Error('the background core runs the code of another deploy');
     }
 
-    const isNew = !this.started;
-
-    const followed = await this.run(({ background }) => {
+    return this.run(({ background }) => {
       if (!background) throw new Error(`${this.name.role} is not the background core`);
 
-      return background.relay.follow(role);
+      return background.relay.follow(asks);
     });
-
-    // Its first tick starts the rest of its work.
-    if (isNew) await this.ctx.storage.setAlarm(Date.now());
-
-    return followed;
   }
 
   /** Runs a job the background core fetched. */

@@ -2,6 +2,7 @@ import {
   type PluginAgentKnowledgeRequest,
   type PluginAgentSetupRequest,
   type PluginJobDelivery,
+  type PluginJobQuestion,
   type PluginTransferRequest,
   type RecordAccessCheck,
 } from '@erxes/core-contract';
@@ -14,6 +15,7 @@ import {
   verifyCoreAccessCheck,
   verifyCoreEvent,
   verifyCoreJob,
+  verifyCoreJobQuestion,
   verifyCoreTransfer,
   verifyPublicCall,
 } from '@erxes/plugin-sdk';
@@ -47,6 +49,8 @@ export const pluginApi = async (coreUrl: string, plugin = 'hr') => {
   const jobs: (PluginJobDelivery & { path: string; idempotencyKey: unknown })[] = [];
   const jobRequests: { authorization: string | undefined; raw: string }[] = [];
   const jobAnswers: number[] = [];
+  const questions: PluginJobQuestion[] = [];
+  const questionRequests: { authorization: string | undefined; raw: string }[] = [];
   const accessChecks: RecordAccessCheck[] = [];
   const readable = new Set<string>();
   const rejected: string[] = [];
@@ -59,7 +63,10 @@ export const pluginApi = async (coreUrl: string, plugin = 'hr') => {
     transfer: (request: PluginTransferRequest) => unknown;
     agentSetup: (request: PluginAgentSetupRequest) => PluginAgentSetupAnswer | number;
     agentKnowledge: (request: PluginAgentKnowledgeRequest) => PluginAgentKnowledgeAnswer | number;
+    /** The organisations with something to do, or the status alone. */
+    due: (question: PluginJobQuestion) => Promise<string[] | number>;
   } = {
+    due: () => Promise.resolve(404),
     transfer: () => ({}),
     agentSetup: () => ({ instructions: 'You help.' }),
     agentKnowledge: () => ({ data: [] }),
@@ -150,6 +157,22 @@ export const pluginApi = async (coreUrl: string, plugin = 'hr') => {
         return agentAnswer(answers.agentSetup(request));
       }
 
+      if (/^\/jobs\/[^/]+\/due$/.test(path)) {
+        const question = await verifyCoreJobQuestion(headers.authorization, raw, {
+          coreUrl,
+          plugin,
+        });
+
+        questions.push(question);
+        questionRequests.push({ authorization: headers.authorization, raw });
+
+        const due = await answers.due(question);
+
+        return typeof due === 'number'
+          ? { status: due }
+          : { status: 200, body: JSON.stringify({ orgIds: due }) };
+      }
+
       if (path.startsWith('/jobs/')) {
         jobRequests.push({ authorization: headers.authorization, raw });
 
@@ -203,6 +226,9 @@ export const pluginApi = async (coreUrl: string, plugin = 'hr') => {
     jobs,
     jobRequests,
     jobAnswers,
+    /** Each `onlyWhenDue` question asked, which `answers.due` answers. */
+    questions,
+    questionRequests,
     accessChecks,
     readable,
     rejected,

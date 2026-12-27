@@ -23,6 +23,9 @@ declare module 'cloudflare:workers' {
 
   /** The Worker's bindings, as wrangler.jsonc names them. */
   export const env: CoreEnv;
+
+  /** Has the Worker go on with it after its answer. */
+  export function waitUntil(promise: Promise<unknown>): void;
 }
 
 declare module 'cloudflare:sockets' {

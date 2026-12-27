@@ -67,11 +67,13 @@ describe('server', () => {
     expect(response.status).toBe(401);
   });
 
-  it("refuses an agent setup and an event without core's token", async () => {
+  it("refuses a question, an agent setup and an event without core's token", async () => {
+    const question = { name: 'items.count', orgIds: ['o1'] };
     const setup = { orgId: 'o1', key: 'helper', instance: 'i1', conversation: 'c1' };
     const event = { id: 'e1', type: 'core.plugin_agent.finished' };
 
     for (const [path, body] of [
+      ['/api/jobs/items.count/due', question],
       ['/api/agents/helper/setup', setup],
       ['/api/events', event],
     ] as const) {

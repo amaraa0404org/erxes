@@ -1,4 +1,5 @@
 import { type SQL, sql } from 'drizzle-orm';
+import { z } from 'zod';
 
 /** A transaction on core's database, as the plugin's own role (Drizzle's `tx`). */
 interface Transaction {
@@ -30,4 +31,31 @@ export const enqueueJob = async (tx: Transaction, job: JobInput) => {
     ${job.runAt?.toISOString() ?? null}::timestamptz,
     ${job.dedupeKey ?? null}
   )`);
+};
+
+const DueRows = z.object({ rows: z.array(z.object({ due: z.string() })) });
+
+/**
+ * Those of `orgIds` where `question` is true: the answer to an `onlyWhenDue` job's question
+ * (`verifyCoreJobQuestion`). One statement asks it in one organisation after the other
+ * (`core_due_in`), so row level security shows it that organisation's rows alone, as in `withOrg`:
+ * write it without an organisation filter, on columns an index has. An organisation whose own values
+ * break it (a time zone Postgres doesn't know) counts as due.
+ *
+ *   const due = await dueOrganizations(db, question.orgIds, exists(
+ *     db.select({ one: sql`1` }).from(posts)
+ *       .where(and(eq(posts.status, 'scheduled'), lte(posts.publishAt, sql`now()`)))));
+ */
+export const dueOrganizations = async (db: Transaction, orgIds: string[], question: SQL) => {
+  if (!orgIds.length) return [];
+
+  // The question goes as text with its values written into it, as a parameter can't reach inside.
+  // The quote around it is made up each time, so no value can end it.
+  const quote = sql.raw(`$q${crypto.randomUUID().replaceAll('-', '')}$`);
+
+  const answer = await db.execute(
+    sql`select core_due_in(${sql.param(orgIds)}::text[], ${quote}${question.inlineParams()}${quote}) as due`,
+  );
+
+  return DueRows.parse(answer).rows.map(({ due }) => due);
 };

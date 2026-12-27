@@ -14,9 +14,10 @@ interface TestDeploy {
   /**
    * `lags`: Cloudflare still starts cores on the code of the deploy before. `broken`: its cores
    * can't start; `half-broken`: only the background one can. `slow` and `silent`: they
-   * say how far they are after a second, or not at all.
+   * say how far they are after a second, or not at all. `sleepy`: a workspace's core takes three
+   * seconds more to start.
    */
-  how?: 'lags' | 'broken' | 'half-broken' | 'slow' | 'silent';
+  how?: 'lags' | 'broken' | 'half-broken' | 'slow' | 'silent' | 'sleepy';
   /** How many milliseconds ago it was. */
   ago?: number;
 }
@@ -85,6 +86,12 @@ export const useWorkerd = (vars: Record<string, string> = {}) => {
     },
     /** Ends an organisation's core as a crash does (`./worker.entry.ts`). */
     crash: (orgId: string) => fetch(`${started.base}/__crash?core=org:${orgId}`),
+    /** The same for the core with this role, of the deploy that runs or an older one. */
+    crashCore: (role: string, of?: string) =>
+      fetch(`${started.base}/__crash?core=${role}${of ? `&of=${of}` : ''}`),
+    /** Whether the core with this role has started: asking doesn't start it. */
+    isUp: async (role: string): Promise<unknown> =>
+      (await fetch(`${started.base}/__is-up?core=${role}`)).json(),
     /** From now on a core gets no alarms, as when Cloudflare started another copy. */
     replaceCore: (role: string) => fetch(`${started.base}/__replace?core=${role}`),
     /** Deploys anew, and answers when that was. */

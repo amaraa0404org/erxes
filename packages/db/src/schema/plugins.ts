@@ -121,13 +121,15 @@ export interface StoredPluginManifest {
   /** Events it wants at `<api.url>/events` (patterns: `core.payment.*`). */
   subscriptions?: string[];
   /**
-   * Its jobs, POSTed to `<api.url>/jobs/<name>`; `cron` (UTC) runs one per organisation,
+   * Its jobs, POSTed to `<api.url>/jobs/<name>`; `cron` (UTC) runs one per organisation
+   * (`onlyWhenDue`: where the plugin says there is something to do),
    * `onInstall` one when an organisation installs the plugin or approves its new scopes, or has
    * the plugin when a version first declares the job.
    */
   jobs?: {
     name: string;
     cron?: string;
+    onlyWhenDue?: boolean;
     onInstall?: boolean;
     retry?: { attempts: number; delay: number; maxDelay: number };
   }[];

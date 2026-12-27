@@ -1,8 +1,13 @@
-import { verifyCoreAgentSetup, verifyCoreEvent, verifyCoreJob } from '@erxes/plugin-sdk';
+import {
+  verifyCoreAgentSetup,
+  verifyCoreEvent,
+  verifyCoreJob,
+  verifyCoreJobQuestion,
+} from '@erxes/plugin-sdk';
 import express, { type Request } from 'express';
 import { config, PLUGIN } from '#/config.ts';
 import { AGENTS } from '#/core.ts';
-import { runJob } from '#/jobs.ts';
+import { runJob, whoIsDue } from '#/jobs.ts';
 import { helperSetup, onAgentEvent } from '#/modules/helper/helper.ts';
 
 const options = { coreUrl: config.coreUrl, plugin: PLUGIN };
@@ -32,6 +37,26 @@ coreCalls.post('/jobs/:name', async (req, res) => {
   // A throw answers 500 and core retries it.
   await runJob(job);
   res.sendStatus(204);
+});
+
+coreCalls.post('/jobs/:name/due', async (req, res) => {
+  const question = await verifyCoreJobQuestion(
+    req.headers.authorization,
+    rawBody(req),
+    options,
+  ).catch(() => null);
+
+  if (!question) {
+    res.sendStatus(401);
+
+    return;
+  }
+
+  const orgIds = await whoIsDue(question);
+
+  // 404: every organisation gets its job.
+  if (orgIds) res.json({ orgIds });
+  else res.sendStatus(404);
 });
 
 coreCalls.post('/agents/:key/setup', async (req, res) => {

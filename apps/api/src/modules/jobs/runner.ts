@@ -1,5 +1,5 @@
 import { connectionSettings, getPool, perHost, QUEUE_SCHEMA } from '@erxes/core-db';
-import { type JobWithMetadata, PgBoss } from 'pg-boss';
+import { type JobWithMetadata, PgBoss, systemClock } from 'pg-boss';
 import { config } from '~/config';
 import { onWorkers } from '~/lib/platform';
 import { logger } from '~/logger';
@@ -135,21 +135,25 @@ const BATCH = 2;
  * most. Where many organisations share the server, one that queues thousands of jobs leaves workers
  * for the rest.
  */
-const workersOf = (concurrency: number) => {
+const workersOf = ({ concurrency, perGroup }: JobQueue) => {
   if (concurrency < BATCH) return { batchSize: 1, localConcurrency: 1 };
 
   return config.auth.multiOrg
     ? {
         batchSize: BATCH,
         localConcurrency: concurrency,
-        localGroupConcurrency: Math.ceil(concurrency / 2),
+        localGroupConcurrency: perGroup ?? Math.ceil(concurrency / 2),
       }
-    : { batchSize: BATCH, localConcurrency: Math.ceil(concurrency / BATCH) };
+    : {
+        batchSize: BATCH,
+        localConcurrency: Math.ceil(concurrency / BATCH),
+        ...(perGroup && { localGroupConcurrency: perGroup }),
+      };
 };
 
 /**
  * Starts the workers of every queue (`workersOf`): each runs what it fetched together (each
- * organisation's through `send`, when given) and settles each on its own. NOTIFY wakes them when a
+ * organisation's through `send`, when given, unless it runs `anywhere`) and settles each on its own. NOTIFY wakes them when a
  * job is added; jobs that come due later (delays, retries) wait for their 5 s poll. `stopWorkers`
  * waits for the jobs in progress.
  */
@@ -157,17 +161,18 @@ export const startWorkers = async (send?: SendJob) => {
   const boss = queue();
 
   await Promise.all(
-    [...queues.get().values()].map(({ name, concurrency }) =>
+    [...queues.get().values()].map((item) =>
       boss.work(
-        name,
+        item.name,
         {
           includeMetadata: true,
-          ...workersOf(concurrency),
+          ...workersOf(item),
           perJobResults: true,
           burstWhenBatchFull: true,
           notifyPollingIntervalSeconds: 5,
         },
-        (jobs) => Promise.all(jobs.map((job) => runOn(send, name, job))),
+        (jobs) =>
+          Promise.all(jobs.map((job) => runOn(item.anywhere ? undefined : send, item.name, job))),
       ),
     ),
   );
@@ -192,7 +197,8 @@ const connect = async (boss: PgBoss) => {
 
 /**
  * For a server beside the one that ran `startJobs`: it adds jobs over core's own pool, and runs
- * those that one sends it.
+ * those that one sends it. pg-boss repeats nothing here: on Workers a timer keeps a core awake, and
+ * paid for, with nobody in it.
  */
 export const joinJobs = async (list: JobQueue[]) => {
   const pool = getPool();
@@ -205,6 +211,7 @@ export const joinJobs = async (list: JobQueue[]) => {
       supervise: false,
       schedule: false,
       registerInstance: false,
+      clock: { ...systemClock, setInterval: () => null },
     }),
   );
   register(list);

@@ -35,7 +35,9 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      and anything but `{ "allowed": true }` within 5 s is a 403;
    - `@erxes/plugin-sdk` and the plugin manifest (`PluginManifest`), with what core POSTs to a
      plugin's API: events to `/events`, actions to `/automations/actions/<type>`, jobs to
-     `/jobs/<name>` (`PluginJobDelivery` in `src/pluginJobs.ts`, checked by `verifyCoreJob`),
+     `/jobs/<name>` (`PluginJobDelivery` in `src/pluginJobs.ts`, checked by `verifyCoreJob`), and
+     for a job with `onlyWhenDue` first the question which organisations have something to do to
+     `/jobs/<name>/due` (`PluginJobQuestion`, checked by `verifyCoreJobQuestion`; 404: all of them),
      transfer requests to `/transfer/export` and `/transfer/import` (below), and, for a plugin
      with `signIn` and the `users:sign_in` scope, a member's login and password to `/auth/sign-in`
      (`PluginSignInRequest` in `src/pluginSignIn.ts`, checked by `verifyCoreSignIn`), answered

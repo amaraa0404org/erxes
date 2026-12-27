@@ -1,4 +1,4 @@
-import { usedTokens, withSystem } from '@erxes/core-db';
+import { rateLimits, usedTokens, withSystem } from '@erxes/core-db';
 import { lt, sql } from 'drizzle-orm';
 import { config } from '~/config';
 import { logger } from '~/logger';
@@ -85,6 +85,10 @@ const cleanup = async () => {
   );
   await withSystem('cleanup: deletion counters', (tx) =>
     tx.execute(sql`delete from core_deletion_counters where bucket < now() - interval '1 day'`),
+  );
+
+  await withSystem('cleanup: rate limits', (tx) =>
+    tx.delete(rateLimits).where(lt(rateLimits.expire, Date.now())),
   );
 
   const handled = await withSystem('cleanup: events', (tx) =>
