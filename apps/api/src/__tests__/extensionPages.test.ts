@@ -123,6 +123,7 @@ describe('what an extension adds to erxes', { timeout: 120_000 }, () => {
       workspace: {
         orgId: t.ids.acme,
         name: 'Acme',
+        memberEmail: 'pat@acme.mn',
         userId: t.ids.patAcme,
         owner: true,
         managesPlugins: true,

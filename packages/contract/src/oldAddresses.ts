@@ -15,6 +15,9 @@ const partsOf = (pattern: string) => {
   return { before, after };
 };
 
+/** The patterns in the setting as it is written, for the Workers' routes, which parse no others. */
+export const patternsIn = (setting = '') => setting.split(/[\s,]+/).filter(Boolean);
+
 /** Whether it is an address with the workspace's name once, in its host. */
 export const isPattern = (pattern: string) =>
   pattern.split(SUBDOMAIN).length === 2 &&

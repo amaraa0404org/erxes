@@ -80,7 +80,7 @@ export const signInRouter = {
 
       if (await personOfCookie(req)) await endAccountSession(req, res);
 
-      return { ok: true as const };
+      return { ok: true as const, workspaces: [] };
     }),
   },
   personal: {

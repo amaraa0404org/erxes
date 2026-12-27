@@ -43,6 +43,8 @@ FROM nginx:1.30-alpine
 ARG APK_UPGRADE_DAY
 RUN apk upgrade --no-cache
 ENV CORE_API_URL=http://api:3400
+# Where workspaces were before, as nginx names hosts (*.old.example.com); _ is none.
+ENV WEB_HOSTS_RETIRED=_
 # The image's entrypoint reads the DNS servers into NGINX_LOCAL_RESOLVERS for the template.
 ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 COPY apps/web/deploy/nginx.conf.template /etc/nginx/templates/default.conf.template

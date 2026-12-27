@@ -13,6 +13,7 @@ import { canEmailCodes } from './codeEmail';
 import { useAccountCode } from './codes';
 import { listPasskeys, passkeyHost } from './passkeyRows';
 import { profileOf } from './profile';
+import { proveEmail } from './provenEmail';
 import { proveFactor } from './secondFactor';
 import { type Person, personOf } from './session';
 import { assertNotLocked } from './signIn';
@@ -86,8 +87,10 @@ export const confirmPerson = async (
   await countConfirming(person.accountId);
 
   if (way === 'password') await provePassword(person, value);
-  else if (way === 'code') await useAccountCode(person.email, value);
-  else await proveFactor(context, way === 'app' ? { code: value } : { recoveryCode: value });
+  else if (way === 'code') {
+    await useAccountCode(person.email, value);
+    await proveEmail(person);
+  } else await proveFactor(context, way === 'app' ? { code: value } : { recoveryCode: value });
 
   await keepConfirmed(person);
 };

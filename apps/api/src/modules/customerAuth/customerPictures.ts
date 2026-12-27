@@ -4,8 +4,7 @@ import { EMAIL_IMAGE_TYPES } from '@erxes/core-db/emailEnums';
 import { and, eq, like } from 'drizzle-orm';
 import { type RequestHandler, Router } from 'express';
 import { fail, notFound } from '~/http/errors';
-import { coreKey } from '~/lib/coreKey';
-import { hmacSha256, safeEqual } from '~/lib/crypto';
+import { coreSigner } from '~/lib/coreKey';
 import { PICTURE_SOURCE, pictureFileId } from '~/modules/customers/customerPicture';
 import { appLink } from '~/modules/email/email';
 import { assertUploadAllowed, fileSettingsOf } from '~/modules/files/fileSettings';
@@ -22,8 +21,7 @@ const PICTURES = `${CORE_API_PREFIX}/files/pictures/`;
 
 const MB = 1024 * 1024;
 
-const signatureOf = (orgId: string, fileId: string) =>
-  hmacSha256(coreKey('erxes-customer-pictures-v1'), `${orgId}:${fileId}`, 'base64url');
+const signer = coreSigner('erxes-customer-pictures-v1');
 
 /**
  * A stored picture address as the customer's portal opens it; one outside core stays as it is.
@@ -44,7 +42,7 @@ export const portalPicture = async (tx: Db, stored: string | null) => {
 
   const orgId = requestOrgId();
 
-  return appLink(tx, `${PICTURES}${orgId}/${id}/${signatureOf(orgId, id)}`);
+  return appLink(tx, `${PICTURES}${orgId}/${id}/${signer.sign(`${orgId}:${id}`)}`);
 };
 
 /** Whether the address is one `portalPicture` gave: a form sending the profile back unchanged. */
@@ -104,7 +102,7 @@ export const picturesRouter = Router();
 picturesRouter.get('/files/pictures/:orgId/:id/:signature', async (req, res) => {
   const { orgId, id, signature } = req.params;
 
-  if (!safeEqual(signature, signatureOf(orgId, id))) throw notFound('File');
+  if (!signer.isSigned(`${orgId}:${id}`, signature)) throw notFound('File');
 
   const url = await withOrg(orgId, async (tx) => {
     const picture = await readyFile(tx, id);

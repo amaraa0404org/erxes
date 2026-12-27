@@ -14,6 +14,7 @@ import { recordAccountEvent } from './activity';
 import { enterAs } from './enter';
 import { nameInWorkspaces } from './claimMembers';
 import { refuseUninvited } from './newAccounts';
+import { proveEmail, takeOver } from './provenEmail';
 import type { Person } from './session';
 
 /** The account a sign-in method's person already uses. */
@@ -36,7 +37,7 @@ const takenElsewhere = (label: string) =>
 export const connectMethod = async (
   person: Person,
   method: { id: string; label: string },
-  { subject, email }: PersonIdentity,
+  { subject, email, emailVerified }: PersonIdentity,
 ) => {
   const identity = { method: method.id, subject };
   const current = await connectedAccount(identity);
@@ -64,6 +65,8 @@ export const connectMethod = async (
       method: method.id,
     });
   });
+
+  if (emailVerified && normalEmail(email) === person.email) await proveEmail(person);
 };
 
 /** Connects a method the first time it signs in someone who has an account already. */
@@ -109,8 +112,7 @@ const accountOf = async (method: { id: string; label: string }, given: PersonIde
   const email = normalEmail(given.email);
   const known = given.emailVerified ? await accountByEmail(email) : undefined;
 
-  // Nor does an account match that someone made for an address and never proved.
-  if (!given.emailVerified || known?.emailVerified === false) {
+  if (!given.emailVerified) {
     throw fail(
       'EMAIL_REQUIRED',
       `${method.label} didn't confirm that ${given.email} is yours. Sign in with a code emailed to you, then connect ${method.label} in Security.`,
@@ -118,6 +120,10 @@ const accountOf = async (method: { id: string; label: string }, given: PersonIde
   }
 
   if (known) {
+    if (!known.emailVerified) {
+      await withSystem('a mailbox proved', (tx) => takeOver(tx, known.id, {}));
+    }
+
     await connectKnown(known.id, email, identity, method.label);
 
     return known.id;

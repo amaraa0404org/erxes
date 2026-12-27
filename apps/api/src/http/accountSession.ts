@@ -15,6 +15,8 @@ import { endFamily, ownApp, renewParent } from '~/modules/personal/sessionFamily
 export interface Person {
   accountId: string;
   email: string;
+  /** False for an account moved here until its person proves the mailbox (`provenEmail.ts`). */
+  emailVerified: boolean;
   /** The sign-in method they came through; null for a password or an emailed code. */
   method: string | null;
   /** The same through every renewal of the cookie. */
@@ -95,6 +97,7 @@ const readSession = async (req: Request, disableRefresh: boolean) => {
   const person: Person = {
     accountId: user.id,
     email: user.email,
+    emailVerified: user.emailVerified,
     method: session.method ?? null,
     sessionId: session.id,
     parentId: session.parentId ?? null,

@@ -10,6 +10,7 @@ import { listMyOrganizations, switchOrganization } from '~/modules/auth/organiza
 import { listSignInProviders, signInWithProvider } from '~/modules/auth/providerSignIn.service';
 import { runSetup, setupRequired } from '~/modules/setup/setup.service';
 import { type CoreContext, httpOf, scoped, unscoped } from '~/orpc';
+import { sessionClaims } from '~/http/auth';
 import { oldNameOf } from '~/http/oldAddress';
 import { config } from '~/config';
 import { fail } from '~/http/errors';

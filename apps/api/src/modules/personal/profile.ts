@@ -16,6 +16,7 @@ import { recordAccountEvent } from './activity';
 import { claimMembers } from './claimMembers';
 import { ownWorkspaces, workspacesAndDeleted } from './membership';
 import { type Person, registrationOpen } from './session';
+import { provedEmail } from './provenEmail';
 import { syncWorkspaces } from './syncProfile';
 import { assertNotReserved, giveUsername } from './usernames';
 
@@ -62,7 +63,7 @@ export const identity = async (person: Person) => {
     erxesAi: platformManaged('erxes'),
     serverPages: await serverPages({
       accountId: person.accountId,
-      email: profile.email,
+      email: provedEmail(person),
       fullName: profile.fullName,
       workspace: null,
     }),

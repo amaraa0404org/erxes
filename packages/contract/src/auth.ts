@@ -131,7 +131,13 @@ export const authContract = {
       summary: 'Sign out',
       description: 'Sign out; clears the session cookie',
     })
-    .output(z.object({ ok: z.literal(true) })),
+    .output(
+      z.object({
+        ok: z.literal(true),
+        /** The organisations it signed out of: in others somebody may still be signed in. */
+        workspaces: z.array(z.string()),
+      }),
+    ),
   me: base
     .route({
       method: 'GET',

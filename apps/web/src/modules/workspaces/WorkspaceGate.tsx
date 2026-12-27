@@ -58,15 +58,16 @@ const OwnStorage = ({
   organizations?: Workspaces['organizations'];
   children: ReactNode;
 }) => {
-  const { user } = useSession();
+  const { user, organization } = useSession();
 
   // Before anything in the app reads what the browser keeps: an effect would run after that.
   const [members] = useState(() => {
-    const ids = organizations?.map(({ userId }) => userId) ?? [user.id];
+    const all = organizations ?? [{ orgId: organization.id, userId: user.id }];
 
-    keepOnlyFor(ids);
+    keepOnlyFor(all);
 
-    return ids;
+    // This page is over once its own workspace is, whoever works in the others.
+    return workspaceOrgId ? all.filter(({ orgId }) => orgId === workspaceOrgId) : all;
   });
 
   const [ended, setEnded] = useState(false);
@@ -123,7 +124,7 @@ const Scoped = ({
   return (
     <WorkspacesContext value={{ ...workspaces, current }}>
       <RememberWorkspace orgId={orgId} />
-      <PersonalDefaults>{children}</PersonalDefaults>
+      {workspaces.personal ? <PersonalDefaults>{children}</PersonalDefaults> : children}
     </WorkspacesContext>
   );
 };
@@ -170,10 +171,10 @@ const personalPageOf = ({ pathname, search }: { pathname: string; search: string
   pathname === paths.assistant && !search ? paths.personal.assistant : PERSONAL_PAGES.get(pathname);
 
 /**
- * Puts the signed-in app in an organisation. A person's own session (`personal`) works in all of
- * theirs, each under `/o/<orgId>/`: an unscoped address opens the only one, or asks which,
- * keeping the page it named. A member's session has one organisation and runs unscoped, and a
- * scoped address loads its unscoped page.
+ * Puts the signed-in app in an organisation. Where one address serves several (`scoped`), each has
+ * its pages under `/o/<orgId>/`: an unscoped address opens the only one the browser is signed in
+ * to, or asks which, keeping the page it named. Elsewhere a member's session has one organisation
+ * and runs unscoped, and a scoped address loads its unscoped page.
  */
 export const WorkspaceGate = ({ children: app }: { children: ReactNode }) => {
   const query = useWorkspacesQuery();
@@ -189,7 +190,7 @@ export const WorkspaceGate = ({ children: app }: { children: ReactNode }) => {
 
   const workspaces = query.data;
 
-  if (!workspaces.personal) {
+  if (!workspaces.scoped) {
     if (workspaceOrgId) return <LoadPage href={path} />;
 
     const home = workspaces.organizations.find(({ orgId }) => orgId === workspaces.homeOrgId);
@@ -201,7 +202,7 @@ export const WorkspaceGate = ({ children: app }: { children: ReactNode }) => {
     );
   }
 
-  const personalPage = personalPageOf(location);
+  const personalPage = workspaces.personal && personalPageOf(location);
 
   if (personalPage) return <LoadPage href={personalPage} />;
 

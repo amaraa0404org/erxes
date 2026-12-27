@@ -57,7 +57,7 @@ const ErxesAiUnavailable = () => {
 const NoProvider = () => {
   const { t } = useTranslation('assistant', { keyPrefix: 'settings' });
 
-  const orgOnly = useWorkspaces()?.personal;
+  const orgOnly = useWorkspaces()?.scoped;
 
   if (useManagedAi()) return <ErxesAiUnavailable />;
 
@@ -114,7 +114,7 @@ const DefaultModelPicker = ({ chosen, listed }: { chosen: Chosen; listed: Listed
   const [open, setOpen] = useState(false);
   const labelId = useId();
   const valueId = useId();
-  const orgOnly = useWorkspaces()?.personal;
+  const orgOnly = useWorkspaces()?.scoped;
   const catalog = useQuery(orpc.assistant.models.queryOptions());
   const save = useSaveDefault();
 

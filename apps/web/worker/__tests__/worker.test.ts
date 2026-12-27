@@ -113,6 +113,28 @@ test('a tab from before the last deploy still gets the scripts of its build', as
   expect(answer.headers.get('cache-control')).toContain('immutable');
 });
 
+/** Opens an address of a server that had two others before. */
+const visitMoved = (address: string) =>
+  worker.fetch(new Request(address), {
+    ...env,
+    APP_URLS_RETIRED: 'https://{subdomain}.old.example, https://{subdomain}.older.example',
+  });
+
+test('an address a workspace had before shows core’s page, and still has the scripts of old tabs', async () => {
+  const [page, script, home] = await Promise.all([
+    visitMoved('https://acme.old.example/contacts?status=new'),
+    visitMoved('https://acme.older.example/static/js/older.1a2b3c4d5e.js'),
+    visitMoved('https://acme.example/contacts'),
+  ]);
+
+  expect(await page.json()).toMatchObject({
+    url: '/contacts?status=new',
+    host: 'acme.old.example',
+  });
+  expect(await script.text()).toBe('older()');
+  expect(await home.text()).toBe('file /');
+});
+
 test.each(['/', '/o/acme/notes?tab=mine', '/core/v1/auth/me', '/static/js/older.1a2b3c4d5e.js'])(
   'plain http goes on to https: %s',
   async (path) => {

@@ -1,4 +1,5 @@
 import { HSTS, toHttps } from '@erxes/core-contract/https';
+import { patternsIn, subdomainAt } from '@erxes/core-contract/oldAddresses';
 
 type Env = {
   /** Core's Worker: it has no public address. */
@@ -9,6 +10,8 @@ type Env = {
   BUILDS: { get: (key: string) => Promise<{ body: ReadableStream<Uint8Array> } | null> };
   /** Where hosted plugins' screens are served from, with spaces between; unset: any site may be framed. */
   PLUGIN_FRAMES?: string;
+  /** The addresses workspaces had before, as core knows them (docs/moving-address.md). */
+  APP_URLS_RETIRED?: string;
 };
 
 /** Players that notes, posts and events show videos with (erxes-ui's `videoEmbed.ts`). */
@@ -107,6 +110,10 @@ export default {
     if (isCore(url.pathname)) return env.CORE.fetch(toCore(request, url));
 
     if (url.pathname.startsWith('/static/')) return olderFile(env, url.pathname);
+
+    // The address a workspace had before: core leads its pages on to today's.
+    if (subdomainAt(url.host, patternsIn(env.APP_URLS_RETIRED)))
+      return env.CORE.fetch(toCore(request, url));
 
     return page(env, url);
   },

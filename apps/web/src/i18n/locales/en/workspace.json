@@ -276,6 +276,7 @@
     "unavailable-title": "You can’t open this workspace",
     "unavailable-subtitle": "You aren’t a member there, or your access ended. Ask an admin there to invite you.",
     "open-yours": "Open your workspaces",
+    "sign-in-here": "Sign in to this workspace",
     "open-profile": "My account",
     "sign-out": "Sign out",
     "menu": "{{name}}, workspace menu",

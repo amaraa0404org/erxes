@@ -36,9 +36,20 @@ const personalTabsState = stored({
   initial: EMPTY,
 });
 
-/** Who owns tabs in this session: its home organisation and member; '' when core didn't say. */
+/**
+ * The open tabs of a member who signed in to one of the workspaces an address shares, kept with
+ * that workspace: in the next one they may be somebody else, with tabs of their own.
+ */
+const memberTabsState = stored({ key: 'erxes:tabs', schema: PersonalTabs, initial: EMPTY });
+
+const isMembers = (state: WorkspaceState | null) => state?.scoped === true && !state.personal;
+
+/**
+ * Who owns tabs in this session: its home organisation and member; '' when core didn't say, or
+ * the workspace itself keeps them apart.
+ */
 export const tabOwnerOf = (state: WorkspaceState | null) => {
-  if (!state) return '';
+  if (!state || isMembers(state)) return '';
 
   const home = state.organizations.find(({ orgId }) => orgId === state.homeOrgId);
 
@@ -79,7 +90,7 @@ const allowedOf = (state: WorkspaceState | null) =>
  * through the same check, so a tab of an organisation the session lost never comes back.
  */
 export const usePersonalTabs = (state: WorkspaceState | null) => {
-  const [raw, setRaw] = useAtom(personalTabsState);
+  const [raw, setRaw] = useAtom(isMembers(state) ? memberTabsState : personalTabsState);
   const scope = { owner: tabOwnerOf(state), here: hereOf(state), allowed: allowedOf(state) };
   const value = revalidateTabs(raw, scope);
 

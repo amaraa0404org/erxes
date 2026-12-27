@@ -1,24 +1,14 @@
-import { useQueryState } from 'nuqs';
 import { Button } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useAuthWords } from '~/modules/auth/useAuthWords';
-import { AuthHeading, OrDivider } from './components/AuthParts';
-import { AuthenticationLayout } from './components/AuthenticationLayout';
+import { OrDivider } from './components/AuthParts';
 import { EmailStep } from './EmailStep';
-import { type LoginMethod, LoginMethodForm, MethodButtons, type MethodLink } from './MethodButtons';
+import { type LoginMethod, MethodButtons, type MethodLink } from './MethodButtons';
 import { PasskeySignIn } from './PasskeySignIn';
 import { PasswordSignIn } from './PasswordSignIn';
-import { ProblemLine } from './ProblemLine';
 import { type SetupStatus, useSignInProviders } from './session';
-import { type SignInSteps, useSignInSteps } from './signInFlow';
-import { LaterSteps } from './SignInSteps';
-
-/** Why another service's sign-in didn't work, as it sent the person back here. */
-const Problem = () => {
-  const [problem] = useQueryState('problem');
-
-  return problem ? <ProblemLine>{problem}</ProblemLine> : null;
-};
+import type { SignInSteps } from './signInFlow';
+import { SignInFrame } from './SignInFrame';
 
 /** Google and the like over the email form, or either alone when the server has just one. */
 const Ways = ({
@@ -84,7 +74,7 @@ const EmailWay = ({ setup, steps }: { setup: SetupStatus; steps: SignInSteps }) 
  */
 export const SignInPage = ({
   setup,
-  problem = <Problem />,
+  problem,
   links = [],
 }: {
   setup: SetupStatus;
@@ -93,31 +83,22 @@ export const SignInPage = ({
   links?: MethodLink[];
 }) => {
   const { t } = useAuthWords();
-  const steps = useSignInSteps();
-  const [login, setLogin] = useState<LoginMethod | null>(null);
-
-  if (login && steps.step.at === 'start') {
-    return (
-      <AuthenticationLayout>
-        <LoginMethodForm method={login} steps={steps} onBack={() => setLogin(null)} />
-      </AuthenticationLayout>
-    );
-  }
 
   return (
-    <AuthenticationLayout>
-      <LaterSteps steps={steps}>
-        <AuthHeading title={setup.registration ? t('account-or-new-title') : t('account-title')} />
-        {problem}
+    <SignInFrame
+      title={setup.registration ? t('account-or-new-title') : t('account-title')}
+      problem={problem}
+    >
+      {(steps, onLogin) => (
         <div className="grid gap-3">
-          <Ways signIn={setup.signIn} links={links} onLogin={setLogin}>
+          <Ways signIn={setup.signIn} links={links} onLogin={onLogin}>
             {(setup.signIn.password || setup.signIn.emailCode) && (
               <EmailWay setup={setup} steps={steps} />
             )}
           </Ways>
           <PasskeySignIn steps={steps} />
         </div>
-      </LaterSteps>
-    </AuthenticationLayout>
+      )}
+    </SignInFrame>
   );
 };

@@ -300,7 +300,8 @@ export const auth = perHost(() =>
     emailAndPassword: {
       enabled: config.auth.signIn.password,
       disableSignUp: true,
-      requireEmailVerification: true,
+      // An account moved here is let in, with what it came with (`provenEmail.ts`).
+      requireEmailVerification: false,
       password: {
         hash: hashPassword,
         verify: ({ hash, password }) => verifyPassword(password, hash),

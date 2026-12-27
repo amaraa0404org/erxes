@@ -1,3 +1,4 @@
+import { patternsIn } from '@erxes/core-contract/oldAddresses';
 import { env } from 'cloudflare:workers';
 import { pemKeysIn, secretsIn } from '~/lib/keyLists';
 import { awakeCore } from './awakeCore';
@@ -9,7 +10,7 @@ export { Core } from './core';
 const SETTINGS: RouteSettings = {
   jwtSecrets: [env.CORE_JWT_SECRET, ...secretsIn(env.CORE_JWT_SECRETS_RETIRED)],
   signingKeys: [env.CORE_SIGNING_KEY, env.CORE_SIGNING_KEYS_RETIRED].flatMap(pemKeysIn),
-  oldUrls: secretsIn(env.APP_URLS_RETIRED),
+  oldUrls: patternsIn(env.APP_URLS_RETIRED),
 };
 
 /**

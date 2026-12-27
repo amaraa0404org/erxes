@@ -20,6 +20,16 @@ describe('the organisation a signed-out page names', () => {
     expect(pageOrganization()).toEqual({ organizationId: 'org b' });
   });
 
+  it('is the page’s own under /o/<orgId>/, and the one an address of core names', async () => {
+    const own = await pageAt('/o/gobi/contacts');
+
+    expect(own.pageOrganization()).toEqual({ organizationId: 'gobi' });
+
+    const core = await pageAt('/sign-in?next=%2Fcore%2Foauth%2Fauthorize%3FerxesOrg%3Dlake');
+
+    expect(core.pageOrganization()).toEqual({ organizationId: 'lake' });
+  });
+
   it('is none on the way to an unscoped page, so core finds it', async () => {
     const { pageOrganization } = await pageAt('/sign-in?next=%2Fcontacts');
 

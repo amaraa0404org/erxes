@@ -97,16 +97,28 @@ const lockedOf = async (
   ),
 });
 
+const isProved = async (tx: Transaction, accountId: string) => {
+  const [account] = await tx
+    .select({ emailVerified: accounts.emailVerified })
+    .from(accounts)
+    .where(eq(accounts.id, accountId))
+    .limit(1);
+
+  return account?.emailVerified ?? false;
+};
+
 /**
  * Adds the workspaces where `email` is an active member to the account, once the person proved
- * they read that mailbox. A member that already belongs to someone's account stays theirs, unless
- * `take`: the person asked for this email's workspaces by proving it now. A member with two-factor
- * sign-in isn't added: it comes back in `locked`. Until its last day a deleted one is theirs from
- * now on too, to restore; it isn't among the `added`.
+ * they read that mailbox: until then, none. A member that already belongs to someone's account
+ * stays theirs, unless `take`: the person asked for this email's workspaces by proving it now. A
+ * member with two-factor sign-in isn't added: it comes back in `locked`. Until its last day a
+ * deleted one is theirs from now on too, to restore; it isn't among the `added`.
  */
 export const claimMembers = async (accountId: string, email: string, take = false) => {
   const { added, locked } = await withSystem('claim memberships', async (tx) => {
     await dropEnded(tx, accountId);
+
+    if (!take && !(await isProved(tx, accountId))) return { added: [], locked: [] };
 
     const rows = await tx
       .select({

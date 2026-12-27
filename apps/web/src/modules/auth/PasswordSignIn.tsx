@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Button } from 'erxes-ui';
 import { type SubmitEvent, useState } from 'react';
 import { useAuthWords } from '~/modules/auth/useAuthWords';
+import { pageOrganization } from '~/modules/workspaces/workspaces';
 import { AuthField, AuthForm, ErrorLine, SubmitButton, TextButton } from './components/AuthParts';
 import { useEmailCode } from './EmailStep';
 import { isEmail } from './emailAddress';
@@ -72,6 +73,17 @@ const PasswordField = ({
   );
 };
 
+/** The call that checks the email and password, and where its answer leads. */
+const usePassword = (steps: SignInSteps) => {
+  const signedIn = useSignedIn();
+
+  return useMutation(
+    orpc.auth.signIn.mutationOptions({
+      onSuccess: (answer) => ('user' in answer ? signedIn(answer) : steps.follow(answer)),
+    }),
+  );
+};
+
 /**
  * Email and password. An email that signs in at its company is asked for no password. Where each
  * organisation has its own members, an email several of them have asks for the organisation's
@@ -81,26 +93,23 @@ export const PasswordSignIn = ({
   steps,
   given = '',
   signIn: { emailCode, byEmail },
+  ofWorkspace = false,
 }: {
   steps: SignInSteps;
   /** The address already typed on another form. */
   given?: string;
   signIn: SetupStatus['signIn'];
+  /** It is the member's own password in the workspace this page names, not their account's. */
+  ofWorkspace?: boolean;
 }) => {
   const { t } = useAuthWords();
-  const signedIn = useSignedIn();
   const [email, setEmail] = useState(given);
   const [password, setPassword] = useState('');
   const [subdomain, setSubdomain] = useState('');
   const [submitted, setSubmitted] = useState<'email' | 'password' | null>(null);
   const company = useCompanyOf(email, byEmail);
-  const forgot = useForgotPassword(steps, emailCode);
-
-  const signIn = useMutation(
-    orpc.auth.signIn.mutationOptions({
-      onSuccess: (answer) => ('user' in answer ? signedIn(answer) : steps.follow(answer)),
-    }),
-  );
+  const forgot = useForgotPassword(steps, emailCode && !ofWorkspace);
+  const signIn = usePassword(steps);
 
   const needsOrganization = subdomain !== '' || isApiError(signIn.error, 'ORGANIZATION_REQUIRED');
 
@@ -115,7 +124,12 @@ export const PasswordSignIn = ({
 
     if (!isEmail(email) || !password) return;
 
-    signIn.mutate({ email: email.trim(), password, subdomain: subdomain.trim() || undefined });
+    signIn.mutate({
+      email: email.trim(),
+      password,
+      subdomain: subdomain.trim() || undefined,
+      ...(ofWorkspace ? pageOrganization() : {}),
+    });
   };
 
   return (

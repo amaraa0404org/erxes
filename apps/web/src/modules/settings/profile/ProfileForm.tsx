@@ -167,7 +167,7 @@ const PictureSection = () => {
 
 const BasicSection = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'profile' });
-  const personal = useWorkspaces()?.personal === true;
+  const accounts = useWorkspaces()?.scoped === true;
 
   return (
     <Form.Section
@@ -190,7 +190,7 @@ const BasicSection = () => {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <TextInput name="shortName" label={t('short-name', 'Short name')} autoComplete="nickname" />
         {/* With an account, it is the person's in every workspace: their own profile has it. */}
-        {!personal && (
+        {!accounts && (
           <TextInput
             name="username"
             label={t('username', 'Username')}

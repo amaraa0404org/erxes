@@ -44,7 +44,7 @@ const ConnectionFacts = ({
   const active = connection.status === 'active';
   const { name } = useIntegrationText()(integration);
   const account = signedInAccount(connection);
-  const orgOnly = useWorkspaces()?.personal === true;
+  const orgOnly = useWorkspaces()?.scoped === true;
 
   return (
     <dl className="space-y-2 rounded-lg border p-3">
