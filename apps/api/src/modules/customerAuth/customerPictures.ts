@@ -10,6 +10,7 @@ import { PICTURE_SOURCE, pictureFileId } from '~/modules/customers/customerPictu
 import { appLink } from '~/modules/email/email';
 import { assertUploadAllowed, fileSettingsOf } from '~/modules/files/fileSettings';
 import { downloadUrlOf, readyFile, storeServerFile } from '~/modules/files/files.service';
+import { requireOpenDoor, standingOf } from '~/modules/plans/doors';
 
 /**
  * A customer's picture is a file in core, whose stored address
@@ -105,7 +106,18 @@ picturesRouter.get('/files/pictures/:orgId/:id/:signature', async (req, res) => 
 
   if (!safeEqual(signature, signatureOf(orgId, id))) throw notFound('File');
 
-  const url = await withOrg(orgId, async (tx) => downloadUrlOf(tx, await readyFile(tx, id), false));
+  const url = await withOrg(orgId, async (tx) => {
+    const picture = await readyFile(tx, id);
+
+    const [owner] = await tx
+      .select({ standing: standingOf(files) })
+      .from(files)
+      .where(eq(files.id, id));
+
+    if (owner) requireOpenDoor(owner.standing);
+
+    return downloadUrlOf(tx, picture, false);
+  });
 
   // The link behind it is short-lived, so the redirect is asked for each time.
   res.setHeader('Cache-Control', 'private, no-store');

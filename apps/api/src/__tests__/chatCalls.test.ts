@@ -6,6 +6,7 @@ import { jwtVerify } from 'jose';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { config } from '~/config';
+import { allWorkspaces } from '~/modules/organizations/workspaces.service';
 import { adminDb, useTestDatabase } from './db';
 import { makeDue, settle } from './settle';
 import { useTwoOrgs } from './support';
@@ -231,6 +232,25 @@ describe('voice and video calls in chat', () => {
     await passTime(first.call.id, [t.ids.member]);
 
     expect((await thirdMember().chatCalls.live()).data).toEqual([]);
+  });
+
+  it('ends a call a closed workspace was in where it broke off, not when it opens', async () => {
+    const channelId = await direct();
+    const { call } = await t.owner().chatCalls.start({ channelId, kind: 'voice' });
+
+    await t.member().chatCalls.join({ id: call.id });
+    await allWorkspaces.setStatus(t.ids.org, 'suspended', { reason: 'Unpaid' });
+    await adminDb().execute(sql`
+      update core_chat_calls set created_at = now() - interval '3 days 5 minutes',
+        answered_at = now() - interval '3 days 5 minutes' where id = ${call.id}`);
+    await adminDb().execute(sql`
+      update core_chat_call_people set seen_at = now() - interval '3 days' where call_id = ${call.id}`);
+    await allWorkspaces.setStatus(t.ids.org, 'active');
+    await makeDue();
+    await settle();
+
+    expect((await t.owner().chatCalls.live()).data).toEqual([]);
+    expect(await lastLine(channelId)).toMatchObject({ body: 'call voice 300' });
   });
 
   it('refuses calls in channels, by outsiders, and while LiveKit is down', async () => {

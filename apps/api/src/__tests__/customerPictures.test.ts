@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
+import { allWorkspaces } from '~/modules/organizations/workspaces.service';
 import { READ_CONTACTS } from './apiKeySupport';
 import { useCustomers } from './customerAuth.fixture';
 import { adminDb, useTestDatabase } from './db';
@@ -56,6 +57,20 @@ describe('customer pictures', () => {
     // A profile form that sends every field back changes nothing.
     await me.customerAccount.update({ firstName: 'Anu', avatarUrl });
     expect((await t.owner().customers.get({ id: customer.id })).avatarUrl).toBe(file.url);
+  });
+
+  it('shows none while the workspace is closed', async () => {
+    const { me, customer } = await t.signedIn('closed-picture@mail.mn');
+    const file = await staffFile('closed.png', 'image/png');
+
+    await t.owner().customers.update({ id: customer.id, avatarUrl: file.url });
+
+    const { avatarUrl } = await me.customerAccount.me({});
+
+    await allWorkspaces.setStatus(t.ids.org, 'suspended', { reason: 'Unpaid' });
+    expect((await open(avatarUrl)).status).toBe(503);
+    await allWorkspaces.setStatus(t.ids.org, 'active');
+    expect((await open(avatarUrl)).status).toBe(200);
   });
 
   it('takes a picture from the customer, for the portal and for staff', async () => {

@@ -8,8 +8,20 @@ import {
   requestOrgId,
   users,
 } from '@erxes/core-db';
-import { and, asc, desc, eq, exists, getTableColumns, isNull, type SQL, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  getTableColumns,
+  isNull,
+  max,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 import { fail } from '~/http/errors';
+import { lateSince } from '~/lib/lateness';
 import { enqueueJob } from '~/modules/jobs/jobs';
 import { notify } from '~/modules/notifications/notifications.service';
 import { CHAT_CALL_CLOSE_QUEUE, chatLink } from '../names';
@@ -21,6 +33,9 @@ export const RING_MS = 45_000;
 
 /** Someone in the call who gave no sign of life for this long has left it. */
 export const SILENT_MS = 75_000;
+
+/** No sign of life for this long: nobody looked after the call, which ends in a few minutes else. */
+const LOST_MS = 10 * 60_000;
 
 /** The most calls one member sees at once. */
 const LIVE_MAX = 20;
@@ -127,6 +142,8 @@ const peopleOf = (client: Db, callId: string) =>
 type Person = Awaited<ReturnType<typeof peopleOf>>[number];
 
 const tellMissed = async (client: Db, call: Call, people: Person[]) => {
+  if (lateSince()) return;
+
   const missed = people.filter((person) => person.state === 'missed').map((row) => row.userId);
 
   if (!missed.length) return;
@@ -145,9 +162,24 @@ const tellMissed = async (client: Db, call: Call, people: Person[]) => {
   });
 };
 
+/**
+ * When the call ended: now, or when somebody in it last gave a sign of life. A workspace that was
+ * closed meanwhile only finds out once it is opened again.
+ */
+const endOf = async (client: Db, callId: string) => {
+  const now = new Date();
+
+  const [last] = await client
+    .select({ seenAt: max(chatCallPeople.seenAt) })
+    .from(chatCallPeople)
+    .where(eq(chatCallPeople.callId, callId));
+
+  return last?.seenAt && now.getTime() - last.seenAt.getTime() > LOST_MS ? last.seenAt : now;
+};
+
 /** Writes the call's line in the conversation (`call voice 184` seconds, or `call voice missed`). */
 const endCall = async (client: Db, call: Call) => {
-  const endedAt = new Date();
+  const endedAt = await endOf(client, call.id);
 
   const seconds = call.answeredAt
     ? Math.max(1, Math.round((endedAt.getTime() - call.answeredAt.getTime()) / 1000))
