@@ -62,6 +62,8 @@ describe('a workspace an extension asks for', () => {
     const { user } = await browser.inOrg(first.orgId).auth.me({});
 
     expect(user).toMatchObject({ role: 'owner', fullName: 'Nara' });
+    // The page they came for opens, not the welcome steps.
+    expect(user.onboardedAt).not.toBeNull();
   });
 
   it('isn’t made while new workspaces are closed', async () => {

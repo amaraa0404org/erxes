@@ -1,6 +1,6 @@
 import { newId, runAs, type Transaction, users, withOrg, withSystem } from '@erxes/core-db';
 import type { People } from '@erxes/extension';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { extensions } from '~/extensions/extensions';
 import { fail } from '~/http/errors';
 import { inTurn } from '~/lib/inTurn';
@@ -112,7 +112,17 @@ const createFirstSpace = async (accountId: string, input: NewSpace) => {
 
     const { ownedWorkspaces } = await ownWorkspaces(tx, accountId);
 
-    return ownedWorkspaces ? null : insertSpace(tx, profile, input);
+    if (ownedWorkspaces) return null;
+
+    const first = await insertSpace(tx, profile, input);
+
+    // Whoever asked for it sends them where they were going: no welcome steps in between.
+    await tx
+      .update(users)
+      .set({ onboardedAt: sql`now()` })
+      .where(eq(users.id, first.owner.id));
+
+    return first;
   });
 
   return created && settleSpace(profile, created);

@@ -191,7 +191,8 @@ await plugins.put({
 
 `people.workspacesOwnedBy(accountId)` says which workspaces a person owns at that moment, and
 `allWorkspacesOwnedBy` has the closed and deleted ones too. `ensureOwnWorkspace(accountId, { name })`
-makes one for a person who owns none, and answers with the one they own otherwise.
+makes one for a person who owns none, and answers with the one they own otherwise. The new one skips
+the welcome steps, so a page you send them to opens at once.
 
 `installations.counts()` says how many workspaces have each plugin, without naming them, and
 `installations.find(orgId, plugin)` when one workspace installed it and removed it. The `Visitor`'s
