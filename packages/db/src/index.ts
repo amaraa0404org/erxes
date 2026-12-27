@@ -164,6 +164,8 @@ export {
   stockLots,
   stockMoves,
   supportVisits,
+  serverRules,
+  workspaceOverrides,
 } from './schema';
 
 export type {

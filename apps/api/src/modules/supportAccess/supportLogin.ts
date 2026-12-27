@@ -16,6 +16,7 @@ import type { Request, Response } from 'express';
 import { createLocalJWKSet, jwtVerify } from 'jose';
 import { z } from 'zod';
 import { config } from '~/config';
+import { forgetWorkspaces } from '~/http/accountSession';
 import { startSession } from '~/http/session';
 import { lockOrganization } from '~/lib/locks';
 import { oneRow } from '~/lib/rows';
@@ -140,7 +141,7 @@ const supportMember = async (tx: Db, staff: SupportClaims) => {
   );
 };
 
-/** Opens a visit, or null when the owners turned support access off. */
+/** Opens a visit, or null when support access is off. */
 const enter = (orgId: string, staff: SupportClaims) =>
   withOrg(orgId, async (tx) => {
     // First, so two first visits make one member and an owner turning support off wins.
@@ -194,17 +195,17 @@ const organizationAt = async (subdomain: string) => {
   return row?.id;
 };
 
-/** Back to erxes.io, which tells the admin why they didn't get in. */
+/** Back to the admin console, which tells the admin why they didn't get in. */
 const refused = (res: Response, subdomain: string, status: 'off' | 'invalid') =>
   res.redirect(
     302,
-    `${config.erxes.url}/support-access/result?${new URLSearchParams({ subdomain, status }).toString()}`,
+    `${config.erxes.supportResultUrl}/support-access/result?${new URLSearchParams({ subdomain, status }).toString()}`,
   );
 
 /**
  * `GET /core/v1/support-login?token=`: an erxes.io admin's "Open as support". erxes.io signs who
  * they are and why (ES256, one minute, once); core signs them in as their own support member for
- * `SUPPORT_VISIT_HOURS`, unless the owners turned support access off. The workspace is the
+ * `SUPPORT_VISIT_HOURS`, when an owner turned support access on. The workspace is the
  * address's; where one address serves them all, `workspace` names its subdomain.
  */
 export const supportLogin = async (req: Request, res: Response) => {
@@ -232,5 +233,7 @@ export const supportLogin = async (req: Request, res: Response) => {
 
   req.log.info({ orgId, staffId: staff.sub }, 'erxes support entered');
   await startSession(req, res, { userId: member.id, orgId, sessionVersion: member.sessionVersion });
+  // The admin may be signed in to an account of their own here: its workspaces aren't this visit's.
+  forgetWorkspaces(req, res);
   res.redirect(302, config.auth.multiOrg ? orgBasePath(orgId) : '/');
 };

@@ -18,7 +18,9 @@ import { forgetEntitlements, refreshEntitlements } from '~/modules/plans/entitle
 import { tellOwnersOfClosing, tellOwnersOfStanding } from './closingNotices';
 import { restoreWorkspace, startWorkspaceDeletion } from './deletion';
 import { insertOrganization } from './organizations.service';
+import { currentServerRules, forgetServerRules, setServerRules } from './serverRules';
 import { assertState, standingOf } from './standing';
+import { clearStorageOverride, listStorageOverrides, setStorageOverride } from './storageOverrides';
 import { giveTimeBack } from './timeBack';
 import { workspaceDetails } from './workspaceDetails';
 import { tellPluginManagers } from './workspaceNotices';
@@ -203,6 +205,16 @@ export const allWorkspaces: Workspaces = {
   get: getWorkspace,
   totals: workspaceTotals,
   details: async (orgId) => ((await getWorkspace(orgId)) ? workspaceDetails(orgId) : null),
+  rules: currentServerRules,
+  setRules: async (next) => {
+    await withSystem('change the rules', (tx) => setServerRules(tx, next));
+    forgetServerRules();
+
+    return currentServerRules();
+  },
+  listStorageOverrides,
+  setStorageOverride,
+  clearStorageOverride,
   create,
   setStatus,
   resumeEmails: async (orgId, { reason }) => {

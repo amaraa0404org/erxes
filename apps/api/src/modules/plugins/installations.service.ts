@@ -20,6 +20,7 @@ import { recordAudit } from '~/modules/audit/audit.service';
 import { syncPluginDataFields } from '~/modules/dataExtensions/pluginFieldSync';
 import { grantDefaultPermissions } from '~/modules/roles/defaultGrants';
 import { licenseAccess, stricter } from '~/modules/license/license';
+import { unpaidGraceDays } from '~/modules/organizations/serverRules';
 import { accessOfPlugin, planClaimsOf } from '~/modules/plans/access';
 import { assertPluginInPlan, entitlementsOf } from '~/modules/plans/entitlements';
 import { textArray } from '@erxes/plugin-sdk/filter';
@@ -307,7 +308,7 @@ export const pluginSession = async (name: string) => {
 
   // On a plan: the plugin's tier and bundles here (gate Plus/Pro features) and whether it may change anything.
   const plan = await entitlementsOf(orgId);
-  const planAccess = accessOfPlugin(plan, plugin);
+  const planAccess = accessOfPlugin(plan, plugin, await unpaidGraceDays());
 
   if (planAccess === 'off') throw fail('NOT_IN_PLAN', `${name} is not in your plan`);
 

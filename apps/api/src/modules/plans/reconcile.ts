@@ -2,6 +2,7 @@ import { type Db, pluginInstallations, plugins } from '@erxes/core-db';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { inOrder } from '~/lib/sequence';
 import { syncPluginDataFields } from '~/modules/dataExtensions/pluginFieldSync';
+import { unpaidGraceDays } from '~/modules/organizations/serverRules';
 import { installJobs, queueInstallJobs } from '~/modules/plugins/pluginJobs';
 import { requestedScopes } from '~/modules/plugins/requestedScopes';
 import { grantDefaultPermissions } from '~/modules/roles/defaultGrants';
@@ -62,8 +63,10 @@ export const reconcilePlugins = async (tx: Db, row: EntitlementRow, now = new Da
     (await tx.select().from(pluginInstallations)).map((item) => [item.plugin, item]),
   );
 
+  const graceDays = await unpaidGraceDays();
+
   const changes = registered.flatMap((plugin) => {
-    const change = changeOf(accessOf(row, plugin.name, now), installed.get(plugin.name));
+    const change = changeOf(accessOf(row, plugin.name, graceDays, now), installed.get(plugin.name));
 
     return change ? [{ plugin, change }] : [];
   });

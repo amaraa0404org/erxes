@@ -26,19 +26,24 @@ import { recordAccountEvent } from '~/modules/personal/activity';
 import { assertPlaceFor, holdPlaces } from '~/modules/personal/places';
 import { forgetEntitlements } from '~/modules/plans/entitlements';
 import { tellOwnersOfStanding } from './closingNotices';
+import { currentServerRules } from './serverRules';
 import { assertState, standingOf } from './standing';
 import { giveTimeBack } from './timeBack';
 
 const log = logger.child({ component: 'workspaces' });
 
 /**
- * When a workspace deleted now is removed for good: 30 days from now, at the end of that day where
- * it is, as "until January 26" says.
+ * When a workspace deleted now is removed for good: the rules' restore window from now, at the end
+ * of that day where it is, as "until January 26" says.
  */
-export const LAST_MOMENT = sql`(
-  date_trunc('day', (now() + interval '30 days') at time zone ${organizations.timezone})
-  + interval '1 day' - interval '1 millisecond'
-) at time zone ${organizations.timezone}`;
+export const lastMoment = async () => {
+  const { deleteRestoreDays } = await currentServerRules();
+
+  return sql`(
+    date_trunc('day', (now() + make_interval(days => ${deleteRestoreDays})) at time zone ${organizations.timezone})
+    + interval '1 day' - interval '1 millisecond'
+  ) at time zone ${organizations.timezone}`;
+};
 
 /** 500 files a round: 100 000 files an attempt; a larger workspace finishes on the next one. */
 const FILE_ROUNDS = 200;
@@ -243,12 +248,14 @@ export const startWorkspaceDeletion = async (orgId: string, how: Deletion) => {
       throw fail('INVALID_INPUT', message, { issues: [{ path: ['name'], message }] });
     }
 
+    const windowEnds = await lastMoment();
+
     const [org] = await withOrg(orgId, (scoped) =>
       scoped
         .update(organizations)
         .set({
           deletedAt: sql`coalesce(${organizations.deletedAt}, now())`,
-          purgeAt: now ? sql`now()` : sql`coalesce(${organizations.purgeAt}, ${LAST_MOMENT})`,
+          purgeAt: now ? sql`now()` : sql`coalesce(${organizations.purgeAt}, ${windowEnds})`,
           deletedBy: by?.userId ?? null,
           deletedReason: reason ?? null,
         })

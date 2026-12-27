@@ -171,7 +171,10 @@ export const mn = {
     integration: { oauth_app_set: 'холболтын OAuth аппыг тохируулсан' },
     integration_connection: { credentials_read: 'холболтын нууц түлхүүрийг уншсан' },
     mcp_server: { app_registered: 'MCP серверт апп бүртгүүлсэн' },
-    organization: { status_changed: 'ажлын орчны төлөв өөрчлөгдсөн' },
+    organization: {
+      status_changed: 'ажлын орчны төлөв өөрчлөгдсөн',
+      storage_override_changed: 'нэмэлт багтаамжийг өөрчилсөн',
+    },
     payment: { recorded: 'төлбөр бүртгэсэн' },
     plan: { changed: 'багц өөрчилсөн' },
     plugin: { scopes_approved: 'плагины эрхийг зөвшөөрсөн' },

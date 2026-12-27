@@ -9,22 +9,22 @@ export const NOT_IN_PLAN = 'Not in your plan';
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** Days a plugin that left the plan stays read-only, unless the plan source says otherwise. */
-const GRACE_DAYS = 7;
-
 /** The organisation is turned off (`inactive` or `suspended`): nobody gets in. */
 export const organizationDisabled = (row: EntitlementRow | null | undefined) =>
   Boolean(row && row.orgStatus !== 'active');
 
+/**
+ * Until when a plugin that left the plan stays readable. `graceDays` is the rules'
+ * `unpaidGraceDays` (`currentServerRules`).
+ */
 export const readOnlyUntil = (
   row: EntitlementRow | null | undefined,
   code: string,
+  graceDays: number,
 ): Date | null => {
   const since = row?.lapsed[code];
 
-  return since
-    ? new Date(new Date(since).getTime() + (planSource()?.graceDays ?? GRACE_DAYS) * DAY)
-    : null;
+  return since ? new Date(new Date(since).getTime() + graceDays * DAY) : null;
 };
 
 /** The organisation's plan as last read; null where plugins need none, and before the first read. */
@@ -41,6 +41,7 @@ const readPlan = (row: EntitlementRow | null | undefined) =>
 export const accessOf = (
   row: EntitlementRow | null | undefined,
   code: string,
+  graceDays: number,
   now = new Date(),
 ): PluginAccess => {
   const plan = readPlan(row);
@@ -51,7 +52,7 @@ export const accessOf = (
 
   if (entry) return entry.status === 'active' ? 'full' : 'warning';
 
-  const until = readOnlyUntil(plan, code);
+  const until = readOnlyUntil(plan, code, graceDays);
 
   return until && until > now ? 'read_only' : 'off';
 };
@@ -63,7 +64,8 @@ export const accessOf = (
 export const accessOfPlugin = (
   row: EntitlementRow | null | undefined,
   plugin: { name: string; publisher: string | null; access: PluginAccess },
-): PluginAccess => (plugin.publisher ? plugin.access : accessOf(row, plugin.name));
+  graceDays: number,
+): PluginAccess => (plugin.publisher ? plugin.access : accessOf(row, plugin.name, graceDays));
 
 /**
  * The plan a plugin learns from `saas.pluginPlan` and from its session and call tokens: its tier

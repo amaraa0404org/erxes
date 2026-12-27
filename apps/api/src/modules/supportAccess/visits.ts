@@ -14,7 +14,7 @@ const ACTIVE_MAX = 50;
 /** erxes support can come in: the server has its keys. */
 export const supportAvailable = () => config.erxes.supportKeys.length > 0;
 
-/** Whether erxes support may enter (on unless an owner turned it off). */
+/** Whether erxes support may enter (off until an owner turns it on). */
 export const supportAccessSettings = async (client: Db) => {
   const [row] = await client
     .select({ settings: organizations.settings })
@@ -22,7 +22,7 @@ export const supportAccessSettings = async (client: Db) => {
     .limit(1);
 
   return {
-    enabled: row?.settings.supportAccess?.enabled ?? true,
+    enabled: row?.settings.supportAccess?.enabled ?? false,
     available: supportAvailable(),
   };
 };

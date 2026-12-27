@@ -12,7 +12,8 @@ for self-hosters too.
 | New workspaces    | First-run setup makes the only one     | Anyone, with `CORE_ACCOUNT_REGISTRATION=true`                           |
 | Personal data     | On the member                          | On the account: profile, sign-in, personal assistant and integrations   |
 
-A person may own 3 workspaces (`CORE_WORKSPACES_PER_PERSON`); ones they were invited to don't count.
+A person may own 3 workspaces (`CORE_WORKSPACES_PER_PERSON`, or the number in the server's rules,
+`workspaces.setRules`); ones they were invited to don't count.
 `core_accounts.workspace_limit` gives one person another number:
 `update core_accounts set workspace_limit = 10 where email = '…'`.
 
@@ -139,7 +140,8 @@ Where people make workspaces themselves, any owner deletes one in Settings › G
 of workspaces (`personal.deleteWorkspace`), once they confirmed it is them in the last 10 minutes and
 typed its name. Nobody else can: no admin, no key, no app.
 
-- It closes at once and is removed for good 30 days later, at the end of that day in its time zone
+- It closes at once and is removed for good 30 days later (the server's rules may say otherwise), at
+  the end of that day in its time zone
   (`purge_at`). Until then any owner restores it from their list (`personal.restoreWorkspace`), as it
   was: a paused one is paused again.
 - One that opens only after a sign-in of its own asks for that sign-in here too.

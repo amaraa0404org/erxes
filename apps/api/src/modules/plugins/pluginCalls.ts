@@ -4,6 +4,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { signJwt } from '~/lib/signing';
 import { licenseAccess, stricter } from '~/modules/license/license';
+import { unpaidGraceDays } from '~/modules/organizations/serverRules';
 import { accessOf, planClaimsOf } from '~/modules/plans/access';
 import { entitlementsOf } from '~/modules/plans/entitlements';
 
@@ -78,7 +79,11 @@ export const pluginCallToken = async (name: string) => {
   if (!apiUrl) throw fail('PLUGIN_UNREACHABLE', `${name} has no API address`);
 
   const plan = await entitlementsOf(orgId);
-  const access = stricter(accessOf(plan, name), await licenseAccess(name, target.manifest));
+
+  const access = stricter(
+    accessOf(plan, name, await unpaidGraceDays()),
+    await licenseAccess(name, target.manifest),
+  );
 
   if (access === 'off') throw fail('NOT_IN_PLAN', `${name} is not in this organisation's plan`);
 

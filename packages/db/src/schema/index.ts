@@ -40,6 +40,8 @@ export * from './auditStreams';
 
 export * from './plans';
 
+export * from './rules';
+
 export * from './extensions';
 
 export * from './views';

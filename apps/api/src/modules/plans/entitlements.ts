@@ -17,6 +17,7 @@ import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { notDeleted } from '~/modules/organizations/live';
+import { unpaidGraceDays } from '~/modules/organizations/serverRules';
 import { accessOfPlugin, type EntitlementRow } from './access';
 import { reconcilePlugins } from './reconcile';
 import { keptPlans } from './standing';
@@ -244,7 +245,8 @@ export const assertPluginInPlan = async (
   orgId: string,
   plugin: Parameters<typeof accessOfPlugin>[1],
 ) => {
-  const access = accessOfPlugin(await entitlementsOf(orgId), plugin);
+  const plan = await entitlementsOf(orgId);
+  const access = accessOfPlugin(plan, plugin, await unpaidGraceDays());
 
   if (access === 'off' || access === 'read_only') {
     throw fail('NOT_IN_PLAN', `${plugin.name} is not in your plan`);

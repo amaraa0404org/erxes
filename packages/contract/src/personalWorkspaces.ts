@@ -82,7 +82,7 @@ export const personalWorkspaceRoutes = {
       path: '/personal/workspace/delete',
       summary: 'Delete a workspace',
       description:
-        'For its owners, where people make workspaces themselves (409 NOT_ENABLED elsewhere): nobody gets in from now on, and it is removed for good in 30 days. `name` is its name, typed. 403 CONFIRM_FIRST when this browser has not confirmed in the last 10 minutes. One another owner deleted already stays as it is',
+        "For its owners, where people make workspaces themselves (409 NOT_ENABLED elsewhere): nobody gets in from now on, and it is removed for good when the restore window ends (`purgeAt`, 30 days unless the server's rules say otherwise). `name` is its name, typed. 403 CONFIRM_FIRST when this browser has not confirmed in the last 10 minutes. One another owner deleted already stays as it is",
     })
     .input(byWorkspace.extend({ name: z.string().max(200) }))
     .output(ok),
