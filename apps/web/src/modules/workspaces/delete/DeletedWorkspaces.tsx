@@ -94,65 +94,74 @@ const DaysLeft = ({ owned: { purgeAt, timezone } }: { owned: Owned }) => {
   );
 };
 
-const Row = ({
-  person,
-  workspace,
-  onRestored,
-}: {
-  person: PersonalIdentity;
-  workspace: OwnDeleted;
-  onRestored?: () => void;
-}) => {
+/** What its owners see of it: until when, by whom, and why if the server did it. */
+const Details = ({ owned }: { owned: Owned }) => {
   const { t } = useTranslation('workspace', { keyPrefix: 'delete' });
   const { t: words } = useTranslation('workspace', { keyPrefix: 'workspaces' });
   const dayThere = useDayThere();
-  const { name, logoUrl, owned } = workspace;
 
   return (
-    <li className="flex flex-wrap items-center gap-3 p-3 sm:px-4">
-      <span className="opacity-50 grayscale">
-        <WorkspaceBadge name={name} logoUrl={logoUrl} size="xl" />
-      </span>
-      <span className="grid min-w-40 flex-1 gap-1">
-        <span className="truncate text-sm font-medium text-muted-foreground">{name}</span>
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          {owned.restorable ? (
-            <DaysLeft owned={owned} />
-          ) : (
-            <span>{t('gone-on', { date: dayThere(owned.purgeAt, owned.timezone) })}</span>
-          )}
-          {owned.deletedBy && <span>{t('by', { name: owned.deletedBy })}</span>}
-          {owned.restorable && owned.signIn && (
-            <span>{words('signs-in-with', { label: owned.signIn.label })}</span>
-          )}
-        </span>
-        {owned.reason && (
-          <span className="text-xs whitespace-pre-line wrap-anywhere">{owned.reason}</span>
+    <>
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        {owned.restorable ? (
+          <DaysLeft owned={owned} />
+        ) : (
+          <span>{t('gone-on', { date: dayThere(owned.purgeAt, owned.timezone) })}</span>
+        )}
+        {owned.deletedBy && <span>{t('by', { name: owned.deletedBy })}</span>}
+        {owned.restorable && owned.signIn && (
+          <span>{words('signs-in-with', { label: owned.signIn.label })}</span>
         )}
       </span>
-      {owned.restorable && (
-        <RestoreButton person={person} workspace={workspace} onRestored={onRestored} />
+      {owned.reason && (
+        <span className="text-xs whitespace-pre-line wrap-anywhere">{owned.reason}</span>
       )}
-    </li>
+    </>
   );
 };
+
+const Row = ({
+  person,
+  workspace: { owned, ...workspace },
+  onRestored,
+}: {
+  person: PersonalIdentity;
+  workspace: DeletedWorkspace;
+  onRestored?: () => void;
+}) => (
+  <li className="flex flex-wrap items-center gap-3 p-3 sm:px-4">
+    <span className="opacity-50 grayscale">
+      <WorkspaceBadge name={workspace.name} logoUrl={workspace.logoUrl} size="xl" />
+    </span>
+    <span className="grid min-w-40 flex-1 gap-1">
+      <span className="truncate text-sm font-medium text-muted-foreground">{workspace.name}</span>
+      {owned && <Details owned={owned} />}
+    </span>
+    {owned?.restorable && (
+      <RestoreButton person={person} workspace={{ ...workspace, owned }} onRestored={onRestored} />
+    )}
+  </li>
+);
 
 /** The workspaces they own that are deleted, each with its last day; nothing when there are none. */
 export const DeletedWorkspaces = ({
   only,
+  all = false,
   className,
   onRestored,
 }: {
   /** Of this one, on its own page. */
   only?: string;
+  /** The names of the others they worked in, too. */
+  all?: boolean;
   className?: string;
   onRestored?: () => void;
 }) => {
   const { t } = useTranslation('workspace', { keyPrefix: 'delete' });
   const { data: person } = useQuery(personQuery);
 
-  const rows = (person?.deleted ?? []).flatMap(({ owned, ...workspace }) =>
-    owned && (!only || only === workspace.orgId) ? [{ ...workspace, owned }] : [],
+  const rows = (person?.deleted ?? []).filter(
+    ({ orgId, owned }) => (all || owned) && (!only || only === orgId),
   );
 
   if (!person || !rows.length) return null;

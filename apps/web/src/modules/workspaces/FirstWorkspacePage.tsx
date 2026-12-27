@@ -13,6 +13,21 @@ import { authorizeIn, isAuthorizeRequest } from './authorizeRequest';
 import { AccountFooter } from './WorkspaceChooser';
 import { openWorkspace } from './workspaces';
 
+/** What became of the workspaces they were in: the one they only worked in, or the list of them. */
+const Gone = ({ deleted: [first, another], locked }: PersonalIdentity) => {
+  const { t } = useTranslation('workspace');
+
+  if (first && !first.owned && !another && !locked.length)
+    return <AuthHeading title={t('delete.was-deleted', { name: first.name })} />;
+
+  return (
+    <>
+      <AuthHeading title={t('workspaces.yours')} />
+      <DeletedWorkspaces all onRestored={() => window.location.assign(paths.home)} />
+    </>
+  );
+};
+
 /**
  * Signed in and in no workspace: the ones of theirs that were deleted, the invitations waiting, or a
  * first workspace of one's own.
@@ -22,20 +37,14 @@ export const FirstWorkspacePage = ({ person }: { person: PersonalIdentity }) => 
   const { t } = useTranslation('workspace');
   const [next] = useQueryState('next', nextPageQuery.next);
   const name = person.firstName || person.fullName;
-
-  // The only workspace they own was deleted: that is what they come for.
-  const returning =
-    person.deleted.some(({ owned }) => owned) || person.locked.some(({ deleted }) => deleted);
+  const returning = person.deleted.length > 0 || person.locked.some(({ deleted }) => deleted);
 
   usePersonUpdates();
 
   return (
     <AuthenticationLayout>
       {returning ? (
-        <>
-          <AuthHeading title={t('workspaces.yours')} />
-          <DeletedWorkspaces onRestored={() => window.location.assign(paths.home)} />
-        </>
+        <Gone {...person} />
       ) : (
         <>
           {person.canCreate && <SignUpProgress step={2} />}

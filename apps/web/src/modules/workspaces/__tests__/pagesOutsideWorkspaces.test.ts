@@ -50,6 +50,7 @@ describe('pages outside every workspace, left open', () => {
       deletedBy: 'Nara',
       restorable: true,
       reason: null,
+      signIn: null,
     };
 
     const person = {
@@ -61,6 +62,20 @@ describe('pages outside every workspace, left open', () => {
 
     expect(document.querySelector('h1')?.textContent).toBe('Your workspaces');
     // Making another is there too, but isn't what they came for.
+    expect(document.querySelector('form')).toBeNull();
+  });
+
+  it('says that the only workspace somebody worked in was deleted', async () => {
+    const deleted = [{ orgId: 'lake', name: 'Lake House', logoUrl: null, owned: null }];
+
+    await mount(createElement(FirstWorkspacePage, { person: { ...PERSON, deleted } }), {
+      personal: true,
+    });
+
+    expect(document.querySelector('h1')?.textContent).toBe('Lake House was deleted');
+    expect(document.body.textContent).not.toContain('Restore');
+    // One of their own is a press away.
+    expect(document.body.textContent).toContain('Create a workspace');
     expect(document.querySelector('form')).toBeNull();
   });
 
