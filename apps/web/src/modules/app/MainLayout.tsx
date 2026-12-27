@@ -13,15 +13,15 @@ import { pickingState } from '~/modules/assistant/pickerSession';
 import { ChatHost } from '~/modules/chat/ChatHost';
 import { usePluginTranslations } from '~/modules/plugins/pluginText';
 import { CoreTab } from '~/modules/navigation/CoreTab';
-import { LicenseBanner } from '~/modules/license/LicenseBanner';
-import { PlanBanner } from '~/modules/plan/PlanBanner';
-import { SupportBanner } from '~/modules/plan/SupportBanner';
 import { useIsClosed } from '~/modules/plan/usePlan';
 import { useSettingsReturn } from '~/modules/settings/components/settingsReturn';
 import { PanelRecordOpener } from '~/modules/side-panel/PanelRecordOpener';
 import { SidePanelLayout } from '~/modules/side-panel/SidePanelLayout';
 import { LIST_VIEWS } from '~/modules/views/listViews';
 import { FramedShell } from './FramedShell';
+
+/** Shown rarely, so the shell stays as small. */
+const Banners = lazyNamed(() => import('./Banners'), 'Banners');
 
 const ClosedWorkspace = lazyNamed(
   () => import('~/modules/plan/ClosedWorkspace'),
@@ -131,9 +131,9 @@ export const MainLayout = () => {
       }
     >
       <div className="contents print:hidden">
-        <PlanBanner />
-        <LicenseBanner />
-        <SupportBanner />
+        <LoadingBoundary fallback={null}>
+          <Banners />
+        </LoadingBoundary>
       </div>
       <BranchLine rail={appearance.layout === 'sidebar'} />
       <PageArea />
