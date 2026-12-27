@@ -21,6 +21,7 @@ const LockedRow = ({
 }) => {
   const { t } = useTranslation('workspace', { keyPrefix: 'add' });
   const { t: deletion } = useTranslation('workspace', { keyPrefix: 'delete' });
+  const { t: auth } = useTranslation('auth');
   const [code, setCode] = useState('');
 
   const unlock = useMutation(
@@ -63,7 +64,7 @@ const LockedRow = ({
         <ErrorLine error={unlock.error} />
         <Button type="submit" variant="outline" disabled={!code.trim() || unlock.isPending}>
           {unlock.isPending && <Spinner size="sm" />}
-          {t('unlock')}
+          {workspace.deleted ? auth('continue') : t('unlock')}
         </Button>
       </form>
     </li>
