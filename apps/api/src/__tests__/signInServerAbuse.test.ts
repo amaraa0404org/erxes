@@ -217,7 +217,7 @@ describe('a sign-in server of its own, misused', { timeout: 120_000 }, () => {
   describe('guessing', () => {
     it('allows an address as many tries as erxes does, counted together', async () => {
       const statuses = await Promise.all(
-        Array.from({ length: 24 }, (_, index) =>
+        Array.from({ length: 124 }, (_, index) =>
           index % 2
             ? attempt(`a${index}@example.test`, 'x', '203.0.113.9').then(({ status }) => status)
             : fetch(erxes('/core/v1/auth/sign-in'), {

@@ -44,10 +44,10 @@ describe('rate limits', () => {
   });
 
   it('counts an IPv6 network as one address', async () => {
-    expect(await refusedAfter(21, (index) => signIn(`2001:db8:1:2::${index + 1}`))).toBe(1);
+    expect(await refusedAfter(121, (index) => signIn(`2001:db8:1:2::${index + 1}`))).toBe(1);
     expect(await signIn('2001:db8:1:3::1')).not.toBe(429);
     // The same IPv4 address, however it is written.
-    expect(await refusedAfter(20, () => signIn('198.51.100.8'))).toBe(0);
+    expect(await refusedAfter(120, () => signIn('198.51.100.8'))).toBe(0);
     expect(await signIn('::ffff:198.51.100.8')).toBe(429);
   });
 

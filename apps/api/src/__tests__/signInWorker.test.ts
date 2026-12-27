@@ -131,7 +131,7 @@ describe('the sign-in server on Cloudflare Workers', { timeout: 120_000 }, () =>
 
   it('counts tries by the address Cloudflare names, whatever the caller says', async () => {
     const statuses = await Promise.all(
-      Array.from({ length: 22 }, (_, index) =>
+      Array.from({ length: 122 }, (_, index) =>
         typePassword('Wrong-pass-1', `203.0.113.${index}`).then(({ status }) => status),
       ),
     );
