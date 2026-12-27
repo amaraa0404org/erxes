@@ -7,6 +7,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { mount, unmount } from '~/modules/settings/__tests__/settingsHarness';
 import { ServerPage } from '../ServerPage';
 import { BillingPage } from '~/modules/settings/billing/BillingPage';
+import { OutOfCredits, WorkspaceOutOfCredits } from '~/modules/assistant/RunNotices';
+import { CreditsView } from '../CreditsView';
 
 const module = (path: string) => ({
   extension: 'tenants',
@@ -34,19 +36,35 @@ const Drawn = ({ workspace, language, fetch, planChanged }: ExtensionProps) => {
   );
 };
 
+/** The credits an extension draws: where it is, and its way to other pages. */
+const Credits = ({ placement, workspace, onNavigate }: ExtensionProps) =>
+  createElement(
+    'div',
+    null,
+    `${workspace?.name} has $5 at ${placement}`,
+    ['/settings/billing', '//evil.test/x', 'https://evil.test', '/o/globex/settings'].map((path) =>
+      createElement(
+        'button',
+        { key: path, type: 'button', onClick: () => onNavigate?.(path) },
+        path,
+      ),
+    ),
+  );
+
 const served = vi.hoisted(() => ({
   fails: false,
   bills: true,
+  credits: null as string | null,
   module: './Billing',
   calls: [] as string[],
 }));
 
 vi.mock('@module-federation/enhanced/runtime', () => ({
   registerRemotes: () => undefined,
-  loadRemote: async () => {
+  loadRemote: async (id: string) => {
     if (served.fails) throw new Error('The build is offline');
 
-    return { default: Drawn };
+    return { default: id.includes('Credits') ? Credits : Drawn };
   },
 }));
 
@@ -69,6 +87,7 @@ beforeAll(() => {
         marketplace: [],
         plugin: [],
         billing: served.bills ? module(served.module) : null,
+        credits: served.credits && module(served.credits),
       });
     }
 
@@ -78,7 +97,7 @@ beforeAll(() => {
   });
 });
 
-beforeEach(() => Object.assign(served, { fails: false, bills: true, calls: [] }));
+beforeEach(() => Object.assign(served, { fails: false, bills: true, credits: null, calls: [] }));
 
 afterEach(unmount);
 
@@ -149,6 +168,97 @@ describe('Settings › Billing', () => {
     served.fails = false;
     await press(container, 'Try again');
     await vi.waitFor(() => expect(container.textContent).toContain('Acme in en'));
+  });
+});
+
+const credits = (shown: string) =>
+  mount(
+    '/start',
+    shown,
+    createElement(
+      Routes,
+      null,
+      createElement(Route, {
+        path: '/start',
+        element: createElement(
+          'main',
+          null,
+          'Start ',
+          createElement(CreditsView, { placement: 'topbar' }),
+        ),
+      }),
+      createElement(Route, {
+        path: '/settings/billing',
+        element: createElement('p', null, 'The Billing page'),
+      }),
+    ),
+  );
+
+const outOfCredits = (
+  shown: string,
+  buyUrl: string | null = null,
+  Notice = WorkspaceOutOfCredits,
+) => mount('/', shown, createElement(Notice, { buyUrl }));
+
+describe('a workspace’s credits', () => {
+  it('say where they are drawn, and open only this workspace’s pages', async () => {
+    served.credits = './Credits';
+
+    const container = await credits('Acme has $5 at topbar');
+
+    for (const path of ['//evil.test/x', 'https://evil.test', '/o/globex/settings']) {
+      await press(container, path);
+      expect(window.location.pathname).toBe('/start');
+    }
+
+    await press(container, '/settings/billing');
+    expect(container.textContent).toBe('The Billing page');
+  });
+
+  it('take no place where no extension has them, or while it can’t load', async () => {
+    expect((await credits('Start')).textContent).toBe('Start ');
+    await vi.waitFor(() => expect(served.calls).toContain('/core/v1/extensions/slots'));
+
+    unmount();
+    Object.assign(served, { credits: './CreditsOffline', fails: true });
+
+    const container = await credits('Start');
+
+    await vi.waitFor(() => expect(console.error).toHaveBeenCalled());
+    expect(container.textContent).toBe('Start ');
+  });
+
+  it('are bought where AI stopped for want of them, else on Billing or at the given address', async () => {
+    served.credits = './Credits';
+    expect((await outOfCredits('at out-of-credits')).textContent).not.toContain('Buy credits');
+
+    unmount();
+    served.credits = null;
+
+    const container = await outOfCredits('Buy credits');
+
+    expect(container.querySelector('a')?.getAttribute('href')).toBe('/settings/billing');
+
+    unmount();
+
+    const elsewhere = await outOfCredits('Buy credits', 'https://shop.test/credits');
+
+    expect(elsewhere.querySelector('a')?.getAttribute('href')).toBe('https://shop.test/credits');
+  });
+
+  it('are bought for the workspace that pays when it may be another: a person’s own chat', async () => {
+    served.credits = './Credits';
+
+    const container = await outOfCredits(
+      'Buy credits',
+      'https://shop.test/o/globex/settings/billing',
+      OutOfCredits,
+    );
+
+    expect(container.querySelector('a')?.getAttribute('href')).toBe(
+      'https://shop.test/o/globex/settings/billing',
+    );
+    expect(container.textContent).not.toContain('out-of-credits');
   });
 });
 

@@ -48,6 +48,7 @@ const desk: Extension = {
     marketplace: './Plans',
     plugin: './PluginPlans',
     billing: './Billing',
+    credits: './Credits',
     pages: [
       {
         path: 'console',
@@ -261,6 +262,7 @@ describe('what an extension adds to erxes', { timeout: 120_000 }, () => {
       marketplace: [module('./Plans')],
       plugin: [module('./PluginPlans')],
       billing: module('./Billing'),
+      credits: module('./Credits'),
       contactHost: null,
     });
     expect(await pat.api.personal.get({})).toMatchObject({

@@ -31,6 +31,7 @@ export const BillingPage = () => {
                 <ExtensionView
                   module={billing}
                   workspace={{ orgId: organization.id, name: organization.name }}
+                  placement="billing"
                 />
               ) : (
                 <Navigate to={paths.settings.general} replace />

@@ -25,6 +25,7 @@ import {
   useAssistantProviders,
   useManagedAi,
 } from '~/modules/assistant/providers';
+import { CreditsView } from '~/modules/extensions/CreditsView';
 import { InfoTip } from '~/modules/automations/builder/Field';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { useCan } from '~/modules/auth/session';
@@ -267,6 +268,7 @@ const Model = () => {
       <ProvidersLink />
       <ScrollArea className="flex-1">
         <div className="mx-auto flex max-w-4xl flex-col gap-4 p-6">
+          <CreditsView placement="settings-ai" />
           <QueryState query={providers} isEmpty={({ data }) => !data.length} empty={<NoProvider />}>
             {({ data, locked }) => {
               if (locked) return null;

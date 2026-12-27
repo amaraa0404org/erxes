@@ -3,6 +3,7 @@ import { AssistantButton } from '~/modules/assistant/AssistantButton';
 import { pickingState } from '~/modules/assistant/pickerSession';
 import { BranchInBar } from '~/modules/branch/BranchSlot';
 import { ChatButton } from '~/modules/chat/ChatButton';
+import { CreditsView } from '~/modules/extensions/CreditsView';
 import { FavoriteStar } from '~/modules/favorites/FavoriteStar';
 import { NotificationsBell } from '~/modules/notifications/NotificationsBell';
 import { usePluginsAhead } from '~/modules/plugins/usePluginsAhead';
@@ -76,6 +77,7 @@ export const CoreTab = ({
           pageOf={pageOf}
           onOpenApp={open}
         />
+        {!picking && <CreditsView placement={vertical ? 'rail' : 'topbar'} />}
         {!picking && <AssistantButton />}
         <NotificationsBell />
         {!picking && <ChatButton />}

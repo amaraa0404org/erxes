@@ -3,13 +3,16 @@ import { buttonVariants } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { paths } from '~/lib/paths';
 import { DetourLink } from '~/modules/navigation/returnTrip';
-import { useBillingEnabled } from '~/modules/extensions/useExtensionSlots';
+import { CreditsView } from '~/modules/extensions/CreditsView';
+import { useBillingEnabled, useCreditsSlot } from '~/modules/extensions/useExtensionSlots';
 import type { Integration } from './catalog';
 import { IntegrationLayout, OverviewSection, useIntegrationTab } from './IntegrationLayout';
 
 const Overview = ({ integration }: { integration: Integration }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations.erxes-ai' });
   const billing = useBillingEnabled();
+  // It has its own way to Billing.
+  const credits = useCreditsSlot();
   const active = integration.status.state === 'connected';
 
   return (
@@ -24,6 +27,7 @@ const Overview = ({ integration }: { integration: Integration }) => {
             : t('managed-unavailable', 'Erxes AI is not available right now.')}
         </p>
       </OverviewSection>
+      <CreditsView placement="settings-ai" />
       <div className="flex flex-wrap gap-2">
         <DetourLink
           to={paths.settings.assistantModel}
@@ -33,7 +37,7 @@ const Overview = ({ integration }: { integration: Integration }) => {
           <IconSparkles />
           {t('model-link', 'Assistant model')}
         </DetourLink>
-        {billing && (
+        {billing && !credits && (
           <DetourLink
             to={paths.settings.billing}
             back={integration.name}

@@ -170,6 +170,7 @@ export const setUp = async () => {
         marketplace: [],
         plugin: state.draws ? [module('Offer')] : [],
         billing: null,
+        credits: null,
       });
     }
 

@@ -112,6 +112,7 @@ const show = async (
     marketplace: [],
     plugin: [],
     billing: null,
+    credits: null,
     contactHost,
   });
   client.setQueryData(personQuery.queryKey, { ...PERSON, contactHost, deleted });
