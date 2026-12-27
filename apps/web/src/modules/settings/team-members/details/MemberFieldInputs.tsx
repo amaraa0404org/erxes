@@ -12,6 +12,7 @@ import {
 } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useDayPlaceholder } from '~/lib/dayPlaceholder';
 
 export const MEMBER_PANEL_SCOPE = 'team-member-panel';
 
@@ -55,18 +56,24 @@ export const MemberDateField = ({
   icon: Icon;
   disabled?: boolean;
   onSave: (date: string | null) => void;
-}) => (
-  <DateField
-    scope={`${MEMBER_PANEL_SCOPE}.${scope}`}
-    value={value}
-    placeholder="YYYY/MM/DD"
-    variant="field"
-    disabled={disabled}
-    onSave={onSave}
-  >
-    {!value && <FieldIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
-  </DateField>
-);
+}) => {
+  const dayPlaceholder = useDayPlaceholder();
+
+  return (
+    <DateField
+      scope={`${MEMBER_PANEL_SCOPE}.${scope}`}
+      value={value}
+      placeholder={dayPlaceholder}
+      variant="field"
+      disabled={disabled}
+      onSave={onSave}
+    >
+      {!value && (
+        <FieldIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      )}
+    </DateField>
+  );
+};
 
 /** Stored as `+<digits>`. */
 export const MemberPhoneField = ({

@@ -125,7 +125,7 @@ test('back asks before it leaves a changed role', async ({ page }) => {
   const ask = page.getByRole('alertdialog').or(page.getByRole('dialog'));
 
   await expect(ask).toBeVisible();
-  await ask.getByRole('button', { name: 'Cancel' }).click();
+  await ask.getByRole('button', { name: 'Keep editing' }).click();
   await expect(page).toHaveURL(/\/settings\/roles\/new$/);
   await back(page).click();
   await ask.getByRole('button', { name: 'Leave' }).click();

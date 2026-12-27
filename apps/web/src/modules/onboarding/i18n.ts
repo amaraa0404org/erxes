@@ -168,7 +168,7 @@ const mn: typeof en = {
   'basics-b2b': 'Байгууллага (B2B)',
   'basics-b2b-hint': 'Байгууллагад нийлүүлэх',
   'basics-sales': 'Борлуулалт',
-  'basics-sales-hint': 'Боломжит харилцагч',
+  'basics-sales-hint': 'Потенциал харилцагч',
   'basics-support': 'Хэрэглэгчийн үйлчилгээ',
   'basics-support-hint': 'Харилцагчийн асуулт',
   'basics-marketing': 'Маркетинг',

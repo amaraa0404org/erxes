@@ -14,6 +14,7 @@ import type { ReactNode } from 'react';
 import { type RegisterOptions, type UseFormReturn, useForm, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { isApiError, messageOf, orpc } from '@erxes/core-contract/client';
+import { useDayPlaceholder } from '~/lib/dayPlaceholder';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { PROFILE_FIELDS, type ProfileValues, patchOf, valuesOf } from './profileValues';
 
@@ -76,6 +77,7 @@ const TextInput = ({
 /** A day (`2024-03-01`), picked from a calendar or typed. */
 const DayInput = ({ name, label }: { name: 'birthDate' | 'workStartedDate'; label: string }) => {
   const { control } = useFormContext<ProfileValues>();
+  const dayPlaceholder = useDayPlaceholder();
 
   return (
     <Form.Field
@@ -87,7 +89,7 @@ const DayInput = ({ name, label }: { name: 'birthDate' | 'workStartedDate'; labe
           <Form.Control>
             <DatePicker
               value={field.value || undefined}
-              placeholder="YYYY/MM/DD"
+              placeholder={dayPlaceholder}
               onChange={(date) => field.onChange(date instanceof Date ? toIsoDay(date) : '')}
             />
           </Form.Control>

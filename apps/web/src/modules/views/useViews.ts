@@ -67,7 +67,23 @@ export const useViews = (recordType: ViewListType) =>
     select: ({ data }) => data.filter((view) => view.recordType === recordType),
   });
 
+/**
+ * A contact's own fields in the member's language, by their path in a filter; the API names them
+ * in English. The activity's words are the same fields; `contact-fields` has the ones it lacks.
+ */
+const useContactFieldLabel = () => {
+  const { t } = useTranslation('views');
+
+  return ({ path, label }: Pick<FilterField, 'path' | 'label'>) => {
+    const key = path.replace('subject.', '');
+
+    return t([`contact-fields.${key}`, `common:activity.fields.${key}`], label);
+  };
+};
+
 export const useFilterFields = (recordType: ViewRecordType) => {
+  const contactLabel = useContactFieldLabel();
+  const contacts = subjectOf(recordType) !== null;
   const { currency } = useSession().organization;
   const money = MONEY_PATHS[recordType] ?? [];
 
@@ -76,7 +92,11 @@ export const useFilterFields = (recordType: ViewRecordType) => {
       input: { recordType },
       staleTime: 60_000,
       select: ({ data }): (FilterField & { currency?: string })[] =>
-        data.map((field) => (money.includes(field.path) ? { ...field, currency } : field)),
+        data.map((field) => ({
+          ...field,
+          ...(contacts && { label: contactLabel(field) }),
+          ...(money.includes(field.path) && { currency }),
+        })),
     }),
   );
 };

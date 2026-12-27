@@ -3,6 +3,7 @@ import { Badge, DropdownMenu } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { shownCount } from '~/modules/notifications/useInbox';
+import { useRoleWord } from '~/modules/settings/roles/useRoles';
 import { WorkspaceBadge } from './WorkspaceBadge';
 import { switchTarget, type Workspace, workspaceHref, type WorkspaceState } from './workspaces';
 
@@ -21,7 +22,8 @@ const Row = ({
   path: string;
 }) => {
   const { t } = useTranslation('workspace', { keyPrefix: 'workspaces' });
-  const { name, logoUrl, role, signIn } = workspace;
+  const { name, logoUrl, signIn } = workspace;
+  const role = useRoleWord()(workspace.role);
 
   return (
     <DropdownMenu.LinkItem

@@ -58,14 +58,16 @@ const InputGroupAddon = ({
   />
 );
 
+/** The field's own box, taken off: the group draws it. */
+const BARE =
+  'h-full min-w-0 flex-1 rounded-none bg-transparent shadow-none focus-visible:shadow-none aria-invalid:shadow-none aria-invalid:focus-visible:shadow-none';
+
 const InputGroupInput = ({ className, ...props }: React.ComponentProps<typeof Input>) => (
-  <Input
-    className={cn(
-      'h-full min-w-0 flex-1 rounded-none bg-transparent shadow-none focus-visible:shadow-none aria-invalid:shadow-none aria-invalid:focus-visible:shadow-none',
-      className,
-    )}
-    {...props}
-  />
+  <Input className={cn(BARE, className)} {...props} />
+);
+
+const InputGroupNumber = ({ className, ...props }: React.ComponentProps<typeof Input.Number>) => (
+  <Input.Number className={cn(BARE, className)} {...props} />
 );
 
 const InputGroupTextarea = ({ className, ...props }: React.ComponentProps<typeof Textarea>) => (
@@ -74,11 +76,12 @@ const InputGroupTextarea = ({ className, ...props }: React.ComponentProps<typeof
 
 /**
  * An input or textarea with an icon or button inside the same box.
- * The group draws the box and the focus ring; the field inside is bare. After shadcn's
- * InputGroup.
+ * The group draws the box and the focus ring; the field inside is bare. `Number` is
+ * `Input.Number`. After shadcn's InputGroup.
  */
 export const InputGroup = Object.assign(InputGroupRoot, {
   Addon: InputGroupAddon,
   Input: InputGroupInput,
+  Number: InputGroupNumber,
   Textarea: InputGroupTextarea,
 });

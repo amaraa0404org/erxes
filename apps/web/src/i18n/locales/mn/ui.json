@@ -101,6 +101,7 @@
     "clear": "Арилгах",
     "days_one": "{{count}} өдөр",
     "days_other": "{{count}} өдөр",
+    "format": "ЖЖЖЖ.СС.ӨӨ",
     "placeholder": "Огноо сонгох"
   },
   "date-filter": {

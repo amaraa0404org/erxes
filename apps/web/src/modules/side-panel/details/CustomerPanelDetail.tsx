@@ -20,6 +20,7 @@ import {
 } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useDayPlaceholder } from '~/lib/dayPlaceholder';
 import { CustomerAccountsSection } from '~/modules/contacts/customers/CustomerAccountsSection';
 import { sexCodeOf } from '~/modules/contacts/customers/sexCode';
 import {
@@ -105,12 +106,13 @@ const CustomerSexField = ({ customer }: { customer: Customer }) => {
 /** The birth date, saved as soon as a day is picked or typed. */
 const CustomerBirthDateField = ({ customer }: { customer: Customer }) => {
   const edit = useCustomerEdit();
+  const dayPlaceholder = useDayPlaceholder();
 
   return (
     <DateField
       scope={`${SCOPE}.birth-date`}
       value={customer.birthDate}
-      placeholder="YYYY/MM/DD"
+      placeholder={dayPlaceholder}
       variant="field"
       onSave={(birthDate) => edit.mutate({ id: customer.id, birthDate })}
     >

@@ -1,6 +1,7 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
 import { useTranslation } from 'react-i18next';
 import { AuthShell } from '~/modules/auth/components/AuthParts';
+import { useRoleWord } from '~/modules/settings/roles/useRoles';
 import { authorizeIn } from './authorizeRequest';
 import { WorkspaceBadge } from './WorkspaceBadge';
 import { AccountFooter } from './WorkspaceChooser';
@@ -17,6 +18,7 @@ export const ConnectWorkspacePage = ({
   next: string;
 }) => {
   const { t } = useTranslation('workspace', { keyPrefix: 'workspaces' });
+  const roleWord = useRoleWord();
 
   return (
     <AuthShell title={t('connect-title')}>
@@ -30,7 +32,7 @@ export const ConnectWorkspacePage = ({
               <WorkspaceBadge name={name} size="xl" />
               <span className="grid min-w-0 flex-1">
                 <span className="truncate font-medium">{name}</span>
-                <span className="truncate text-xs text-muted-foreground">{role}</span>
+                <span className="truncate text-xs text-muted-foreground">{roleWord(role)}</span>
               </span>
             </a>
           </li>

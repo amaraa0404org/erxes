@@ -9,6 +9,7 @@ import {
 import { Button, buttonVariants, cn, DropdownMenu } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { paths } from '~/lib/paths';
+import { useRoleWord } from '~/modules/settings/roles/useRoles';
 import { AddWorkspace } from '~/modules/workspaces/add/AddWorkspace';
 import { useRefreshWorkspaces } from '~/modules/workspaces/add/useRefreshWorkspaces';
 import { useLeaveWorkspace } from '~/modules/workspaces/useLeaveWorkspace';
@@ -28,6 +29,7 @@ const SpaceRow = ({
   billingEnabled: boolean;
 }) => {
   const { t } = useTranslation('personal');
+  const roleWord = useRoleWord();
   const { ask, leaving } = useLeaveWorkspace(useRefreshWorkspaces());
   const { name, logoUrl, role } = membership;
 
@@ -36,7 +38,7 @@ const SpaceRow = ({
       <WorkspaceBadge name={name} logoUrl={logoUrl} size="xl" />
       <span className="grid min-w-32 flex-1 gap-0.5">
         <span className="truncate text-sm font-semibold">{name}</span>
-        <span className="text-xs text-muted-foreground">{role}</span>
+        <span className="text-xs text-muted-foreground">{roleWord(role)}</span>
       </span>
 
       <a
