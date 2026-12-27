@@ -13,11 +13,12 @@ const { CI, E2E_BASE_URL, E2E_MULTI_ORG } = process.env;
 const ORG_WIDE = ['ebarimt.spec.ts', 'onboarding.spec.ts'];
 
 /**
- * People's own accounts, which only a server many organisations share has: run alone, with
- * E2E_MULTI_ORG=true against
- * `CORE_MULTI_ORG=true CORE_ACCOUNT_REGISTRATION=true vp run dev:stack up`.
+ * People's own accounts, and workspaces that had an address each, which only a server many
+ * organisations share has: run alone, with E2E_MULTI_ORG=true and
+ * E2E_OLD_URL='http://{subdomain}.old.localhost:<the API's port>', against `CORE_MULTI_ORG=true
+ * CORE_ACCOUNT_REGISTRATION=true APP_URLS_RETIRED=<the same> vp run dev:stack up`.
  */
-const PEOPLE = ['passkeys.spec.ts', 'deleteWorkspace.spec.ts'];
+const PEOPLE = ['passkeys.spec.ts', 'deleteWorkspace.spec.ts', 'oldAddress.spec.ts'];
 
 /**
  * Daily flows in Chromium against a running stack on a fresh database. The setup
