@@ -58,6 +58,11 @@ export interface ExtensionWeb {
   plugin?: string;
   /** Settings › Billing: invoices, payment method, seats. */
   billing?: string;
+  /**
+   * What the workspace has left to use and buying more: one component, drawn in the top bar, beside
+   * the assistant and in the AI settings. `placement` says where, so it fits.
+   */
+  credits?: string;
   /** Pages about the whole server, opened from the person's Profile. */
   pages?: ExtensionPage[];
 }
@@ -74,4 +79,8 @@ export interface ExtensionProps {
   plugin?: string | null;
   /** The plugins and what may be done with them, for the page of `web.store`. */
   store?: Store;
+  /** Where on the page it is. */
+  placement?: 'topbar' | 'rail' | 'assistant' | 'out-of-credits' | 'settings-ai' | 'billing';
+  /** Opens a page of the workspace it is in, without loading erxes again: `/settings/billing`. */
+  onNavigate?: (path: string) => void;
 }

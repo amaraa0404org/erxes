@@ -6,7 +6,7 @@ import { AgentByline, BESIDE_FACE } from './AgentByline';
 import { AgentDown, AgentRefused } from './AgentParts';
 import { ChatAgentContext } from './chatAgent';
 import { KeyNotice } from './EmptyState';
-import { ChatFailure, OutOfCredits } from './RunNotices';
+import { ChatFailure, WorkspaceOutOfCredits } from './RunNotices';
 import type { TranscriptFailure } from './runFailure';
 import { useSharedChat } from './sharedChat';
 import { WorkingRow } from './Transcript';
@@ -14,7 +14,7 @@ import type { useConversation } from './useConversation';
 
 const RunFailure = ({ failure }: { failure: TranscriptFailure }) =>
   failure.kind === 'credits' ? (
-    <OutOfCredits buyUrl={failure.buyUrl} />
+    <WorkspaceOutOfCredits buyUrl={failure.buyUrl} />
   ) : (
     <ChatFailure message={failure.message} />
   );

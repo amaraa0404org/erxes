@@ -2,6 +2,7 @@ import { IconMenu2, IconPin, IconPinFilled } from '@tabler/icons-react';
 import { Button, IconTip } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CreditsView } from '~/modules/extensions/CreditsView';
 import { AgentTile, PluginBadge } from '../AgentParts';
 import { AssistantAlerts } from '../AssistantAlerts';
 import type { TeamAgent } from '../chatAgent';
@@ -83,6 +84,7 @@ export const ChatHeader = ({ info, employee, onShowChats, onDeleted }: ChatHeade
         )}
       </div>
       {employee && thread && <ThreadParticipants agent={employee} people={thread.participants} />}
+      <CreditsView placement="assistant" />
       <AssistantAlerts />
       <ThreadActions
         threadId={thread?.id ?? null}

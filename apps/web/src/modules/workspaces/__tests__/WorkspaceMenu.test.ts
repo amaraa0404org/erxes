@@ -103,6 +103,7 @@ const render = async (
           module: './Billing',
         }
       : null,
+    credits: null,
     contactHost: null,
   });
 
@@ -176,6 +177,12 @@ describe('the workspace menu', () => {
 
     expect(items()[0]?.name).toBe('Workspace settings');
     expect(items().map(({ name }) => name)).not.toContain('Add a workspace');
+  });
+
+  it('leads to Billing where an extension bills workspaces', async () => {
+    await open(await render(stateOf(true, ACME), { billing: true }));
+
+    expect(items()).toContainEqual({ name: 'Billing', href: '/settings/billing', current: false });
   });
 
   it('keeps what works in a closed workspace: the others and leaving', async () => {

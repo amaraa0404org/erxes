@@ -11,6 +11,7 @@ server for everyone on it.
 | Plans: which plugins each workspace has  | `plans`                     |
 | The Marketplace page                     | `web.store`                 |
 | Prices on that page, a Billing page      | `web.plugin`, `web.billing` |
+| What a workspace has left to use         | `web.credits`               |
 | Pages about the whole server             | `web.pages`                 |
 | Its own API and webhooks                 | `fetch`, `publicFetch`      |
 | Work on a schedule                       | `jobs`                      |
@@ -108,6 +109,7 @@ web: {
   marketplace: './Plans',
   plugin: './PluginPlans',
   billing: './Billing',
+  credits: './Credits',
   pages: [
     {
       path: 'console',
@@ -123,6 +125,10 @@ web: {
 component gets `store`: the plugins, the plan, the prices, `install` and `uninstall`. It draws what
 other extensions add with `store.show`: `marketplace` above the plugins, and `plugin` in one
 plugin's own sheet, where it is given the plugin's name. `billing` is Settings › Billing.
+
+`credits` is one small component that core draws in the top bar, the assistant's header, the notice that
+AI credits ran out, and the AI settings. `placement` says which, and `onNavigate('/settings/billing')`
+opens a page of the workspace. Nothing shows there without it, or while it doesn't load.
 
 `pages` are at `/server/<name>/<path>` and in the menu of Profile, so they need `CORE_MULTI_ORG`.
 `visible` only hides the link: check the person again in `fetch`.

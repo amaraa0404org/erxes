@@ -215,6 +215,7 @@ describe('plans decided by an extension', { timeout: 300_000 }, () => {
       marketplace: [],
       plugin: [],
       billing: null,
+      credits: null,
       contactHost: null,
     });
     await expect(plugin.saas.pluginPlan({})).rejects.toMatchObject(closed);

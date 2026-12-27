@@ -14,7 +14,7 @@ const moduleOf = (extension: string, web: ExtensionWeb, module: string): Extensi
 /** An extension bills workspaces: they have a Billing page. */
 export const billingEnabled = () => webs().some(({ web }) => web.billing);
 
-const modulesAt = (slot: 'store' | 'marketplace' | 'plugin' | 'billing') =>
+const modulesAt = (slot: 'store' | 'marketplace' | 'plugin' | 'billing' | 'credits') =>
   webs().flatMap(({ extension, web }) => {
     const module = web[slot];
 
@@ -25,12 +25,13 @@ const modulesAt = (slot: 'store' | 'marketplace' | 'plugin' | 'billing') =>
 export const contactHost = () =>
   extensions().find(({ workspaces, fetch }) => workspaces?.contact && fetch)?.name ?? null;
 
-/** The Marketplace and Billing pages, each the first extension's that has one, and what others add to the Marketplace. */
+/** The Marketplace and Billing pages and the credits, each the first extension's that has one, and what others add to the Marketplace. */
 export const extensionSlots = () => ({
   store: modulesAt('store')[0] ?? null,
   marketplace: modulesAt('marketplace'),
   plugin: modulesAt('plugin'),
   billing: modulesAt('billing')[0] ?? null,
+  credits: modulesAt('credits')[0] ?? null,
   contactHost: contactHost(),
 });
 

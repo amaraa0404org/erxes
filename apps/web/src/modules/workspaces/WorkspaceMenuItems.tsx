@@ -1,8 +1,9 @@
-import { IconLogout, IconSettings } from '@tabler/icons-react';
+import { IconCreditCard, IconLogout, IconSettings } from '@tabler/icons-react';
 import { DropdownMenu } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
+import { useBillingEnabled } from '~/modules/extensions/useExtensionSlots';
 import { useLeaveWorkspace } from './useLeaveWorkspace';
 import { useIsClosed } from '~/modules/plan/usePlan';
 import { useWorkspaces } from './workspaces';
@@ -26,7 +27,8 @@ const LeaveItem = ({ apart }: { apart: boolean }) => {
 
 /** What is done to the workspace this page is in. Loaded when its menu opens. */
 export const WorkspaceMenuItems = () => {
-  const { t } = useTranslation('workspace', { keyPrefix: 'workspaces' });
+  const { t } = useTranslation('workspace');
+  const billing = useBillingEnabled();
   const closed = useIsClosed();
   const personal = useWorkspaces()?.personal === true;
 
@@ -35,7 +37,13 @@ export const WorkspaceMenuItems = () => {
       {!closed && (
         <DropdownMenu.LinkItem render={<Link to={paths.settings.general} />}>
           <IconSettings />
-          {t('settings')}
+          {t('workspaces.settings')}
+        </DropdownMenu.LinkItem>
+      )}
+      {billing && !closed && (
+        <DropdownMenu.LinkItem render={<Link to={paths.settings.billing} />}>
+          <IconCreditCard />
+          {t('billing.title')}
         </DropdownMenu.LinkItem>
       )}
       {personal && <LeaveItem apart={!closed} />}
