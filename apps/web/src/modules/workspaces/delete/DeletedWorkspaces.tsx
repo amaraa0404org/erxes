@@ -2,11 +2,13 @@ import type { DeletedWorkspace, PersonalIdentity } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { IconArrowBackUp } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, cn } from 'erxes-ui';
+import { Button, buttonVariants, cn } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { personLiveOptions } from '~/lib/live';
+import { paths } from '~/lib/paths';
 import { WorkspaceBadge } from '../WorkspaceBadge';
+import { signedInFirst } from '../workspaces';
 import { PlacesFull } from './PlacesFull';
 import { daysUntil, type Owned, RESTORE_DAYS, useDayThere } from './useLastDay';
 import { useRestoreWorkspace } from './useRestoreWorkspace';
@@ -22,7 +24,11 @@ export const personQuery = orpc.personal.get.queryOptions({
 
 const RestoreButton = ({
   person,
-  workspace: { orgId, name },
+  workspace: {
+    orgId,
+    name,
+    owned: { signIn },
+  },
   onRestored,
 }: {
   person: PersonalIdentity;
@@ -32,6 +38,18 @@ const RestoreButton = ({
   const { t } = useTranslation('workspace', { keyPrefix: 'delete' });
   const [full, setFull] = useState(false);
   const restore = useRestoreWorkspace({ onRestored, onFull: () => setFull(true) });
+
+  if (signIn)
+    return (
+      <a
+        href={signedInFirst(signIn, paths.personal.workspaces)}
+        aria-label={t('restore-name', { name })}
+        className={buttonVariants({ variant: 'outline' })}
+      >
+        <IconArrowBackUp />
+        {t('restore')}
+      </a>
+    );
 
   return (
     <>
@@ -84,6 +102,7 @@ const Row = ({
   onRestored?: () => void;
 }) => {
   const { t } = useTranslation('workspace', { keyPrefix: 'delete' });
+  const { t: words } = useTranslation('workspace', { keyPrefix: 'workspaces' });
   const dayThere = useDayThere();
   const { name, logoUrl, owned } = workspace;
 
@@ -101,6 +120,9 @@ const Row = ({
             <span>{t('gone-on', { date: dayThere(owned.purgeAt, owned.timezone) })}</span>
           )}
           {owned.deletedBy && <span>{t('by', { name: owned.deletedBy })}</span>}
+          {owned.restorable && owned.signIn && (
+            <span>{words('signs-in-with', { label: owned.signIn.label })}</span>
+          )}
         </span>
         {owned.reason && (
           <span className="text-xs whitespace-pre-line wrap-anywhere">{owned.reason}</span>

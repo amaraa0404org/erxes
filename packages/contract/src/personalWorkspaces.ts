@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { base } from './authBase';
 import { Id, isoDate } from './common';
 import { ERRORS } from './errors';
+import { Workspace } from './workspaces';
 
 const route = base.errors({
   CONFIRM_FIRST: ERRORS.CONFIRM_FIRST,
@@ -29,6 +30,8 @@ export const DeletedWorkspace = z.object({
       restorable: z.boolean(),
       /** Why the server deleted it, if it said. */
       reason: z.string().nullable(),
+      /** It is restored only after signing in with this method, as it opens. */
+      signIn: Workspace.shape.signIn,
     })
     .nullable(),
 });

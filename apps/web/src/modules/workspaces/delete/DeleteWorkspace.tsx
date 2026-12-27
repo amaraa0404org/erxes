@@ -205,7 +205,7 @@ const Steps = ({
 
 /**
  * The question whether to delete the workspace `?delete=` names, over the page: the page alone when
- * it names none they own.
+ * it names none they own, or one that wants its own sign-in first.
  */
 export const DeleteWorkspace = () => {
   const [{ delete: asked, proved }, setLink] = useDeleteLink();
@@ -213,7 +213,7 @@ export const DeleteWorkspace = () => {
 
   const isTheirs =
     person?.canCreate === true &&
-    person.organizations.some((mine) => mine.owner && mine.orgId === asked);
+    person.organizations.some((mine) => mine.owner && !mine.signIn && mine.orgId === asked);
 
   const orgId = isTheirs ? asked : null;
   const close = () => void setLink(null);

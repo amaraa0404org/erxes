@@ -9,6 +9,7 @@ import {
 } from '@erxes/core-db';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
+import { workspaceUnavailable } from '~/http/requestedOrg';
 import {
   RESTORE_WINDOW,
   restoreWorkspace,
@@ -17,7 +18,7 @@ import {
 import { standingNow } from '../plans/standing';
 import { otherActiveOwners } from '../users/userRows';
 import { requireConfirmed } from './confirm';
-import { membershipIn } from './membership';
+import { membershipIn, missingSignIn } from './membership';
 import { type Person, registrationOpen } from './session';
 
 /** Counting a million of them would take a second, and "10,000+" says as much. */
@@ -25,11 +26,17 @@ const CONTACTS_COUNTED = 10_000;
 
 const noSuchWorkspace = () => fail('NOT_FOUND', 'No such workspace of yours');
 
-/** Their member in a workspace they own; NOT_FOUND for anybody else, whether it exists or not. */
-const ownedBy = async ({ accountId }: Person, orgId: string) => {
+/**
+ * Their member in a workspace they own; NOT_FOUND for anybody else, whether it exists or not. Like
+ * its own door, it asks for the sign-in the workspace wants.
+ */
+const ownedBy = async (person: Person, orgId: string) => {
+  const { accountId } = person;
   const member = await membershipIn(accountId, orgId);
 
   if (member?.roleKey !== 'owner') throw noSuchWorkspace();
+
+  if (await missingSignIn(person, orgId)) throw workspaceUnavailable();
 
   return { userId: member.userId, accountId };
 };

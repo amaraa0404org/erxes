@@ -13,12 +13,12 @@ import { paths } from '~/lib/paths';
 import { useRoleWord } from '~/modules/settings/roles/useRoles';
 import { AddWorkspace } from '~/modules/workspaces/add/AddWorkspace';
 import { useRefreshWorkspaces } from '~/modules/workspaces/add/useRefreshWorkspaces';
-import { useDeleteLink } from '~/modules/workspaces/delete/deleteLink';
+import { deleteAddress, useDeleteLink } from '~/modules/workspaces/delete/deleteLink';
 import { DeletedWorkspaces } from '~/modules/workspaces/delete/DeletedWorkspaces';
 import { DeleteWorkspace } from '~/modules/workspaces/delete/DeleteWorkspace';
 import { useLeaveWorkspace } from '~/modules/workspaces/useLeaveWorkspace';
 import { WorkspaceBadge } from '~/modules/workspaces/WorkspaceBadge';
-import { openWorkspace, workspaceHref } from '~/modules/workspaces/workspaces';
+import { openWorkspace, signedInFirst, workspaceHref } from '~/modules/workspaces/workspaces';
 import { PlainLink } from './personalLinks';
 import { PROFILE_SURFACE, ProfileSection } from './ProfileSection';
 
@@ -105,6 +105,11 @@ export const WorkspacesPage = ({ person }: { person: PersonalIdentity }) => {
   const { organizations, billingEnabled, canCreate } = person;
   const [, setDeleteLink] = useDeleteLink();
 
+  const askToDelete = ({ orgId, signIn }: Membership) =>
+    signIn
+      ? window.location.assign(signedInFirst(signIn, deleteAddress(orgId)))
+      : void setDeleteLink({ delete: orgId });
+
   return (
     <ProfileSection to={paths.personal.workspaces} title={t('spaces')} icon={IconBuildingCommunity}>
       {organizations.length > 0 && (
@@ -114,11 +119,7 @@ export const WorkspacesPage = ({ person }: { person: PersonalIdentity }) => {
               key={membership.orgId}
               membership={membership}
               billingEnabled={billingEnabled}
-              onDelete={
-                canCreate && membership.owner
-                  ? () => void setDeleteLink({ delete: membership.orgId })
-                  : undefined
-              }
+              onDelete={canCreate && membership.owner ? () => askToDelete(membership) : undefined}
             />
           ))}
         </ul>

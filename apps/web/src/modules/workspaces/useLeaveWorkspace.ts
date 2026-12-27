@@ -35,9 +35,10 @@ export const useLeaveWorkspace = (onLeft: () => void) => {
     }).then(() => leave.mutate({ organizationId: orgId }));
 
   const ask = async (workspace: Workspace) => {
-    const { orgId, name, logoUrl, owner } = workspace;
+    const { orgId, name, logoUrl, owner, signIn } = workspace;
 
-    if (owner) {
+    // One that wants its own sign-in first tells nothing of itself: leaving it says if they can't.
+    if (owner && !signIn) {
       const [{ onlyOwner, open, alone }, { canCreate: canDelete }] = await Promise.all([
         client.query(
           orpc.personal.deletion.queryOptions({ input: { organizationId: orgId }, staleTime: 0 }),

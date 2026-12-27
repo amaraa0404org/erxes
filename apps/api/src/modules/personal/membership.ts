@@ -138,7 +138,7 @@ export const ownWorkspaces = async (tx: Transaction, accountId: string) => {
 };
 
 /** The sign-in method an extension wants for this workspace, when it isn't the one they used. */
-const missingSignIn = async (person: Person, orgId: string) => {
+export const missingSignIn = async (person: Person, orgId: string) => {
   const { email, method } = person;
 
   const required = await inTurn(extensions(), ({ workspaces }) =>
@@ -166,13 +166,15 @@ const withSignIn = (person: Person, rows: Membership[]) =>
 export const workspacesOf = async (person: Person) =>
   withSignIn(person, await membershipsOf(person.accountId));
 
+type Shown = Awaited<ReturnType<typeof withSignIn>>[number];
+
 /** One that is deleted, until its last day: its owners learn more of it than its other members. */
-const deletedRow = ({ orgId, name, logoUrl, ...row }: Membership) => ({
+const deletedRow = ({ orgId, name, logoUrl, ...row }: Shown) => ({
   orgId,
   name,
   logoUrl,
   owned:
-    row.roleKey === 'owner' && row.deletedAt && row.purgeAt
+    row.owner && row.deletedAt && row.purgeAt
       ? {
           timezone: row.timezone,
           deletedAt: row.deletedAt,
@@ -180,19 +182,17 @@ const deletedRow = ({ orgId, name, logoUrl, ...row }: Membership) => ({
           deletedBy: row.deletedBy,
           restorable: row.byOwner,
           reason: row.byOwner ? null : row.reason,
+          signIn: row.signIn,
         }
       : null,
 });
 
 /** Every workspace of theirs, those that are deleted apart: read at once. */
 export const workspacesAndDeleted = async (person: Person) => {
-  const rows = await readMemberships(person.accountId, { deleted: true });
+  const rows = await withSignIn(person, await readMemberships(person.accountId, { deleted: true }));
 
   return {
-    organizations: await withSignIn(
-      person,
-      rows.filter((row) => !row.deletedAt),
-    ),
+    organizations: rows.filter((row) => !row.deletedAt),
     deleted: rows.filter((row) => row.deletedAt).map(deletedRow),
   };
 };
