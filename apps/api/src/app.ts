@@ -37,6 +37,7 @@ import { githubAppRouter } from '~/modules/integrations/githubApp.http';
 import { pluginPublicRouter } from '~/modules/plugins/pluginPublic.http';
 import { coreApi, openApiDocument } from '~/rpc';
 import { extensionsRouter } from '~/extensions/extensions.http';
+import { noteLastUse } from '~/modules/organizations/lastUse';
 import { standingGuard } from '~/modules/plans/plans.service';
 import { supportLogin } from '~/modules/supportAccess/supportLogin';
 import { legacyFilesRouter } from './modules/files/legacyFiles.http';
@@ -201,6 +202,7 @@ export const createApp = (log: Logger = logger): Express => {
     '/core/v1',
     authenticate,
     standingGuard,
+    noteLastUse,
     streamRouter,
     personStreamRouter,
     downloadRouter,

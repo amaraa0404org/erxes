@@ -48,6 +48,18 @@ describe('organisation scope of a page', () => {
     expect(requests[0]?.headers.has(client.ORG_HEADER)).toBe(false);
   });
 
+  it('says that the person is in the page, only while they are', async () => {
+    const { client, requests } = await clientAt('/o/org-a/');
+    const page = { visibilityState: 'visible', hasFocus: () => true };
+
+    for (const seen of [page, { ...page, hasFocus: () => false }, undefined]) {
+      vi.stubGlobal('document', seen);
+      await client.orpc.workspaces.list.call({});
+    }
+
+    expect(requests.map(({ headers }) => headers.get('x-erxes-front'))).toEqual(['1', null, null]);
+  });
+
   it('adds the organisation to core addresses the browser opens itself', async () => {
     const { client } = await clientAt('/o/org-a/');
 

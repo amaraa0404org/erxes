@@ -56,6 +56,8 @@ export const EmailLimits = createSelectSchema(emailRamps, {
     measured: z.boolean(),
     /** Self-hosted, sending through its own SendGrid or SES: the ramp may be turned off. */
     canTurnOff: z.boolean(),
+    /** Members resume halted sending here; with managed email whoever runs the server does. */
+    canResume: z.boolean(),
     /** Emails a day at each step. */
     tiers: z.array(z.int()),
     /** Today's limit. */
@@ -95,8 +97,9 @@ export type EmailLimits = z.infer<typeof EmailLimits>;
 /**
  * The sending ramp (Settings › Organization email › Limits,
  * `integrations.manage`): every email counts against a daily limit that
- * grows with a low bounce rate; at 10% sending halts until an admin resumes
- * with a reason. SaaS: always on, `setRamp` answers 402 NOT_IN_PLAN.
+ * grows with a low bounce rate; at 10% sending halts until it is resumed
+ * with a reason. Managed email: always on, and `resumeSending` and `setRamp` answer
+ * 402 NOT_IN_PLAN.
  */
 export const emailLimitsContract = {
   limits: oc
@@ -125,7 +128,7 @@ export const emailLimitsContract = {
       path: '/email/limits/resume',
       summary: 'Resume email sending',
       description:
-        'Resume halted sending, saying why: the limit goes down a step, held emails go out, and the rates count from now',
+        'Resume halted sending, saying why: the limit goes down a step, held emails go out, and the rates count from now. 402 NOT_IN_PLAN with managed email',
     })
     .input(z.object({ reason: z.string().trim().min(1).max(500) }))
     .output(EmailLimits),

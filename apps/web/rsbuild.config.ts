@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { pluginBundleBudget } from './bundleBudget';
 import { base, plugins } from './rsbuild.base';
 import { CORE_API_PREFIX } from '@erxes/core-contract/values';
-import { ORG_HEADER } from '@erxes/core-contract/workspacePaths';
+import { FRONT_HEADER, ORG_HEADER } from '@erxes/core-contract/workspacePaths';
 import { askForStart } from './src/start/askForStart';
 import { askForOpenPluginFiles, PLUGIN_FILES } from './src/start/openPluginFiles';
 
@@ -28,7 +28,7 @@ const iconsAt = `/static/icons/${tabler.version.replaceAll('.', '-')}`;
 
 // What the page does before any script of ours has come.
 const start = rspack.experiments.swc.minifySync(
-  `(${askForStart.toString()})(${JSON.stringify(`${CORE_API_PREFIX}/start`)}, ${JSON.stringify(ORG_HEADER)});
+  `(${askForStart.toString()})(${JSON.stringify(`${CORE_API_PREFIX}/start`)}, ${JSON.stringify(ORG_HEADER)}, ${JSON.stringify(FRONT_HEADER)});
 (${askForOpenPluginFiles.toString()})(${JSON.stringify(PLUGIN_FILES)})`,
   { compress: true, mangle: true },
 );

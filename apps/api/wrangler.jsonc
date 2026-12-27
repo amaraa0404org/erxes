@@ -33,6 +33,8 @@
     { "binding": "POSTGRES", "service_id": "01a2a767-77f4-7a21-8773-2a67f2d764d7" },
     { "binding": "POOLER", "service_id": "01a2b331-4eae-7dd1-8f80-bf7dc4a46fe7" },
   ],
+  // What failed in which organisation, counted (src/lib/failures.ts).
+  "analytics_engine_datasets": [{ "binding": "FAILURES", "dataset": "erxes_failures" }],
   // Which deploy this is: each has its own cores (src/worker/cores.ts).
   "version_metadata": { "binding": "VERSION" },
   "triggers": { "crons": ["* * * * *"] },

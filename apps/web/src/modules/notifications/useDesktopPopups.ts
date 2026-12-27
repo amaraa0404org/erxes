@@ -1,11 +1,11 @@
 import type { PersonalNotification } from '@erxes/core-contract';
-import { scopeCoreAddress } from '@erxes/core-contract/client';
+import { isInFront, scopeCoreAddress } from '@erxes/core-contract/client';
 import { readImage } from 'erxes-ui';
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { readingReply } from '~/modules/assistant/useSeenReply';
 import { useChatInFront } from '~/modules/chat/chatState';
-import { announceFront, isAnotherInFront, isInFront } from './frontTab';
+import { announceFront, isAnotherInFront } from './frontTab';
 import { CORE_INBOX } from './memberFeed';
 import { useNotificationText } from './notificationText';
 import type { Arrival } from './arrivals';

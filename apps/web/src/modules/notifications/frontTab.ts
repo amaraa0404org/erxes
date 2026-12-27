@@ -1,8 +1,7 @@
+import { isInFront } from '@erxes/core-contract/client';
+
 /** Held, in every tab's sight, by the erxes tab the person is in. */
 const FRONT = 'erxes-front-tab';
-
-/** Whether the person is in this tab now: visible, in the window that has the focus. */
-export const isInFront = () => document.visibilityState === 'visible' && document.hasFocus();
 
 const locks = () => ('locks' in navigator ? navigator.locks : null);
 

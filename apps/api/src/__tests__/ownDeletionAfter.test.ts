@@ -51,9 +51,27 @@ describe('a workspace its owner deleted', { timeout: 120_000 }, () => {
 
     const purgeAt = (await rowOf(orgId))?.purgeAt;
 
-    await allWorkspaces.remove(orgId);
+    await allWorkspaces.remove(orgId, { now: false, reason: 'Sent more spam' });
     await expect(restore(owner, orgId)).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
     expect((await rowOf(orgId))?.purgeAt).toEqual(purgeAt);
+
+    // Why, in the mail and on their list; restoring closes it for the reason it had before.
+    await settle();
+    expect(sent().filter(({ text }) => text.includes('Sent more spam'))).toMatchObject([
+      { to: who.nara, subject: 'Lake House was deleted' },
+    ]);
+    expect((await owner.api.personal.get({})).deleted).toMatchObject([
+      { orgId, owned: { reason: 'Sent more spam' } },
+    ]);
+    expect(await allWorkspaces.get(orgId)).toMatchObject({
+      closedReason: 'Sent spam',
+      deletedReason: 'Sent more spam',
+    });
+    await allWorkspaces.restore(orgId);
+    expect(await allWorkspaces.get(orgId)).toMatchObject({
+      closedReason: 'Sent spam',
+      deletedReason: null,
+    });
   });
 
   it('is there for the owner of a paused one, and pauses it again when it is back', async () => {

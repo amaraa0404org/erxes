@@ -17,8 +17,7 @@ const usePacing = (broadcast: Broadcast) =>
 
 /**
  * A sending email broadcast whose copies wait: today's limit is used (they go
- * on when the next day's allowance opens) or sending is halted (an admin
- * must resume it in Settings).
+ * on when the next day's allowance opens) or sending is halted.
  */
 export const PacingBanner = ({ broadcast }: { broadcast: Broadcast }) => {
   const { t } = useTranslation('broadcasts');
@@ -39,11 +38,9 @@ export const PacingBanner = ({ broadcast }: { broadcast: Broadcast }) => {
     >
       <IconClockPause className="mt-0.5 size-4 shrink-0" aria-hidden />
       {pacing.halted
-        ? t(
-            'pacing-halted',
-            'Sending halted by the bounce rate: {{count}} copies wait. An admin must resume it in Settings › Email.',
-            { count: waiting },
-          )
+        ? t('pacing-halted', 'Sending halted by the bounce rate: {{count}} copies wait.', {
+            count: waiting,
+          })
         : t('pacing-limit', 'Sending is paced: {{count}} held until {{when}}', {
             count: waiting,
             when: pacing.until ? orgDateTime(pacing.until) : '',

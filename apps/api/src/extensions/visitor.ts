@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import type { Request } from 'express';
 import { can, fromBrowser } from '~/http/access';
 import { fail } from '~/http/errors';
-import { seatCount } from '~/modules/organizations/workspaces.service';
+import { seatCount } from '~/modules/organizations/workspaceRows';
 import { profileOf } from '~/modules/personal/profile';
 import { requestedOrg } from '~/http/requestedOrg';
 

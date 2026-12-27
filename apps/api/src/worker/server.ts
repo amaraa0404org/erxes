@@ -53,6 +53,8 @@ setBindings({
     (await servingCore(coreOfOrg(conversation.orgId))).resumeAgent(conversation),
   server: ownName,
   agentServer,
+  countFailure: ({ orgId, path, code }) =>
+    env.FAILURES?.writeDataPoint({ indexes: [orgId], blobs: [path, code] }),
 });
 
 useExtensions(

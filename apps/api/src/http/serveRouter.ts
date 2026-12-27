@@ -6,7 +6,7 @@ import type { AnyContractRouter } from '@orpc/contract';
 import { type Router, onError, ORPCError, ValidationError } from '@orpc/server';
 import type { RequestHandler } from 'express';
 import { answersClosed, closedDoorOf } from '~/http/closedDoor';
-import { invalidInput } from '~/http/errors';
+import { countAnswer, invalidInput } from '~/http/errors';
 import { logger } from '~/logger';
 import type { CoreContext } from '~/orpc';
 
@@ -23,7 +23,10 @@ export const serveRouter = (router: Router<AnyContractRouter, CoreContext>): Req
       }),
     ],
     clientInterceptors: [
-      onError((error, { context }) => {
+      onError((error, { context, path, signal }) => {
+        // Not when the caller left before the answer.
+        if (!signal?.aborted) countAnswer(error, path.join('.'));
+
         // A paused organisation (`requireOpenDoor`): when to ask again.
         if (closedDoorOf(error) === 'paused')
           context.res?.set('Retry-After', String(PAUSED_RETRY_AFTER));

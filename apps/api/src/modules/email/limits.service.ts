@@ -48,6 +48,7 @@ export const getLimits = async (client: Db) => {
     ...ramp,
     ...mode,
     active: isActive(mode, ramp),
+    canResume: !config.email.managed,
     tiers: [...RAMP_RULES.tiers],
     limit: limitOf(ramp.tier),
     held: held?.count ?? 0,
@@ -78,35 +79,48 @@ export const getPacing = async (client: Db) => {
 
 /**
  * Lifts a halt, saying why (audited): the limit goes down a step from where
- * it halted, the rates count from now, and held emails go out.
+ * it halted, the rates count from now, and held emails go out. False when nothing was halted.
  */
-export const resumeSending = async (client: Db, reason: string) => {
+export const liftHalt = async (client: Db, reason: string) => {
   const ramp = await rampOf(client, true);
 
-  if (ramp.haltedAt) {
-    const tier = Math.max(0, ramp.tier - 1);
+  if (!ramp.haltedAt) return false;
 
-    await client.update(emailRamps).set({
-      haltedAt: null,
-      haltReason: null,
-      tier,
-      tierChangedAt: new Date(),
-      resumedAt: new Date(),
-      resumedBy: callerUserId(),
-      resumeReason: reason,
-      updatedAt: new Date(),
-    });
+  const tier = Math.max(0, ramp.tier - 1);
 
-    await recordAudit(client, {
-      action: 'email.sending_resumed',
-      targetType: 'email_ramp',
-      targetId: ramp.orgId,
-      metadata: { reason, haltReason: ramp.haltReason, fromTier: ramp.tier, toTier: tier },
-    });
+  await client.update(emailRamps).set({
+    haltedAt: null,
+    haltReason: null,
+    tier,
+    tierChangedAt: new Date(),
+    resumedAt: new Date(),
+    resumedBy: callerUserId(),
+    resumeReason: reason,
+    updatedAt: new Date(),
+  });
 
-    await noticeResumed(client, reason);
-    await releaseHeld(client);
-  }
+  await recordAudit(client, {
+    action: 'email.sending_resumed',
+    targetType: 'email_ramp',
+    targetId: ramp.orgId,
+    metadata: { reason, haltReason: ramp.haltReason, fromTier: ramp.tier, toTier: tier },
+  });
+
+  await noticeResumed(client, reason);
+  await releaseHeld(client);
+
+  return true;
+};
+
+/**
+ * A member lifts the halt. With managed email they can't: the address is everybody's here, so
+ * whoever runs the server does (`workspaces.resumeEmails` of an extension).
+ */
+export const resumeSending = async (client: Db, reason: string) => {
+  if (config.email.managed)
+    throw fail('NOT_IN_PLAN', 'Only who runs this server can resume sending');
+
+  await liftHalt(client, reason);
 
   return getLimits(client);
 };

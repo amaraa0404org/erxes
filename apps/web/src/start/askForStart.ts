@@ -16,14 +16,20 @@ declare global {
  * in the page's head, before every other script, as its own source text (rsbuild.config.ts): it
  * reads nothing from outside itself.
  */
-export const askForStart = (address: string, orgHeader: string) => {
+export const askForStart = (address: string, orgHeader: string, frontHeader: string) => {
   const [, orgId, page] = /^\/o\/([\w-]+)(?:\/([^/]*)|$)/.exec(location.pathname) ?? [];
 
   if (!orgId) return;
 
+  const isInFront = document.visibilityState === 'visible' && document.hasFocus();
+
   const answer = fetch(address, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', [orgHeader]: orgId },
+    headers: {
+      'content-type': 'application/json',
+      [orgHeader]: orgId,
+      ...(isInFront && { [frontHeader]: '1' }),
+    },
     body: JSON.stringify({ page }),
   });
 

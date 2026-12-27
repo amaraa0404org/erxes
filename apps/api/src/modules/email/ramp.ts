@@ -24,7 +24,7 @@ type HoldReason = (typeof EMAIL_HOLD_REASONS)[number];
  * step, once a day at most and only after the window holds a day's worth of
  * the current step (so a quiet organisation doesn't climb unproven). At
  * `stepDownAt` it goes down one step, once a day at most; at `haltAt` all but
- * sign-in and account email stops until an admin resumes. Fewer than
+ * sign-in and account email stops until it is resumed. Fewer than
  * `minSample` emails in the window say nothing either way.
  */
 export const RAMP_RULES = {

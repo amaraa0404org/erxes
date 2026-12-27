@@ -131,7 +131,9 @@ export const tellOwnersOfStanding = async (
         purgeAt: organizations.purgeAt,
         deletedBy: organizations.deletedBy,
         status: entitlements.orgStatus,
-        reason: entitlements.closedReason,
+        reason: sql<
+          string | null
+        >`coalesce(${organizations.deletedReason}, ${entitlements.closedReason})`,
       })
       .from(organizations)
       .leftJoin(entitlements, eq(entitlements.orgId, organizations.id))

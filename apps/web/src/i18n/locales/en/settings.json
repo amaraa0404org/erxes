@@ -1612,7 +1612,7 @@
         "resume-reason": "Why it is safe now",
         "cancel": "Cancel",
         "halted-title": "Sending is halted",
-        "halted-body": "Since {{when}}. Only sign-in and account emails go out; {{count}} emails are held until an admin resumes sending.",
+        "halted-body": "Since {{when}}. Only sign-in and account emails go out; {{count}} emails are held.",
         "today": "Today ({{zone}})",
         "today-usage": "{{sent}} of {{limit}} emails",
         "held-note": "{{count}} held; the next allowance opens {{when}}",

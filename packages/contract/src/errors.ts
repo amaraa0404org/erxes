@@ -271,6 +271,8 @@ export const ERRORS = {
   // Every workspace on the server, as an extension manages them (`workspaces.service.ts`).
   /** The workspace was deleted: restore it before changing it. */
   WORKSPACE_DELETED: { status: 409 },
+  /** Somebody changed it first: it doesn't stand as whoever asks saw it. */
+  WORKSPACE_CHANGED: { status: 409 },
   /** Its purge has started (or is due): it can no longer be restored. */
   RESTORE_TOO_LATE: { status: 409 },
   NOT_A_MEMBER: { status: 403 },

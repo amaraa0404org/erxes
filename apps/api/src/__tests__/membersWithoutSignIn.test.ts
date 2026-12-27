@@ -10,7 +10,7 @@ describe('team members who do not sign in', { timeout: 120_000 }, () => {
   const t = useTwoOrgs();
 
   it('keeps people on the team without an account or a seat', async () => {
-    const seats = (await allWorkspaces.get(t.ids.org))?.seats;
+    const people = (await allWorkspaces.get(t.ids.org))?.people;
     const owner = t.owner();
 
     const bold = await owner.users.add({ fullName: 'Bold Bat', employeeId: 'W-1' });
@@ -23,7 +23,7 @@ describe('team members who do not sign in', { timeout: 120_000 }, () => {
       status: 'active',
       role: 'member',
     });
-    expect((await allWorkspaces.get(t.ids.org))?.seats).toBe(seats);
+    expect((await allWorkspaces.get(t.ids.org))?.people).toBe(people);
 
     // They are team members everywhere else: a unit takes them, the list filters them.
     const depot = await owner.units.create({ kind: 'branch', name: 'Depot', memberIds: [bold.id] });

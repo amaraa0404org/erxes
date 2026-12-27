@@ -11,6 +11,7 @@ import {
   withOrg,
   withSystem,
 } from '@erxes/core-db';
+import type { WorkspaceState } from '@erxes/extension';
 import { and, count, eq, gt, isNotNull, lte, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
@@ -25,6 +26,7 @@ import { recordAccountEvent } from '~/modules/personal/activity';
 import { assertPlaceFor, holdPlaces } from '~/modules/personal/places';
 import { forgetEntitlements } from '~/modules/plans/entitlements';
 import { tellOwnersOfStanding } from './closingNotices';
+import { assertState, standingOf } from './standing';
 import { giveTimeBack } from './timeBack';
 
 const log = logger.child({ component: 'workspaces' });
@@ -179,7 +181,7 @@ const heldWorkspace = async (tx: Transaction, orgId: string, by?: ByOwner) => {
 /** Who did it, when and to which workspace: in its audit log, and in the owner's own activity. */
 const record = async (
   tx: Transaction,
-  { orgId, name, by }: { orgId: string; name: string; by?: ByOwner },
+  { orgId, name, by, reason }: { orgId: string; name: string; by?: ByOwner; reason?: string },
   done: 'deleted' | 'restored',
 ) => {
   await withOrg(orgId, (scoped) =>
@@ -189,6 +191,7 @@ const record = async (
         targetType: 'organization',
         targetId: orgId,
         targetLabel: name,
+        changes: reason ? { reason: [null, reason] } : undefined,
       }),
     ),
   );
@@ -200,8 +203,13 @@ const record = async (
   }
 };
 
-/** `now`: at once. `by`: an owner of it, who typed its name as `named`. */
-type Deletion = { now: boolean; by?: undefined } | { now: false; by: ByOwner; named: string };
+/**
+ * `now`: at once. `by`: an owner of it, who typed its name as `named`. `reason`: why the server's
+ * own did it, for its owners. `was`: only while it stands so.
+ */
+type Deletion =
+  | { now: boolean; reason?: string; was?: WorkspaceState; by?: undefined }
+  | { now: false; reason?: undefined; was?: undefined; by: ByOwner; named: string };
 
 /**
  * Locks the organisation: nobody gets in from now on, and the job removes it when the restore
@@ -211,10 +219,12 @@ type Deletion = { now: boolean; by?: undefined } | { now: false; by: ByOwner; na
  */
 export const startWorkspaceDeletion = async (orgId: string, how: Deletion) => {
   const deleted = await withSystem('delete a workspace', async (tx) => {
-    const { now, by } = how;
+    const { now, by, reason, was } = how;
     const before = await withOrg(orgId, (scoped) => heldWorkspace(scoped, orgId, by));
 
     if (!before) return null;
+
+    if (was) assertState(was, (await withOrg(orgId, (scoped) => standingOf(scoped, orgId))).state);
 
     // Another owner was a moment earlier: it is theirs, and everybody is told already.
     if (by && before.deletedAt) return before;
@@ -232,6 +242,7 @@ export const startWorkspaceDeletion = async (orgId: string, how: Deletion) => {
           deletedAt: sql`coalesce(${organizations.deletedAt}, now())`,
           purgeAt: now ? sql`now()` : sql`coalesce(${organizations.purgeAt}, ${LAST_MOMENT})`,
           deletedBy: by?.userId ?? null,
+          deletedReason: reason ?? null,
         })
         .where(isWorkspace(orgId))
         .returning({ deletedAt: organizations.deletedAt, purgeAt: organizations.purgeAt }),
@@ -242,7 +253,7 @@ export const startWorkspaceDeletion = async (orgId: string, how: Deletion) => {
     log.info({ orgId, byOwner: Boolean(by), purgeAt: org.purgeAt }, 'workspace deleted');
 
     // Before it closes: an alert about it is a job like any other.
-    if (!before.deletedAt) await record(tx, { orgId, name: before.name, by }, 'deleted');
+    if (!before.deletedAt) await record(tx, { orgId, name: before.name, by, reason }, 'deleted');
 
     await tx
       .insert(entitlements)
@@ -303,7 +314,8 @@ const assertMayRestore = async (tx: Transaction, by: ByOwner, deletedBy: string 
 
 /**
  * Undoes a deletion within its restore window: the workspace opens again, unless it was closed for
- * a reason before (`setStatus` opens that one). Its waiting job finds nothing to do.
+ * a reason before (`setStatus` opens that one). Its waiting job finds nothing to do. False when it
+ * wasn't deleted.
  * RESTORE_TOO_LATE once the window ended, NOT_FOUND once it is gone or `by` doesn't own it, and
  * TAKEN when another workspace has its subdomain now.
  */
@@ -324,7 +336,13 @@ export const restoreWorkspace = async (orgId: string, by?: ByOwner) => {
     await withOrg(orgId, async (scoped) => {
       const [open] = await scoped
         .update(organizations)
-        .set({ deletedAt: null, purgeAt: null, deletedBy: null, updatedAt: sql`now()` })
+        .set({
+          deletedAt: null,
+          purgeAt: null,
+          deletedBy: null,
+          deletedReason: null,
+          updatedAt: sql`now()`,
+        })
         // The clock, not when this began: the removal may have started while it waited.
         .where(and(isWorkspace(orgId), gt(organizations.purgeAt, sql`clock_timestamp()`)))
         .returning({ id: organizations.id });
@@ -344,4 +362,6 @@ export const restoreWorkspace = async (orgId: string, by?: ByOwner) => {
   forgetEntitlements(orgId);
 
   if (restored) log.info({ orgId, byOwner: Boolean(by) }, 'workspace restored');
+
+  return restored;
 };

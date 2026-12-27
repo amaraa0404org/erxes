@@ -31,6 +31,8 @@ export interface CoreEnv {
   FILES: FileBucket;
   /** Cloudflare's email sending, for the domain `EMAIL_FROM` is on. */
   EMAIL: { send: (message: EmailMessage) => Promise<unknown> };
+  /** Workers Analytics Engine: one point for each failure (`~/lib/failures`). */
+  FAILURES?: { writeDataPoint: (point: { indexes: [string]; blobs: string[] }) => void };
   /** The deploy this code came with. */
   VERSION: { id: string; timestamp: string };
   CORE_JWT_SECRET: string;

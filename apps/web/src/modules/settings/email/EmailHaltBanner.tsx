@@ -65,15 +65,19 @@ export const HaltBanner = ({ limits }: { limits: EmailLimits }) => {
         <p className="text-xs text-muted-foreground">
           {t(
             'halted-body',
-            'Since {{when}}. Only sign-in and account emails go out; {{count}} emails are held until an admin resumes sending.',
+            'Since {{when}}. Only sign-in and account emails go out; {{count}} emails are held.',
             { when: fmt.dateTime(limits.haltedAt), count: limits.held },
           )}
         </p>
       </div>
-      <Button variant="destructive" onClick={() => resume.setOpen(true)}>
-        {t('resume', 'Resume sending')}
-      </Button>
-      <ResumeDialog resume={resume} />
+      {limits.canResume && (
+        <>
+          <Button variant="destructive" onClick={() => resume.setOpen(true)}>
+            {t('resume', 'Resume sending')}
+          </Button>
+          <ResumeDialog resume={resume} />
+        </>
+      )}
     </section>
   );
 };

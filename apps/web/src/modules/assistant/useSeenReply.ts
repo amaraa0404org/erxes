@@ -1,8 +1,7 @@
-import { messageOf, orpc } from '@erxes/core-contract/client';
+import { isInFront, messageOf, orpc } from '@erxes/core-contract/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from 'erxes-ui';
 import { useEffect } from 'react';
-import { isInFront } from '~/modules/notifications/frontTab';
 import { refreshNotifications } from '~/modules/notifications/useInbox';
 
 const displayed = new Set<{ id: string; answer: number }>();

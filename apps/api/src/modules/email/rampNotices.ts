@@ -1,10 +1,11 @@
 import type { EMAIL_NOTIFICATION_KINDS } from '@erxes/core-contract';
-import { type Db, emailRamps, emailSettings, roles, runAs, system, users } from '@erxes/core-db';
-import { and, arrayOverlaps, eq, isNull } from 'drizzle-orm';
+import { type Db, emailRamps, emailSettings, runAs, system, users } from '@erxes/core-db';
+import { and, eq, isNull } from 'drizzle-orm';
 import { config } from '~/config';
 import { orgTimezone } from '~/lib/orgTime';
 import { defineJob } from '~/modules/jobs/jobs';
 import { notify, type NotifyInput } from '~/modules/notifications/notifications.service';
+import { allowedTo } from '~/modules/users/userRows';
 import { RAMP_NOTICE_QUEUE, RAMP_RULES, RampNotice, rampOf } from './ramp';
 
 /** Settings › Organization email: its Limits tab, and its Overview. */
@@ -12,21 +13,14 @@ const LIMITS_LINK = '/settings/email?tab=limits';
 
 const OVERVIEW_LINK = '/settings/email';
 
-/** Active members on the team who manage integrations (the owner's `*` among them). */
+/** Who hears of the workspace's sending: active members who manage its integrations. */
+export const hearsOfSending = (client: Db) =>
+  and(allowedTo(client, 'integrations.manage'), eq(users.status, 'active'));
+
 const adminIds = async (client: Db) =>
-  (
-    await client
-      .select({ id: users.id })
-      .from(users)
-      .innerJoin(roles, and(eq(roles.orgId, users.orgId), eq(roles.key, users.role)))
-      .where(
-        and(
-          eq(users.status, 'active'),
-          eq(users.isSupport, false),
-          arrayOverlaps(roles.permissions, ['*', 'integrations.manage']),
-        ),
-      )
-  ).map((row) => row.id);
+  (await client.select({ id: users.id }).from(users).where(hearsOfSending(client))).map(
+    (row) => row.id,
+  );
 
 type Notice = Pick<NotifyInput, 'title' | 'body' | 'data' | 'link'> & {
   kind: (typeof EMAIL_NOTIFICATION_KINDS)[number];
@@ -61,7 +55,7 @@ export const noticeHalted = (client: Db, measured: { percent: string; sent: numb
   noticeAdmins(client, {
     kind: 'core.email.halted',
     title: 'Email sending is halted',
-    body: `Bounces and complaints reached ${measured.percent}% of ${measured.sent} emails over the last ${RAMP_RULES.windowDays} days. Only sign-in and account emails go out until an admin resumes sending.`,
+    body: `Bounces and complaints reached ${measured.percent}% of ${measured.sent} emails over the last ${RAMP_RULES.windowDays} days. Only sign-in and account emails go out until sending is resumed.`,
     data: { percent: measured.percent, sent: measured.sent, days: RAMP_RULES.windowDays },
   });
 
@@ -86,7 +80,7 @@ const noticeLimitReached = async (client: Db, limit: number) => {
   });
 };
 
-/** A member resumed sending: the other admins hear it, with the reason. */
+/** Sending was resumed: the admins hear it, with the reason, but for the one who did it. */
 export const noticeResumed = (client: Db, reason: string) =>
   noticeAdmins(
     client,

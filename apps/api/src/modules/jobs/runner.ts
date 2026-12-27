@@ -1,6 +1,7 @@
 import { connectionSettings, getPool, perHost, QUEUE_SCHEMA } from '@erxes/core-db';
 import { type JobWithMetadata, PgBoss, systemClock } from 'pg-boss';
 import { config } from '~/config';
+import { countFailure } from '~/lib/failures';
 import { onWorkers } from '~/lib/platform';
 import { logger } from '~/logger';
 import {
@@ -93,8 +94,10 @@ const settle = async (name: string, job: RunningJob) => {
 
     if (stopped || spared)
       log.info(facts, 'job stopped: it goes on when its workspace is open again');
-    else if (job.retryCount >= job.retryLimit) log.error(facts, 'job gave up');
-    else log.warn(facts, 'job failed; retrying');
+    else if (job.retryCount >= job.retryLimit) {
+      log.error(facts, 'job gave up');
+      countFailure(name, 'job', JobData.safeParse(job.data).data?.orgId);
+    } else log.warn(facts, 'job failed; retrying');
 
     return { id: job.id, status: 'failed' as const, output: { message: describeError(error) } };
   }

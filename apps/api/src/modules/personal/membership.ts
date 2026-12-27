@@ -78,10 +78,13 @@ const readMemberships = async (accountId: string, { orgId, deleted }: Which) => 
         deletedBy: sql<
           string | null
         >`coalesce(nullif(${deleters.fullName}, ''), ${deleters.email})`,
-        /** Why it was closed; read for a deleted one only. */
-        reason: sql<string | null>`case when ${organizations.deletedAt} is not null then (
-          select ${entitlements.closedReason} from ${entitlements}
-          where ${entitlements.orgId} = ${organizations.id}
+        /** Why it was deleted, or closed before; read for a deleted one only. */
+        reason: sql<string | null>`case when ${organizations.deletedAt} is not null then coalesce(
+          ${organizations.deletedReason},
+          (
+            select ${entitlements.closedReason} from ${entitlements}
+            where ${entitlements.orgId} = ${organizations.id}
+          )
         ) end`,
       })
       .from(accountMembers)

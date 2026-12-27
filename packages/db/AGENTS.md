@@ -45,7 +45,8 @@ Drizzle schema, client and migrator for core's tables. Schema changes follow `.a
   `DATA_MIGRATE_ON_START` is on, the default outside production. A migration whose rows only the
   server can rewrite (it holds the keys) has a code step, by its tag, in `MIGRATION_STEPS`
   (`apps/api/src/lib/migrateDb.ts`): it runs right after that migration's SQL, in the same transaction.
-- Released migrations never change (`db:check-applied` in CI). Never use `drizzle-kit push`.
+- Released migrations never change, and a new one is later than all before it, as a database skips one
+  older than its last (`db:check-applied` in CI). Never use `drizzle-kit push`.
 - Under row level security an index serves a condition only when its functions are LEAKPROOF.
   `runMigrations()` marks `LEAKPROOF_FUNCTIONS` (`lower`, `LIKE`, `ILIKE`, `tsvector @@ tsquery`) when it runs as a
   superuser; the API warns at start when `blockedIndexFunctions()` names any left unmarked.
