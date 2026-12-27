@@ -3,6 +3,7 @@ import { Badge, InputGroup } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useRoleWord } from '~/modules/settings/roles/useRoles';
 import { WorkspaceBadge } from './WorkspaceBadge';
 import { lastWorkspaceState, type Workspace, workspaceHref } from './workspaces';
 
@@ -42,6 +43,7 @@ export const WorkspaceList = ({
   path?: string;
 }) => {
   const { t } = useTranslation('workspace', { keyPrefix: 'workspaces' });
+  const roleWord = useRoleWord();
   const last = useAtomValue(lastWorkspaceState);
   const [query, setQuery] = useState('');
 
@@ -75,7 +77,9 @@ export const WorkspaceList = ({
               <WorkspaceBadge name={workspace.name} logoUrl={workspace.logoUrl} size="xl" />
               <span className="grid min-w-0 flex-1">
                 <span className="truncate font-medium">{workspace.name}</span>
-                <span className="truncate text-xs text-muted-foreground">{workspace.role}</span>
+                <span className="truncate text-xs text-muted-foreground">
+                  {roleWord(workspace.role)}
+                </span>
               </span>
               <RowNote workspace={workspace} last={workspace.orgId === last} />
               <IconChevronRight

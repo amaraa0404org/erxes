@@ -255,7 +255,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `<IconTip label hotkey side>` The hover label of an icon-only button, with its shortcut if it has one.
 - `InfoCard.{Content}` A tinted dashboard tile: a caps title, an info tip and a content box.
 - `Input.{Number}` A themed text input; `Input.Number` adds thousands separators.
-- `InputGroup.{Addon, Input, Textarea}` An input or textarea with an icon or button inside the same box.
+- `InputGroup.{Addon, Input, Number, Textarea}` An input or textarea with an icon or button inside the same box.
 - `<Kbd variant>` A keyboard key, such as a shortcut in a tooltip or menu.
 - `<Label variant htmlFor>` A form control's label, a native `<label>` since Base UI has none.
 - `mountedForms()` The `Form`s mounted now, newest first.

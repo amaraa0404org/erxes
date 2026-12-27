@@ -192,5 +192,27 @@
     "dropped-nowhere": "Тавьсан: {{card}}, хуучин байрандаа.",
     "cancelled": "Буцаасан: {{card}}.",
     "draggable": "зөөж болох карт"
+  },
+  "contact-fields": {
+    "primaryEmail": "И-мэйл",
+    "primaryPhone": "Утас",
+    "emails": "Аль нэг и-мэйл",
+    "phones": "Аль нэг утас",
+    "names": "Аль нэг нэр",
+    "size": "Ажилтны тоо",
+    "source": "Эх сурвалж",
+    "convertedAt": "Харилцагч болсон",
+    "leadStageId": "Үе шат",
+    "leadStageChangedAt": "Энэ үе шатанд орсон",
+    "disqualifyReason": "Хассан шалтгаан",
+    "createdAt": "Үүсгэсэн",
+    "updatedAt": "Шинэчилсэн",
+    "lastActivityAt": "Сүүлийн үйл ажиллагаа",
+    "customerCount": "Харилцагчид",
+    "company": {
+      "primaryName": "Компанийн нэр",
+      "industry": "Компанийн салбар",
+      "size": "Компанийн ажилтны тоо"
+    }
   }
 }

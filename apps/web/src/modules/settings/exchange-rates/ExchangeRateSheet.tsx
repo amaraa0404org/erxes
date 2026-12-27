@@ -1,6 +1,6 @@
 import type { ExchangeRate } from '@erxes/core-contract';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { DatePicker, Form, Input, Select, toIsoDay } from 'erxes-ui';
+import { DatePicker, Form, InputGroup, Select, toIsoDay } from 'erxes-ui';
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useForm, useFormContext, useWatch } from 'react-hook-form';
@@ -105,6 +105,8 @@ const RateFields = () => {
     name: ['mainCurrency', 'rateCurrency'],
   });
 
+  const named = rateCurrency !== '' && rateCurrency !== mainCurrency;
+
   return (
     <>
       <Form.Field
@@ -146,22 +148,18 @@ const RateFields = () => {
         render={({ field }) => (
           <Form.Item>
             <Form.Label>{t('rate', 'Rate')}</Form.Label>
-            <Form.Control>
-              <Input.Number
-                value={field.value}
-                onChange={(value) => field.onChange(Number(value) || 0)}
-                placeholder="0.00"
-                scale={8}
-              />
-            </Form.Control>
-            {rateCurrency && rateCurrency !== mainCurrency && (
-              <Form.Description>
-                {t('rate-help', 'How many {{mainCurrency}} 1 {{rateCurrency}} is worth', {
-                  mainCurrency,
-                  rateCurrency,
-                })}
-              </Form.Description>
-            )}
+            <InputGroup>
+              {named && <InputGroup.Addon>{`1 ${rateCurrency} =`}</InputGroup.Addon>}
+              <Form.Control>
+                <InputGroup.Number
+                  value={field.value}
+                  onChange={(value) => field.onChange(Number(value) || 0)}
+                  placeholder="0.00"
+                  scale={8}
+                />
+              </Form.Control>
+              {named && <InputGroup.Addon align="end">{mainCurrency}</InputGroup.Addon>}
+            </InputGroup>
             <Form.Message />
           </Form.Item>
         )}

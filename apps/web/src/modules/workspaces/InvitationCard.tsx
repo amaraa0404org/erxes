@@ -5,6 +5,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Button, buttonVariants, cn, useFormat, useToast } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useRoleWord } from '~/modules/settings/roles/useRoles';
 import { useRefreshWorkspaces } from './add/useRefreshWorkspaces';
 import { WorkspaceBadge } from './WorkspaceBadge';
 import { workspaceAddress } from './workspaces';
@@ -110,6 +111,7 @@ export const InvitationCard = ({
 }) => {
   const { t } = useTranslation('workspace', { keyPrefix: 'add' });
   const format = useFormat();
+  const roleWord = useRoleWord();
   const { orgId, organization, logoUrl, role, inviter, expiresAt } = invitation;
 
   return (
@@ -139,7 +141,7 @@ export const InvitationCard = ({
             <span className="flex flex-wrap gap-x-2 text-xs leading-4 wrap-anywhere text-muted-foreground">
               {inviter && <span>{t('from', { name: inviter })}</span>}
               <span>
-                <span className="font-medium text-foreground/80">{role}</span>
+                <span className="font-medium text-foreground/80">{roleWord(role)}</span>
                 {' · '}
                 {t('expires', { date: format.date(expiresAt, 'MMM d') })}
               </span>

@@ -76,16 +76,6 @@ const NameField = ({
   );
 };
 
-const SkillHelp = () => {
-  const { t } = useTranslation('settings', { keyPrefix: 'mind' });
-
-  return (
-    <p className="text-sm text-muted-foreground">
-      {t('skill-help', 'Teaches the AI how to do one job.')}
-    </p>
-  );
-};
-
 const SkillForm = ({
   skill,
   tag,
@@ -125,7 +115,6 @@ const SkillForm = ({
         tag={tag}
       />
       <div className="flex flex-col gap-5 py-5">
-        {!readOnly && <SkillHelp />}
         <NameField title={title} readOnly={readOnly} onChange={setTitle} />
         <Field id={ids.when} label={t('skill-when', 'When to use')}>
           <Input

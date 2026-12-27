@@ -35,6 +35,17 @@ export const useRoleText = () => {
   };
 };
 
+/** A role's name where only the name came: a built-in role's in the member's language. */
+export const useRoleWord = () => {
+  const { t } = useTranslation('workspace', { keyPrefix: 'roles.builtin' });
+
+  return (name: string) => {
+    const key = Object.keys(SEEDED).find((role) => isBuiltin(role) && SEEDED[role].name === name);
+
+    return key ? t(`${key}.name`) : name;
+  };
+};
+
 /** The roles, as the member reads them, and a role's name by key. */
 export const useRoles = () => {
   const { data } = useQuery(rolesQuery());

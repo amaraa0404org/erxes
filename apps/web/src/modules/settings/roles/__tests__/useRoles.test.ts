@@ -5,7 +5,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { i18n, i18nReady } from '~/i18n';
-import { useRoles } from '../useRoles';
+import { useRoles, useRoleWord } from '../useRoles';
 
 const role = (key: string, name: string, description: string | null): Role => ({
   key,
@@ -50,9 +50,10 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-/** Each role as a list row shows it, then a team member's role. */
+/** Each role as a list row shows it, a team member's role, then two workspaces' roles by name. */
 const Roles = () => {
   const { roles, roleName } = useRoles();
+  const roleWord = useRoleWord();
 
   return createElement(
     'ul',
@@ -61,6 +62,7 @@ const Roles = () => {
       createElement('li', { key: item.key }, `${item.name}: ${item.description}`),
     ),
     createElement('li', { key: 'member-of' }, roleName('admin')),
+    createElement('li', { key: 'workspaces' }, ['Owner', 'Support'].map(roleWord).join(', ')),
   );
 };
 
@@ -75,7 +77,7 @@ describe('role names in Mongolian', () => {
         createElement(QueryClientProvider, { client: new QueryClient() }, createElement(Roles)),
       );
     });
-    await vi.waitFor(() => expect(container.querySelectorAll('li')).toHaveLength(5));
+    await vi.waitFor(() => expect(container.querySelectorAll('li')).toHaveLength(6));
 
     expect([...container.querySelectorAll('li')].map((item) => item.textContent)).toEqual([
       'Эзэмшигч: Плагин, аудитын бүртгэлийн хадгалалтын хугацаа зэрэг бүх зүйл',
@@ -83,6 +85,7 @@ describe('role names in Mongolian', () => {
       'Sales rep: Харилцагч, шошготой ажиллана',
       'Support: null',
       'Админ',
+      'Эзэмшигч, Support',
     ]);
   });
 });

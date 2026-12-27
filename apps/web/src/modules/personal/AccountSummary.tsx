@@ -4,6 +4,7 @@ import { cn } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
+import { useRoleWord } from '~/modules/settings/roles/useRoles';
 import { WorkspaceBadge } from '~/modules/workspaces/WorkspaceBadge';
 import { workspaceHref } from '~/modules/workspaces/workspaces';
 import { AvatarUploader } from './AvatarUploader';
@@ -26,6 +27,7 @@ export const IdentityHero = ({ person }: { person: PersonalIdentity }) => (
 /** The workspaces the person works in, each a way in. */
 export const WorkspacesSummary = ({ person }: { person: PersonalIdentity }) => {
   const { t } = useTranslation('personal');
+  const roleWord = useRoleWord();
 
   if (!person.organizations.length) return null;
 
@@ -54,7 +56,7 @@ export const WorkspacesSummary = ({ person }: { person: PersonalIdentity }) => {
               <WorkspaceBadge name={workspace.name} logoUrl={workspace.logoUrl} size="xl" />
               <span className="grid min-w-0 flex-1 leading-tight">
                 <span className="truncate text-sm font-medium">{workspace.name}</span>
-                <span className="text-xs text-muted-foreground">{workspace.role}</span>
+                <span className="text-xs text-muted-foreground">{roleWord(workspace.role)}</span>
               </span>
               <IconArrowUpRight
                 aria-hidden

@@ -389,8 +389,7 @@
       "catalog-hint": "Drag a widget onto the page, or click it to add it at the bottom.",
       "catalog-search": "Search widgets",
       "catalog-empty": "No widget matches your search",
-      "group-home": "Home",
-      "editing-hint": "Drag widgets to move them, then press Done."
+      "group-home": "Home"
     },
     "widgets": {
       "plugins": "Your plugins",

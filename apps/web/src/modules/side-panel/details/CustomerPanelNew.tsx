@@ -33,6 +33,7 @@ import {
   isApiError,
   messageOf,
 } from '@erxes/core-contract/client';
+import { useDayPlaceholder } from '~/lib/dayPlaceholder';
 import { useCustomerCreate } from '~/modules/contacts/customers/useCustomers';
 import { CreateValues, useCreateValues } from '~/modules/dataExtensions/form/CreateValues';
 import { isValuesError } from '~/modules/dataExtensions/values';
@@ -166,6 +167,7 @@ const SexRow = () => {
 };
 
 const BirthDateRow = () => {
+  const dayPlaceholder = useDayPlaceholder();
   const { t } = useTranslation('contact', { keyPrefix: 'customer.add' });
   const { control } = useFormContext<TCustomerForm>();
   const { errors } = useFormState({ control });
@@ -181,7 +183,7 @@ const BirthDateRow = () => {
         name="birthDate"
         render={({ field }) => (
           <DatePicker
-            placeholder="YYYY/MM/DD"
+            placeholder={dayPlaceholder}
             value={field.value ?? undefined}
             defaultMonth={field.value ?? undefined}
             onChange={(date) => field.onChange(date instanceof Date ? date : null)}

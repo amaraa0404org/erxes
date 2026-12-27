@@ -63,10 +63,14 @@ describe('an exchange rate', () => {
     expect(sent).toEqual([]);
   });
 
-  it('says what the number means', async () => {
+  it('shows what the number means around it', async () => {
     await open({ ...SAME, mainCurrency: 'MNT' });
 
-    expect(text()).toContain('How many MNT 1 USD is worth');
+    await vi.waitFor(() => {
+      const rate = document.querySelector('input[placeholder="0.00"]');
+
+      expect(rate?.parentElement?.textContent).toBe('1 USD =MNT');
+    });
   });
 
   it('says where to add a currency when the organisation has one', async () => {
