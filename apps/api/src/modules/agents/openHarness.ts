@@ -1,7 +1,9 @@
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
 import { configure, createRegistry, Harness } from '@earendil-works/pi-durable';
+import { withOrg } from '@erxes/core-db';
 import { config } from '~/config';
 import { logger } from '~/logger';
+import { requireOpen } from '~/modules/plans/standing';
 import { type Agent, type AgentScope, READ_ONLY_SETUP } from './agent';
 import { openAgentStorage } from './storage';
 import { usageHook } from './usage';
@@ -13,6 +15,10 @@ export const storageKeyOf = (agent: Agent, key: string) => `${agent.name}:${key}
 /** Opens the conversation's Harness; unless `readOnly`, on this server's lease of its storage. */
 export const openHarness = async (agent: Agent, scope: AgentScope, readOnly: boolean) => {
   const storageKey = storageKeyOf(agent, scope.key);
+
+  // Those open already are closed on the signal (`host.ts`).
+  if (!readOnly) await withOrg(scope.orgId, requireOpen);
+
   const storage = await openAgentStorage(scope.orgId, storageKey, { readOnly });
 
   try {

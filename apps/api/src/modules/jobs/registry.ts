@@ -21,7 +21,7 @@ import { broadcastRepeat } from '~/modules/broadcasts/repeating';
 import { BROADCAST_JOBS } from '~/modules/broadcasts/starting';
 import { fireJob } from '~/modules/automations/triggers';
 import { ebarimtSyncJob } from '~/modules/ebarimt/sync';
-import { emailJob } from '~/modules/email/email';
+import { accountEmailJob, emailJob } from '~/modules/email/email';
 import { domainsSchedule } from '~/modules/email/domains';
 import { rampSchedule } from '~/modules/email/rampEvaluation';
 import { rampNoticeJob } from '~/modules/email/rampNotices';
@@ -56,6 +56,7 @@ export const JOBS = [
   escalationExpiryJob,
   fireJob,
   emailJob,
+  accountEmailJob,
   rampSchedule,
   domainsSchedule,
   rampNoticeJob,

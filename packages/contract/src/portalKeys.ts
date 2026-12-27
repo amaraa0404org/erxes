@@ -4,7 +4,7 @@ import { oc } from '@orpc/contract';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { Id, isoDate } from './common';
-import { COMMON_ERRORS, ERRORS } from './errors';
+import { CLOSED_ERRORS, COMMON_ERRORS, ERRORS } from './errors';
 
 // A portal's keys (Settings › API keys › Portal keys) and the token they trade for.
 
@@ -44,7 +44,7 @@ const { INVALID_TOKEN, ORIGIN_NOT_ALLOWED } = ERRORS;
 /** A portal's server or app trades its portal key for a token every attached plugin checks. */
 export const portalAuthContract = {
   token: oc
-    .errors({ ...COMMON_ERRORS, INVALID_TOKEN, ORIGIN_NOT_ALLOWED })
+    .errors({ ...COMMON_ERRORS, ...CLOSED_ERRORS, INVALID_TOKEN, ORIGIN_NOT_ALLOWED })
     .route({
       method: 'POST',
       path: '/portal-auth/token',

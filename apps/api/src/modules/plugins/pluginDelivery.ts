@@ -3,6 +3,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { sha256 } from '~/lib/crypto';
 import { postOutbound } from '~/lib/outbound';
 import { signJwt } from '~/lib/signing';
+import { standingOf } from '~/modules/plans/doors';
 import { installedManifest, itsVersion, type PluginRun, pluginRun } from './installedVersion';
 import { accessHere } from './pluginAccess';
 
@@ -33,6 +34,7 @@ export const activeInstallation = async (tx: Db, plugin: string) => {
       scopes: pluginInstallations.grantedScopes,
       grantedSites: pluginInstallations.grantedSites,
       access: accessHere(tx),
+      standing: standingOf(pluginInstallations),
       manifest: manifestParts(
         'version',
         'network',
@@ -51,7 +53,12 @@ export const activeInstallation = async (tx: Db, plugin: string) => {
 
   if (!row || row.access === 'off') return undefined;
 
-  return { scopes: row.scopes, manifest: row.manifest, run: pluginRun(row) };
+  return {
+    scopes: row.scopes,
+    manifest: row.manifest,
+    run: pluginRun(row),
+    standing: row.standing,
+  };
 };
 
 interface Delivery {

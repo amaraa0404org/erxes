@@ -1,12 +1,14 @@
-import { broadcastRecipients, broadcasts, type Db, withSystem } from '@erxes/core-db';
+import { broadcastRecipients, broadcasts, type Db, QUEUE_SCHEMA, withSystem } from '@erxes/core-db';
 import { and, eq, gt, lt, notExists, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { lateSince, MISSED } from '~/lib/lateness';
 import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { mailRoute } from '~/modules/email/mailConnections';
 import { isVerifiedReplyTo } from '~/modules/email/replyTos.service';
 import { isAllowedFrom } from '~/modules/email/sender';
 import { defineJob, defineSchedule } from '~/modules/jobs/jobs';
+import { openOrg } from '~/modules/plans/standing';
 import { enrolAudience } from './audience';
 import { missingContent, outerId } from './broadcasts.service';
 import { deliverJob, queueDelivery } from './delivery';
@@ -47,14 +49,18 @@ const startJob = defineJob({
 
     if (!broadcast) return;
 
-    if (scheduledAt) {
-      if (
-        broadcast.status !== 'scheduled' ||
-        broadcast.scheduledAt?.toISOString() !== scheduledAt
-      ) {
-        return;
-      }
+    const moved =
+      broadcast.status !== 'scheduled' || broadcast.scheduledAt?.toISOString() !== scheduledAt;
 
+    if (scheduledAt && moved) return;
+
+    if (lateSince()) {
+      await failBroadcast(tx, broadcastId, MISSED);
+
+      return;
+    }
+
+    if (scheduledAt) {
       const missing = missingContent(broadcast);
 
       if (missing.length) {
@@ -151,6 +157,13 @@ const sweep = () =>
         and(
           eq(broadcasts.status, 'sending'),
           lt(broadcasts.updatedAt, QUIET),
+          openOrg(broadcasts),
+          // One that waited while its organisation was closed isn't lost: its job goes on.
+          sql`not exists (
+            select 1 from ${sql.identifier(QUEUE_SCHEMA)}.job
+            where name in (${startJob.queue}, ${deliverJob.queue}) and state <= 'active'
+              and data->'payload'->>'broadcastId' = ${outerId}
+          )`,
           notExists(
             tx
               .select({ id: broadcastRecipients.id })

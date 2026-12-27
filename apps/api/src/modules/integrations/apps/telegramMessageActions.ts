@@ -119,6 +119,7 @@ const ForwardInput = z.object({
 
 const forwardMessage = appAction<TelegramKeys, z.output<typeof ForwardInput>>({
   key: 'forward_message',
+  toPeople: true,
   label: 'Forward a message',
   description: 'Forward a message from one chat to another, as from a group to your support team',
   fields: [
@@ -148,6 +149,7 @@ const AnswerInput = z.object({
 
 const answerButton = appAction<TelegramKeys, z.output<typeof AnswerInput>>({
   key: 'answer_button',
+  toPeople: true,
   label: 'Answer a button press',
   description:
     'Stop the loading spinner on a pressed button, and show the person a short notice. Use it right after Button pressed.',

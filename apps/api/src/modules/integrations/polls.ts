@@ -1,9 +1,11 @@
 import { type Db, integrationSubscriptions, withOrg, withSystem } from '@erxes/core-db';
-import { and, asc, eq, isNotNull, lte, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, lte, ne, sql } from 'drizzle-orm';
+import { isLate } from '~/lib/lateness';
 import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { publishCoreEvents } from '~/modules/events/events.service';
 import { describeError, defineSchedule } from '~/modules/jobs/jobs';
+import { openOrg } from '~/modules/plans/standing';
 import { appEventType } from '@erxes/core-contract';
 import { HOOK_CHANNEL, triggerOf } from './apps';
 import { connectionKeys, markFailed, subscriptionState } from './subscriptionState';
@@ -20,26 +22,47 @@ const minutesFromNow = (minutes: number) => new Date(Date.now() + minutes * 60_0
 
 const claimDue = () =>
   withSystem('claim due integration polls', async (tx) => {
-    const due = tx
-      .select({ id: integrationSubscriptions.id })
+    const due = await tx
+      .select({
+        id: integrationSubscriptions.id,
+        orgId: integrationSubscriptions.orgId,
+        dueAt: integrationSubscriptions.nextPollAt,
+      })
       .from(integrationSubscriptions)
       .where(
         and(
           isNotNull(integrationSubscriptions.nextPollAt),
           lte(integrationSubscriptions.nextPollAt, sql`now()`),
           ne(integrationSubscriptions.channel, HOOK_CHANNEL),
+          openOrg(integrationSubscriptions),
         ),
       )
       .orderBy(asc(integrationSubscriptions.nextPollAt))
       .limit(BATCH)
       .for('update', { skipLocked: true });
 
-    return tx
-      .update(integrationSubscriptions)
-      .set({ nextPollAt: minutesFromNow(LEASE_MINUTES) })
-      .where(sql`${integrationSubscriptions.id} in ${due}`)
-      .returning({ id: integrationSubscriptions.id, orgId: integrationSubscriptions.orgId });
+    if (due.length)
+      await tx
+        .update(integrationSubscriptions)
+        .set({ nextPollAt: minutesFromNow(LEASE_MINUTES) })
+        .where(
+          inArray(
+            integrationSubscriptions.id,
+            due.map(({ id }) => id),
+          ),
+        );
+
+    return due;
   });
+
+/**
+ * The first poll after the organisation was closed for over 24 hours brings what happened
+ * meanwhile: those events count as due then, so nobody is written to about them.
+ */
+const publishAsOf = (tx: Db, dueAt: Date | null) =>
+  dueAt && isLate(dueAt)
+    ? tx.execute(sql`select set_config('app.late_since', ${dueAt.toISOString()}, true)`)
+    : undefined;
 
 const loaded = (tx: Db, id: string) =>
   subscriptionState(tx, id).then((state) => {
@@ -48,7 +71,7 @@ const loaded = (tx: Db, id: string) =>
     return state && trigger?.via === 'poll' ? { ...state, trigger } : null;
   });
 
-const pollOne = async (orgId: string, id: string) => {
+const pollOne = async ({ orgId, id, dueAt }: Awaited<ReturnType<typeof claimDue>>[number]) => {
   const state = await withOrg(orgId, (tx) => loaded(tx, id));
 
   if (!state) return;
@@ -67,6 +90,8 @@ const pollOne = async (orgId: string, id: string) => {
     const first = subscription.cursor === null;
 
     await withOrg(orgId, async (tx) => {
+      await publishAsOf(tx, dueAt);
+
       if (!first)
         await publishCoreEvents(
           tx,
@@ -113,9 +138,7 @@ const pollOne = async (orgId: string, id: string) => {
 };
 
 const pollDue = async () => {
-  const due = await claimDue();
-
-  await inOrder(due, ({ orgId, id }) => pollOne(orgId, id));
+  await inOrder(await claimDue(), pollOne);
 };
 
 export const pollSchedule = defineSchedule({

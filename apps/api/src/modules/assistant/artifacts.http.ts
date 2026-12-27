@@ -4,6 +4,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { notFound } from '~/http/errors';
 import { readFileBytes } from '~/modules/files/files.service';
+import { requireOpenDoor, standingOf } from '~/modules/plans/doors';
 import { ARTIFACT_FILE_SOURCE } from './publishedArtifacts.service';
 
 const Slug = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
@@ -31,7 +32,11 @@ const HEADERS = {
 const findPublished = (slug: string) =>
   withSystem('public artifact lookup', (tx) =>
     tx
-      .select({ orgId: publishedArtifacts.orgId, fileId: publishedArtifacts.fileId })
+      .select({
+        orgId: publishedArtifacts.orgId,
+        fileId: publishedArtifacts.fileId,
+        standing: standingOf(publishedArtifacts),
+      })
       .from(publishedArtifacts)
       .innerJoin(files, eq(files.id, publishedArtifacts.fileId))
       .where(
@@ -57,6 +62,8 @@ publicArtifactsRouter.get('/:slug', async (req, res) => {
   const [found] = slug.success ? await findPublished(slug.data) : [];
 
   if (!found) throw notFound('Artifact');
+
+  requireOpenDoor(found.standing);
 
   const { body } = await readFileBytes(found.orgId, found.fileId);
 

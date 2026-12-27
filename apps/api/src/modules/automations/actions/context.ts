@@ -53,6 +53,11 @@ export type ActionSpec = Pick<ActionInfo, 'label' | 'description' | 'subject' | 
     check?: (input: Record<string, unknown>) => string[];
     /** Options of its `select` inputs, by key, read from the organisation (its programmes). */
     choices?: (client: Db) => Promise<Record<string, ActionChoices>>;
+    /**
+     * It writes to a person: more than 24 hours late, as after the organisation was closed, the
+     * step is skipped and the run goes on.
+     */
+    toPeople?: boolean;
   };
 
 export const idempotencyKey = (ctx: CallContext) => `${ctx.run.id}:${ctx.step.id}`;

@@ -49,9 +49,16 @@ personStreamRouter.get('/personal/stream', async (req, res) => {
         return;
       }
 
-      if (signal.k !== 'person' || (signal.a !== person.accountId && signal.e !== email)) return;
+      // One of theirs closed. One that opens they get within a minute (`endReason`).
+      const closed = signal.k === 'standing' && members.has(signal.o);
 
-      if (signal.t === 'invitations') tell.changed('invitations');
+      if (
+        !closed &&
+        (signal.k !== 'person' || (signal.a !== person.accountId && signal.e !== email))
+      )
+        return;
+
+      if (signal.k === 'person' && signal.t === 'invitations') tell.changed('invitations');
       else
         // Told once this stream knows them too, so their first notifications aren't missed.
         reread().then(

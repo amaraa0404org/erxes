@@ -12,7 +12,9 @@ import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
 import { sha256 } from '~/lib/crypto';
+import { lateSince } from '~/lib/lateness';
 import { traced } from '~/logger';
+import { openOrg } from '~/modules/plans/standing';
 import {
   defineJob,
   describeError,
@@ -80,6 +82,7 @@ export const pluginJob = defineJob({
           name,
           attempt: job.attempt,
           payload: job.payload.payload,
+          late: lateSince()?.toISOString(),
         }),
       ),
       typ: CORE_JOB_TYP,
@@ -97,7 +100,7 @@ const CronData = z.object({
 });
 
 /**
- * One occurrence of a job's `cron`: a job for each organisation that has the
+ * One occurrence of a job's `cron`: a job for each open organisation that has the
  * plugin, deduped by the occurrence, so a retried fan-out adds none twice
  * while the first ones wait.
  */
@@ -115,6 +118,7 @@ const fanOut = (raw: RunningJob) =>
       .where(
         and(
           installedWhere(plugin),
+          openOrg(pluginInstallations),
           sql`${installedManifest}->'jobs' @> ${JSON.stringify([job])}::jsonb`,
         ),
       );

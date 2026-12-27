@@ -1639,6 +1639,13 @@
       "when": 1798291433168,
       "tag": "0233_purge_leaves_nothing",
       "breakpoints": true
+    },
+    {
+      "idx": 234,
+      "version": "7",
+      "when": 1798355223490,
+      "tag": "0234_closed_means_stopped",
+      "breakpoints": true
     }
   ]
 }

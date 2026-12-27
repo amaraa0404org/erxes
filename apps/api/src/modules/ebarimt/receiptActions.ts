@@ -26,6 +26,7 @@ const BuyerInput = InvoiceInput.extend({
 export const RECEIPT_ACTIONS: PagedAction[] = [
   {
     key: 'receipt.email',
+    toPeople: true,
     label: 'Email the receipt',
     description:
       "Send the invoice's issued receipt, with its QR code, to the customer or addresses",

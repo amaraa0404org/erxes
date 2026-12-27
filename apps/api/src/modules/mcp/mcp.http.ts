@@ -12,6 +12,8 @@ import { mcpCallerOf } from '~/http/auth';
 import { installedPlugins } from '~/modules/apiTools/plugins';
 import { getSettings } from '~/modules/assistant/settings.service';
 import { APP_SCOPES, apiBaseOf, mcpResourceOf, originOf } from '~/modules/oauth/oauthClients';
+import { organizationDisabled } from '~/modules/plans/access';
+import { entitlementsOf } from '~/modules/plans/entitlements';
 import { mcpServer } from './mcpServer';
 
 /** Where an MCP client finds how to get a token for the server (RFC 9728). */
@@ -77,6 +79,9 @@ const authenticateMcp = async (req: Request, res: Response, next: NextFunction) 
   );
 
   if (!resolved?.orgId || resolved.caller.type !== 'user') return challenge(req, res);
+
+  if (organizationDisabled(await entitlementsOf(resolved.orgId)))
+    return rpcError(res, 403, 'This workspace is closed');
 
   return enterScope(resolved.caller, resolved.orgId, next);
 };

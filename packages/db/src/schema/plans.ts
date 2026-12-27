@@ -25,6 +25,8 @@ export const entitlements = pgTable(
     orgId: text().primaryKey(),
     /** `inactive` / `suspended` keep everyone out. */
     orgStatus: text({ enum: ORGANIZATION_STATUSES }).default('active').notNull(),
+    /** Why it is closed, as its owners were told; null while it is open. */
+    closedReason: text(),
     plugins: jsonb().$type<EntitledPlugin[]>().default([]).notNull(),
     /** One code per live bundle item (`business-school-10-people`); a bundle bought twice is listed twice. */
     bundles: jsonb().$type<string[]>().default([]).notNull(),

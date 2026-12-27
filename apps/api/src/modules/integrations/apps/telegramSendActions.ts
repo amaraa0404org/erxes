@@ -278,4 +278,4 @@ export const SEND_ACTIONS = [
   sendLocation,
   sendAlbum,
   sendChatAction,
-];
+].map((action) => ({ ...action, toPeople: true }));

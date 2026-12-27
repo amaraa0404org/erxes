@@ -4,6 +4,7 @@ import { withoutValues } from '@erxes/plugin-sdk/logger';
 import { sql } from 'drizzle-orm';
 import { fromDrizzle, type JobWithMetadata, type PgBoss, type Queue } from 'pg-boss';
 import { z } from 'zod';
+import { lateSince, withLateness } from '~/lib/lateness';
 import { traced } from '~/logger';
 
 /**
@@ -46,11 +47,13 @@ export interface JobQueue {
   concurrency: number;
   /** A cron schedule (UTC) that adds a job each time it comes due. */
   cron?: string;
+  /** Why its jobs run in a closed organisation too (`Definition.whileClosed`). */
+  whileClosed?: string;
   /** Throws to fail the attempt. */
   run: (job: RunningJob) => Promise<void>;
 }
 
-interface Job<P> {
+export interface Job<P> {
   id: string;
   orgId: string;
   payload: P;
@@ -96,6 +99,12 @@ type Definition<P> = Handler<P> & {
   /** Longest an attempt may run (seconds) before it counts as failed. Default 2 minutes. */
   timeoutSeconds?: number;
   concurrency?: number;
+  /**
+   * Why this work goes on while its organisation is closed; Postgres knows it by its queue's name
+   * (`core_runs_while_closed`). It holds the jobs of every other queue, no attempt used, until the
+   * organisation opens (`core_hold_job`, drizzle/0234_closed_means_stopped.sql).
+   */
+  whileClosed?: string;
   /** After the last attempt failed, in the organisation's transaction (pg-boss's dead letter queue). */
   onDead?: (job: Job<P>, error: string, tx: Transaction) => Promise<void>;
 };
@@ -109,6 +118,17 @@ export interface EnqueueInput {
   /** One queued or running job per key: enqueueing it again adds nothing. */
   dedupeKey?: string;
 }
+
+/** What a job carries. Added for now by a late one, it is as late (`lateSince`). */
+const dataOf = ({ orgId, payload, runAt }: Omit<EnqueueInput, 'queue'>): JobData => {
+  const late = runAt && runAt.getTime() > Date.now() ? null : lateSince();
+
+  return {
+    orgId,
+    payload,
+    ...(late && { late: late.toISOString() }),
+  };
+};
 
 /**
  * Adds jobs in the caller's transaction: they exist only if it commits.
@@ -124,7 +144,7 @@ export const enqueueJobs = async (client: Pick<Db, 'execute'>, inputs: EnqueueIn
         inputs
           .filter((input) => input.queue === name)
           .map((input) => ({
-            data: { orgId: input.orgId, payload: input.payload },
+            data: dataOf(input),
             startAfter: input.runAt,
             // Each organisation has its share of the workers (`startWorkers`).
             group: { id: input.orgId },
@@ -189,12 +209,29 @@ export const queueOptions = (definition: {
 };
 
 /** What every job carries; `defineJob` parses the payload with its own schema. */
-export const JobData = z.object({ orgId: z.string(), payload: z.unknown() });
+export const JobData = z.object({
+  orgId: z.string(),
+  payload: z.unknown(),
+  /** Written when a closed organisation opened: when the job was due, over 24 hours before. */
+  late: z.string().optional(),
+});
+
+type JobData = z.infer<typeof JobData>;
 
 /** Thrown in a job's last transaction when its attempt ended meanwhile: rolls its writes back. */
 class AttemptEnded extends Error {
   constructor() {
     super('the attempt timed out and the job runs again');
+  }
+}
+
+/**
+ * Thrown by a job in the middle of its work when its organisation was closed meanwhile: it stops
+ * here, and goes on from here once the organisation is open. No attempt is used.
+ */
+export class WorkspaceClosed extends Error {
+  constructor() {
+    super('the workspace was closed');
   }
 }
 
@@ -213,6 +250,16 @@ const jobReader =
     };
   };
 
+const dueAtOf = (raw: RunningJob) => {
+  const late = JobData.safeParse(raw.data).data?.late;
+
+  return late ? new Date(late) : null;
+};
+
+/** Runs a job's work, which can ask how late it is (`lateSince`). */
+const started = (name: string, raw: RunningJob, work: () => Promise<void>) =>
+  withLateness(dueAtOf(raw), () => traced(`job ${name}`, work));
+
 /** Ends a job in `tx`; throws when its attempt ended meanwhile. */
 const completeIn = async (tx: Transaction, name: string, job: RunningJob) => {
   const { affected } = await queue().complete(name, job, null, inTransaction(tx));
@@ -228,7 +275,7 @@ const completeIn = async (tx: Transaction, name: string, job: RunningJob) => {
 export const defineJob = <S extends z.ZodType<Record<string, unknown>, Record<string, unknown>>>(
   definition: Definition<z.output<S>> & { payload: S },
 ) => {
-  const { queue: name } = definition;
+  const { queue: name, whileClosed } = definition;
   const deadName = `${name}.dead`;
 
   const jobOf = jobReader(definition.payload);
@@ -257,8 +304,9 @@ export const defineJob = <S extends z.ZodType<Record<string, unknown>, Record<st
             name: deadName,
             options: queueOptions({ retry: { attempts: 3, delay: 30, maxDelay: 300 } }),
             concurrency: 1,
+            whileClosed,
             run: (raw: RunningJob) =>
-              traced(`job ${deadName}`, async () => {
+              started(deadName, raw, async () => {
                 const job = jobOf(raw, raw.sourceRetryCount ?? raw.retryLimit);
 
                 await withOrg(job.orgId, (tx) => onDead(job, storedError(raw.sourceOutput), tx));
@@ -270,7 +318,8 @@ export const defineJob = <S extends z.ZodType<Record<string, unknown>, Record<st
       name,
       options: { ...queueOptions(definition), ...(onDead ? { deadLetter: deadName } : {}) },
       concurrency: definition.concurrency ?? 2,
-      run: (raw: RunningJob) => traced(`job ${name}`, () => handle(raw)),
+      whileClosed,
+      run: (raw: RunningJob) => started(name, raw, () => handle(raw)),
     },
   ];
 
@@ -284,16 +333,12 @@ export const defineJob = <S extends z.ZodType<Record<string, unknown>, Record<st
     client: Db,
     input: Omit<Input, 'runAt'> & { dedupeKey: string; runAt: Date },
   ) => {
-    await queue().upsert(
-      name,
-      { orgId: input.orgId, payload: input.payload },
-      {
-        singletonKey: input.dedupeKey,
-        startAfter: input.runAt,
-        group: { id: input.orgId },
-        ...inTransaction(client),
-      },
-    );
+    await queue().upsert(name, dataOf(input), {
+      singletonKey: input.dedupeKey,
+      startAfter: input.runAt,
+      group: { id: input.orgId },
+      ...inTransaction(client),
+    });
   };
 
   return {

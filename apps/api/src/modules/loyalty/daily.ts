@@ -12,6 +12,7 @@ import { and, asc, eq, exists, getTableColumns, gt, isNotNull, lte, or, sql } fr
 import { inOrder, repeatWhile } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { defineSchedule } from '~/modules/jobs/jobs';
+import { openOrg } from '~/modules/plans/standing';
 import { type BalanceRow, rowKey, saveBalances } from './balances';
 import { type EntryRow, publishChanged } from './changes';
 import { expirySums } from './expiry';
@@ -170,12 +171,15 @@ const dailyBatch = async (tx: Db, now: Date, after: RowKey | null) => {
 };
 
 /**
- * The daily run at `now`, for every organisation with loyalty programmes, a batch of balances
+ * The daily run at `now`, for every open organisation with loyalty programmes, a batch of balances
  * per transaction. One organisation that fails is logged and doesn't stop the rest.
  */
 export const runDaily = async (now: Date) => {
   const orgs = await withSystem('loyalty: daily', (tx) =>
-    tx.selectDistinct({ orgId: loyaltyPrograms.orgId }).from(loyaltyPrograms),
+    tx
+      .selectDistinct({ orgId: loyaltyPrograms.orgId })
+      .from(loyaltyPrograms)
+      .where(openOrg(loyaltyPrograms)),
   );
 
   await inOrder(orgs, async ({ orgId }) => {

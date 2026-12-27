@@ -2,6 +2,7 @@ import { broadcasts, type Db, newId, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { config } from '~/config';
+import { lateSince, MISSED } from '~/lib/lateness';
 import { inOrder, repeatWhile } from '~/lib/sequence';
 import { logger } from '~/logger';
 import {
@@ -18,6 +19,7 @@ import {
 import { routeFor } from '~/modules/email/email';
 import { sendingRoom } from '~/modules/email/ramp';
 import { defineJob, describeError } from '~/modules/jobs/jobs';
+import { requireOpen } from '~/modules/plans/standing';
 import { deliverSms } from '~/modules/sms/sms';
 import {
   BLOCK,
@@ -27,8 +29,8 @@ import {
   hasWaiting,
   type Outcome,
   settleBlock,
+  stopSending,
 } from './claims';
-import { failForAttachment } from './attachments';
 import { type RenderedCopy, renderCopy } from './render';
 
 const log = logger.child({ component: 'broadcasts' });
@@ -285,7 +287,7 @@ const attachedFiles = async (orgId: string, broadcastId: string) => {
     if (!(error instanceof AttachmentMissing)) throw error;
 
     log.warn({ broadcastId, reason: error.message }, 'broadcast attachment deleted');
-    await withOrg(orgId, (tx) => failForAttachment(tx, broadcastId, error.message));
+    await withOrg(orgId, (tx) => stopSending(tx, broadcastId, error.message));
 
     return null;
   }
@@ -297,6 +299,12 @@ const attachedFiles = async (orgId: string, broadcastId: string) => {
  * short transaction and settled in another; the sending itself holds none.
  */
 const deliverBroadcast = async (orgId: string, broadcastId: string) => {
+  if (lateSince()) {
+    await withOrg(orgId, (tx) => stopSending(tx, broadcastId, MISSED));
+
+    return;
+  }
+
   const files = await attachedFiles(orgId, broadcastId);
 
   if (!files) return;
@@ -311,6 +319,8 @@ const deliverBroadcast = async (orgId: string, broadcastId: string) => {
   // Each round sends at least one copy, so the allowance bounds the rounds.
   await repeatWhile(allowance, async () => {
     const claimed = await withOrg(orgId, async (tx) => {
+      await requireOpen(tx);
+
       const { room, until } = await roomOf(tx, broadcastId);
 
       pause.until = until;

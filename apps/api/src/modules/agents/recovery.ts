@@ -3,6 +3,7 @@ import { and, eq, exists, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { bindings } from '~/lib/platform';
 import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
+import { openOrg } from '~/modules/plans/standing';
 import { withHarness } from './host';
 import { agentByName } from './names';
 import { StorageBusy } from './storage';
@@ -17,7 +18,8 @@ const log = logger.child({ component: 'agents' });
 
 /**
  * Storages no server runs, their lease free or expired, with a task that can run now or wakes before
- * the next sweep: what a restart or a crash cut off. Read across organisations.
+ * the next sweep: what a restart, a crash or the closing of the organisation cut off. Read across
+ * open organisations.
  */
 const unfinished = () =>
   withSystem('agents: recovery', (tx) => {
@@ -30,6 +32,7 @@ const unfinished = () =>
       .where(
         and(
           or(isNull(metadata.leaseOwner), lt(metadata.leaseUntil, sql`now()`)),
+          openOrg(metadata),
           exists(
             tx
               .select({ id: tasks.id })

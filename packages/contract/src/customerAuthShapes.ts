@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { EmailAddress, Id, ImageAddress, isoDate, PhoneNumber } from './common';
 import { DataExtensionField } from './dataExtensionFields';
 import { DataExtensionValues, DataExtensionValuesInput } from './dataExtensionValues';
-import { COMMON_ERRORS, ERRORS } from './errors';
+import { CLOSED_ERRORS, COMMON_ERRORS, ERRORS } from './errors';
 
 // What customers' sign-in (`customerAuth.ts`) and account (`customerAccount.ts`) procedures share.
 
@@ -183,6 +183,7 @@ const {
 /** What customers' procedures answer with besides the common errors. */
 export const customerBase = oc.errors({
   ...COMMON_ERRORS,
+  ...CLOSED_ERRORS,
   CODE_PENDING,
   INVALID_CODE,
   INVALID_FIELD,

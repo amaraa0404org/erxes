@@ -187,7 +187,8 @@ await plugins.put({
 
 `store(name)` keeps small values in core's database; `take` reads one and removes it in the same step,
 for what may be used once. `workspaces` lists, creates, suspends, removes
-and restores every workspace on the server, and `workspaces.tell` puts a notice in the inbox and
+and restores every workspace on the server. `setStatus` closes one with a reason its owners read by
+email and on its closed page: nothing runs in it until it is `active` again. And `workspaces.tell` puts a notice in the inbox and
 email of everybody who may install plugins in one. An extension with more data than that has its own
 database, or calls a service of its own.
 

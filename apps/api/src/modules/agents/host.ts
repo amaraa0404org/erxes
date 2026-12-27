@@ -4,7 +4,9 @@ import { eq, sql } from 'drizzle-orm';
 import { type Db, perHost, schema, withOrg } from '@erxes/core-db';
 import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
+import { WorkspaceClosed } from '~/modules/jobs/jobs';
 import { liveHub, type LiveSignal } from '~/modules/live/hub';
+import { requireOpen } from '~/modules/plans/standing';
 import type { Agent, AgentScope } from './agent';
 import { openHarness, storageKeyOf } from './openHarness';
 import { discardWorkspaceFiles } from './workspace/workspaceDoc';
@@ -15,6 +17,7 @@ const IDLE_MS = 60_000;
 const log = logger.child({ component: 'agents' });
 
 interface Running {
+  orgId: string;
   harness: Harness;
   holds: number;
   watchers: number;
@@ -82,6 +85,7 @@ const closeWhenIdle = (storageKey: string, entry: Running) => {
 const start = (agent: Agent, scope: AgentScope, storageKey: string) => {
   const started = openHarness(agent, scope, false).then(({ harness, shouldReopen }) => {
     const entry: Running = {
+      orgId: scope.orgId,
       harness,
       holds: 0,
       watchers: 0,
@@ -300,11 +304,61 @@ export const evictConversations = async (client: Db, orgId: string, prefixes: st
   });
 };
 
+/**
+ * Closes the conversations of an organisation that is closed, at work or not: a model stops writing.
+ * Their tasks resume once it is open (`recovery.ts`, and the jobs that wait for an answer).
+ */
+const closeIfClosed = async (orgId: string, entries: [string, Running][]) => {
+  const closed = await withOrg(orgId, requireOpen).then(
+    () => false,
+    (error: unknown) => {
+      if (error instanceof WorkspaceClosed) return true;
+
+      throw error;
+    },
+  );
+
+  if (closed) await Promise.all(entries.map(([key, entry]) => close(key, entry)));
+};
+
+/** Stops what this server runs for closed organisations: `orgId`, or any without it. */
+const stopClosed = async (orgId?: string) => {
+  const started = await Promise.all(
+    [...running.get().entries()].map(async ([key, entry]) => ({
+      key,
+      entry: await entry.catch(() => null),
+    })),
+  );
+
+  const byOrg = new Map<string, [string, Running][]>();
+
+  for (const { key, entry } of started)
+    if (entry && (!orgId || entry.orgId === orgId))
+      byOrg.set(entry.orgId, [...(byOrg.get(entry.orgId) ?? []), [key, entry]]);
+
+  await inOrder([...byOrg], ([org, entries]) => closeIfClosed(org, entries));
+};
+
+const stopClosedLogged = (orgId?: string) => {
+  stopClosed(orgId).catch((error: unknown) => {
+    log.error({ err: error, orgId }, 'agents: could not stop those of a closed organisation');
+  });
+};
+
 const followSignals = () => {
-  liveHub().on('resync', () => void evictLogged(['']));
+  liveHub().on('resync', () => {
+    void evictLogged(['']);
+    stopClosedLogged();
+  });
   liveHub().on('moved', () => void evictLogged(['']));
 
   liveHub().on('signal', (signal: LiveSignal) => {
+    if (signal.k === 'standing') {
+      stopClosedLogged(signal.o);
+
+      return;
+    }
+
     if (signal.k === 'agent-evict') {
       void evictLogged(signal.s);
 

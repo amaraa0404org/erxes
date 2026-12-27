@@ -200,7 +200,7 @@ describe('plans decided by an extension', { timeout: 300_000 }, () => {
     const plugin = await hr();
     const closed = { code: 'ORGANIZATION_DISABLED' };
 
-    await allWorkspaces.setStatus(org, 'suspended');
+    await allWorkspaces.setStatus(org, 'suspended', { reason: 'Unpaid' });
 
     await expect(owner.customers.list({})).rejects.toMatchObject(closed);
     expect(await plan()).toMatchObject({ organizationStatus: 'suspended' });

@@ -4,12 +4,17 @@ export interface Workspace {
   subdomain: string;
 }
 
-/** `suspended` and `inactive` let nobody in but whoever goes to the extension's own pages to fix it. */
+/**
+ * `suspended` and `inactive` let nobody in but whoever goes to the extension's own pages to fix it,
+ * and everything in the workspace waits: jobs, schedules, messages, visitors' pages.
+ */
 export type WorkspaceStatus = 'active' | 'suspended' | 'inactive';
 
 /** A workspace as the server's own console shows it. */
 export interface WorkspaceRow extends Workspace {
   status: WorkspaceStatus;
+  /** Why it is closed, as `setStatus` was told; null while it is open. */
+  closedReason: string | null;
   /** Its first owner's email. */
   ownerEmail: string | null;
   /** Members who sign in. */
@@ -55,9 +60,19 @@ export interface Workspaces {
     country?: string;
     owner: { email: string; fullName?: string };
   }) => Promise<{ orgId: string }>;
-  setStatus: (orgId: string, status: WorkspaceStatus) => Promise<void>;
+  /**
+   * Opens it, or closes it for a `reason` its owners read: by email, on the closed page and in the
+   * audit log. Write it in their language. They are emailed when it opens again too.
+   */
+  setStatus: (
+    orgId: string,
+    ...standing:
+      | [status: 'active']
+      | [status: Exclude<WorkspaceStatus, 'active'>, why: { reason: string }]
+  ) => Promise<void>;
   /** Locks it now and removes it with all its data in 30 days, or at once with `now`. */
   remove: (orgId: string, options?: { now: boolean }) => Promise<void>;
+  /** As it was before `remove`: one that was closed stays closed. */
   restore: (orgId: string) => Promise<void>;
   /** Reads its plan again now: something was bought. */
   refreshPlan: (orgId: string) => Promise<void>;

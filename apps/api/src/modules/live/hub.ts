@@ -34,6 +34,8 @@ const LiveSignal = z.discriminatedUnion('k', [
     at: z.coerce.date(),
     u: z.array(z.string()).optional(),
   }),
+  /** The organisation was opened, closed or deleted (`core_standing_changed`). */
+  z.object({ o: z.string(), k: z.literal('standing') }),
   /** Many records changed at once (merge, import): refetch everything. */
   z.object({ o: z.string(), k: z.literal('resync') }),
   /** `t` changed for the person with account `a`, or whose email's SHA-256 is `e`. */

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { addDays, isoDay, orgTimezone, zonedDate } from '~/lib/orgTime';
 import { inOrder } from '~/lib/sequence';
 import { defineJob } from '~/modules/jobs/jobs';
+import { openOrg } from '~/modules/plans/standing';
 import { automationChecker } from './conditionCheck';
 import { dateConditions } from './conditions';
 import { dateKeyOf, onDate } from './dateFields';
@@ -267,14 +268,14 @@ const queueFire = (tx: Db, automation: AutomationRow, payload: FirePayload) =>
 export const tickAutomations = () =>
   withSystem('automations: schedule', async (tx) => {
     const due = await tx
-      .select()
+      .select({ automation: automations, open: openOrg(automations) })
       .from(automations)
       .where(and(eq(automations.status, 'active'), lte(automations.nextRunAt, sql`now()`)))
       .for('update', { skipLocked: true })
       .limit(200);
 
     // One savepoint after another on this transaction.
-    await inOrder(due, (automation) => {
+    await inOrder(due, ({ automation, open }) => {
       const scheduledFor = automation.nextRunAt;
 
       return withOrg(automation.orgId, async (sp) => {
@@ -288,10 +289,13 @@ export const tickAutomations = () =>
           .update(automations)
           .set({ nextRunAt: firstRunAt(definition, await orgTimezone(sp), new Date()) })
           .where(eq(automations.id, automation.id));
-        await queueFire(sp, automation, {
-          automationId: automation.id,
-          scheduledFor: scheduledFor.toISOString(),
-        });
+
+        // A time that passes while the organisation is closed starts nothing: the next one counts.
+        if (open)
+          await queueFire(sp, automation, {
+            automationId: automation.id,
+            scheduledFor: scheduledFor.toISOString(),
+          });
       }).catch((error: unknown) =>
         log.error({ automation: automation.id, err: error }, 'could not schedule an automation'),
       );

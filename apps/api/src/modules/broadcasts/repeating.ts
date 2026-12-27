@@ -11,6 +11,7 @@ import { orgTimezone } from '~/lib/orgTime';
 import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { defineSchedule } from '~/modules/jobs/jobs';
+import { openOrg } from '~/modules/plans/standing';
 import { latestDue, nextRunWithin } from './repeatRule';
 import { queueStart } from './starting';
 
@@ -87,6 +88,17 @@ const makeRun = async (tx: Db, schedule: ScheduleRow, due: Date) => {
   if (made) await queueStart(tx, schedule.orgId, made.id, at);
 };
 
+/** A time that passes while the organisation is closed makes no run: the next one counts. */
+const passTime = async (tx: Db, schedule: ScheduleRow) => {
+  const now = new Date();
+  const next = nextRunWithin(schedule, await orgTimezone(tx), now);
+
+  await tx
+    .update(broadcastSchedules)
+    .set({ ...(next ? { nextRunAt: next } : { state: 'ended', nextRunAt: null }), updatedAt: now })
+    .where(eq(broadcastSchedules.broadcastId, schedule.broadcastId));
+};
+
 /**
  * Every minute: recurring broadcasts that are due make their run (claimed, so
  * one server makes it), each in its own savepoint so one failing doesn't stop
@@ -95,7 +107,7 @@ const makeRun = async (tx: Db, schedule: ScheduleRow, due: Date) => {
 export const runSchedules = () =>
   withSystem('broadcasts: recurring runs', async (tx) => {
     const due = await tx
-      .select()
+      .select({ schedule: broadcastSchedules, open: openOrg(broadcastSchedules) })
       .from(broadcastSchedules)
       .where(
         and(eq(broadcastSchedules.state, 'active'), lte(broadcastSchedules.nextRunAt, sql`now()`)),
@@ -103,10 +115,11 @@ export const runSchedules = () =>
       .for('update', { skipLocked: true })
       .limit(200);
 
-    await inOrder(due, (schedule) =>
-      withOrg(schedule.orgId, (sp) =>
-        schedule.nextRunAt ? makeRun(sp, schedule, schedule.nextRunAt) : Promise.resolve(),
-      ).catch((error: unknown) =>
+    await inOrder(due, ({ schedule, open }) =>
+      withOrg(schedule.orgId, async (sp) => {
+        if (!open) await passTime(sp, schedule);
+        else if (schedule.nextRunAt) await makeRun(sp, schedule, schedule.nextRunAt);
+      }).catch((error: unknown) =>
         log.error(
           { broadcast: schedule.broadcastId, err: error },
           'could not make a recurring broadcast’s run',

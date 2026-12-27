@@ -3,12 +3,15 @@ import { type Db, newId, organizations, withOrg } from '@erxes/core-db';
 import { z } from 'zod';
 import { config } from '~/config';
 import { logger } from '~/logger';
-import { defineJob, describeError } from '~/modules/jobs/jobs';
+import { lateSince, MISSED } from '~/lib/lateness';
+import { defineJob, describeError, type Job } from '~/modules/jobs/jobs';
 import { AttachmentMissing, type FileAttachment, readAttachments } from './attachments';
 import { type EmailOrigin, queueDeliveries, settleDelivery } from './deliveries';
 import { MailConnectionOff, openMailConnection } from './mailConnections';
+import { isAuthSource } from './ramp';
 import { decideAtSend } from './sendGate';
 import { connectionFrom, ownFrom, serverFrom } from './sender';
+import { tagHeaders } from './tagHeaders';
 import { EmailPayload, type InlineImage, renderEmail } from './templates';
 import { type DeliveryProvider, orgTransport, serverProvider, serverTransport } from './transport';
 
@@ -73,32 +76,6 @@ const logRefusal = (to: string) => {
   if (domain === 'bounce.invalid') throw new SmtpRefusal('550 5.1.1 No such user', 550);
 
   if (domain === 'busy.invalid') throw new SmtpRefusal('421 4.7.0 Try again later', 421);
-};
-
-/**
- * Headers that make the provider's events (`events/`) come back with the
- * organisation and the delivery row: SendGrid's unique args, SES's message
- * tags and the configuration set that publishes them. Another SMTP server
- * reports nothing.
- */
-const tagHeaders = (
-  provider: DeliveryProvider,
-  tag: { orgId: string; deliveryId: string; configurationSet?: string },
-): Record<string, string> => {
-  if (provider === 'sendgrid') {
-    return {
-      'X-SMTPAPI': JSON.stringify({
-        unique_args: { erxes_org: tag.orgId, erxes_delivery: tag.deliveryId },
-      }),
-    };
-  }
-
-  if (provider !== 'ses') return {};
-
-  return {
-    'X-SES-MESSAGE-TAGS': `erxes_org=${tag.orgId}, erxes_delivery=${tag.deliveryId}`,
-    ...(tag.configurationSet ? { 'X-SES-CONFIGURATION-SET': tag.configurationSet } : {}),
-  };
 };
 
 /** The log driver: kept for the tests, refusing `.invalid` addresses as a server would. */
@@ -275,65 +252,96 @@ const settle = async (...args: Parameters<typeof settleDelivery>) => {
   }
 };
 
-export const emailJob = defineJob({
-  queue: 'email.send',
-  timeoutSeconds: 60,
-  retry: { attempts: 6 },
-  concurrency: 5,
-  payload: EmailJobPayload,
-  async handle(job) {
-    const { payload } = job;
+/** Sends a queued email and logs the try; throws to try again. */
+const sendQueued = async ({
+  orgId,
+  payload,
+  lastAttempt,
+}: Job<z.output<typeof EmailJobPayload>>) => {
+  const rendered = payload.template === 'rendered';
+  // Unknown when the route itself can't be found (the settings, the server's address).
+  let provider: DeliveryProvider | null = null;
 
-    // Suppressed since it was queued, held by the ramp, or let through now.
-    const go = await withOrg(job.orgId, async (tx) => {
-      const decision = await decideAtSend(tx, payload.deliveryId);
+  try {
+    const route = await routeFor(orgId, payload.connectionId);
 
-      if (!decision.send && decision.until)
-        await emailJob.enqueue(tx, { orgId: job.orgId, payload, runAt: decision.until });
+    provider = route.provider;
+    await route.send({
+      to: payload.to,
+      cc: 'cc' in payload ? payload.cc : undefined,
+      replyTo: 'replyTo' in payload ? payload.replyTo : undefined,
+      fromName: 'fromName' in payload ? payload.fromName : undefined,
+      fromEmail: 'fromEmail' in payload ? payload.fromEmail : undefined,
+      attachments: rendered ? payload.attachments : undefined,
+      files: rendered ? await readAttachments(orgId, payload.fileIds ?? []) : undefined,
+      deliveryId: payload.deliveryId,
+      ...renderEmail(payload),
+    });
+  } catch (error) {
+    // A missing file or a connection that is off doesn't come back by trying again.
+    const hopeless = error instanceof AttachmentMissing || error instanceof MailConnectionOff;
 
-      return decision.send;
+    await settle(orgId, payload.deliveryId, {
+      sent: false,
+      provider,
+      error: describeError(error),
+      final: lastAttempt || hopeless,
     });
 
-    if (!go) return;
+    if (hopeless) return;
 
-    const rendered = payload.template === 'rendered';
-    // Unknown when the route itself can't be found (the settings, the server's address).
-    let provider: DeliveryProvider | null = null;
+    throw error;
+  }
 
-    try {
-      const route = await routeFor(job.orgId, payload.connectionId);
+  await settle(orgId, payload.deliveryId, { sent: true, provider });
+};
 
-      provider = route.provider;
-      await route.send({
-        to: payload.to,
-        cc: 'cc' in payload ? payload.cc : undefined,
-        replyTo: 'replyTo' in payload ? payload.replyTo : undefined,
-        fromName: 'fromName' in payload ? payload.fromName : undefined,
-        fromEmail: 'fromEmail' in payload ? payload.fromEmail : undefined,
-        attachments: rendered ? payload.attachments : undefined,
-        files: rendered ? await readAttachments(job.orgId, payload.fileIds ?? []) : undefined,
-        deliveryId: payload.deliveryId,
-        ...renderEmail(payload),
+const emailJobOn = (queue: string, whileClosed?: string) => {
+  const definition = defineJob({
+    queue,
+    whileClosed,
+    timeoutSeconds: 60,
+    retry: { attempts: 6 },
+    concurrency: 5,
+    payload: EmailJobPayload,
+    async handle(job) {
+      const { payload } = job;
+
+      if (lateSince()) {
+        await settle(job.orgId, payload.deliveryId, {
+          sent: false,
+          provider: null,
+          error: MISSED,
+          final: true,
+        });
+
+        return;
+      }
+
+      // Suppressed since it was queued, held by the ramp, or let through now.
+      const go = await withOrg(job.orgId, async (tx) => {
+        const decision = await decideAtSend(tx, payload.deliveryId);
+
+        if (!decision.send && decision.until)
+          await definition.enqueue(tx, { orgId: job.orgId, payload, runAt: decision.until });
+
+        return decision.send;
       });
-    } catch (error) {
-      // A missing file or a connection that is off doesn't come back by trying again.
-      const hopeless = error instanceof AttachmentMissing || error instanceof MailConnectionOff;
 
-      await settle(job.orgId, payload.deliveryId, {
-        sent: false,
-        provider,
-        error: describeError(error),
-        final: job.lastAttempt || hopeless,
-      });
+      if (go) await sendQueued(job);
+    },
+  });
 
-      if (hopeless) return;
+  return definition;
+};
 
-      throw error;
-    }
+export const emailJob = emailJobOn('email.send');
 
-    await settle(job.orgId, payload.deliveryId, { sent: true, provider });
-  },
-});
+/** The emails someone waits for to get in (`isAuthSource`). */
+export const accountEmailJob = emailJobOn(
+  'email.account',
+  'members sign in to a closed workspace to read why, and its owners are told that it closed',
+);
 
 /** An email to queue; `customerId` when it goes to a customer (their timeline shows it). */
 type Outgoing = EmailPayload & { customerId?: string | null };
@@ -378,7 +386,7 @@ export const sendEmail = async (
 
   const jobs = emails.filter(({ id }) => !holds.has(id) || untilOf(id));
 
-  await emailJob.enqueueAll(
+  await (isAuthSource(origin.source) ? accountEmailJob : emailJob).enqueueAll(
     client,
     jobs.map(({ id, payload }) => ({
       orgId,

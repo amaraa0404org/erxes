@@ -15,6 +15,7 @@ import { describeError, defineJob, defineSchedule } from '~/modules/jobs/jobs';
 import { logger } from '~/logger';
 import { postOutbound } from '~/lib/outbound';
 import { oneRow } from '~/lib/rows';
+import { openOrg, requireOpen } from '~/modules/plans/standing';
 import { openSecret } from '~/modules/secrets/vault';
 import { signPayload } from '~/modules/webhooks/webhookDelivery';
 import { securityAlert } from './alerts';
@@ -91,6 +92,8 @@ export const sendBatch = async ({ row, secret, header }: StreamToSend, body: str
 /** The stream's next batch after its cursor, in chain order, or null when it is removed or paused. */
 const nextBatch = (orgId: string, streamId: string) =>
   withOrg(orgId, async (tx) => {
+    await requireOpen(tx);
+
     const stream = await streamToSend(tx, streamId);
 
     if (stream?.row.status !== 'active') return null;
@@ -223,6 +226,7 @@ export const auditStreamsSchedule = defineSchedule({
         .where(
           and(
             eq(auditStreams.status, 'active'),
+            openOrg(auditStreams),
             exists(
               tx
                 .select({ one: sql`1` })

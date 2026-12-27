@@ -63,6 +63,11 @@ export const PluginJobDelivery = z.object({
   /** 1 on the first try. */
   attempt: z.int().min(1),
   payload: z.record(z.string(), z.unknown()),
+  /**
+   * When it was due, if that is over 24 hours ago: the workspace was closed. Write to no person
+   * about it any more.
+   */
+  late: z.iso.datetime().optional(),
 });
 
 export type PluginJobDelivery = z.infer<typeof PluginJobDelivery>;

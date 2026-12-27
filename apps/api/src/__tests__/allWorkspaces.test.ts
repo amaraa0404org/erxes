@@ -11,6 +11,7 @@ import { eq, sql, type SQL } from 'drizzle-orm';
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vite-plus/test';
 import { signAuditCheckpoints } from '~/modules/audit/checkpoints';
+import { loggedEmails } from '~/modules/email/email';
 import { localPath } from '~/modules/files/diskStorage';
 import { allWorkspaces } from '~/modules/organizations/workspaces.service';
 import { adminDb, useTestDatabase } from './db';
@@ -25,6 +26,8 @@ const names = async (search: string) =>
 
 const shown = async (show: 'active' | 'closed' | 'deleted') =>
   (await allWorkspaces.list({ show })).rows.map((row) => row.name);
+
+const told = () => loggedEmails.map(({ to, subject }) => `${to}: ${subject}`);
 
 const rows = async (query: SQL) => (await adminDb().execute(query)).rows.length;
 
@@ -101,7 +104,7 @@ describe('every workspace, as an extension manages them', { timeout: 120_000 }, 
 
     expect(await shown('active')).toEqual(['100% Goods', 'Acme', 'Globex', 'Zoo']);
 
-    await allWorkspaces.setStatus(orgId, 'suspended');
+    await allWorkspaces.setStatus(orgId, 'suspended', { reason: 'Unpaid since May' });
     expect(await shown('active')).toEqual(['100% Goods', 'Acme', 'Globex']);
     expect(await shown('closed')).toEqual(['Zoo']);
 
@@ -121,27 +124,71 @@ describe('every workspace, as an extension manages them', { timeout: 120_000 }, 
     ).rejects.toMatchObject({ code: 'TAKEN' });
   });
 
-  it('closes and opens one, which its owners read in the audit log', async () => {
-    await allWorkspaces.setStatus(t.ids.org, 'suspended');
-    await allWorkspaces.setStatus(t.ids.org, 'suspended');
+  it('closes and opens one: its owners read why by email, on its page and in the audit log', async () => {
+    const reason = 'The invoice of May is unpaid.\n\nWrite to billing@shop.test.';
 
-    expect(await allWorkspaces.get(t.ids.org)).toMatchObject({ status: 'suspended' });
+    await settle();
+    loggedEmails.length = 0;
+    await allWorkspaces.setStatus(t.ids.org, 'suspended', { reason });
+    await allWorkspaces.setStatus(t.ids.org, 'suspended', { reason });
+    // Its owners get their email while it is closed, and once.
+    await settle();
+    expect(told()).toEqual(['owner@acme.mn: Acme is closed']);
+    expect(loggedEmails[0]?.text).toContain('Write to billing@shop.test.');
+
+    expect(await t.owner().saas.plan({})).toMatchObject({ closedReason: reason });
+    expect(await t.member().saas.plan({})).toMatchObject({
+      organizationStatus: 'suspended',
+      closedReason: null,
+    });
+
+    expect(await allWorkspaces.get(t.ids.org)).toMatchObject({
+      status: 'suspended',
+      closedReason: reason,
+    });
     await expect(t.owner().customers.list({})).rejects.toMatchObject({
       code: 'ORGANIZATION_DISABLED',
     });
     await expect(t.other().customers.list({})).resolves.toMatchObject({ totalCount: 0 });
 
     await allWorkspaces.setStatus(t.ids.org, 'active');
+    await settle();
+    expect(told()).toEqual(['owner@acme.mn: Acme is closed', 'owner@acme.mn: Acme is open again']);
+    expect(await allWorkspaces.get(t.ids.org)).toMatchObject({ closedReason: null });
 
     const { data } = await t.owner().audit.list({ action: 'organization.status_changed' });
 
     expect(data.map((entry) => entry.changes)).toEqual([
-      { status: ['suspended', 'active'] },
-      { status: ['active', 'suspended'] },
+      { status: ['suspended', 'active'], reason: [reason, null] },
+      { status: ['active', 'suspended'], reason: [null, reason] },
     ]);
     await expect(allWorkspaces.setStatus('nobody', 'active')).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
+  });
+
+  it('keeps one closed that was closed before it was deleted and restored', async () => {
+    loggedEmails.length = 0;
+    await allWorkspaces.setStatus(t.ids.org, 'suspended', { reason: 'Unpaid' });
+    await allWorkspaces.remove(t.ids.org);
+    // Asked twice: told once.
+    await allWorkspaces.remove(t.ids.org);
+    await allWorkspaces.restore(t.ids.org);
+
+    expect(await allWorkspaces.get(t.ids.org)).toMatchObject({
+      status: 'suspended',
+      closedReason: 'Unpaid',
+      deletedAt: null,
+    });
+    await allWorkspaces.setStatus(t.ids.org, 'active');
+    await expect(t.owner().customers.list({})).resolves.toMatchObject({ totalCount: 0 });
+    await settle();
+    expect(told().toSorted()).toEqual([
+      'owner@acme.mn: Acme is closed',
+      'owner@acme.mn: Acme is closed',
+      'owner@acme.mn: Acme is open again',
+      'owner@acme.mn: Acme was deleted',
+    ]);
   });
 });
 

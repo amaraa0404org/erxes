@@ -11,6 +11,7 @@ import type { ZodObject } from 'zod';
 import { currentRunCause, currentImport } from '~/lib/causation';
 import { keysetPage } from '~/lib/keyset';
 import { deleteInBatches } from '~/lib/sequence';
+import { openOrg } from '~/modules/plans/standing';
 
 type EventColumns = Pick<
   typeof events.$inferInsert,
@@ -117,14 +118,15 @@ export const EVENT_QUEUE_PREFIX = 'event.';
 
 /**
  * Removes events older than the retention period. A consumer job whose event
- * is gone has nothing left to do and ends.
+ * is gone has nothing left to do and ends, so a closed organisation keeps its
+ * events: its jobs wait.
  */
 export const pruneEvents = (client: Db, days: number, batchSize = 5000) =>
   deleteInBatches(100, batchSize, () =>
     client.execute(sql`
       delete from ${events} where id in (
         select id from ${events}
-        where created_at < now() - make_interval(days => ${days})
+        where created_at < now() - make_interval(days => ${days}) and ${openOrg(events)}
         limit ${batchSize}
       )
     `),

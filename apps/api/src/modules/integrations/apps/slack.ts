@@ -173,6 +173,7 @@ const Posted = z.object({ ts: z.string(), channel: z.string() });
 
 const sendMessage = appAction<SlackKeys, z.output<typeof SendInput>>({
   key: 'send_message',
+  toPeople: true,
   label: 'Send a message',
   description: 'The app posts a message in a channel',
   fields: [channelField, { key: 'text', label: 'Message', type: 'longtext', required: true }],

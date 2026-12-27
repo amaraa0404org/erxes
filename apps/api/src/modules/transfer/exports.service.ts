@@ -24,6 +24,7 @@ import { customerListWhere } from '~/modules/customers/customerList';
 import { storeServerFile } from '~/modules/files/files.service';
 import { defineJob } from '~/modules/jobs/jobs';
 import { notify } from '~/modules/notifications/notifications.service';
+import { requireOpen } from '~/modules/plans/standing';
 import { transferColumns, valueCell } from './columns';
 import { type Cell, type ExportRecord, exportFile, pageCells } from './exportCells';
 import {
@@ -219,6 +220,8 @@ const collectRows = async (tx: Db, row: ExportRow, recordType: CoreRecordType) =
 
   // Page after page until a short one, or one page past the limit.
   await repeatWhile(MAX_EXPORT_ROWS / PAGE + 1, async () => {
+    await requireOpen(tx);
+
     const page = await pageOf(tx, recordType, where, last);
     const end = page.at(-1);
 
@@ -243,6 +246,8 @@ const pluginRows = async (orgId: string, row: ExportRow) => {
   let cursor: string | null = null;
 
   await repeatWhile(MAX_EXPORT_ROWS / PLUGIN_PAGE + 1, async () => {
+    await withOrg(orgId, requireOpen);
+
     const page = await exportPage(spec, {
       orgId,
       userId: row.createdBy,

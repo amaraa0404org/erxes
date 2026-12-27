@@ -16,6 +16,7 @@ import { wholeList } from '~/lib/keyset';
 import { signJwt } from '~/lib/signing';
 import { portalFor } from '~/modules/customerAuth/customerPortals';
 import { newSecret, sameHash, splitCredential } from '~/modules/oauth/oauthClients';
+import { requireOpenDoor, standingOf } from '~/modules/plans/doors';
 
 /**
  * Portal keys start with their kind's prefix, so secret scanners and people can tell them
@@ -127,6 +128,7 @@ export const portalToken = async (key: string, origin: string | undefined) => {
         portalId: portalKeys.portalId,
         kind: portalKeys.kind,
         hash: portalKeys.secretHash,
+        standing: standingOf(portalKeys),
       })
       .from(portalKeys)
       .where(
@@ -146,6 +148,8 @@ export const portalToken = async (key: string, origin: string | undefined) => {
   if (!row || !key.startsWith(KEY_PREFIXES[row.kind])) throw invalidKey();
 
   if (!sameHash(row.hash, secret)) throw invalidKey();
+
+  requireOpenDoor(row.standing);
 
   const { kind } = row;
 

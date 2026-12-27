@@ -31,6 +31,8 @@ export interface Listening {
   /** These go out as one message every `FLUSH_MS`. */
   changed: (topic: StreamTopic) => void;
   resync: () => void;
+  /** Ends the stream after a refetch of everything; the browser asks for a new one. */
+  end: () => void;
 }
 
 interface Listener {
@@ -63,7 +65,7 @@ const countStream = (key: string) => {
 };
 
 /** Collects what changed and sends it as one message every `FLUSH_MS`. */
-const batcher = (send: (event: string, data?: StreamData) => void) => {
+const batcher = (send: (event: string, data?: StreamData) => void, end: () => void) => {
   let resync = false;
   const topics = new Set<StreamTopic>();
   let timer: NodeJS.Timeout | null = null;
@@ -92,6 +94,10 @@ const batcher = (send: (event: string, data?: StreamData) => void) => {
     resync: () => {
       resync = true;
       soon();
+    },
+    end: () => {
+      send('resync');
+      end();
     },
   };
 
@@ -131,7 +137,7 @@ export const openEvents = (req: Request, res: Response, listener: Listener) => {
   const send = (event: string, data: StreamData = {}) =>
     void res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 
-  const { tell, stop } = batcher(send);
+  const { tell, stop } = batcher(send, () => void res.end());
   const onSignal = (signal: LiveSignal) => listener.onSignal(signal, tell);
   const onState = (connected: boolean) => send('hello', { mode: connected ? 'live' : 'polling' });
   const onResync = () => send('resync');

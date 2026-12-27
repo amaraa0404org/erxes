@@ -264,6 +264,7 @@ export const sendCode = async (
     await sendSms(tx, requestOrgId(), {
       to: address.value,
       text: fillCodeMessage(portal.codeSmsText ?? defaults.sms, values),
+      until: new Date(Date.now() + CODE_SECONDS * 1000).toISOString(),
       ...(portal.smsConnectionId && { connectionId: portal.smsConnectionId }),
     });
   }

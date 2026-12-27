@@ -1,5 +1,4 @@
 import {
-  CoreEvent,
   PluginAccess,
   type PluginAgentSetup,
   PluginAgentSetupRequest,
@@ -11,6 +10,7 @@ import {
 } from '@erxes/core-contract';
 import { z } from 'zod';
 import { bodyDigest, verifyCoreToken, type VerifyOptions } from './coreToken';
+import { DeliveredEvent } from './deliveredEvent';
 
 /** The signed-in member a plugin UI calls the plugin's API for. */
 export interface PluginMember {
@@ -75,18 +75,6 @@ export interface CoreCall {
   runId: string;
   stepId: string;
 }
-
-/** An event core delivered to the plugin's `<api.url>/events` (from its manifest's `subscriptions`). */
-export const DeliveredEvent = z.object({
-  id: z.string(),
-  type: z.string(),
-  organizationId: z.string(),
-  createdAt: z.string(),
-  // The JSON body carries ISO strings, where `CoreEvent` reads the row's dates.
-  data: CoreEvent.extend({ occurredAt: z.iso.datetime(), createdAt: z.iso.datetime() }),
-});
-
-export type DeliveredEvent = z.infer<typeof DeliveredEvent>;
 
 const member = (claims: {
   sub: string;

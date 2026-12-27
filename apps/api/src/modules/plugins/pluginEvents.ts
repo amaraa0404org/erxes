@@ -10,6 +10,7 @@ import {
 } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
+import { lateSince } from '~/lib/lateness';
 import { isAddressed } from '~/modules/events/addressed';
 import type { EventConsumer } from '~/modules/events/consumers';
 import { defineJob } from '~/modules/jobs/jobs';
@@ -112,7 +113,7 @@ const loadDelivery = (orgId: string, plugin: string, eventId: string) =>
   });
 
 /**
- * One delivery: POST `{ id, type, organizationId, createdAt, data }` to
+ * One delivery: POST `{ id, type, organizationId, createdAt, data, late? }` to
  * `<api.url>/events` with a 5-minute core token (`aud` the plugin, `sha` the
  * body's digest) and `Idempotency-Key: <event id>`. Anything but 2xx retries:
  * 10 attempts, each wait about twice the last (2 min first), up to 8 hours
@@ -138,6 +139,7 @@ export const pluginEventJob = defineJob({
       organizationId: job.orgId,
       createdAt: event.createdAt.toISOString(),
       data: CoreEvent.parse(event),
+      late: lateSince()?.toISOString(),
     });
 
     await deliverToPlugin({

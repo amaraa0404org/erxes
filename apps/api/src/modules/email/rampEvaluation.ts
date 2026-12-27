@@ -3,6 +3,7 @@ import { gte, inArray, sql } from 'drizzle-orm';
 import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { defineSchedule } from '~/modules/jobs/jobs';
+import { openOrg } from '~/modules/plans/standing';
 import { isActive, limitOf, RAMP_RULES, type RampRow, rampMode, rampOf } from './ramp';
 import { noticeHalted, noticeMissingEventsKey } from './rampNotices';
 
@@ -115,10 +116,10 @@ export const evaluateRamp = async (client: Db) => {
   return verdict;
 };
 
-/** Every organisation that sent email, each in its own scope; one that fails doesn't stop the rest. */
+/** Every open organisation that sent email, each in its own scope; one that fails doesn't stop the rest. */
 const evaluateRamps = async () => {
   const orgIds = await withSystem('email ramp', (tx) =>
-    tx.select({ orgId: emailRamps.orgId }).from(emailRamps),
+    tx.select({ orgId: emailRamps.orgId }).from(emailRamps).where(openOrg(emailRamps)),
   );
 
   await inOrder(orgIds, async ({ orgId }) => {

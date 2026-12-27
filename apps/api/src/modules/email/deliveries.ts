@@ -17,6 +17,7 @@ import { and, eq, ilike, inArray, sql } from 'drizzle-orm';
 import { containsPattern, keysetPage } from '~/lib/keyset';
 import { inOrder } from '~/lib/sequence';
 import { recordActivity } from '~/modules/activities/record';
+import { openOrg } from '~/modules/plans/standing';
 import { recordSent, suppressedOf } from './addresses';
 import { admitEmails, countSent, type RampHold } from './ramp';
 
@@ -261,12 +262,16 @@ export const listDeliveries = (
         .limit(limit),
   );
 
-/** Older than `KEEP_DAYS`, 10 000 a run (the hourly cleanup, across organisations). */
+/**
+ * Older than `KEEP_DAYS`, 10 000 a run (the hourly cleanup, across organisations). A closed
+ * organisation's stay: its emails wait.
+ */
 export const pruneEmailDeliveries = async (client: Db) => {
   const result = await client.execute(sql`
     delete from ${emailDeliveries} where id in (
       select id from ${emailDeliveries}
-      where created_at < now() - make_interval(days => ${KEEP_DAYS}) limit 10000
+      where created_at < now() - make_interval(days => ${KEEP_DAYS}) and ${openOrg(emailDeliveries)}
+      limit 10000
     )
   `);
 

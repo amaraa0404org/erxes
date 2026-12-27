@@ -1,4 +1,5 @@
 import { CORE_API_PREFIX } from '@erxes/core-contract';
+import { PAUSED_RETRY_AFTER } from '@erxes/plugin-sdk/standing';
 import { CONTEXT_LOGGER_SYMBOL, LoggingHandlerPlugin } from '@orpc/experimental-pino';
 import { OpenAPIHandler } from '@orpc/openapi/node';
 import type { AnyContractRouter } from '@orpc/contract';
@@ -21,7 +22,11 @@ export const serveRouter = (router: Router<AnyContractRouter, CoreContext>): Req
       }),
     ],
     clientInterceptors: [
-      onError((error) => {
+      onError((error, { context }) => {
+        // A paused organisation (`requireOpenDoor`): when to ask again.
+        if (error instanceof ORPCError && error.code === 'WORKSPACE_PAUSED')
+          context.res?.set('Retry-After', String(PAUSED_RETRY_AFTER));
+
         // Input that fails the contract: one stable code, with zod's issues.
         if (error instanceof ORPCError && error.cause instanceof ValidationError) {
           throw invalidInput(error.cause);
