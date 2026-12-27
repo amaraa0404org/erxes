@@ -125,6 +125,7 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
   `SIGN_IN_APPS` for other sites. It checks the file first, each site's key too, and changes nothing
   when one is wrong. Then `wrangler secret put SIGN_IN_URL --name erxes-core` turns it
   on, and `wrangler secret delete` off.
+- **Workspaces had addresses of their own before**: [Moving to a new address](../docs/moving-address.md).
 - **Plugins**: each plugin's `README.md`. Hyperdrive reaches Postgres through its VPC service, with
   one configuration per plugin role. Create it with `--caching-disabled`: a saved answer could be
   old, or another organisation's.

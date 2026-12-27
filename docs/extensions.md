@@ -137,7 +137,8 @@ opens a page of the workspace. Nothing shows there without it, or while it doesn
 
 - `/core/v1/x/<name>/…` reaches `fetch` with the `Visitor`: who it is, and their workspace. Only a
   signed-in browser gets there, and a suspended workspace still does, so it can pay. Someone signed
-  out who opens such an address signs in first and comes back to it.
+  out who opens such an address signs in first and comes back to it. The `Visitor`'s `email` is
+  surely theirs, or empty; `workspace.memberEmail` is what the workspace wrote down, only to write to.
 - `/core/v1/x/<name>/public/…` reaches `publicFetch` for anyone, with a rate limit. Check the
   signature of what calls.
 
