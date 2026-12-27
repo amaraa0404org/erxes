@@ -95,6 +95,7 @@ test('a team employee gets a role at hiring and uses the team role picker afterw
   await page.getByRole('combobox', { name: 'Role' }).click();
   await page.getByRole('option', { name: reader.name }).click();
   await expectAccessible(page);
+  await page.getByRole('radio', { name: 'Custom' }).click();
   await page.getByRole('textbox', { name: 'Its name' }).fill('Daily reporter');
   await page.getByRole('textbox', { name: 'What it does' }).fill('Report new customers daily.');
   await page.getByRole('button', { name: 'Hire Daily reporter' }).click();

@@ -3,7 +3,7 @@ import { messageOf, orpc } from '@erxes/core-contract/client';
 import { IconLock, IconSend2 } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, IconTip, Input } from 'erxes-ui';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PermissionLabel } from './Escalation';
 import { WorkActions, type WorkT } from './WorkParts';
 
@@ -12,13 +12,18 @@ const ReplyBox = ({
   pending,
   t,
   onSend,
+  onCancel,
 }: {
   pending: boolean;
   t: WorkT;
   onSend: (text: string) => void;
+  onCancel: () => void;
 }) => {
   const [text, setText] = useState('');
+  const box = useRef<HTMLInputElement>(null);
   const words = text.trim();
+
+  useEffect(() => box.current?.focus(), []);
 
   return (
     <form
@@ -30,12 +35,21 @@ const ReplyBox = ({
       }}
     >
       <Input
+        ref={box}
         value={text}
         maxLength={2000}
         aria-label={t('answer', 'Answer')}
-        placeholder={t('or-reply', 'Or reply…')}
         onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+
+          event.stopPropagation();
+          onCancel();
+        }}
       />
+      <Button type="button" variant="ghost" tone="muted" className="shrink-0" onClick={onCancel}>
+        {t('cancel', 'Cancel')}
+      </Button>
       <IconTip label={t('send', 'Send')}>
         <Button
           type="submit"
@@ -54,6 +68,8 @@ const ReplyBox = ({
 
 export const WorkQuestion = ({ work, t }: { work: AssistantWork; t: WorkT }) => {
   const client = useQueryClient();
+  const [replying, setReplying] = useState(false);
+  const other = useRef<HTMLButtonElement>(null);
 
   const answer = useMutation(
     orpc.assistantWorks.answer.mutationOptions({
@@ -77,13 +93,28 @@ export const WorkQuestion = ({ work, t }: { work: AssistantWork; t: WorkT }) => 
             {option}
           </Button>
         ))}
+        {work.canAnswer && (
+          <Button
+            ref={other}
+            variant="outline"
+            aria-expanded={replying}
+            disabled={answer.isPending}
+            onClick={() => setReplying(!replying)}
+          >
+            {t('other', 'Other…')}
+          </Button>
+        )}
         <WorkActions work={work} t={t} />
       </div>
-      {work.canAnswer && (
+      {work.canAnswer && replying && (
         <ReplyBox
           pending={answer.isPending}
           t={t}
           onSend={(text) => answer.mutate({ id: work.id, text })}
+          onCancel={() => {
+            setReplying(false);
+            other.current?.focus();
+          }}
         />
       )}
       {!work.canAnswer && work.question.permission && (

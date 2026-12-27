@@ -12,6 +12,14 @@ export const server = {
   problems: [] as string[],
 };
 
+/** The one event a workflow can start on. */
+export const CATALOG = {
+  triggers: [
+    { type: 'core.customer.created', label: 'Customer created', plugin: null, source: 'core' },
+  ],
+  actions: [],
+};
+
 const change = (id: string, over: Record<string, unknown>) => {
   server.automations = server.automations.map((row) => (row.id === id ? { ...row, ...over } : row));
 

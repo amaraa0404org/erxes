@@ -21,9 +21,9 @@ export const EMPLOYEE = {
   inTeam: true,
   paused: false,
   monthlyTokenLimit: null,
-  avatarBody: 'squircle',
-  avatarColor: 'blue',
-  avatarExpression: 'attentive',
+  avatarBody: 'squircle' as const,
+  avatarColor: 'blue' as const,
+  avatarExpression: 'attentive' as const,
   usedThisMonth: 0,
   runsOn: { provider: 'openai', model: 'gpt-a' },
   plugins: [],
@@ -142,6 +142,26 @@ export const button = (name: string) =>
   );
 
 export const press = (name: string) => act(async () => button(name)?.click());
+
+/** The choices on screen, or those that are picked. */
+export const choices = (state = '') =>
+  [...document.querySelectorAll<HTMLElement>(`:is([role="radio"], [role="checkbox"])${state}`)].map(
+    (each) => each.textContent,
+  );
+
+/** Picks the choice a member sees by this name. */
+export const pick = (name: string) =>
+  act(async () =>
+    [...document.querySelectorAll<HTMLElement>('[role="radio"], [role="checkbox"]')]
+      .find((each) => each.textContent === name)
+      ?.click(),
+  );
+
+/** The box named by its label alone, with no words beside it. */
+export const box = (name: string) =>
+  document.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+    `input[aria-label="${name}"], textarea[aria-label="${name}"]`,
+  );
 
 /** Types into a field the way React hears it. */
 export const fill = (field: HTMLInputElement | HTMLTextAreaElement | null, text: string) =>

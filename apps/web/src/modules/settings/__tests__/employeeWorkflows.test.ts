@@ -2,18 +2,9 @@
 import { createElement } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import {
-  automationOf,
-  button,
-  directReplies,
-  EMPLOYEE,
-  field,
-  fill,
-  LAST_PAGE,
-  press,
-} from './employee';
+import { automationOf, button, directReplies, EMPLOYEE, LAST_PAGE, press } from './employee';
 import { mount, setUpSettings, unmount } from './settingsHarness';
-import { server, write } from './workflowServer';
+import { CATALOG, server, write } from './workflowServer';
 
 /** The actions the signed-in member may not do. */
 const member = { denied: [] as string[] };
@@ -51,10 +42,7 @@ const ANSWERS: Record<string, () => unknown> = {
   '/core/v1/assistant/models': () => ({ data: [] }),
   '/core/v1/assistant/works/given': () => ({ data: [], pageInfo: LAST_PAGE }),
   '/core/v1/automations': () => ({ data: server.automations }),
-  '/core/v1/automations/catalog': () => ({
-    triggers: [{ type: 'core.customer.created', label: 'Customer created', plugin: null }],
-    actions: [],
-  }),
+  '/core/v1/automations/catalog': () => CATALOG,
 };
 
 const answer = async (request: Request) => {
@@ -195,48 +183,10 @@ describe("an AI employee's workflows", () => {
   });
 
   it('heads the quick starts of an employee with no workflows', async () => {
-    const page = await open(`${PAGE}?tab=workflows`, 'Weekly Monday check');
+    const page = await open(`${PAGE}?tab=workflows`, 'Weekly review');
 
     expect(page.querySelector('h2')?.textContent).toBe('Start with a routine');
     expect(button('New workflow')).toBeDefined();
-  });
-
-  it('opens the form of a quick start, filled in, and makes nothing until it is saved', async () => {
-    const page = await open(`${PAGE}?tab=workflows`, 'Weekly Monday check');
-
-    await press('Weekly Monday checkEvery Mon · 09:00');
-    await vi.waitFor(() => expect(field('Name')?.value).toBe('Weekly Monday check'));
-    expect(field('Task')?.value).toContain('Look back at last week');
-    expect(server.sent).toEqual([]);
-
-    await fill(field('Task'), 'Count last week’s orders');
-    await press('Save & turn on');
-    await vi.waitFor(() =>
-      expect(document.body.textContent).toContain('Weekly Monday check is on'),
-    );
-
-    expect(server.sent).toEqual([
-      [
-        'POST /automations',
-        {
-          name: 'Weekly Monday check',
-          definition: {
-            trigger: { kind: 'schedule', every: 'week', at: '09:00', weekdays: [1] },
-            steps: [
-              {
-                id: 'ai',
-                type: 'ai',
-                agentId: 'user-9',
-                goal: 'Count last week’s orders',
-              },
-            ],
-            reentry: 'always',
-          },
-        },
-      ],
-      ['POST /automations/made-1/activate', expect.anything()],
-    ]);
-    await vi.waitFor(() => expect(page.textContent).toContain('Active'));
   });
 
   it('runs one now, and as a test while it is off', async () => {
@@ -264,60 +214,6 @@ describe("an AI employee's workflows", () => {
       ['POST /automations/flow-1/start', { test: true }],
     ]);
     expect(server.automations[0]?.status).toBe('paused');
-  });
-
-  it('keeps the sheet open on what core refused, and the next try changes the same workflow', async () => {
-    server.problems = ['Choose who does it'];
-    await open(`${PAGE}?tab=workflows`, 'Weekly Monday check');
-
-    await press('New workflow');
-    await vi.waitFor(() => expect(field('Task')).not.toBeNull());
-    await fill(field('Task'), 'List overdue invoices');
-    await press('Save & turn on');
-    await vi.waitFor(() =>
-      expect(document.querySelector('[role="alert"]')?.textContent).toBe('Choose who does it'),
-    );
-
-    server.problems = [];
-    await press('Save & turn on');
-    await vi.waitFor(() => expect(document.body.textContent).toContain('Desk · Daily is on'));
-
-    expect(server.sent.map(([what]) => what)).toEqual([
-      'POST /automations',
-      'POST /automations/made-1/activate',
-      'PATCH /automations/made-1',
-      'POST /automations/made-1/activate',
-    ]);
-    expect(server.automations).toHaveLength(1);
-    expect(server.automations[0]).toMatchObject({
-      name: 'Desk · Daily',
-      status: 'active',
-      definition: { steps: [{ agentId: 'user-9', goal: 'List overdue invoices' }] },
-    });
-  });
-
-  it('saves a draft without turning it on', async () => {
-    await open(`${PAGE}?tab=workflows`, 'Weekly Monday check');
-    await press('New workflow');
-    await vi.waitFor(() => expect(field('Name')).not.toBeNull());
-    await fill(field('Name'), 'Friday wrap-up');
-    await press('Manual');
-    await press('Save as draft');
-
-    await vi.waitFor(() => expect(document.body.textContent).toContain('Draft'));
-    expect(server.sent).toEqual([
-      [
-        'POST /automations',
-        {
-          name: 'Friday wrap-up',
-          definition: {
-            trigger: { kind: 'manual' },
-            steps: [{ id: 'ai', type: 'ai', agentId: 'user-9', goal: '' }],
-            reentry: 'always',
-          },
-        },
-      ],
-    ]);
   });
 
   it('offers no controls to a member who may only see workflows', async () => {

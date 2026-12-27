@@ -1,18 +1,15 @@
-import type { Automation, AutomationTrigger } from '@erxes/core-contract';
+import type { AutomationTrigger } from '@erxes/core-contract';
 import { isAppEvent } from '@erxes/core-contract/values';
 import { IconBolt, IconClock, IconPlayerPlay } from '@tabler/icons-react';
-import { Button, Input, Label, Sheet, Spinner, Textarea, ToggleGroup, useToast } from 'erxes-ui';
-import { type SyntheticEvent, useId, useState } from 'react';
+import { Button, Sheet, Spinner, ToggleGroup } from 'erxes-ui';
+import type { SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TeamAgent } from '~/modules/assistant/chatAgent';
-import { aiStepOf } from '~/modules/automations/aiWorkflows';
 import type { Catalog } from '~/modules/automations/automationQueries';
 import { CatalogPicker } from '~/modules/automations/builder/CatalogPicker';
 import { ScheduleTriggerSettings } from '~/modules/automations/builder/ScheduleTriggerSettings';
-import type { WorkflowStart } from './QuickStarts';
-import { useSaveWorkflow, workflowDefinition, workflowProblems } from './useSaveWorkflow';
-
-const NAME_MAX = 120;
+import { workflowProblems } from './useSaveWorkflow';
+import { useWorkflowForm, type WorkflowFormProps } from './useWorkflowForm';
+import { TaskPicker, WorkflowName } from './WorkflowTaskFields';
 
 const useWorkflowsText = () => useTranslation('settings', { keyPrefix: 'agents.workflows' }).t;
 
@@ -37,34 +34,6 @@ const STARTS = [
   icon: typeof IconClock;
   trigger: AutomationTrigger;
 }[];
-
-const CADENCES = {
-  minute: 'Every few minutes',
-  hour: 'Hourly',
-  day: 'Daily',
-  week: 'Weekly',
-  month: 'Monthly',
-} as const;
-
-/** What a workflow left without a name is called: "Sara · Daily". */
-const useDefaultName = (
-  agentName: string,
-  trigger: AutomationTrigger,
-  events: Catalog['triggers'],
-) => {
-  const t = useWorkflowsText();
-
-  const about = () => {
-    if (trigger.kind === 'schedule') return t(`cadence.${trigger.every}`, CADENCES[trigger.every]);
-
-    if (trigger.kind === 'event')
-      return events.find(({ type }) => type === trigger.event)?.label ?? t('start.event', 'Event');
-
-    return t('cadence.manual', 'On demand');
-  };
-
-  return `${agentName} · ${about()}`.slice(0, NAME_MAX);
-};
 
 const StartPicker = ({
   trigger,
@@ -147,62 +116,13 @@ const Problems = ({ error }: { error: Error }) => (
   </ul>
 );
 
-interface FormProps {
-  agent: TeamAgent;
-  /** The workflow to change; null makes a new one. */
-  workflow: Automation | null;
-  /** What a new one starts with; null starts it blank. */
-  start: WorkflowStart | null;
-  events: Catalog['triggers'];
-  onDone: () => void;
-}
-
-const useWorkflowForm = ({ agent, workflow, start, events, onDone }: FormProps) => {
+const WorkflowForm = (props: WorkflowFormProps) => {
+  const { workflow, events } = props;
   const t = useWorkflowsText();
-  const { toast } = useToast();
-  const save = useSaveWorkflow(workflow);
-  const step = workflow ? aiStepOf(workflow) : undefined;
-  const original = workflow?.definition.trigger ?? start?.trigger;
-  const [name, setName] = useState(workflow?.name ?? start?.name ?? '');
-  const [goal, setGoal] = useState(step?.goal ?? start?.goal ?? '');
-  const [trigger, setTrigger] = useState<AutomationTrigger>(original ?? STARTS[0].trigger);
-
-  const defaultName = useDefaultName(agent.name, trigger, events);
-
-  const submit = (on: boolean) => {
-    const title = name.trim() || defaultName;
-
-    const definition =
-      workflow && step
-        ? { ...workflow.definition, trigger, steps: [{ ...step, goal: goal.trim() }] }
-        : workflowDefinition(trigger, agent.userId, goal.trim());
-
-    save.mutate(
-      { name: title, definition, on },
-      {
-        onSuccess: (saved) => {
-          toast({
-            title:
-              saved.status === 'active'
-                ? t('turned-on', '{{name}} is on', { name: title })
-                : t('saved', 'Saved'),
-          });
-          onDone();
-        },
-      },
-    );
-  };
-
-  return { name, setName, goal, setGoal, trigger, setTrigger, original, defaultName, save, submit };
-};
-
-const WorkflowForm = (props: FormProps) => {
-  const { agent, workflow, events } = props;
-  const t = useWorkflowsText();
-  const id = useId();
   const form = useWorkflowForm(props);
   const { save, submit } = form;
   const active = workflow?.status === 'active';
+  const disabled = save.isPending || !form.ready;
 
   return (
     <form
@@ -214,51 +134,24 @@ const WorkflowForm = (props: FormProps) => {
     >
       <Sheet.Content>
         <div className="flex flex-col gap-6">
-          <div className="space-y-1.5">
-            <Label htmlFor={`${id}-name`}>{t('name', 'Name')}</Label>
-            <Input
-              id={`${id}-name`}
-              value={form.name}
-              maxLength={NAME_MAX}
-              placeholder={form.defaultName}
-              onChange={(event) => form.setName(event.target.value)}
-            />
-          </div>
+          <WorkflowName form={form} />
           <When
             trigger={form.trigger}
-            original={form.original}
+            original={workflow?.definition.trigger}
             events={events.filter(({ type }) => !isAppEvent(type))}
-            onChange={form.setTrigger}
+            onChange={form.changeTrigger}
           />
-          <div className="space-y-1.5">
-            <Label htmlFor={`${id}-goal`}>{t('task', 'Task')}</Label>
-            <Textarea
-              id={`${id}-goal`}
-              rows={4}
-              value={form.goal}
-              placeholder={t(
-                'task-placeholder',
-                "Optional: specific instructions for this routine, or leave blank to use {{name}}'s brief.",
-                { name: agent.name },
-              )}
-              onChange={(event) => form.setGoal(event.target.value)}
-            />
-          </div>
+          <TaskPicker form={form} />
           {save.error && <Problems error={save.error} />}
         </div>
       </Sheet.Content>
       <Sheet.Footer className="justify-end">
         {!active && (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={save.isPending}
-            onClick={() => submit(false)}
-          >
+          <Button type="button" variant="outline" disabled={disabled} onClick={() => submit(false)}>
             {workflow ? t('save', 'Save') : t('save-draft', 'Save as draft')}
           </Button>
         )}
-        <Button type="submit" disabled={save.isPending}>
+        <Button type="submit" disabled={disabled}>
           {save.isPending && <Spinner size="sm" />}
           {active ? t('save', 'Save') : t('save-on', 'Save & turn on')}
         </Button>
@@ -272,7 +165,10 @@ export const WorkflowSheet = ({
   open,
   onOpenChange,
   ...form
-}: Omit<FormProps, 'onDone'> & { open: boolean; onOpenChange: (open: boolean) => void }) => {
+}: Omit<WorkflowFormProps, 'onDone'> & {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) => {
   const t = useWorkflowsText();
 
   return (

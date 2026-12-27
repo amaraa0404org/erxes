@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { AssistantWork } from '@erxes/core-contract';
-import { createElement } from 'react';
+import { act, createElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { AT, button, fill, press } from '~/modules/settings/__tests__/employee';
@@ -68,14 +68,35 @@ describe('a question an AI employee asks on a record', () => {
 
   it("takes the member's own words", async () => {
     await draw(workOf('needs_you'));
+    expect(document.querySelector('input')).toBeNull();
+    await press('Other…');
+    expect(document.activeElement).toBe(document.querySelector('input'));
     expect(button('Send')?.disabled).toBe(true);
     await fill(document.querySelector('input'), ' The one from May ');
     await press('Send');
     await vi.waitFor(() => expect(sent).toEqual([['work-1/answer', { text: 'The one from May' }]]));
   });
 
+  it('folds the box away again on Cancel and on Escape', async () => {
+    await draw(workOf('needs_you'));
+    await press('Other…');
+    await press('Cancel');
+    expect(document.querySelector('input')).toBeNull();
+
+    await press('Other…');
+    await act(async () =>
+      document
+        .querySelector('input')
+        ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
+    );
+    expect(document.querySelector('input')).toBeNull();
+    expect(document.activeElement).toBe(button('Other…'));
+    expect(sent).toEqual([]);
+  });
+
   it('gives no box to a member who cannot answer', async () => {
     await draw(workOf('needs_you', false));
+    expect(button('Other…')).toBeUndefined();
 
     expect(document.querySelector('input')).toBeNull();
   });

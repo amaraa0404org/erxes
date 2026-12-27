@@ -15,7 +15,6 @@ import {
   PageContainer,
   PageHeader,
   ScrollArea,
-  useConfirm,
 } from 'erxes-ui';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,8 +26,10 @@ import { hasAiProvider, useAssistantProviders } from '~/modules/assistant/provid
 import { useInviteRoles } from '../roles/useRoles';
 import { MemberRoleField } from '../team-members/invite/MemberRoleField';
 import { JobField, NameField } from './BriefFields';
-import { CUSTOM, type HirePreset, useHirePresets } from './hirePresets';
+import { HireChoices } from './HireChoices';
+import type { HirePreset } from './hirePresets';
 import { useHire } from './useHire';
+import { useHireForm } from './useHireForm';
 
 const BloubPicker = lazyNamed(() => import('~/modules/assistant/BloubPicker'), 'BloubPicker');
 const KeyNotice = lazyNamed(() => import('~/modules/assistant/KeyNotice'), 'KeyNotice');
@@ -132,51 +133,17 @@ const Presets = ({
   );
 };
 
-/** The form's fields. A role fills them in, but never over a name or a job someone wrote. */
-const useHireForm = () => {
-  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const { confirm } = useConfirm();
-  const presets = useHirePresets();
-  const [preset, setPreset] = useState(CUSTOM);
-  const [look, setLook] = useState(CUSTOM.look);
-  const [name, setName] = useState('');
-  const [job, setJob] = useState('');
-
-  const fill = (picked: HirePreset) => {
-    setPreset(picked);
-    setLook(picked.look);
-    setJob(picked.job);
-
-    if (!name.trim() || name === preset.name) setName(picked.name);
-  };
-
-  const pick = (picked: HirePreset) => {
-    if (!job.trim() || job === preset.job) {
-      fill(picked);
-
-      return;
-    }
-
-    void confirm({
-      message: t('replace-job', 'Replace the job you wrote?'),
-      options: { okLabel: t('replace', 'Replace') },
-    }).then(() => fill(picked));
-  };
-
-  return { presets, picked: preset.key, pick, look, setLook, name, setName, job, setJob };
-};
-
 const HireForm = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const { defaultRole } = useInviteRoles();
   const { hire, pending } = useHire();
-  const { presets, picked, pick, look, setLook, name, setName, job, setJob } = useHireForm();
+  const form = useHireForm();
+  const { look, name, instructions } = form;
   const [pickedRole, setRole] = useState<string | null>(null);
-  // What is blank is named once they tried to hire.
+  // A blank name is pointed out once they tried to hire.
   const [tried, setTried] = useState(false);
   const role = pickedRole ?? defaultRole;
   const called = name.trim();
-  const instructions = job.trim();
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
@@ -188,24 +155,27 @@ const HireForm = () => {
   return (
     <form onSubmit={submit} className="grid items-start gap-6 md:grid-cols-5 md:gap-8">
       <div className="flex flex-col gap-6 md:col-span-3">
-        <Presets presets={presets} picked={picked} onPick={pick} />
-        <JobField
-          value={job}
-          missing={tried && !instructions}
-          rows={13}
-          placeholder={t(
-            'instructions-placeholder-team',
-            'Each morning, check unpaid invoices and remind the owner of each one.',
-          )}
-          onChange={setJob}
-        />
+        <Presets presets={form.presets} picked={form.preset.key} onPick={form.pick} />
+        {form.custom ? (
+          <JobField
+            value={form.job}
+            missing={false}
+            placeholder={t(
+              'instructions-placeholder-team',
+              'Each morning, check unpaid invoices and remind the owner of each one.',
+            )}
+            onChange={form.setJob}
+          />
+        ) : (
+          <HireChoices form={form} />
+        )}
       </div>
       <div className="overflow-hidden rounded-2xl border bg-card shadow-sm md:sticky md:top-6 md:col-span-2">
-        <Face look={look} onLook={setLook} />
+        <Face look={look} onLook={form.setLook} />
         <div className="grid gap-4 border-t p-5">
-          <NameField value={name} missing={tried && !called} onChange={setName} />
+          <NameField value={name} missing={tried && !called} onChange={form.setName} />
           <MemberRoleField role={role} onChange={setRole} />
-          <Button type="submit" size="xl" disabled={!role} pending={pending}>
+          <Button type="submit" size="xl" disabled={!role || !instructions} pending={pending}>
             <span className="truncate">
               {called ? t('hire', 'Hire {{name}}', { name: called }) : t('hire-unnamed', 'Hire')}
             </span>
@@ -216,7 +186,7 @@ const HireForm = () => {
   );
 };
 
-/** Home › New AI employee: a role, its job, a face and a name. Customer agents are Frontline's. */
+/** Home › New AI employee: a role, its duties, a face and a name. Customer agents are Frontline's. */
 export const NewAgentPage = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const providers = useAssistantProviders();

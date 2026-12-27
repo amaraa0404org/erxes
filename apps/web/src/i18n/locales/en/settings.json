@@ -1955,33 +1955,151 @@
     "job-missing": "Write what it does",
     "look": "Look",
     "position": "Position",
-    "replace-job": "Replace the job you wrote?",
-    "replace": "Replace",
     "presets": {
       "sales": {
         "role": "Sales",
         "name": "Ava",
-        "job": "Follow up on leads so that none goes quiet.\n\n- List the leads nobody contacted in the last 3 days, each with its next step.\n- Before a meeting, sum up the customer: company, past deals, open questions.\n- Draft follow-up messages in short, friendly sentences. A person sends them.\n- Never promise a discount, a price or a delivery date."
+        "goal": "Follow up on leads so that none goes quiet.",
+        "duties": {
+          "quiet": {
+            "label": "Flag quiet leads (3+ days)",
+            "rule": "List the leads nobody contacted in the last 3 days, each with its next step."
+          },
+          "meeting": {
+            "label": "Pre-meeting customer brief",
+            "rule": "Before a meeting, sum up the customer: company, past deals, open questions."
+          },
+          "follow-up": {
+            "label": "Draft follow-up messages",
+            "rule": "Draft a follow-up message for each lead that needs one."
+          },
+          "pricing": {
+            "label": "Hold discounts & pricing",
+            "rule": "Never promise a discount, a price or a delivery date."
+          },
+          "pipeline": {
+            "label": "Weekly pipeline summary",
+            "rule": "Each week, sum up the pipeline: new, moved, won, lost and stuck deals."
+          }
+        }
       },
       "support": {
         "role": "Support",
         "name": "Mia",
-        "job": "Help customers fast and hand over the hard cases well.\n\n- Sort each request: question, problem, complaint or order.\n- Look up the customer’s history before answering, and use it.\n- Draft a short, polite answer in the customer’s language.\n- Give refunds, legal questions and angry customers to a person, with a two-line summary."
+        "goal": "Help customers fast and hand over the hard cases well.",
+        "duties": {
+          "sort": {
+            "label": "Sort incoming requests",
+            "rule": "Sort each request: question, problem, complaint or order."
+          },
+          "history": {
+            "label": "Check customer history",
+            "rule": "Look up the customer’s history before answering, and use it."
+          },
+          "reply": {
+            "label": "Draft reply in customer’s language",
+            "rule": "Draft an answer in the customer’s language."
+          },
+          "hand-off": {
+            "label": "Hand off refunds & legal",
+            "rule": "Give refunds, legal questions and angry customers to a person, with a two-line summary."
+          },
+          "urgent": {
+            "label": "Tag urgent cases",
+            "rule": "Tag a request as urgent when the customer cannot work or money is at risk."
+          }
+        }
       },
       "operations": {
         "role": "Operations",
         "name": "Max",
-        "job": "Keep the team’s day on track.\n\n- In the daily brief, list what is due today, what is late and who owns it.\n- Point out blocked work and what would unblock it.\n- Remind the owner of late work politely, once a day at most.\n- Never close, delete or reassign work unless asked."
+        "goal": "Keep the team’s day on track.",
+        "duties": {
+          "morning": {
+            "label": "Morning due & overdue brief",
+            "rule": "Each morning, list what is due today, what is late and who owns it."
+          },
+          "blocked": {
+            "label": "Spot blocked work",
+            "rule": "Point out blocked work and what would unblock it."
+          },
+          "remind": {
+            "label": "Gentle overdue reminders",
+            "rule": "Remind the owner of late work politely, once a day at most."
+          },
+          "keep": {
+            "label": "Never close or reassign",
+            "rule": "Never close, delete or reassign work unless asked."
+          },
+          "workload": {
+            "label": "Weekly workload summary",
+            "rule": "Each week, show how much open work each person has and who has too much."
+          }
+        }
       },
       "analyst": {
         "role": "Analyst",
         "name": "Leo",
-        "job": "Turn our records into numbers the team can act on.\n\n- Each week, show new customers, leads, conversions and revenue against the week before.\n- Name the biggest change and its likely cause.\n- Say where each number comes from, and when data is missing.\n- Mark every estimate as an estimate."
+        "goal": "Turn our records into numbers the team can act on.",
+        "duties": {
+          "weekly": {
+            "label": "Weekly growth & revenue diff",
+            "rule": "Each week, show new customers, leads, conversions and revenue against the week before."
+          },
+          "change": {
+            "label": "Highlight biggest change",
+            "rule": "Name the biggest change and its likely cause."
+          },
+          "sources": {
+            "label": "Cite data sources & gaps",
+            "rule": "Say where each number comes from, and when data is missing."
+          },
+          "estimates": {
+            "label": "Label estimates clearly",
+            "rule": "Mark every estimate as an estimate."
+          },
+          "monthly": {
+            "label": "Monthly trend digest",
+            "rule": "Each month, show how the main numbers moved over the last six months."
+          }
+        }
       },
       "custom": {
-        "role": "Custom"
+        "role": "Custom",
+        "name": "Sam"
       }
     },
+    "duties": "Duties",
+    "duty-missing": "Pick at least one",
+    "style": "Style",
+    "styles": {
+      "brief": {
+        "label": "Brief",
+        "rule": "Write briefly: a few short sentences at most."
+      },
+      "friendly": {
+        "label": "Friendly",
+        "rule": "Write warmly, in everyday words."
+      },
+      "formal": {
+        "label": "Formal",
+        "rule": "Write formally and politely."
+      }
+    },
+    "approval": "Approval",
+    "approvals": {
+      "ask": {
+        "label": "Draft & ask first",
+        "rule": "Draft messages and changes, and ask a person before you send or save them."
+      },
+      "routine": {
+        "label": "Handle routine",
+        "rule": "Do routine work without asking. Ask a person first about money, promises, deleting and anything unusual."
+      }
+    },
+    "add-rule": "Add custom rule",
+    "custom-rule": "Custom rule",
+    "remove-rule": "Remove rule",
     "paused": "Paused",
     "is-paused": "{{name}} is paused",
     "pause": "Pause",
@@ -2015,20 +2133,44 @@
       "edit-title": "Edit workflow",
       "empty": "No workflows yet",
       "start-heading": "Start with a routine",
-      "quick": {
-        "daily": "Daily morning brief",
-        "weekly": "Weekly Monday check",
-        "customer": "On new customer"
-      },
-      "quick-goal": {
-        "daily": "Write this morning’s brief: what is due today, what is late and who owns it, and what waits for an answer. Most urgent first, ten lines at most.",
-        "weekly": "Look back at last week: new customers, work finished and work still open, each against the week before. End with the three things to do first this week.",
-        "customer": "Look at the new customer and list what is missing from their record. Draft a short welcome message, and name who should follow up."
+      "tasks": {
+        "morning": {
+          "label": "Morning brief",
+          "goal": "Write this morning’s brief: what is due today, what is late and who owns it, and what waits for an answer. Most urgent first, ten lines at most."
+        },
+        "weekly": {
+          "label": "Weekly review",
+          "goal": "Look back at last week: new customers, work finished and work still open, each against the week before. End with the three things to do first this week."
+        },
+        "overdue": {
+          "label": "Overdue check",
+          "goal": "Find the work that is past its due date. List each with its owner and how late it is, and remind each owner politely, once."
+        },
+        "welcome": {
+          "label": "Welcome & check fields",
+          "goal": "Look at the record this is about and list what is missing from it. Draft a short welcome message, and name who should follow up."
+        },
+        "assign": {
+          "label": "Summarize & assign",
+          "goal": "Sum up the record this is about in three lines. Assign it to the teammate who fits best, and say why."
+        },
+        "notify": {
+          "label": "Notify team",
+          "goal": "Tell the team what happened: which record, what changed and who should act. Three lines at most."
+        },
+        "customers": {
+          "label": "Customer summary",
+          "goal": "Sum up our customers: who is new this month, who went quiet and who waits for an answer. Name who to contact first."
+        },
+        "pipeline": {
+          "label": "Pipeline check",
+          "goal": "Go through the open deals: what moved, what is stuck and the next step for each. Biggest first."
+        }
       },
       "quick-when": {
-        "daily": "Every day · 09:00",
+        "morning": "Every day · 09:00",
         "weekly": "Every Mon · 09:00",
-        "customer": "When customer created"
+        "welcome": "When customer created"
       },
       "status": {
         "active": "Active",
@@ -2070,7 +2212,11 @@
         "manual": "On demand"
       },
       "task": "Task",
-      "task-placeholder": "Optional: specific instructions for this routine, or leave blank to use {{name}}'s brief.",
+      "task-placeholder": "Each Friday, list the invoices nobody paid.",
+      "rename": "Rename",
+      "use-brief": "Use employee's brief",
+      "custom": "Custom",
+      "custom-task": "Custom task",
       "save": "Save",
       "save-draft": "Save as draft",
       "save-on": "Save & turn on",

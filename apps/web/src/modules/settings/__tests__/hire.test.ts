@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { act, createElement } from 'react';
+import { createElement } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { EMPLOYEE, field, fill, press } from './employee';
+import { button, choices, EMPLOYEE, field, fill, pick, press } from './employee';
 import { mount, setUpSettings, unmount } from './settingsHarness';
 
 vi.mock('@module-federation/enhanced/runtime', () => ({
@@ -92,17 +92,13 @@ const openLook = async () => {
   await vi.waitFor(() => expect(chosen()).toHaveLength(3));
 };
 
-const pick = (role: string) =>
-  act(async () =>
-    [...document.querySelectorAll<HTMLElement>('[role="radio"]')]
-      .find((each) => each.textContent === role)
-      ?.click(),
-  );
+const PICKED = '[aria-checked="true"]';
 
 describe('hiring an AI employee', () => {
   it('hires who the member named, with its job and face, and opens its page', async () => {
     const page = await open();
 
+    await pick('Custom');
     await fill(field('Its name'), 'Oyu');
     await fill(field('What it does'), 'Checks unpaid invoices.');
     await openLook();
@@ -125,57 +121,103 @@ describe('hiring an AI employee', () => {
     ]);
   });
 
-  it('names what is blank when they try to hire, and hires nobody', async () => {
+  it('hires in one press, with nothing typed', async () => {
     const page = await open();
 
-    await press('Hire');
+    expect(page.querySelector('textarea')).toBeNull();
+    await press('Hire Ava');
+    await vi.waitFor(() => expect(page.textContent).toBe('Its profile'));
 
-    expect(page.textContent).toContain('Give it a name');
-    expect(page.textContent).toContain('Write what it does');
-    expect(hired).toEqual([]);
+    expect(hired).toEqual([
+      expect.objectContaining({
+        name: 'Ava',
+        avatarColor: 'orange',
+        instructions: `Follow up on leads so that none goes quiet.
 
-    await fill(field('What it does'), 'Checks unpaid invoices.');
-    expect(page.textContent).not.toContain('Write what it does');
+- List the leads nobody contacted in the last 3 days, each with its next step.
+- Before a meeting, sum up the customer: company, past deals, open questions.
+- Draft a follow-up message for each lead that needs one.
+- Never promise a discount, a price or a delivery date.
+- Write briefly: a few short sentences at most.
+- Draft messages and changes, and ask a person before you send or save them.`,
+      }),
+    ]);
   });
 
-  it('fills the form in from a role, and hires with the job as edited', async () => {
+  it('writes the brief from the duties, style, approval and rule they picked', async () => {
     const page = await open();
 
     await pick('Support');
-    expect(field('Its name')?.value).toBe('Mia');
-    expect(field('What it does')?.value).toContain('Help customers fast');
-
-    await fill(field('What it does'), 'Answer refunds only.');
+    await pick('Sort incoming requests');
+    await pick('Check customer history');
+    await pick('Hand off refunds & legal');
+    await pick('Tag urgent cases');
+    await pick('Formal');
+    await pick('Handle routine');
+    await press('Add custom rule');
+    await fill(field('Custom rule'), ' Never write after 18:00. ');
     await press('Hire Mia');
     await vi.waitFor(() => expect(page.textContent).toBe('Its profile'));
 
     expect(hired).toEqual([
       expect.objectContaining({
         name: 'Mia',
-        instructions: 'Answer refunds only.',
         avatarColor: 'teal',
+        instructions: `Help customers fast and hand over the hard cases well.
+
+- Draft an answer in the customer’s language.
+- Tag a request as urgent when the customer cannot work or money is at risk.
+- Write formally and politely.
+- Do routine work without asking. Ask a person first about money, promises, deleting and anything unusual.
+
+Never write after 18:00.`,
       }),
     ]);
   });
 
-  it('asks before a role replaces a job they wrote, and keeps the name they gave', async () => {
+  it('drops the rule of their own when they close it', async () => {
+    await open();
+    await press('Add custom rule');
+    await fill(field('Custom rule'), 'Never write after 18:00.');
+    await press('Remove rule');
+    expect(document.querySelector('textarea')).toBeNull();
+    await press('Hire Ava');
+    await vi.waitFor(() => expect(hired).toHaveLength(1));
+
+    expect(JSON.stringify(hired)).not.toContain('18:00');
+  });
+
+  it('hires nobody with no duty, no job or no name', async () => {
+    const page = await open();
+
+    for (const duty of choices(`[role="checkbox"]${PICKED}`)) await pick(duty);
+
+    expect(page.textContent).toContain('Pick at least one');
+    expect(button('Hire Ava')?.disabled).toBe(true);
+
+    await pick('Custom');
+    expect(button('Hire Sam')?.disabled).toBe(true);
+
+    await fill(field('What it does'), 'Checks unpaid invoices.');
+    await fill(field('Its name'), '');
+    await press('Hire');
+    expect(page.textContent).toContain('Give it a name');
+    expect(hired).toEqual([]);
+  });
+
+  it('keeps the name they gave, and what they picked in each role', async () => {
     await open();
     await fill(field('Its name'), 'Oyu');
+    await pick('Weekly pipeline summary');
+    await pick('Custom');
     await fill(field('What it does'), 'Checks unpaid invoices.');
     await pick('Sales');
 
-    await vi.waitFor(() =>
-      expect(document.body.textContent).toContain('Replace the job you wrote?'),
-    );
-    expect(field('What it does')?.value).toBe('Checks unpaid invoices.');
-
-    await press('Replace');
-    await vi.waitFor(() => expect(field('What it does')?.value).toContain('Follow up on leads'));
     expect(field('Its name')?.value).toBe('Oyu');
+    expect(choices(PICKED)).toContain('Weekly pipeline summary');
 
-    // One role after another asks nothing: they wrote none of it.
-    await pick('Analyst');
-    expect(field('What it does')?.value).toContain('Turn our records into numbers');
+    await pick('Custom');
+    expect(field('What it does')?.value).toBe('Checks unpaid invoices.');
   });
 
   it('asks for an AI provider when none is connected', async () => {

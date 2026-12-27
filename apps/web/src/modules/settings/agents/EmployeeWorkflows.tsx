@@ -11,15 +11,16 @@ import { useCan, useSession } from '~/modules/auth/session';
 import { aiStepOf, useAiWorkflows } from '~/modules/automations/aiWorkflows';
 import { catalogQuery } from '~/modules/automations/automationQueries';
 import { describeTrigger } from '~/modules/automations/builder/triggerText';
-import { QuickStarts, type WorkflowStart } from './QuickStarts';
+import { QuickStarts } from './QuickStarts';
 import { WorkflowCard } from './WorkflowCard';
 import { WorkflowSheet } from './WorkflowSheet';
+import type { WorkflowTask } from './workflowTasks';
 
 /** The sheet keeps its workflow while it closes. */
 interface SheetState {
   open: boolean;
   workflow: Automation | null;
-  start: WorkflowStart | null;
+  start: WorkflowTask | null;
 }
 
 /** What an AI employee does by itself: its workflows, or with none yet, three to start from. */
