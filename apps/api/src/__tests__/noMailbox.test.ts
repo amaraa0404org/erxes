@@ -106,12 +106,15 @@ describe('an address where no mailbox can exist', () => {
     expect(await t.owner().broadcasts.get({ id: draft.id })).toMatchObject({ status: 'sent' });
 
     const { data } = await t.owner().broadcasts.recipients({ id: draft.id });
-    const statusOf = Object.fromEntries(data.map(({ address, status }) => [address, status]));
+
+    const statusOf = Object.fromEntries(
+      data.map(({ address, status, reason }) => [address, [status, reason]]),
+    );
 
     expect(statusOf).toEqual({
-      'one@shop.example': 'failed',
-      'two@shop.mn': 'sent',
-      'three@shop.example': 'failed',
+      'one@shop.example': ['failed', 'no_mailbox'],
+      'two@shop.mn': ['sent', null],
+      'three@shop.example': ['failed', 'no_mailbox'],
     });
     // It is no bounce: nothing is noted against the address.
     expect((await t.owner().suppressions.list({})).data).toEqual([]);

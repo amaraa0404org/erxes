@@ -38,7 +38,10 @@ const Seen = ({ at }: { at: string | null }) => {
 
 const RecipientRow = ({ row, email }: { row: Recipient; email: boolean }) => {
   const { t } = useTranslation('broadcasts');
+  const { t: tDelivery } = useTranslation('workspace', { keyPrefix: 'email-deliveries' });
   const orgDateTime = useOrgDateTime();
+  // Not sent for a reason of core's own, in the delivery log's words; else the server's.
+  const reason = row.reason && tDelivery(`reason.${row.reason}`, row.reason);
 
   return (
     <tr>
@@ -55,12 +58,9 @@ const RecipientRow = ({ row, email }: { row: Recipient; email: boolean }) => {
         <Badge variant={RECIPIENT_BADGE[row.status]}>
           {t(`recipient-status.${row.status}`, row.status)}
         </Badge>
-        {row.reason && (
-          <span
-            className="block max-w-56 truncate text-xs text-muted-foreground"
-            title={row.reason}
-          >
-            {row.reason}
+        {reason && (
+          <span className="block max-w-56 truncate text-xs text-muted-foreground" title={reason}>
+            {reason}
           </span>
         )}
       </td>

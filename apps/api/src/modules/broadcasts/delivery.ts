@@ -130,7 +130,7 @@ const sendCopy = async (
 
     if (error instanceof NoMailbox)
       return {
-        outcome: { status: 'failed', reason: error.message },
+        outcome: { status: 'failed', reason: NO_MAILBOX },
         tried: { provider, sent: false, skipped: NO_MAILBOX },
       };
 
