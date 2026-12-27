@@ -21,12 +21,17 @@ const modulesAt = (slot: 'store' | 'marketplace' | 'plugin' | 'billing') =>
     return module ? [moduleOf(extension, web, module)] : [];
   });
 
+/** The extension that takes owners' messages about a workspace the server closed or deleted. */
+export const contactHost = () =>
+  extensions().find(({ workspaces, fetch }) => workspaces?.contact && fetch)?.name ?? null;
+
 /** The Marketplace and Billing pages, each the first extension's that has one, and what others add to the Marketplace. */
 export const extensionSlots = () => ({
   store: modulesAt('store')[0] ?? null,
   marketplace: modulesAt('marketplace'),
   plugin: modulesAt('plugin'),
   billing: modulesAt('billing')[0] ?? null,
+  contactHost: contactHost(),
 });
 
 /** The pages about the whole server this person may open. */

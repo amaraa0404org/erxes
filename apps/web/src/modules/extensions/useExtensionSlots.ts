@@ -18,3 +18,6 @@ export const usePluginPrices = (sells: boolean) =>
 
 /** Whether an extension bills this server's workspaces: they have a Billing page. */
 export const useBillingEnabled = () => Boolean(useExtensionSlots().data?.billing);
+
+/** The extension that takes owners' messages about a closed workspace, if one does. */
+export const useHostContactExtension = () => useExtensionSlots().data?.contactHost ?? null;

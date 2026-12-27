@@ -205,11 +205,19 @@ const record = async (
 
 /**
  * `now`: at once. `by`: an owner of it, who typed its name as `named`. `reason`: why the server's
- * own did it, for its owners. `was`: only while it stands so.
+ * own did it, for its owners. `was`: only while it stands so. `untold`: whoever asked emails the
+ * owners.
  */
 type Deletion =
-  | { now: boolean; reason?: string; was?: WorkspaceState; by?: undefined }
-  | { now: false; reason?: undefined; was?: undefined; by: ByOwner; named: string };
+  | { now: boolean; reason?: string; was?: WorkspaceState; untold?: boolean; by?: undefined }
+  | {
+      now: false;
+      reason?: undefined;
+      was?: undefined;
+      untold?: undefined;
+      by: ByOwner;
+      named: string;
+    };
 
 /**
  * Locks the organisation: nobody gets in from now on, and the job removes it when the restore
@@ -219,7 +227,7 @@ type Deletion =
  */
 export const startWorkspaceDeletion = async (orgId: string, how: Deletion) => {
   const deleted = await withSystem('delete a workspace', async (tx) => {
-    const { now, by, reason, was } = how;
+    const { now, by, reason, was, untold } = how;
     const before = await withOrg(orgId, (scoped) => heldWorkspace(scoped, orgId, by));
 
     if (!before) return null;
@@ -266,7 +274,9 @@ export const startWorkspaceDeletion = async (orgId: string, how: Deletion) => {
       });
 
     // Removed at once, there is nothing they could still do.
-    if (!now && (!before.deletedAt || before.deletedBy)) await tellOwnersOfStanding(tx, orgId);
+    const news = !now && !untold && (!before.deletedAt || before.deletedBy);
+
+    if (news) await tellOwnersOfStanding(tx, orgId);
 
     await workspaceDeletionJob.enqueueAt(tx, {
       orgId,

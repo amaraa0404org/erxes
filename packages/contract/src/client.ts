@@ -79,14 +79,15 @@ export const readStart = (answer: Promise<Response>) =>
 
 /**
  * `fetch` to an extension's own addresses in core (`/core/v1/x/<extension>`), for its components:
- * signed in as this page's member, in this page's organisation.
+ * signed in as this page's member, in this page's organisation. `orgId` null asks as the signed-in
+ * person, in no workspace.
  */
 export const extensionFetch =
-  (extension: string) =>
+  (extension: string, orgId: string | null = workspaceOrgId) =>
   (path: string, init: RequestInit = {}) => {
     const headers = new Headers(init.headers);
 
-    if (workspaceOrgId) headers.set(ORG_HEADER, workspaceOrgId);
+    if (orgId) headers.set(ORG_HEADER, orgId);
 
     return globalThis.fetch(`${CORE_API_PREFIX}/x/${extension}${path}`, {
       ...init,

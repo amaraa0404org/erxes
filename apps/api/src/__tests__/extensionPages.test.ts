@@ -202,6 +202,37 @@ describe('what an extension adds to erxes', { timeout: 120_000 }, () => {
     }
   });
 
+  it('takes owners’ messages from a closed workspace, and about a removed one', async () => {
+    useExtensions([{ ...desk, workspaces: { contact: true } }]);
+    const pat = await t.pat();
+    const slots = () => pat.inOrg(t.ids.acme).extensions.slots({});
+
+    expect(await slots()).toMatchObject({ contactHost: 'desk' });
+    expect(await pat.api.personal.get({})).toMatchObject({ contactHost: 'desk' });
+
+    await allWorkspaces.remove(t.ids.acme);
+
+    try {
+      // Their workspace can't be named any more: they ask as themselves.
+      const { seen } = await call('desk/appeal', {
+        method: 'POST',
+        headers: signedIn(pat.cookie()),
+        body: '{}',
+      });
+
+      expect(seen?.visitor).toMatchObject({ accountId: await accountOf(), workspace: null });
+      expect(await statusOf('desk/appeal', { headers: signedIn(pat.cookie(), t.ids.acme) })).toBe(
+        403,
+      );
+    } finally {
+      await allWorkspaces.restore(t.ids.acme);
+    }
+
+    // One with nowhere to send them.
+    useExtensions([{ name: 'desk', workspaces: { contact: true } }]);
+    expect(await slots()).toMatchObject({ contactHost: null });
+  });
+
   it('takes calls from anyone at its public address, unread', async () => {
     const { response, seen } = await call('desk/public/stripe?live=1', {
       method: 'POST',
@@ -230,6 +261,7 @@ describe('what an extension adds to erxes', { timeout: 120_000 }, () => {
       marketplace: [module('./Plans')],
       plugin: [module('./PluginPlans')],
       billing: module('./Billing'),
+      contactHost: null,
     });
     expect(await pat.api.personal.get({})).toMatchObject({
       billingEnabled: true,

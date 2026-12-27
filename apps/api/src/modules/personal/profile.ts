@@ -8,7 +8,7 @@ import {
   withSystem,
 } from '@erxes/core-db';
 import { eq, getTableColumns, sql } from 'drizzle-orm';
-import { billingEnabled, serverPages } from '~/extensions/web';
+import { billingEnabled, contactHost, serverPages } from '~/extensions/web';
 import { fail } from '~/http/errors';
 import { platformManaged } from '../assistant/providers';
 import { linkChanges } from '../users/userProfile';
@@ -66,6 +66,7 @@ export const identity = async (person: Person) => {
       fullName: profile.fullName,
       workspace: null,
     }),
+    contactHost: contactHost(),
     ...(await workspacesAndDeleted(person)),
     locked,
   };

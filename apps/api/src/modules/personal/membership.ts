@@ -36,7 +36,7 @@ export const signsIn = and(isPerson, notDeleted);
 export const stillThere = or(notDeleted, gt(organizations.purgeAt, sql`now()`));
 
 /** The member a membership stands for, until a reset or the member being disabled ends it. */
-const isTheirMember = and(
+export const isTheirMember = and(
   eq(users.orgId, accountMembers.orgId),
   eq(users.id, accountMembers.userId),
   eq(users.sessionVersion, accountMembers.sessionVersion),
@@ -78,6 +78,7 @@ const readMemberships = async (accountId: string, { orgId, deleted }: Which) => 
         deletedBy: sql<
           string | null
         >`coalesce(nullif(${deleters.fullName}, ''), ${deleters.email})`,
+        deleterEmail: deleters.email,
         /** Why it was deleted, or closed before; read for a deleted one only. */
         reason: sql<string | null>`case when ${organizations.deletedAt} is not null then coalesce(
           ${organizations.deletedReason},
@@ -118,6 +119,18 @@ export const workspacesOwnedBy = async (accountId: string) =>
   (await membershipsOf(accountId))
     .filter((row) => row.roleKey === 'owner')
     .map(({ orgId, name }) => ({ orgId, name }));
+
+/** Every workspace they own: closed ones too, and deleted ones until they are removed. */
+export const allWorkspacesOwnedBy = async (accountId: string) =>
+  (await readMemberships(accountId, { deleted: true }))
+    .filter((row) => row.roleKey === 'owner')
+    .map(({ orgId, name, standing, deletedAt, deleterEmail }) => ({
+      orgId,
+      name,
+      status: standing,
+      deletedAt: deletedAt?.toISOString() ?? null,
+      deletedBy: deletedAt ? deleterEmail : null,
+    }));
 
 /** How many workspaces the person owns, of how many they may; ones they were invited to are free. */
 export const ownWorkspaces = async (tx: Transaction, accountId: string) => {

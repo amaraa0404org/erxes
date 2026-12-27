@@ -26,6 +26,7 @@ const identity = async (person: Person) => {
     billingEnabled: false,
     erxesAi: false,
     serverPages: [],
+    contactHost: null,
     organizations: [],
     deleted: [],
     locked: [],

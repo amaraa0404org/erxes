@@ -5,8 +5,9 @@ import { buttonVariants, Empty } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
-import { useBillingEnabled } from '~/modules/extensions/useExtensionSlots';
+import { useBillingEnabled, useHostContactExtension } from '~/modules/extensions/useExtensionSlots';
 import { ClosedOwners } from './ClosedOwners';
+import { ContactHostButton } from './ContactHostButton';
 import { deleteAddress } from '~/modules/workspaces/delete/deleteLink';
 import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { usePlan } from './usePlan';
@@ -21,6 +22,8 @@ export const ClosedWorkspace = () => {
   const person = useQuery(orpc.personal.get.queryOptions({ enabled: isOwner, retry: false }));
   // It is theirs, closed or not.
   const mayDelete = isOwner && person.data?.canCreate;
+  const host = useHostContactExtension();
+  const mayContact = isOwner && host;
 
   return (
     <div className="flex flex-1 items-center justify-center p-6">
@@ -39,12 +42,20 @@ export const ClosedWorkspace = () => {
             <ClosedOwners owners={owners} />
           </Empty.Content>
         )}
-        {(billing || mayDelete) && (
+        {(billing || mayContact || mayDelete) && (
           <Empty.Content>
             {billing && (
               <Link to={paths.settings.billing} className={buttonVariants()}>
                 {t('open-billing')}
               </Link>
+            )}
+            {mayContact && current && (
+              <ContactHostButton
+                extension={mayContact}
+                orgId={current.orgId}
+                name={current.name}
+                inWorkspace
+              />
             )}
             {mayDelete && current && (
               <a

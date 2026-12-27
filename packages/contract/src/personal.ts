@@ -36,6 +36,11 @@ const identity = PersonalProfile.extend({
   erxesAi: z.boolean(),
   /** Pages about the whole server this person may open. */
   serverPages: z.array(ServerPage),
+  /**
+   * As `contactHost` of `extensions.slots`, which needs a workspace they can open: for the list of
+   * their deleted ones.
+   */
+  contactHost: z.string().nullable(),
   organizations: z.array(Workspace),
   /** Workspaces of theirs that are deleted, until the last day. */
   deleted: z.array(DeletedWorkspace),

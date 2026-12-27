@@ -65,6 +65,14 @@ export interface Extension {
       email: string;
       method: string | null;
     }) => Promise<string | null>;
+    /**
+     * Its `fetch` takes messages from the owners of a workspace the server closed or deleted: they
+     * get a button on the closed page and on their list of deleted workspaces. It answers
+     * `GET /appeal?orgId=…` with `{ appeal: { message, at } | null }`, `at` in milliseconds, and
+     * takes `POST /appeal` with `{ orgId, message }`, 5 to 1000 characters, answering the same; 429
+     * when they wrote a moment ago.
+     */
+    contact?: boolean;
   };
   /** Which plugins each workspace has. One extension at most. */
   plans?: Plans;
