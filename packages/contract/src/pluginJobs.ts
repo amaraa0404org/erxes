@@ -26,19 +26,28 @@ export const JobRetry = z
 
 export type JobRetry = z.infer<typeof JobRetry>;
 
-const PluginJob = z.object({
-  name: JobName,
-  /** A cron schedule in UTC (`0 3 * * *`): one job per organisation each time it comes due. */
-  cron: z.string().trim().min(1).max(100).optional(),
-  /**
-   * Also runs once for an organisation when it installs the plugin, approves the scopes a newer
-   * version asks for, or has the plugin when a version first declares the job: a backfill of what
-   * the plugin could not do before. A release to many starts 50 organisations a minute.
-   */
-  onInstall: z.boolean().optional(),
-  /** Default: 8 attempts, 30 s, 6 hours. */
-  retry: JobRetry.optional(),
-});
+const PluginJob = z
+  .object({
+    name: JobName,
+    /** A cron schedule in UTC (`0 3 * * *`): one job per organisation each time it comes due. */
+    cron: z.string().trim().min(1).max(100).optional(),
+    /**
+     * Each time `cron` comes due, core first asks the plugin which organisations have something to
+     * do (`PluginJobQuestion`) and queues the job for those alone: never a second one while the
+     * first waits, runs or retries. The next time asks again, so one that comes due often needs one
+     * attempt. Without it, every organisation that has the plugin gets a job each time.
+     */
+    onlyWhenDue: z.boolean().optional(),
+    /**
+     * Also runs once for an organisation when it installs the plugin, approves the scopes a newer
+     * version asks for, or has the plugin when a version first declares the job: a backfill of what
+     * the plugin could not do before. A release to many starts 50 organisations a minute.
+     */
+    onInstall: z.boolean().optional(),
+    /** Default: 8 attempts, 30 s, 6 hours. */
+    retry: JobRetry.optional(),
+  })
+  .refine((job) => !job.onlyWhenDue || job.cron, 'onlyWhenDue goes with a cron');
 
 /**
  * The manifest's `jobs`: background work at the plugin's API. The plugin
@@ -71,3 +80,23 @@ export const PluginJobDelivery = z.object({
 });
 
 export type PluginJobDelivery = z.infer<typeof PluginJobDelivery>;
+
+/** How many organisations one question names at most. */
+export const JOB_QUESTION_MAX = 1000;
+
+/**
+ * What core asks before it queues an `onlyWhenDue` job, POSTed to `<api.url>/jobs/<name>/due`:
+ * which of these organisations have something to do. A plugin that answers 404 doesn't know the
+ * question: each of them gets its job.
+ */
+export const PluginJobQuestion = z.object({
+  name: JobName,
+  orgIds: z.array(z.string()).max(JOB_QUESTION_MAX),
+});
+
+export type PluginJobQuestion = z.infer<typeof PluginJobQuestion>;
+
+/** The answer: those of the question's organisations that have something to do. */
+export const PluginJobsDue = z.object({ orgIds: z.array(z.string()) });
+
+export type PluginJobsDue = z.infer<typeof PluginJobsDue>;

@@ -17,6 +17,9 @@ const faults = new Map<string, string>();
 /** What the object that knows the deploys does when it is asked. */
 const deploysCore = { how: 'answers' };
 
+/** Cores Cloudflare started another copy of: these get no alarms, also when they sleep in between. */
+const replaced = new Set<string>();
+
 let isStarting = false;
 
 Object.assign(env, {
@@ -35,8 +38,11 @@ Object.assign(env, {
 
 export class Core extends DeployedCore {
   private readonly code = deploys.starts;
-  /** Cloudflare started another copy: this one gets no alarms. */
-  private isReplaced = false;
+  private readonly id = crypto.randomUUID();
+
+  private get isReplaced() {
+    return replaced.has(this.ctx.id.name ?? '');
+  }
 
   constructor(...args: ConstructorParameters<typeof DeployedCore>) {
     isStarting = true;
@@ -50,6 +56,8 @@ export class Core extends DeployedCore {
 
     if (fault === 'broken' || (fault === 'half-broken' && !isBackground))
       throw new Error('a test broke this deploy');
+
+    if (fault === 'sleepy' && this.ctx.id.name?.includes('/org:')) await sleep(3000);
 
     return super.load();
   }
@@ -85,13 +93,17 @@ export class Core extends DeployedCore {
 
     if (pathname === '/__crash') this.ctx.abort('a test crashed it');
 
-    if (pathname === '/__replace') this.isReplaced = true;
+    if (pathname === '/__replace') replaced.add(this.ctx.id.name ?? '');
 
     const answer = await super.fetch(request);
     // The core that answered first names its deploy, also when another one passes the answer on.
     const named = new Response(answer.body, answer);
 
-    if (!named.headers.has('x-test-deploy')) named.headers.set('x-test-deploy', this.code);
+    if (!named.headers.has('x-test-deploy')) {
+      named.headers.set('x-test-deploy', this.code);
+      named.headers.set('x-test-core', this.ctx.id.name ?? '');
+      named.headers.set('x-test-copy', this.id);
+    }
 
     return named;
   }
@@ -99,7 +111,7 @@ export class Core extends DeployedCore {
 
 /** Has a core do what the test asks of it. */
 const tellCore = async (path: string, asked: URLSearchParams) => {
-  await coreNamed(asked.get('core') ?? '', deploys.runs)
+  await coreNamed(asked.get('core') ?? '', asked.get('of') ?? deploys.runs)
     .fetch(new Request(`https://core${path}`))
     .catch(() => undefined);
 
@@ -120,6 +132,8 @@ const deploy = (at: string, how: string | null) => {
 const TESTS: Record<string, (asked: URLSearchParams) => Response | Promise<Response>> = {
   '/__crash': (asked) => tellCore('/__crash', asked),
   '/__replace': (asked) => tellCore('/__replace', asked),
+  '/__is-up': async (asked) =>
+    Response.json(await coreNamed(asked.get('core') ?? '', deploys.runs).isUp()),
   '/__deploy': (asked) => deploy(asked.get('at') ?? '', asked.get('how')),
   '/__deploys-core': (asked) => {
     deploysCore.how = asked.get('how') ?? '';

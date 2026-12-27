@@ -45,6 +45,13 @@ export interface JobQueue {
    * job, so a queue that can back up wants at least 2.
    */
   concurrency: number;
+  /** How many of one group (`group` on the job) run at once, on any server. Default: as above. */
+  perGroup?: number;
+  /**
+   * It needs nothing its organisation's server keeps in memory, so the server that fetched it runs
+   * it, and the other sleeps on.
+   */
+  anywhere?: boolean;
   /** A cron schedule (UTC) that adds a job each time it comes due. */
   cron?: string;
   /** Why its jobs run in a closed organisation too (`Definition.whileClosed`). */
@@ -105,6 +112,10 @@ type Definition<P> = Handler<P> & {
    * organisation opens (`core_hold_job`, drizzle/0234_closed_means_stopped.sql).
    */
   whileClosed?: string;
+  /** One organisation's share of it (`JobQueue`). */
+  perGroup?: number;
+  /** `JobQueue`'s: it only reads the database and calls out. */
+  anywhere?: boolean;
   /** After the last attempt failed, in the organisation's transaction (pg-boss's dead letter queue). */
   onDead?: (job: Job<P>, error: string, tx: Transaction) => Promise<void>;
 };
@@ -319,6 +330,8 @@ export const defineJob = <S extends z.ZodType<Record<string, unknown>, Record<st
       options: { ...queueOptions(definition), ...(onDead ? { deadLetter: deadName } : {}) },
       concurrency: definition.concurrency ?? 2,
       whileClosed,
+      perGroup: definition.perGroup,
+      anywhere: definition.anywhere,
       run: (raw: RunningJob) => started(name, raw, () => handle(raw)),
     },
   ];

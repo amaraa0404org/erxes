@@ -1,6 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { createTestHarness, experimental_readRawConfig } from 'wrangler';
 import { config } from '~/config';
@@ -10,6 +11,15 @@ import { verifyEmail } from './people';
 import { PAT_ACME, useWorkspaces } from './workspaces.fixture';
 
 const api = resolve(import.meta.dirname, '../..');
+
+/** Which start of the server answers a person's browser. */
+const serverFor = async (base: string) => {
+  const answer = await fetch(`${base}/core/v1/personal/me`, {
+    headers: { 'sec-fetch-site': 'same-origin' },
+  });
+
+  return answer.headers.get('x-test-server');
+};
 
 /** The sign-in server in Cloudflare's own runtime (workerd), on this file's database. */
 describe('the sign-in server on Cloudflare Workers', { timeout: 120_000 }, () => {
@@ -108,6 +118,15 @@ describe('the sign-in server on Cloudflare Workers', { timeout: 120_000 }, () =>
     expect(answer.status).toBe(301);
     // The harness writes its own http back into the address; web's test sees the https.
     expect(answer.headers.get('location')).toMatch(/\/\/id\.example\/authorize\?app=portal$/);
+  });
+
+  it('stays awake for a person who comes back', async () => {
+    const first = await serverFor(started.base);
+
+    expect(first).toBeTruthy();
+    // Its connections close after 30 seconds, and Cloudflare stops it 10 seconds later.
+    await sleep(50_000);
+    expect(await serverFor(started.base)).toBe(first);
   });
 
   it('counts tries by the address Cloudflare names, whatever the caller says', async () => {

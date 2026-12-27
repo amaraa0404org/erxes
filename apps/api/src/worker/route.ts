@@ -10,8 +10,11 @@ export const BACKGROUND = 'background';
 
 const ORG = 'org:';
 
-/** How many cores share the calls no session names an organisation for. */
-const PUBLIC_CORES = 4;
+/**
+ * How many cores share the calls no session names an organisation for, and those of plugins' servers.
+ * Each more is awake, and paid for, as long.
+ */
+const PUBLIC_CORES = 2;
 
 /** The core that serves one organisation. */
 export const coreOfOrg = (orgId: string) => `${ORG}${orgId}`;
@@ -49,27 +52,18 @@ interface Secrets {
   signingKey: string;
 }
 
-/**
- * The core a request goes to: its organisation's for a member's session, so members who work
- * together share one, and for a plugin's token, so a plugin and a member use one chat in one place.
- * A person's session goes to the workspace the call names, when it is one of theirs. Only a token
- * core signed names an organisation, so nobody starts cores by making some up. Any other call
- * (sign-in, webhooks, keys) goes to a public core, always the same one for an organisation or an
- * address. Core itself still checks who is calling.
- */
-export const coreFor = async (request: Request, { jwtSecret, signingKey }: Secrets) => {
-  const [, bearer] = /^Bearer (.+)$/i.exec(request.headers.get('authorization') ?? '') ?? [];
-  const cookies = readCookies(request.headers.get('cookie') ?? '');
-  const token = bearer ?? cookies[SESSION_COOKIE];
-  const session = token ? await verifyAccessToken(token, jwtSecret) : undefined;
+/** The core a call is for, and whether a plugin's server makes it. */
+export interface Destination {
+  role: string;
+  isPlugin: boolean;
+}
 
-  if (session) return coreOfOrg(session.org);
-
-  const plugged = bearer ? await pluginOrg(bearer, signingKey) : undefined;
-
-  if (plugged) return coreOfOrg(plugged);
-
-  const mine = bearer ? undefined : cookies[WORKSPACES_COOKIE];
+/** The core of a person's call, or of one nobody signed in for. */
+const coreOfPerson = async (
+  request: Request,
+  { token, mine }: { token?: string; mine?: string },
+  signingKey: string,
+) => {
   const person = mine ? await verifyWorkspacesToken(mine, signingKey) : undefined;
 
   if (person) {
@@ -81,4 +75,32 @@ export const coreFor = async (request: Request, { jwtSecret, signingKey }: Secre
   const org = token ? claimedOrg(token) : null;
 
   return publicCore(org ?? request.headers.get('x-forwarded-for') ?? '');
+};
+
+/**
+ * The core a request goes to: its organisation's for a member's session, so members who work
+ * together share one, and for a plugin's token, so a plugin and a member use one chat in one place.
+ * A person's session goes to the workspace the call names, when it is one of theirs. Only a token
+ * core signed names an organisation, so nobody starts cores by making some up. Any other call
+ * (sign-in, webhooks, keys) goes to a public core, always the same one for an organisation or an
+ * address. Core itself still checks who is calling.
+ */
+export const coreFor = async (
+  request: Request,
+  { jwtSecret, signingKey }: Secrets,
+): Promise<Destination> => {
+  const [, bearer] = /^Bearer (.+)$/i.exec(request.headers.get('authorization') ?? '') ?? [];
+  const cookies = readCookies(request.headers.get('cookie') ?? '');
+  const token = bearer ?? cookies[SESSION_COOKIE];
+  const session = token ? await verifyAccessToken(token, jwtSecret) : undefined;
+
+  if (session) return { role: coreOfOrg(session.org), isPlugin: false };
+
+  const plugged = bearer ? await pluginOrg(bearer, signingKey) : undefined;
+
+  if (plugged) return { role: coreOfOrg(plugged), isPlugin: true };
+
+  const mine = bearer ? undefined : cookies[WORKSPACES_COOKIE];
+
+  return { role: await coreOfPerson(request, { token, mine }, signingKey), isPlugin: false };
 };

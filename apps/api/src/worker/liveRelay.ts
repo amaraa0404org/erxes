@@ -13,7 +13,15 @@ interface Follower {
   core: Core;
   /** The organisation whose signals it gets; null for all. */
   orgId: string | null;
+  isHeld: boolean;
   until: number;
+}
+
+/** What a core says when it asks for live updates. */
+export interface Asks {
+  role: string;
+  /** Whether it stays awake (`Core.isHeld`), rather than answer one call and sleep again. */
+  isHeld: boolean;
 }
 
 /**
@@ -45,11 +53,12 @@ export const startRelay = () => {
   hub.on('moved', () => tell((core) => core.replace()));
 
   return {
-    /** Sends the core with this role updates for a while. A new `relay`: it may have missed some. */
-    follow: (role: string) => {
+    /** Sends a core updates for a while. A new `relay`: it may have missed some. */
+    follow: ({ role, isHeld }: Asks) => {
       followers.set(role, {
         core: coreNamed(role),
         orgId: orgOfCore(role),
+        isHeld,
         until: Date.now() + 3 * FOLLOW_MS,
       });
 
@@ -61,6 +70,11 @@ export const startRelay = () => {
     },
     /** Whether a core still hears from it. */
     isFollowed: () => [...followers.values()].some(({ until }) => until > Date.now()),
+    /** The cores that stay awake now. */
+    held: () =>
+      [...followers].flatMap(([role, { isHeld, until }]) =>
+        isHeld && until > Date.now() ? [role] : [],
+      ),
   };
 };
 
@@ -70,11 +84,11 @@ export type Relay = ReturnType<typeof startRelay>;
  * Asks the background core for live updates, and answers which relay sends them: null when it can't
  * be reached, and browsers poll meanwhile.
  */
-export const followRelay = async (role: string, before: string | null) => {
+export const followRelay = async (asks: Asks, before: string | null) => {
   const hub = liveHub();
 
   try {
-    const { relay, connected, isReplaced } = await coreNamed(BACKGROUND).follow(role);
+    const { relay, connected, isReplaced } = await coreNamed(BACKGROUND).follow(asks);
 
     hub.setConnected(connected);
 
@@ -85,7 +99,7 @@ export const followRelay = async (role: string, before: string | null) => {
 
     return relay;
   } catch (error) {
-    log.error({ err: error, core: role }, 'live updates: the background core does not answer');
+    log.error({ err: error, core: asks.role }, 'live updates: the background core does not answer');
     hub.setConnected(false);
 
     return null;

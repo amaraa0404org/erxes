@@ -1,6 +1,7 @@
 import { PluginJobDelivery } from '@erxes/core-contract';
 import {
   type Db,
+  organizations,
   pluginInstallations,
   plugins,
   pluginVersions,
@@ -8,7 +9,7 @@ import {
   withOrg,
   withSystem,
 } from '@erxes/core-db';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
 import { sha256 } from '~/lib/crypto';
@@ -26,6 +27,7 @@ import {
 } from '~/modules/jobs/jobs';
 import { installedManifest, itsVersion } from './installedVersion';
 import { activeInstallation, deliverToPlugin, installedWhere } from './pluginDelivery';
+import { askWhoIsDue } from './pluginJobQuestion';
 
 const CORE_JOB_TYP = 'erxes-core-job+jwt';
 
@@ -56,7 +58,9 @@ const targetOf = (orgId: string, plugin: string, name: string) =>
 export const pluginJob = defineJob({
   queue: JOB_QUEUE,
   timeoutSeconds: 60,
-  concurrency: 5,
+  concurrency: 10,
+  perGroup: 3,
+  anywhere: true,
   payload: z.object({
     plugin: z.string(),
     name: z.string(),
@@ -99,38 +103,88 @@ const CronData = z.object({
   cron: z.string().optional(),
 });
 
-/**
- * One occurrence of a job's `cron`: a job for each open organisation that has the
- * plugin, deduped by the occurrence, so a retried fan-out adds none twice
- * while the first ones wait.
- */
-const fanOut = (raw: RunningJob) =>
-  withSystem('plugin job schedule', async (tx) => {
-    const { plugin, ...job } = CronData.parse(raw.data);
+type TimedJob = z.infer<typeof CronData>;
 
-    await tx
-      .select({
-        id: sql`core_plugin_job(${plugin}, ${pluginInstallations.orgId}, ${job.name}, '{}'::jsonb, null, ${`cron:${raw.id}`})`,
-      })
+/** The open organisations whose installed version has the job at this time. */
+const hasJob = ({ plugin, ...job }: TimedJob) =>
+  and(
+    installedWhere(plugin),
+    openOrg(pluginInstallations),
+    sql`${installedManifest}->'jobs' @> ${JSON.stringify([job])}::jsonb`,
+  );
+
+/**
+ * Where to ask which organisations are due, and whom to ask about; null for a job every
+ * organisation gets. A plugin an extension keeps isn't asked: it runs in the version, and with the
+ * sites, of one organisation at a time.
+ */
+const questionOf = (timed: TimedJob) =>
+  withSystem('who a plugin job may be due for', async (tx) => {
+    const [plugin] = await tx
+      .select({ manifest: plugins.manifest })
+      .from(plugins)
+      .where(and(eq(plugins.name, timed.plugin), isNull(plugins.publisher)));
+
+    const url = plugin?.manifest?.api?.url;
+    const job = plugin?.manifest?.jobs?.find(({ name }) => name === timed.name);
+
+    if (!url || !job?.onlyWhenDue) return null;
+
+    const having = await tx
+      .select({ orgId: pluginInstallations.orgId })
       .from(pluginInstallations)
       .innerJoin(plugins, eq(plugins.name, pluginInstallations.plugin))
       .leftJoin(pluginVersions, itsVersion)
-      .where(
-        and(
-          installedWhere(plugin),
-          openOrg(pluginInstallations),
-          sql`${installedManifest}->'jobs' @> ${JSON.stringify([job])}::jsonb`,
-        ),
-      );
+      .where(hasJob(timed));
+
+    return { url, orgIds: having.map(({ orgId }) => orgId) };
   });
 
-/** The queue pg-boss's cron pass fills: one schedule per plugin job with a `cron`, keyed by `scheduleKeys`. */
+/** A job in each organisation that has it, or in those of `due` alone. */
+const queueEach = (timed: TimedJob, dedupeKey: string, due?: string[]) =>
+  withSystem('plugin job schedule', (tx) =>
+    tx
+      .select({
+        id: sql`core_plugin_job(${timed.plugin}, ${pluginInstallations.orgId}, ${timed.name}, '{}'::jsonb, null, ${dedupeKey})`,
+      })
+      .from(pluginInstallations)
+      .innerJoin(plugins, eq(plugins.name, pluginInstallations.plugin))
+      .innerJoin(organizations, eq(organizations.id, pluginInstallations.orgId))
+      .leftJoin(pluginVersions, itsVersion)
+      .where(and(hasJob(timed), due && inArray(organizations.id, due))),
+  );
+
+/**
+ * One occurrence of a job's `cron`: a job for each open organisation that has the plugin, deduped by the
+ * occurrence, so a retried fan-out adds none twice while the first ones wait. An `onlyWhenDue` job
+ * goes to those the plugin names, one at a time in each.
+ */
+const fanOut = async (raw: RunningJob) => {
+  const timed = CronData.parse(raw.data);
+  const question = await questionOf(timed);
+
+  if (!question) {
+    await queueEach(timed, `cron:${raw.id}`);
+
+    return;
+  }
+
+  const due = await askWhoIsDue({ ...timed, url: question.url }, question.orgIds);
+
+  if (due.length) await queueEach(timed, 'due', due);
+};
+
+/**
+ * The queue pg-boss's cron pass fills: one schedule per plugin job with a `cron`, keyed by
+ * `scheduleKeys`. A plugin that is slow to say who is due keeps its own share of the workers.
+ */
 export const pluginJobSchedules = {
   queues: [
     {
       name: CRON_QUEUE,
       options: queueOptions({ retry: { attempts: 3, delay: 60, maxDelay: 60 } }),
-      concurrency: 2,
+      concurrency: 9,
+      perGroup: 3,
       run: (raw) => traced(`job ${CRON_QUEUE}`, () => fanOut(raw)),
     } satisfies JobQueue,
   ],
@@ -196,10 +250,21 @@ const scheduleKeys = (plugin: string, jobs: (ManifestJob & { cron: string })[]) 
   return keys;
 };
 
+/** A job that comes due again this soon needs no long retries. */
+const OFTEN_MS = 15 * 60_000;
+
+/** Once more before the next minute, or for about an hour. */
+const RETRY_OFTEN = { retryLimit: 1, retryDelay: 10, retryBackoff: false };
+const RETRY_LONG = { retryLimit: 7, retryDelay: 30, retryBackoff: true, retryDelayMax: 1800 };
+
 /** pg-boss reads the expression: a 5-field cron, or what else it accepts. */
-const assertSchedule = (job: ManifestJob & { cron: string }) => {
+const retryOf = (job: ManifestJob & { cron: string }) => {
   try {
-    queue().previewSchedule(job.cron, { tz: 'UTC', count: 1 });
+    const [first, second] = queue().previewSchedule(job.cron, { tz: 'UTC', count: 2 });
+
+    return first && second && second.getTime() - first.getTime() <= OFTEN_MS
+      ? RETRY_OFTEN
+      : RETRY_LONG;
   } catch (error) {
     throw fail(
       'INVALID_SCHEDULE',
@@ -216,23 +281,29 @@ const assertSchedule = (job: ManifestJob & { cron: string }) => {
 export const schedulePluginJobs = async (tx: Db, plugin: string, jobs: ManifestJob[] = []) => {
   const timed = jobs.flatMap((job) => (job.cron ? [{ ...job, cron: job.cron }] : []));
 
-  for (const job of timed) assertSchedule(job);
+  const schedules = Array.from(scheduleKeys(plugin, timed), ([key, job]) => ({
+    key,
+    data: { plugin, name: job.name, cron: job.cron },
+    retry: retryOf(job),
+  }));
 
-  const keys = scheduleKeys(plugin, timed);
+  const kept = new Set(schedules.map(({ key }) => key));
   const existing = await queue().getSchedules(CRON_QUEUE);
 
   await Promise.all([
     ...existing
-      .filter((schedule) => schedule.key.startsWith(`${plugin}/`) && !keys.has(schedule.key))
+      .filter((schedule) => schedule.key.startsWith(`${plugin}/`) && !kept.has(schedule.key))
       .map((schedule) => queue().unschedule(CRON_QUEUE, schedule.key, inTransaction(tx))),
     // One fan-out per job at a time: an exclusive queue's jobs need a key of their own.
-    ...Array.from(keys, ([key, { name, cron }]) =>
-      queue().schedule(
-        CRON_QUEUE,
-        cron,
-        { plugin, name, cron },
-        { key, singletonKey: key, tz: 'UTC', ...inTransaction(tx) },
-      ),
+    ...schedules.map(({ key, data, retry }) =>
+      queue().schedule(CRON_QUEUE, data.cron, data, {
+        key,
+        singletonKey: key,
+        group: { id: plugin },
+        tz: 'UTC',
+        ...retry,
+        ...inTransaction(tx),
+      }),
     ),
   ]);
 };

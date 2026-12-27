@@ -208,6 +208,16 @@
  *     res.sendStatus(204);
  *   });
  *
+ * A clock that usually finds nothing to do says `onlyWhenDue`: each time it comes due, core asks
+ * once which organisations have something, and only those get the job and are woken. Answer from an
+ * index, for a yes too many rather than one too few; 404 gives every organisation its job:
+ *
+ *   jobs: [{ name: 'posts.publish', cron: '* * * * *', onlyWhenDue: true, retry: { attempts: 1, delay: 30, maxDelay: 30 } }],
+ *   app.post('/api/jobs/:name/due', express.text({ type: '*\/*' }), async (req, res) => {
+ *     const { name, orgIds } = await verifyCoreJobQuestion(req.headers.authorization, req.body, { coreUrl, plugin: 'content' });
+ *     res.json({ orgIds: await dueOrganizations(db, orgIds, DUE[name]) });   // DUE: a condition per job, without the organisation
+ *   });
+ *
  * Integrations (Facebook, Instagram): declare them in the manifest, each with one of its own
  * permissions, and core lists them in Settings › Integrations next to its own, for members with
  * `integrations.manage` and that permission. Keep their keys with `secrets.save`; the UI config's
@@ -350,3 +360,5 @@ export * from './signIn';
 export * from './standing';
 
 export * from './verify';
+
+export * from './verifyJobs';

@@ -47,6 +47,10 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   `@erxes/plugin-sdk`, so it exists only if the change commits. Core POSTs it
   to `/api/jobs/<name>`, which `src/server.ts` checks with `verifyCoreJob`, and
   retries until it answers 2xx. A job may run twice: key its effect by `jobId`.
+- A `cron` job runs in every organisation that has the plugin, and wakes each. One that usually
+  finds nothing to do gets a `due` condition in `src/jobs.ts`: core first asks
+  `/api/jobs/<name>/due`, and only organisations where it holds get the job. Write it without an
+  organisation filter, on an index, and rather true once too often than false once.
 - An agent the plugin runs on core's engine, with the organisation's AI provider, is an entry
   in the manifest's `agents` (`{ key, name, summary }`, scope `agents:run`), as
   `src/modules/helper` does. Core POSTs `{ orgId, key, instance, conversation }` to

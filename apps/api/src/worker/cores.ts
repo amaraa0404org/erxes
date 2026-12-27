@@ -7,8 +7,11 @@ import { publicCore } from './route';
 /** Between a core's deploy and its role in its name. */
 const SEPARATOR = '/';
 
-/** The longest a call waits to hear which deploys there are. */
-const ASK_MS = 500;
+/**
+ * The longest a call waits to hear which deploys there are. The object that knows may be asleep, and
+ * starts on the new code right after a deploy; the new core, the other choice, takes longer.
+ */
+const ASK_MS = 1500;
 
 /** The longest a call waits to hear how far the new core is. */
 const PREPARE_MS = 300;
@@ -51,13 +54,29 @@ export const coreNamed = (role: string, deploy = own.get().deploy) =>
 export const deploysCore = () => objectNamed('deploys');
 
 /** Which deploys there are; null when nobody says so in time. */
-export const askDeploys = () =>
+const askDeploys = () =>
   Promise.race([
     deploysCore()
       .deploys()
       .catch(() => null),
     sleep(ASK_MS, null),
   ]);
+
+/** Answers whether a deploy ran, now or before; null while nobody says so. */
+export const whetherRun = (deploy: string) => {
+  let hasRun: boolean | null = null;
+
+  return async () => {
+    if (hasRun) return true;
+
+    const deploys = await askDeploys();
+
+    if (deploys)
+      hasRun = deploys.newest !== null && Date.parse(deploy) <= Date.parse(deploys.newest);
+
+    return hasRun;
+  };
+};
 
 /** Whether Cloudflare starts every core on this deploy's code by now. */
 export const isSettled = (deploy: string) => Date.now() - Date.parse(deploy) > SETTLE_MS;

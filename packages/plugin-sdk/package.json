@@ -33,6 +33,7 @@
     "./standing": "./src/standing.ts",
     "./testing": "./src/testing.ts",
     "./verify": "./src/verify.ts",
+    "./verifyJobs": "./src/verifyJobs.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -55,6 +56,7 @@
       "./standing": "./dist/standing.js",
       "./testing": "./dist/testing.js",
       "./verify": "./dist/verify.js",
+      "./verifyJobs": "./dist/verifyJobs.js",
       "./package.json": "./package.json"
     },
     "access": "public",

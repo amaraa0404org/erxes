@@ -15,3 +15,21 @@ export const askServer = (port: number, request: Request) => {
 
   return handleAsNodeRequest(port, new Request(request, { headers }));
 };
+
+/** The answer, with `done` called once it is sent whole or its caller has gone. */
+export const onceSent = (answer: Response, done: () => void) => {
+  if (!answer.body) {
+    done();
+
+    return answer;
+  }
+
+  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+
+  answer.body
+    .pipeTo(writable)
+    .catch(() => null)
+    .finally(done);
+
+  return new Response(readable, answer);
+};

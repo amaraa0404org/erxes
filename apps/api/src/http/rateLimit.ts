@@ -23,6 +23,8 @@ export const fixedWindow = (options: { windowSeconds: number; max: number }) => 
     tableName: getTableName(rateLimits),
     // The table comes from core's migrations, never from the limiter.
     tableCreated: true,
+    // Its timer would keep a core on Workers awake: `maintenance.cleanup` removes them.
+    clearExpiredByTimeout: false,
     points: options.max,
     duration: options.windowSeconds,
   });

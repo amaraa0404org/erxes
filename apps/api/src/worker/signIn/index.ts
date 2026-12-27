@@ -2,8 +2,10 @@ import { DurableObject, env } from 'cloudflare:workers';
 import { HSTS, toHttps } from '@erxes/core-contract/https';
 import { type Host, runInHost } from '@erxes/core-db/host';
 import { askServer } from '../askServer';
+import { awakeTime, awakeUntil } from '../awake';
 import { readName } from '../cores';
 import { publicCore } from '../route';
+import { TICK_MS, tickWatch } from '../tick';
 
 /** What it is bound to, as wrangler.sign-in.jsonc names it, besides what core's Worker has. */
 interface SignInEnv {
@@ -22,6 +24,8 @@ export class SignIn extends DurableObject {
   /** How many calls it answers now. */
   private calls = 0;
   private renewal: NodeJS.Timeout | undefined;
+  private readonly awake = awakeTime();
+  private readonly nextTick = tickWatch();
 
   private async start() {
     // Its modules take longer to load than a Worker may take to start.
@@ -45,6 +49,16 @@ export class SignIn extends DurableObject {
     });
   }
 
+  /** Holds it awake until the next tick: Cloudflare stops an object without a timer. */
+  async alarm() {
+    this.nextTick.stop();
+
+    if (!this.awake.isOn()) return;
+
+    this.nextTick.waitFor(() => undefined);
+    await this.ctx.storage.setAlarm(Date.now() + TICK_MS);
+  }
+
   /**
    * For a while after a deploy, Cloudflare may start a server on the code of the one before. It
    * serves with that, and stops once nobody calls it for a moment: the next call starts it anew.
@@ -53,7 +67,13 @@ export class SignIn extends DurableObject {
     clearTimeout(this.renewal);
     this.calls += 1;
 
+    const isHeld = this.awake.isOn();
+
+    this.awake.extend(awakeUntil(request));
+
     try {
+      if (!isHeld) await this.alarm();
+
       return await this.answer(request);
     } finally {
       this.calls -= 1;

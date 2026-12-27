@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
-import { answersCalls, coreNamed, deploysCore, isSettled, servingCore } from './cores';
+import { awakeCore } from './awakeCore';
+import { answersCalls, coreNamed, deploysCore, isSettled } from './cores';
 import { BACKGROUND, coreFor } from './route';
 
 export { Core } from './core';
@@ -32,8 +33,7 @@ export default {
   fetch: async (request: Request) => {
     if (new URL(request.url).pathname === '/core/health') return health();
 
-    const role = await coreFor(request, SECRETS);
-    const core = await servingCore(role, env.VERSION.timestamp);
+    const core = await awakeCore(request, await coreFor(request, SECRETS));
 
     return core.fetch(request);
   },

@@ -54,6 +54,8 @@ export const openStream = async (url: string, headers: Record<string, string>) =
 
   return {
     status: response.status,
+    /** The deploy whose core answers (`./worker.entry.ts`). */
+    deploy: response.headers.get('x-test-deploy'),
     events,
     /** Settles when the server ends the stream. */
     ended: reading,
