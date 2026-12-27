@@ -16,7 +16,7 @@ const ORG_WIDE = ['ebarimt.spec.ts', 'onboarding.spec.ts'];
  * People's own accounts, which only a server many organisations share has: run alone, with
  * E2E_MULTI_ORG=true against `CORE_MULTI_ORG=true vp run dev:stack up`.
  */
-const PEOPLE = 'passkeys.spec.ts';
+const PEOPLE = ['passkeys.spec.ts', 'deleteWorkspace.spec.ts'];
 
 /**
  * Daily flows in Chromium against a running stack on a fresh database. The setup
@@ -56,7 +56,7 @@ export default defineConfig({
       : (['light', 'dark'] as const).map((colorScheme) => ({
           name: colorScheme,
           dependencies: ['setup'],
-          testIgnore: [PEOPLE, ...(colorScheme === 'dark' ? ORG_WIDE : [])],
+          testIgnore: [...PEOPLE, ...(colorScheme === 'dark' ? ORG_WIDE : [])],
           use: { ...devices['Desktop Chrome'], colorScheme, storageState: OWNER_STATE },
         }))),
   ],

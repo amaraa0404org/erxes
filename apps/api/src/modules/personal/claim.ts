@@ -7,7 +7,7 @@ import { fail } from '~/http/errors';
 import { verifyJwt } from '~/lib/signing';
 import { checkSecondStep } from '../auth/twoFactor.service';
 import { useAccountCode } from './codes';
-import { attach, claimMembers, UNLOCK } from './membership';
+import { attach, claimMembers, UNLOCK } from './claimMembers';
 import type { Person } from './session';
 
 const Unlock = z.object({ sub: z.string(), org: z.string(), user: z.string(), sv: z.int() });

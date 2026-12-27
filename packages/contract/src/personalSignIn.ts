@@ -22,6 +22,15 @@ const EmailedCode = z
 
 const FullName = z.string().trim().min(1).max(100);
 
+/** A workspace whose member has two-factor sign-in there: `unlock` it once with `ticket`. */
+export const LockedWorkspace = z.object({
+  orgId: Id,
+  name: z.string(),
+  ticket: z.string(),
+  /** It is deleted: once it is unlocked, its owners can restore it. */
+  deleted: z.boolean(),
+});
+
 /** Signing in and up as a person, on a server many workspaces share (CORE_MULTI_ORG). */
 export const personalSignInRoutes = {
   start: route
@@ -102,7 +111,7 @@ export const personalSignInRoutes = {
     .output(
       z.object({
         added: z.array(z.object({ orgId: Id, name: z.string() })),
-        locked: z.array(z.object({ orgId: Id, name: z.string(), ticket: z.string() })),
+        locked: z.array(LockedWorkspace),
       }),
     ),
   unlock: route

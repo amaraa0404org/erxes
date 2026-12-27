@@ -15,6 +15,7 @@ import {
   workspaceHref,
 } from './workspaces';
 
+const UnlessDeleted = lazyNamed(() => import('./delete/DeletedPage'), 'UnlessDeleted');
 const WorkspaceChooser = lazyNamed(() => import('./WorkspaceChooser'), 'WorkspaceChooser');
 
 const FullPageSpinner = () => (
@@ -113,7 +114,11 @@ const Scoped = ({
 
   // An address of an organisation this session doesn't work in names nothing about it.
   if (!current)
-    return <WorkspaceChooser organizations={workspaces.organizations} notice={t('not-yours')} />;
+    return (
+      <UnlessDeleted>
+        <WorkspaceChooser organizations={workspaces.organizations} notice={t('not-yours')} />
+      </UnlessDeleted>
+    );
 
   return (
     <WorkspacesContext value={{ ...workspaces, current }}>

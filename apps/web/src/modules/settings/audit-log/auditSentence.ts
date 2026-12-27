@@ -94,6 +94,22 @@ const loyaltySentence = (entry: AuditEntry, label: string, language: string) => 
   return null;
 };
 
+/** What became of the workspace itself. */
+const workspaceSentence = (action: string, label: string, changes: AuditEntry['changes']) => {
+  switch (action) {
+    case 'organization.created':
+      return `created the organization ${label}`;
+    case 'organization.deleted':
+      return `deleted the workspace ${label}`;
+    case 'organization.restored':
+      return `restored the workspace ${label}`;
+    case 'organization.updated':
+      return `changed the organization's ${fields(changes) || 'details'}`;
+  }
+
+  return null;
+};
+
 /**
  * One readable sentence for an entry ("changed Bold's role from Member to
  * Admin"); the actor's name is shown next to it. Plugin actions read from
@@ -106,7 +122,9 @@ export const auditSentence = (entry: AuditEntry, language: string): string => {
   const [record = '', verb = ''] = entry.action.split('.');
 
   const setting =
-    settingSentence(entry.action, label, changes) ?? loyaltySentence(entry, label, language);
+    settingSentence(entry.action, label, changes) ??
+    workspaceSentence(entry.action, label, changes) ??
+    loyaltySentence(entry, label, language);
 
   if (setting) return setting;
 
@@ -136,10 +154,6 @@ export const auditSentence = (entry: AuditEntry, language: string): string => {
     case 'auth.password_changed':
     case 'auth.password_set':
       return `${entry.action === 'auth.password_set' ? 'set' : 'changed'} their password`;
-    case 'organization.created':
-      return `created the organization ${label}`;
-    case 'organization.updated':
-      return `changed the organization's ${fields(changes) || 'details'}`;
     case 'user.invited':
       return `invited ${label} as ${value(metadata.role)}`;
     case 'user.role_changed':

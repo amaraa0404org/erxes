@@ -9,7 +9,8 @@ import { personalAccountRoutes } from './personalAccount';
 import { personalInboxRoutes } from './personalInbox';
 import { PersonalProfile, ProfileChange } from './personalProfile';
 import { personalPasskeyRoutes } from './personalPasskeys';
-import { personalSignInRoutes } from './personalSignIn';
+import { LockedWorkspace, personalSignInRoutes } from './personalSignIn';
+import { DeletedWorkspace, personalWorkspaceRoutes } from './personalWorkspaces';
 import { Workspace } from './workspaces';
 
 const route = base.errors({
@@ -36,8 +37,10 @@ const identity = PersonalProfile.extend({
   /** Pages about the whole server this person may open. */
   serverPages: z.array(ServerPage),
   organizations: z.array(Workspace),
+  /** Workspaces of theirs that are deleted, until the last day. */
+  deleted: z.array(DeletedWorkspace),
   /** Workspaces with this email whose member has two-factor sign-in there: `unlock` each once. */
-  locked: z.array(z.object({ orgId: Id, name: z.string(), ticket: z.string() })),
+  locked: z.array(LockedWorkspace),
 });
 
 export type PersonalIdentity = z.infer<typeof identity>;
@@ -69,6 +72,7 @@ export const personalContract = {
   ...personalSignInRoutes,
   ...personalAccountRoutes,
   ...personalInboxRoutes,
+  ...personalWorkspaceRoutes,
   get: route
     .route({
       method: 'GET',

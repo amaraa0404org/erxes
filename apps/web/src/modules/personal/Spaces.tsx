@@ -5,6 +5,7 @@ import {
   IconDots,
   IconLogout,
   IconSettings,
+  IconTrash,
 } from '@tabler/icons-react';
 import { Button, buttonVariants, cn, DropdownMenu } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -12,9 +13,12 @@ import { paths } from '~/lib/paths';
 import { useRoleWord } from '~/modules/settings/roles/useRoles';
 import { AddWorkspace } from '~/modules/workspaces/add/AddWorkspace';
 import { useRefreshWorkspaces } from '~/modules/workspaces/add/useRefreshWorkspaces';
+import { deleteAddress, useDeleteLink } from '~/modules/workspaces/delete/deleteLink';
+import { DeletedWorkspaces } from '~/modules/workspaces/delete/DeletedWorkspaces';
+import { DeleteWorkspace } from '~/modules/workspaces/delete/DeleteWorkspace';
 import { useLeaveWorkspace } from '~/modules/workspaces/useLeaveWorkspace';
 import { WorkspaceBadge } from '~/modules/workspaces/WorkspaceBadge';
-import { openWorkspace, workspaceHref } from '~/modules/workspaces/workspaces';
+import { openWorkspace, signedInFirst, workspaceHref } from '~/modules/workspaces/workspaces';
 import { PlainLink } from './personalLinks';
 import { PROFILE_SURFACE, ProfileSection } from './ProfileSection';
 
@@ -24,9 +28,12 @@ type Membership = PersonalIdentity['organizations'][number];
 const SpaceRow = ({
   membership,
   billingEnabled,
+  onDelete,
 }: {
   membership: Membership;
   billingEnabled: boolean;
+  /** For an owner, where people delete workspaces themselves. */
+  onDelete?: () => void;
 }) => {
   const { t } = useTranslation('personal');
   const roleWord = useRoleWord();
@@ -80,6 +87,12 @@ const SpaceRow = ({
             <IconLogout />
             {t('leave')}
           </DropdownMenu.Item>
+          {onDelete && (
+            <DropdownMenu.Item variant="destructive" onClick={onDelete}>
+              <IconTrash />
+              {t('spaceDelete')}
+            </DropdownMenu.Item>
+          )}
         </DropdownMenu.Content>
       </DropdownMenu>
     </li>
@@ -89,7 +102,13 @@ const SpaceRow = ({
 /** `/profile/workspaces`: every workspace the person belongs to, and every way into another. */
 export const WorkspacesPage = ({ person }: { person: PersonalIdentity }) => {
   const { t } = useTranslation('personal');
-  const { organizations, billingEnabled } = person;
+  const { organizations, billingEnabled, canCreate } = person;
+  const [, setDeleteLink] = useDeleteLink();
+
+  const askToDelete = ({ orgId, signIn }: Membership) =>
+    signIn
+      ? window.location.assign(signedInFirst(signIn, deleteAddress(orgId)))
+      : void setDeleteLink({ delete: orgId });
 
   return (
     <ProfileSection to={paths.personal.workspaces} title={t('spaces')} icon={IconBuildingCommunity}>
@@ -100,6 +119,7 @@ export const WorkspacesPage = ({ person }: { person: PersonalIdentity }) => {
               key={membership.orgId}
               membership={membership}
               billingEnabled={billingEnabled}
+              onDelete={canCreate && membership.owner ? () => askToDelete(membership) : undefined}
             />
           ))}
         </ul>
@@ -108,6 +128,8 @@ export const WorkspacesPage = ({ person }: { person: PersonalIdentity }) => {
         <h2 className="text-base font-semibold tracking-tight">{t('addSpace')}</h2>
         <AddWorkspace person={person} onOpen={(orgId) => openWorkspace(orgId)} />
       </section>
+      <DeletedWorkspaces className={PROFILE_SURFACE} />
+      <DeleteWorkspace />
     </ProfileSection>
   );
 };

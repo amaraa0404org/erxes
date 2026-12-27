@@ -392,6 +392,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `themeState` The member's theme choice as a jotai atom, kept in localStorage.
 - `toAmountInput(amount, currency)` An amount as a number input's value, with all the currency's decimals.
 - `toast({ title, description, variant, action })` Shows a toast: `toast({ title, description, variant: 'success' })`.
+- `todayIn(timeZone, now)` Today in a time zone, `yyyy-MM-dd`; without one, the browser's.
 - `toIsoDay(date)` A local day as stored and typed, `yyyy-MM-dd`, in every language.
 - `useConfirm()` `confirm` shows a confirmation dialog in its own root.
 - `useDraftExtensions(contentType, defaults, contacts)` Other plugins' sections in a draft of this plugin's, and their saves.

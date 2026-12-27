@@ -51,6 +51,11 @@ const ownerEmail = sql<string | null>`(
   order by ${users.createdAt} limit 1
 )`;
 
+const deletedBy = sql<string | null>`(
+  select ${users.email} from ${users}
+  where ${users.orgId} = ${organizations.id} and ${users.id} = ${organizations.deletedBy}
+)`;
+
 const seats = sql<number>`(
   select count(*)::int from ${users} where ${users.orgId} = ${organizations.id} and ${seated}
 )`;
@@ -74,6 +79,7 @@ const rowsWhere = async (where: SQL | undefined, limit: number): Promise<Workspa
         createdAt: organizations.createdAt,
         deletedAt: organizations.deletedAt,
         purgeAt: organizations.purgeAt,
+        deletedBy,
       })
       .from(organizations)
       .leftJoin(entitlements, eq(entitlements.orgId, organizations.id))
@@ -161,7 +167,7 @@ const create: Workspaces['create'] = async ({ name, subdomain, country, owner })
 const setStatus: Workspaces['setStatus'] = async (orgId, ...[status, why]) => {
   const reason = why?.reason ?? null;
 
-  await runAs(system('server console'), () =>
+  const change = () =>
     withOrg(orgId, async (tx) => {
       const [org] = await tx
         .select()
@@ -185,7 +191,7 @@ const setStatus: Workspaces['setStatus'] = async (orgId, ...[status, why]) => {
 
       const was = { status: before?.status ?? 'active', reason: before?.reason ?? null };
 
-      if (was.status === status && was.reason === reason) return;
+      if (was.status === status && was.reason === reason) return false;
 
       const now = { orgStatus: status, closedReason: reason };
 
@@ -201,7 +207,13 @@ const setStatus: Workspaces['setStatus'] = async (orgId, ...[status, why]) => {
         targetLabel: org.name,
         changes: { status: [was.status, status], reason: [was.reason, reason] },
       });
-      await tellOwnersOfStanding(tx, orgId);
+
+      return true;
+    });
+
+  await runAs(system('server console'), () =>
+    withSystem('open or close a workspace', async (tx) => {
+      if (await change()) await tellOwnersOfStanding(tx, orgId);
     }),
   );
   forgetEntitlements(orgId);

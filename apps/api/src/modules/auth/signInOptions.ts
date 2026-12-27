@@ -9,7 +9,7 @@ import type { CoreContext } from '~/orpc';
 import { createAccount, normalEmail } from '../personal/accounts';
 import { canEmailCodes } from '../personal/codeEmail';
 import { enterAs } from '../personal/enter';
-import { attach } from '../personal/membership';
+import { attach } from '../personal/claimMembers';
 import { enterWithIdentity } from '../personal/methods';
 import { passkeyHost } from '../personal/passkeyRows';
 import { httpOf } from '~/orpc';

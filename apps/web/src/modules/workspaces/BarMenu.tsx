@@ -1,16 +1,19 @@
 import { IconBuilding, IconChevronDown } from '@tabler/icons-react';
 import { cn, DropdownMenu, lazyNamed, LoadingBoundary, Spinner } from 'erxes-ui';
+import { useAtom } from 'jotai';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCoreTabSide, useCoreTabVertical } from '~/modules/navigation/coreTabSide';
 import { BarButton } from '~/modules/navigation/CoreTabControls';
 import { CoreTabTooltip } from '~/modules/navigation/CoreTabTooltip';
 import { useUnread } from '~/modules/notifications/useInbox';
+import { lastOwnerState } from './delete/lastOwner';
 import { useWorkspaces } from './workspaces';
 
 // Loaded when a menu first opens: the top bar is in every page's shell.
 const WorkspaceSelector = lazyNamed(() => import('./WorkspaceSelector'), 'WorkspaceSelector');
 const AddWorkspaceDialog = lazyNamed(() => import('./AddWorkspaceDialog'), 'AddWorkspaceDialog');
+const LastOwner = lazyNamed(() => import('./delete/LastOwner'), 'LastOwner');
 
 /** Something is unread in a workspace this page isn't in. */
 const UnreadDot = () => (
@@ -75,6 +78,7 @@ export const BarMenu = ({
   const { byOrg } = useUnread();
   const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [leaving, setLeaving] = useAtom(lastOwnerState);
   const vertical = useCoreTabVertical();
   const side = useCoreTabSide();
 
@@ -117,6 +121,7 @@ export const BarMenu = ({
       </DropdownMenu>
       <LoadingBoundary fallback={null}>
         {adding && <AddWorkspaceDialog open onOpenChange={setAdding} />}
+        {leaving && <LastOwner leaving={leaving} onClose={() => setLeaving(null)} />}
       </LoadingBoundary>
     </>
   );

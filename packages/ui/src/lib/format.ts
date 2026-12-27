@@ -128,7 +128,7 @@ export const useFormat = () => formatter(useTranslation().i18n.language);
 /** A local day as stored and typed, `yyyy-MM-dd`, in every language. */
 export const toIsoDay = (date: Date) => format(date, 'yyyy-MM-dd');
 
-/** The day it is in a time zone, `yyyy-MM-dd`; in the browser's without one. */
+/** Today in a time zone, `yyyy-MM-dd`; without one, the browser's. */
 export const todayIn = (timeZone?: string, now = new Date()) =>
   new Intl.DateTimeFormat('en-CA', {
     timeZone,

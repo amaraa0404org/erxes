@@ -13,6 +13,8 @@ export const ACCOUNT_EVENT_ACTIONS = [
   'account.two_factor_enabled',
   'account.two_factor_disabled',
   'account.sessions_ended',
+  'account.workspace_deleted',
+  'account.workspace_restored',
 ] as const;
 
 /** How a browser reaches the device that holds a passkey, as WebAuthn names it. */

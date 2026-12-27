@@ -19,6 +19,7 @@ const workspace = (orgId: string, name: string, role: string) => ({
   role,
   userId: `u-${orgId}`,
   logoUrl: null,
+  owner: false,
   signIn: null,
 });
 

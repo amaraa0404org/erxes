@@ -95,15 +95,13 @@ export const workspaceAddress = (orgId: string, path: string = paths.home) => {
   return `${orgBasePath(orgId)}${page && !page.startsWith('/o/') ? page : paths.home}`;
 };
 
-/**
- * The way into a workspace at page `path`: its address, or first its own sign-in when it only
- * opens with one (`signIn`).
- */
-export const workspaceHref = ({ orgId, signIn }: Workspace, path?: string) => {
-  const address = workspaceAddress(orgId, path);
+/** `address`, or first a workspace's own sign-in when it only opens with one (`signIn`). */
+export const signedInFirst = (signIn: Workspace['signIn'], address: string) =>
+  signIn ? `${signIn.url}?next=${encodeURIComponent(address)}` : address;
 
-  return signIn ? `${signIn.url}?next=${encodeURIComponent(address)}` : address;
-};
+/** The way into a workspace at page `path`. */
+export const workspaceHref = ({ orgId, signIn }: Workspace, path?: string) =>
+  signedInFirst(signIn, workspaceAddress(orgId, path));
 
 /**
  * Where a switch from `path` lands in another organisation: Billing stays on Billing,

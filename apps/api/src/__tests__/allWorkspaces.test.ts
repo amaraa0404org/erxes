@@ -262,7 +262,12 @@ describe('removing a workspace', { timeout: 300_000 }, () => {
     const row = await allWorkspaces.get(t.ids.org);
 
     expect(row?.status).toBe('inactive');
-    expect(Date.parse(row?.purgeAt ?? '') - Date.parse(row?.deletedAt ?? '')).toBe(30 * DAY);
+
+    const kept = Date.parse(row?.purgeAt ?? '') - Date.parse(row?.deletedAt ?? '');
+
+    // To the end of its last day.
+    expect(kept).toBeGreaterThanOrEqual(30 * DAY);
+    expect(kept).toBeLessThan(31 * DAY);
     await expect(t.owner().customers.list({})).rejects.toMatchObject({
       code: 'ORGANIZATION_DISABLED',
     });

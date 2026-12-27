@@ -153,6 +153,7 @@ const stateOf = (): WorkspaceState => {
     logoUrl,
     role: 'Member',
     userId: `u-${orgId}`,
+    owner: false,
     signIn: null,
   }));
 

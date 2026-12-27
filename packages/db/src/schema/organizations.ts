@@ -73,12 +73,17 @@ export const organizations = pgTable(
     createdAt: timestamp({ withTimezone: true, mode: 'date' }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true, mode: 'date' }).defaultNow().notNull(),
     /**
-     * When erxes.io deleted it: nobody gets in, and a background job removes it at `purgeAt`.
-     * Its subdomain no longer counts as taken in core; erxes.io decides who may reuse it.
+     * When it was deleted: nobody gets in, and a background job removes it at `purgeAt`.
+     * Its subdomain no longer counts as taken in core.
      */
     deletedAt: timestamp({ withTimezone: true, mode: 'date' }),
-    /** When a deleted organisation is removed for good; erxes.io may restore it until then. */
+    /** When a deleted organisation is removed for good; it can be restored until then. */
     purgeAt: timestamp({ withTimezone: true, mode: 'date' }),
+    /**
+     * The owner who deleted it, a member of it: its owners may restore it. Null on a deleted one:
+     * whoever runs the server deleted it, and only they restore it.
+     */
+    deletedBy: text(),
   },
   (table) => [
     uniqueIndex('core_organizations_subdomain_key')

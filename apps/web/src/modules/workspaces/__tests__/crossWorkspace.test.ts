@@ -6,6 +6,7 @@ const HOME = {
   role: 'Owner',
   userId: 'u-tuul',
   logoUrl: null,
+  owner: false,
   signIn: null,
 };
 
@@ -15,6 +16,7 @@ const OTHER = {
   role: 'Member',
   userId: 'u-nw',
   logoUrl: null,
+  owner: false,
   signIn: null,
 };
 

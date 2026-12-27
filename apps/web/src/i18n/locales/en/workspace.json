@@ -299,6 +299,33 @@
   },
   "closed": {
     "title": "This workspace is closed",
-    "open-billing": "Open Billing"
+    "open-billing": "Open Billing",
+    "delete": "Delete workspace"
+  },
+  "delete": {
+    "title": "Delete {{name}}?",
+    "people": "People",
+    "contacts": "Contacts",
+    "files": "Files",
+    "plugins": "Plugins",
+    "today": "Today",
+    "closed": "Closed",
+    "days_one": "{{count}} day to restore",
+    "days_other": "{{count}} days to restore",
+    "gone": "Gone for good",
+    "gone-on": "Gone for good on {{date}}",
+    "type-name": "Type “{{name}}”",
+    "cancel": "Cancel",
+    "delete": "Delete workspace",
+    "delete-one": "Delete",
+    "deleted": "Deleted",
+    "by": "Deleted by {{name}}",
+    "until": "until {{date}}",
+    "restore": "Restore",
+    "restore-name": "Restore {{name}}",
+    "make-room": "Make room for {{name}}",
+    "only-owner": "You are the only owner of {{name}}",
+    "make-owner": "Make somebody else owner",
+    "was-deleted": "{{name}} was deleted"
   }
 }

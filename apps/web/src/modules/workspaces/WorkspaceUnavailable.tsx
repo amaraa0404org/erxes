@@ -5,13 +5,11 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AuthShell } from '~/modules/auth/components/AuthParts';
 import { ScreenBack } from '~/modules/navigation/Back';
+import { UnlessDeleted } from './delete/DeletedPage';
 import { AccountFooter } from './WorkspaceChooser';
 
-/**
- * Core refused this tab's workspace (`WORKSPACE_UNAVAILABLE`): the person isn't a member there,
- * or no longer. What the browser kept for it goes, and they pick another.
- */
-export const WorkspaceUnavailable = () => {
+/** They aren't a member there, or no longer: what the browser kept for it goes. */
+const NotTheirs = () => {
   const { t } = useTranslation('workspace', { keyPrefix: 'workspaces' });
 
   useEffect(() => {
@@ -28,3 +26,13 @@ export const WorkspaceUnavailable = () => {
     </AuthShell>
   );
 };
+
+/**
+ * Core refused this tab's workspace (`WORKSPACE_UNAVAILABLE`): it was deleted, or it isn't theirs
+ * to open. They pick another.
+ */
+export const WorkspaceUnavailable = () => (
+  <UnlessDeleted>
+    <NotTheirs />
+  </UnlessDeleted>
+);

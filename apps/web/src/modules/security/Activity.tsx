@@ -2,9 +2,11 @@ import type { AccountActivity, AccountSecurity } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import {
   type Icon,
+  IconArrowBackUp,
   IconCircleCheck,
   IconCircleX,
   IconShieldLock,
+  IconTrash,
   IconUserCheck,
 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
@@ -32,6 +34,8 @@ const EVENTS: Record<AccountActivity['action'], { icon: Icon; word: string }> = 
   'account.two_factor_enabled': { icon: IconShieldLock, word: 'activity-two-factor-on' },
   'account.two_factor_disabled': { icon: IconShieldLock, word: 'activity-two-factor-off' },
   'account.sessions_ended': { icon: IconShieldLock, word: 'activity-sessions-ended' },
+  'account.workspace_deleted': { icon: IconTrash, word: 'activity-workspace-deleted' },
+  'account.workspace_restored': { icon: IconArrowBackUp, word: 'activity-workspace-restored' },
 };
 
 type Methods = AccountSecurity['methods'];
@@ -49,7 +53,9 @@ const Event = ({ entry, methods }: { entry: AccountActivity; methods: Methods })
       state={
         <>
           <When at={entry.createdAt} />
-          {[method, device, entry.ip].map((detail) => detail && <span key={detail}>{detail}</span>)}
+          {[entry.workspace, method, device, entry.ip].map(
+            (detail) => detail && <span key={detail}>{detail}</span>,
+          )}
         </>
       }
     />

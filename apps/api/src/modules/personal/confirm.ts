@@ -58,13 +58,10 @@ export const requireConfirmed = async (person: Person) => {
   if (!isConfirmed(person, (await protectionOf(person)).ways)) throw confirmFirst();
 };
 
-/** This browser proved just now that it is them. It ends with its session. */
-export const keepConfirmed = ({ accountId, sessionId }: Person) =>
+/** This browser proved that it is them, just now unless `at` says when. It ends with its session. */
+export const keepConfirmed = ({ accountId, sessionId }: Person, at = new Date()) =>
   withAccount(accountId, (tx) =>
-    tx
-      .update(accountSessions)
-      .set({ confirmedAt: new Date() })
-      .where(eq(accountSessions.id, sessionId)),
+    tx.update(accountSessions).set({ confirmedAt: at }).where(eq(accountSessions.id, sessionId)),
   );
 
 const provePassword = async ({ accountId, email }: Person, typed: string) => {

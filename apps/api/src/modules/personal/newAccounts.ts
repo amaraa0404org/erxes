@@ -7,7 +7,7 @@ import { inTurn } from '~/lib/inTurn';
 import { setupRequired } from '../setup/setup.service';
 import { splitFullName } from '../users/userProfile';
 import { recordAccountEvent } from './activity';
-import { isKnownEmail, nameInWorkspaces } from './membership';
+import { isKnownEmail, nameInWorkspaces } from './claimMembers';
 import { registrationOpen } from './session';
 import { giveUsername } from './usernames';
 

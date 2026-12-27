@@ -13,7 +13,8 @@ import { fail } from '~/http/errors';
 import { platformManaged } from '../assistant/providers';
 import { linkChanges } from '../users/userProfile';
 import { recordAccountEvent } from './activity';
-import { claimMembers, ownWorkspaces, workspacesOf } from './membership';
+import { claimMembers } from './claimMembers';
+import { ownWorkspaces, workspacesAndDeleted } from './membership';
 import { type Person, registrationOpen } from './session';
 import { syncWorkspaces } from './syncProfile';
 import { assertNotReserved, giveUsername } from './usernames';
@@ -65,7 +66,7 @@ export const identity = async (person: Person) => {
       fullName: profile.fullName,
       workspace: null,
     }),
-    organizations: await workspacesOf(person),
+    ...(await workspacesAndDeleted(person)),
     locked,
   };
 };

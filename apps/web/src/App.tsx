@@ -10,6 +10,7 @@ import { CrashBoundary } from '~/components/CrashBoundary';
 import { FullScreenError, FullScreenSpinner, LoadPage } from '~/components/FullScreen';
 import { orpc, workspaceOrgId, isApiError } from '@erxes/core-contract/client';
 import { LANDING } from '~/lib/landing';
+import { personLiveOptions } from '~/lib/live';
 import { paths } from '~/lib/paths';
 import { nextPageQuery, signInAddress } from '~/lib/nextPage';
 import { ScreenBack } from '~/modules/navigation/Back';
@@ -137,7 +138,11 @@ const GoOn = ({ next }: { next: string }) =>
 /** A page of the person's own, outside every workspace, once they are signed in. */
 const PersonalScreen = ({ page }: { page: (person: PersonalIdentity) => ReactNode }) => {
   const query = useQuery(
-    orpc.personal.get.queryOptions({ retry: false, refetchOnWindowFocus: 'always' }),
+    orpc.personal.get.queryOptions({
+      retry: false,
+      refetchOnWindowFocus: 'always',
+      ...personLiveOptions(['workspaces']),
+    }),
   );
 
   const error = useLastError(query);

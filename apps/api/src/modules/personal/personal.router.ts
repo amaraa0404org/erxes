@@ -9,6 +9,7 @@ import { claimWorkspaces, unlockWorkspace } from './claim';
 import { inboxOf, notificationsIn, readIn, removeIn, sourcesIn } from './inbox';
 import { invitationsFor } from './invitationList';
 import { askPasskey, signInWithPasskey } from './passkeys';
+import { deleteOwnWorkspace, deletionOf, restoreOwnWorkspace } from './ownDeletion';
 import { identity, updateIdentity } from './profile';
 import { authorize, complete, inspectConnection } from './resources';
 import { securityRoutes } from './security';
@@ -88,6 +89,15 @@ export const personalRouter = {
   ),
   leave: api.leave.handler(({ context, input }) =>
     done(moving(context, leaveWorkspace(personOf(context), input.organizationId))),
+  ),
+  deletion: api.deletion.handler(({ context, input }) =>
+    deletionOf(personOf(context), input.organizationId),
+  ),
+  deleteWorkspace: api.deleteWorkspace.handler(({ context, input }) =>
+    done(moving(context, deleteOwnWorkspace(personOf(context), input))),
+  ),
+  restoreWorkspace: api.restoreWorkspace.handler(({ context, input }) =>
+    done(moving(context, restoreOwnWorkspace(personOf(context), input.organizationId))),
   ),
   authorize: api.authorize.handler(({ context }) => authorize(personOf(context).accountId)),
   callback: api.callback.handler(({ context, input }) =>

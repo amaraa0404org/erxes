@@ -4,6 +4,7 @@ import { paths } from '~/lib/paths';
 import { AuthShell, TextButton } from '~/modules/auth/components/AuthParts';
 import { useSignOut } from '~/modules/auth/session';
 import { ScreenBack } from '~/modules/navigation/Back';
+import { DeletedWorkspaces } from './delete/DeletedWorkspaces';
 import { WorkspaceList } from './WorkspaceList';
 import type { Workspaces } from './workspaces';
 
@@ -48,6 +49,7 @@ export const WorkspaceChooser = ({
     <AuthShell title={t('choose-title')} subtitle={notice}>
       {notice && <ScreenBack />}
       <WorkspaceList organizations={organizations} path={path} />
+      <DeletedWorkspaces />
       <AccountFooter />
     </AuthShell>
   );

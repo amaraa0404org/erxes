@@ -118,7 +118,9 @@ export const sizeLabel = (bytes: number) => {
 
   if (bytes < MB) return `${Math.round(bytes / 1024)} KB`;
 
-  return `${(bytes / MB).toFixed(1)} MB`;
+  if (bytes < 1024 * MB) return `${(bytes / MB).toFixed(1)} MB`;
+
+  return `${(bytes / (1024 * MB)).toFixed(1)} GB`;
 };
 
 export const typeLabel = ({

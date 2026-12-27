@@ -1,10 +1,19 @@
-import { accountMembers, authTokens, type Db, runAs, users, withOrg } from '@erxes/core-db';
-import { and, eq, sql } from 'drizzle-orm';
+import {
+  accountMembers,
+  authTokens,
+  type Db,
+  organizations,
+  runAs,
+  users,
+  withOrg,
+} from '@erxes/core-db';
+import { and, eq, getTableColumns, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { lockOrganization } from '~/lib/locks';
 import { recordAudit } from '../audit/audit.service';
 import { asMember } from '../auth/account.service';
 import { activateInvited } from '../auth/tokens.service';
+import { notDeleted } from '../organizations/live';
 import { memberLabel, otherActiveOwners } from '../users/userRows';
 import { invitedAs, liveInvitation } from './invitationList';
 import { membershipsOf } from './membership';
@@ -13,7 +22,13 @@ import { assertNotMember, settleIn } from './spaces';
 
 /** The member `orgId` invited with the person's email, held until the answer is saved. */
 const invitedMember = async (tx: Db, person: Person) => {
-  const [member] = await tx.select().from(users).where(invitedAs(person)).for('update').limit(1);
+  const [member] = await tx
+    .select(getTableColumns(users))
+    .from(users)
+    .innerJoin(organizations, and(eq(organizations.id, users.orgId), notDeleted))
+    .where(invitedAs(person))
+    .for('update', { of: users })
+    .limit(1);
 
   if (!member) throw fail('NOT_FOUND', 'Invitation is no longer available');
 

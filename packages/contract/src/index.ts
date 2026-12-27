@@ -244,11 +244,15 @@ export * from './views';
 
 export * from './webhooks';
 
+export * from './workspaceName';
+
 export * from './workspaces';
 
 export * from './personalProfile';
 
 export * from './personalSignIn';
+
+export * from './personalWorkspaces';
 
 export * from './personal';
 

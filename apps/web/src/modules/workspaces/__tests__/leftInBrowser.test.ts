@@ -42,7 +42,15 @@ const open = async (member: string) => {
     personal: false,
     homeOrgId: 'gobi',
     organizations: [
-      { orgId: 'gobi', name: 'Gobi', logoUrl: null, role: 'Owner', userId: member, signIn: null },
+      {
+        orgId: 'gobi',
+        name: 'Gobi',
+        logoUrl: null,
+        role: 'Owner',
+        userId: member,
+        owner: false,
+        signIn: null,
+      },
     ],
   });
 

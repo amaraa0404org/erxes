@@ -136,6 +136,7 @@
     "./personalPasskeys": "./src/personalPasskeys.ts",
     "./personalProfile": "./src/personalProfile.ts",
     "./personalSignIn": "./src/personalSignIn.ts",
+    "./personalWorkspaces": "./src/personalWorkspaces.ts",
     "./plans": "./src/plans.ts",
     "./platform": "./src/platform.ts",
     "./pluginAgents": "./src/pluginAgents.ts",
@@ -189,6 +190,7 @@
     "./values": "./src/values.ts",
     "./views": "./src/views.ts",
     "./webhooks": "./src/webhooks.ts",
+    "./workspaceName": "./src/workspaceName.ts",
     "./workspacePaths": "./src/workspacePaths.ts",
     "./workspaces": "./src/workspaces.ts",
     "./package.json": "./package.json"
@@ -316,6 +318,7 @@
       "./personalPasskeys": "./dist/personalPasskeys.js",
       "./personalProfile": "./dist/personalProfile.js",
       "./personalSignIn": "./dist/personalSignIn.js",
+      "./personalWorkspaces": "./dist/personalWorkspaces.js",
       "./plans": "./dist/plans.js",
       "./platform": "./dist/platform.js",
       "./pluginAgents": "./dist/pluginAgents.js",
@@ -369,6 +372,7 @@
       "./values": "./dist/values.js",
       "./views": "./dist/views.js",
       "./webhooks": "./dist/webhooks.js",
+      "./workspaceName": "./dist/workspaceName.js",
       "./workspacePaths": "./dist/workspacePaths.js",
       "./workspaces": "./dist/workspaces.js",
       "./package.json": "./package.json"

@@ -40,5 +40,6 @@ export const PERSON: PersonalIdentity = {
   erxesAi: false,
   serverPages: [],
   organizations: [],
+  deleted: [],
   locked: [],
 };

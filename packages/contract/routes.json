@@ -6402,6 +6402,36 @@
         }
       }
     },
+    "deletion": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/personal/workspace/deletion"
+        }
+      }
+    },
+    "deleteWorkspace": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/workspace/delete"
+        }
+      }
+    },
+    "restoreWorkspace": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/personal/workspace/restore"
+        }
+      }
+    },
     "get": {
       "~orpc": {
         "errorMap": {},

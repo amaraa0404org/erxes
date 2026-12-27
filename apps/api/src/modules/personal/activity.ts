@@ -59,6 +59,7 @@ export const listActivity = async (accountId: string) => {
     userAgent: textField(row.metadata, 'userAgent'),
     method: textField(row.metadata, 'method'),
     fields: fieldsOf(row.metadata),
+    workspace: textField(row.metadata, 'workspace'),
     createdAt: row.createdAt,
   }));
 };

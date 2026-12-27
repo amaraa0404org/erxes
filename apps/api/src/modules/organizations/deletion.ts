@@ -1,8 +1,14 @@
+import { isSameName } from '@erxes/core-contract';
 import {
+  authTokens,
   entitlements,
   files,
   organizations,
+  runAs,
+  system,
   type Transaction,
+  users,
+  withAccount,
   withOrg,
   withSystem,
 } from '@erxes/core-db';
@@ -12,15 +18,25 @@ import { fail } from '~/http/errors';
 import { extensions } from '~/extensions/extensions';
 import { inOrder, repeatWhile } from '~/lib/sequence';
 import { logger } from '~/logger';
+import { recordAudit } from '~/modules/audit/audit.service';
+import { asMember } from '~/modules/auth/account.service';
 import { purgeDeletedFiles } from '~/modules/files/cleanup';
 import { defineJob } from '~/modules/jobs/jobs';
+import { recordAccountEvent } from '~/modules/personal/activity';
+import { assertPlaceFor, holdPlaces } from '~/modules/personal/places';
 import { forgetEntitlements } from '~/modules/plans/entitlements';
 import { tellOwnersOfStanding } from './closingNotices';
 
 const log = logger.child({ component: 'workspaces' });
 
-/** How long a deleted workspace can be restored before it is removed for good. */
-const RESTORE_WINDOW = '30 days';
+/**
+ * When a workspace deleted now is removed for good: 30 days from now, at the end of that day where
+ * it is, as "until January 26" says.
+ */
+export const LAST_MOMENT = sql`(
+  date_trunc('day', (now() + interval '30 days') at time zone ${organizations.timezone})
+  + interval '1 day' - interval '1 millisecond'
+) at time zone ${organizations.timezone}`;
 
 /** 500 files a round: 100 000 files an attempt; a larger workspace finishes on the next one. */
 const FILE_ROUNDS = 200;
@@ -69,7 +85,8 @@ const purgeFiles = async (orgId: string) => {
 
 const purgeWorkspace = async (orgId: string, late: boolean): Promise<void> => {
   // Only a workspace still deleted and due: restored or deleted again later is a no-op.
-  // Restoring needs `purge_at` in the future, so once it is due, nothing can restore it.
+  // Restoring needs `purge_at` in the future, so once it is due, nothing can restore it; one that
+  // is being restored this moment is waited for.
   const [org] = await withOrg(orgId, (tx) =>
     tx
       .select({
@@ -77,7 +94,8 @@ const purgeWorkspace = async (orgId: string, late: boolean): Promise<void> => {
       })
       .from(organizations)
       .where(isWorkspace(orgId))
-      .limit(1),
+      .limit(1)
+      .for('no key update'),
   );
 
   if (org && !org.due) return;
@@ -126,41 +144,105 @@ export const workspaceDeletionJob = defineJob({
   handle: ({ orgId, payload }) => purgeWorkspace(orgId, payload.late),
 });
 
+/** An owner who deletes or restores their own workspace; none of them, and it is the server's. */
+interface ByOwner {
+  /** Their member there. */
+  userId: string;
+  accountId: string;
+}
+
+/** The workspace, held until its change is saved: two changes at once come one after the other. */
+const heldWorkspace = async (tx: Transaction, orgId: string, by?: ByOwner) => {
+  const [org] = await tx
+    .select({
+      name: organizations.name,
+      deletedAt: organizations.deletedAt,
+      purgeAt: organizations.purgeAt,
+      deletedBy: organizations.deletedBy,
+    })
+    .from(organizations)
+    .where(isWorkspace(orgId))
+    .for('no key update');
+
+  if (!org || !by) return org;
+
+  // Read once it is held: they may have been an owner until a moment ago.
+  const [owner] = await tx
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.id, by.userId), eq(users.role, 'owner'), eq(users.status, 'active')))
+    .limit(1);
+
+  return owner && org;
+};
+
+/** Who did it, when and to which workspace: in its audit log, and in the owner's own activity. */
+const record = async (
+  tx: Transaction,
+  { orgId, name, by }: { orgId: string; name: string; by?: ByOwner },
+  done: 'deleted' | 'restored',
+) => {
+  await withOrg(orgId, (scoped) =>
+    runAs(by ? asMember({ id: by.userId, role: 'owner' }) : system('server console'), () =>
+      recordAudit(scoped, {
+        action: `organization.${done}`,
+        targetType: 'organization',
+        targetId: orgId,
+        targetLabel: name,
+      }),
+    ),
+  );
+
+  if (by) {
+    await withAccount(by.accountId, (scoped) =>
+      recordAccountEvent(scoped, by.accountId, `account.workspace_${done}`, { workspace: name }),
+    );
+  }
+};
+
+/** `now`: at once. `by`: an owner of it, who typed its name as `named`. */
+type Deletion = { now: boolean; by?: undefined } | { now: false; by: ByOwner; named: string };
+
 /**
  * Locks the organisation: nobody gets in from now on, and the job removes it when the restore
  * window ends, or at once with `now` (asking again with `now` cuts a window short). Null when
- * there is no such workspace (removed before).
+ * there is no such workspace (removed before), or `by` doesn't own it. One that is deleted already
+ * stays as it is for an owner; the server's own deletion takes it out of its owners' hands.
  */
-export const startWorkspaceDeletion = async (orgId: string, { now }: { now: boolean }) => {
+export const startWorkspaceDeletion = async (orgId: string, how: Deletion) => {
   const deleted = await withSystem('delete a workspace', async (tx) => {
-    const [before] = await withOrg(orgId, (scoped) =>
-      scoped
-        .select({ deletedAt: organizations.deletedAt })
-        .from(organizations)
-        .where(isWorkspace(orgId))
-        .for('update'),
-    );
+    const { now, by } = how;
+    const before = await withOrg(orgId, (scoped) => heldWorkspace(scoped, orgId, by));
+
+    if (!before) return null;
+
+    // Another owner was a moment earlier: it is theirs, and everybody is told already.
+    if (by && before.deletedAt) return before;
+
+    if (by && !isSameName(how.named, before.name)) {
+      const message = `Type the workspace's name: ${before.name}`;
+
+      throw fail('INVALID_INPUT', message, { issues: [{ path: ['name'], message }] });
+    }
 
     const [org] = await withOrg(orgId, (scoped) =>
       scoped
         .update(organizations)
         .set({
           deletedAt: sql`coalesce(${organizations.deletedAt}, now())`,
-          purgeAt: now
-            ? sql`now()`
-            : sql`coalesce(${organizations.purgeAt}, now() + ${RESTORE_WINDOW}::interval)`,
+          purgeAt: now ? sql`now()` : sql`coalesce(${organizations.purgeAt}, ${LAST_MOMENT})`,
+          deletedBy: by?.userId ?? null,
         })
         .where(isWorkspace(orgId))
-        .returning({
-          subdomain: organizations.subdomain,
-          deletedAt: organizations.deletedAt,
-          purgeAt: organizations.purgeAt,
-        }),
+        .returning({ deletedAt: organizations.deletedAt, purgeAt: organizations.purgeAt }),
     );
 
     if (!org?.deletedAt || !org.purgeAt) return null;
 
-    log.info({ orgId, subdomain: org.subdomain, purgeAt: org.purgeAt }, 'workspace deleted');
+    log.info({ orgId, byOwner: Boolean(by), purgeAt: org.purgeAt }, 'workspace deleted');
+
+    // Before it closes: an alert about it is a job like any other.
+    if (!before.deletedAt) await record(tx, { orgId, name: before.name, by }, 'deleted');
 
     await tx
       .insert(entitlements)
@@ -173,8 +255,7 @@ export const startWorkspaceDeletion = async (orgId: string, { now }: { now: bool
       });
 
     // Removed at once, there is nothing they could still do.
-    if (!before?.deletedAt && !now)
-      await withOrg(orgId, (scoped) => tellOwnersOfStanding(scoped, orgId));
+    if (!now && (!before.deletedAt || before.deletedBy)) await tellOwnersOfStanding(tx, orgId);
 
     await workspaceDeletionJob.enqueueAt(tx, {
       orgId,
@@ -183,7 +264,7 @@ export const startWorkspaceDeletion = async (orgId: string, { now }: { now: bool
       runAt: org.purgeAt,
     });
 
-    return { deletedAt: org.deletedAt, purgeAt: org.purgeAt };
+    return org;
   });
 
   forgetEntitlements(orgId);
@@ -191,56 +272,85 @@ export const startWorkspaceDeletion = async (orgId: string, { now }: { now: bool
   return deleted;
 };
 
+/** Waiting invitations lost no time while nobody could accept them. */
+const extendInvitations = (tx: Transaction, deletedAt: Date) =>
+  tx
+    .update(authTokens)
+    .set({
+      expiresAt: sql`${authTokens.expiresAt} + (now() - ${deletedAt.toISOString()}::timestamptz)`,
+    })
+    .where(
+      and(
+        eq(authTokens.purpose, 'invite'),
+        isNull(authTokens.usedAt),
+        gt(authTokens.expiresAt, deletedAt),
+      ),
+    );
+
+/**
+ * What an owner's restoring needs besides being in time: a workspace the server deleted isn't
+ * theirs to bring back, and it takes one of the places they have.
+ */
+const assertMayRestore = async (tx: Transaction, by: ByOwner, deletedBy: string | null) => {
+  if (!deletedBy) throw fail('NOT_ALLOWED', 'Only who runs this server can restore it');
+
+  await assertPlaceFor(tx, by.accountId);
+};
+
 /**
  * Undoes a deletion within its restore window: the workspace opens again, unless it was closed for
  * a reason before (`setStatus` opens that one). Its waiting job finds nothing to do.
- * RESTORE_TOO_LATE once the window ended, NOT_FOUND once it is gone, and TAKEN when another
- * workspace has its subdomain now.
+ * RESTORE_TOO_LATE once the window ended, NOT_FOUND once it is gone or `by` doesn't own it, and
+ * TAKEN when another workspace has its subdomain now.
  */
-export const restoreWorkspace = async (orgId: string) => {
-  const state = await withOrg(orgId, async (tx) => {
-    const [org] = await tx
-      .select({ deletedAt: organizations.deletedAt })
-      .from(organizations)
-      .where(isWorkspace(orgId))
-      .limit(1);
+export const restoreWorkspace = async (orgId: string, by?: ByOwner) => {
+  const restored = await withSystem('restore a workspace', async (tx) => {
+    // The places they have, before the workspace: a new one takes a place in this order too.
+    if (by) await holdPlaces(tx, by.accountId);
 
-    if (!org) return 'gone';
+    const org = await withOrg(orgId, (scoped) => heldWorkspace(scoped, orgId, by));
+
+    if (!org) throw fail('NOT_FOUND', 'No such workspace');
+
+    const { deletedAt } = org;
 
     // Not deleted: nothing to undo.
-    if (!org.deletedAt) return 'open';
+    if (!deletedAt) return false;
 
-    const [restored] = await tx
-      .update(organizations)
-      .set({ deletedAt: null, purgeAt: null, updatedAt: sql`now()` })
-      .where(and(isWorkspace(orgId), gt(organizations.purgeAt, sql`now()`)))
-      .returning({ id: organizations.id });
+    if (by) await assertMayRestore(tx, by, org.deletedBy);
 
-    if (!restored) return 'too late';
+    await withOrg(orgId, async (scoped) => {
+      const [open] = await scoped
+        .update(organizations)
+        .set({ deletedAt: null, purgeAt: null, deletedBy: null, updatedAt: sql`now()` })
+        // The clock, not when this began: the removal may have started while it waited.
+        .where(and(isWorkspace(orgId), gt(organizations.purgeAt, sql`clock_timestamp()`)))
+        .returning({ id: organizations.id });
 
-    await tx
-      .update(entitlements)
-      .set({ orgStatus: 'active' })
-      .from(organizations)
-      .where(
-        and(
-          isWorkspace(orgId),
-          eq(entitlements.orgId, organizations.id),
-          isNull(entitlements.closedReason),
-        ),
-      );
-    await tellOwnersOfStanding(tx, orgId);
+      if (!open) {
+        throw fail('RESTORE_TOO_LATE', 'Its restore window ended: it is being removed');
+      }
 
-    return 'restored';
+      await scoped
+        .update(entitlements)
+        .set({ orgStatus: 'active' })
+        .from(organizations)
+        .where(
+          and(
+            isWorkspace(orgId),
+            eq(entitlements.orgId, organizations.id),
+            isNull(entitlements.closedReason),
+          ),
+        );
+      await extendInvitations(scoped, deletedAt);
+    });
+    await tellOwnersOfStanding(tx, orgId, by?.userId);
+    await record(tx, { orgId, name: org.name, by }, 'restored');
+
+    return true;
   });
 
   forgetEntitlements(orgId);
 
-  if (state === 'gone') throw fail('NOT_FOUND', 'No such workspace');
-
-  if (state === 'too late') {
-    throw fail('RESTORE_TOO_LATE', 'Its restore window ended: it is being removed');
-  }
-
-  if (state === 'restored') log.info({ orgId }, 'workspace restored');
+  if (restored) log.info({ orgId, byOwner: Boolean(by) }, 'workspace restored');
 };

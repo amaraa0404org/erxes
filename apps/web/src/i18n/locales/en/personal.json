@@ -162,5 +162,6 @@
   "username": "Username",
   "usernameTaken": "This username is taken",
   "usernameInvalid": "Use 3–30 letters, numbers, dots or underscores",
-  "usernameFree": "Free"
+  "usernameFree": "Free",
+  "spaceDelete": "Delete workspace"
 }

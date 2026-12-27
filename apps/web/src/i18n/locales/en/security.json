@@ -89,5 +89,7 @@
   "use-security-key": "Use a security key",
   "wrong-passkey": "That passkey doesn't work here",
   "activity-passkey-added": "Passkey added",
-  "activity-passkey-removed": "Passkey removed"
+  "activity-passkey-removed": "Passkey removed",
+  "activity-workspace-deleted": "Workspace deleted",
+  "activity-workspace-restored": "Workspace restored"
 }

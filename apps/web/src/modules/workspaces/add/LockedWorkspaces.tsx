@@ -1,7 +1,7 @@
 import type { PersonalIdentity } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { useMutation } from '@tanstack/react-query';
-import { Button, Spinner } from 'erxes-ui';
+import { Badge, Button, Spinner } from 'erxes-ui';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AuthField, ErrorLine } from '~/modules/auth/components/AuthParts';
@@ -20,6 +20,8 @@ const LockedRow = ({
   onUnlocked: (orgId: string) => void;
 }) => {
   const { t } = useTranslation('workspace', { keyPrefix: 'add' });
+  const { t: deletion } = useTranslation('workspace', { keyPrefix: 'delete' });
+  const { t: auth } = useTranslation('auth');
   const [code, setCode] = useState('');
 
   const unlock = useMutation(
@@ -44,6 +46,11 @@ const LockedRow = ({
       <div className="flex items-center gap-3">
         <WorkspaceBadge name={workspace.name} size="xl" />
         <span className="truncate text-sm font-semibold">{workspace.name}</span>
+        {workspace.deleted && (
+          <Badge variant="muted" size="sm">
+            {deletion('deleted')}
+          </Badge>
+        )}
       </div>
       <form className="grid gap-3" onSubmit={submit} noValidate>
         <AuthField
@@ -57,7 +64,7 @@ const LockedRow = ({
         <ErrorLine error={unlock.error} />
         <Button type="submit" variant="outline" disabled={!code.trim() || unlock.isPending}>
           {unlock.isPending && <Spinner size="sm" />}
-          {t('unlock')}
+          {workspace.deleted ? auth('continue') : t('unlock')}
         </Button>
       </form>
     </li>
