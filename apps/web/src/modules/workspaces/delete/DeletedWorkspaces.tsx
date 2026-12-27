@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { personLiveOptions } from '~/lib/live';
 import { paths } from '~/lib/paths';
+import { ContactHostButton } from '~/modules/plan/ContactHostButton';
 import { WorkspaceBadge } from '../WorkspaceBadge';
 import { signedInFirst } from '../workspaces';
 import { PlacesFull } from './PlacesFull';
@@ -139,6 +140,13 @@ const Row = ({
     </span>
     {owned?.restorable && (
       <RestoreButton person={person} workspace={{ ...workspace, owned }} onRestored={onRestored} />
+    )}
+    {owned && !owned.restorable && person.contactHost && (
+      <ContactHostButton
+        extension={person.contactHost}
+        orgId={workspace.orgId}
+        name={workspace.name}
+      />
     )}
   </li>
 );

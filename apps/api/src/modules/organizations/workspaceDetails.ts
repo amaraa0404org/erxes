@@ -21,7 +21,7 @@ import { hearsOfSending } from '~/modules/email/rampNotices';
 import { accessOfPlugin, NOT_IN_PLAN } from '~/modules/plans/access';
 import { installedManifest, itsVersion } from '~/modules/plugins/installedVersion';
 import { accessHere } from '~/modules/plugins/pluginAccess';
-import { isPerson } from '~/modules/personal/membership';
+import { isPerson, isTheirMember } from '~/modules/personal/membership';
 import { spokenBy } from './languages';
 
 const MB = 1024 * 1024;
@@ -34,6 +34,7 @@ const peopleIn = async (
 ): Promise<WorkspacePerson[]> => {
   const rows = await system
     .select({
+      accountId: accountMembers.accountId,
       name: users.fullName,
       email: users.email,
       language: accounts.language,
@@ -41,16 +42,14 @@ const peopleIn = async (
     })
     .from(users)
     .innerJoin(organizations, and(eq(organizations.id, users.orgId), eq(organizations.id, orgId)))
-    .leftJoin(
-      accountMembers,
-      and(eq(accountMembers.orgId, users.orgId), eq(accountMembers.userId, users.id)),
-    )
+    // A membership that ended, by a reset or the member being disabled, is nobody's account.
+    .leftJoin(accountMembers, isTheirMember)
     .leftJoin(accounts, eq(accounts.id, accountMembers.accountId))
     .where(and(who, isPerson))
     .orderBy(asc(users.createdAt));
 
-  return rows.flatMap(({ name, email, language, country }) =>
-    email ? [{ name: name ?? '', email, language: spokenBy(language, country) }] : [],
+  return rows.flatMap(({ accountId, name, email, language, country }) =>
+    email ? [{ accountId, name: name ?? '', email, language: spokenBy(language, country) }] : [],
   );
 };
 

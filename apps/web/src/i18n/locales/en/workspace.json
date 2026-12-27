@@ -294,6 +294,17 @@
   "billing": {
     "title": "Billing"
   },
+  "contact": {
+    "button": "Contact support",
+    "sent": "Request sent",
+    "message": "Message",
+    "placeholder": "Describe what happened...",
+    "cancel": "Cancel",
+    "send": "Send",
+    "update": "Send update",
+    "too-soon": "Try again in a few minutes",
+    "failed": "Something went wrong"
+  },
   "closed": {
     "title": "This workspace is closed",
     "owners_one": "Owner",

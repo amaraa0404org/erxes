@@ -1,4 +1,5 @@
 import { type Db, entitlements, perHost } from '@erxes/core-db';
+import type { WorkspaceStatus } from '@erxes/extension';
 import { getTableName, type SQL, sql, type Table } from 'drizzle-orm';
 import { WorkspaceClosed } from '~/modules/jobs/jobs';
 import { type LiveSignal, liveHub } from '~/modules/live/hub';
@@ -26,7 +27,7 @@ const OPEN = 'active';
  * `its` joins `entitlements` to the row that names the organisation.
  */
 export const standingNow = (its: SQL) =>
-  sql<string>`coalesce((select ${entitlements.orgStatus} from ${entitlements} where ${its}), ${OPEN})`;
+  sql<WorkspaceStatus>`coalesce((select ${entitlements.orgStatus} from ${entitlements} where ${its}), ${OPEN})`;
 
 /** Only rows of open organisations, for a statement that walks over all of them. */
 export const openOrg = (rows: Table) =>

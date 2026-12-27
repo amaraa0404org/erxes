@@ -4,16 +4,18 @@ import {
   organizations,
   runAs,
   system,
+  type Transaction,
   withOrg,
   withSystem,
 } from '@erxes/core-db';
-import type { Workspaces } from '@erxes/extension';
+import type { Workspaces, WorkspaceStatus } from '@erxes/extension';
 import { eq } from 'drizzle-orm';
 import { fail, fromDatabase } from '~/http/errors';
+import { inOrder } from '~/lib/sequence';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { liftHalt } from '~/modules/email/limits.service';
 import { forgetEntitlements, refreshEntitlements } from '~/modules/plans/entitlements';
-import { tellOwnersOfStanding } from './closingNotices';
+import { tellOwnersOfClosing, tellOwnersOfStanding } from './closingNotices';
 import { restoreWorkspace, startWorkspaceDeletion } from './deletion';
 import { insertOrganization } from './organizations.service';
 import { assertState, standingOf } from './standing';
@@ -63,6 +65,54 @@ const requireReason = (reason: string) => {
   throw fail('INVALID_INPUT', message, { issues: [{ path: ['reason'], message }] });
 };
 
+/** The workspace, held until its change is saved: two changes at once come one after the other. */
+const held = async (tx: Transaction, orgId: string) => {
+  const [org] = await tx
+    .select({
+      name: organizations.name,
+      deletedAt: organizations.deletedAt,
+      deletedBy: organizations.deletedBy,
+    })
+    .from(organizations)
+    .where(eq(organizations.id, orgId))
+    .for('no key update')
+    .limit(1);
+
+  return org;
+};
+
+interface StandingChange {
+  orgId: string;
+  name: string;
+  status: WorkspaceStatus;
+  /** Null once it is open. */
+  reason: string | null;
+  was: Awaited<ReturnType<typeof standingOf>>;
+}
+
+/** Saves how a held workspace stands now, and says so in its audit log. */
+const saveStanding = async (
+  tx: Transaction,
+  { orgId, name, status, reason, was }: StandingChange,
+) => {
+  if (status === 'active') await giveTimeBack(tx, orgId);
+
+  const now = { orgStatus: status, closedReason: reason };
+
+  await tx
+    .insert(entitlements)
+    .values({ orgId, ...now })
+    .onConflictDoUpdate({ target: entitlements.orgId, set: now });
+
+  await recordAudit(tx, {
+    action: 'organization.status_changed',
+    targetType: 'organization',
+    targetId: orgId,
+    targetLabel: name,
+    changes: { status: [was.status, status], reason: [was.reason, reason] },
+  });
+};
+
 /** Opens or closes a workspace. One waiting to be removed opens only by restoring it. */
 const setStatus: Workspaces['setStatus'] = async (orgId, ...[status, how]) => {
   const reason = how && 'reason' in how ? how.reason : null;
@@ -71,12 +121,7 @@ const setStatus: Workspaces['setStatus'] = async (orgId, ...[status, how]) => {
 
   const change = () =>
     withOrg(orgId, async (tx) => {
-      const [org] = await tx
-        .select()
-        .from(organizations)
-        .where(eq(organizations.id, orgId))
-        .for('no key update')
-        .limit(1);
+      const org = await held(tx, orgId);
 
       if (!org) throw noSuchWorkspace();
 
@@ -90,22 +135,7 @@ const setStatus: Workspaces['setStatus'] = async (orgId, ...[status, how]) => {
 
       if (was.status === status && was.reason === reason) return false;
 
-      if (status === 'active') await giveTimeBack(tx, orgId);
-
-      const now = { orgStatus: status, closedReason: reason };
-
-      await tx
-        .insert(entitlements)
-        .values({ orgId, ...now })
-        .onConflictDoUpdate({ target: entitlements.orgId, set: now });
-
-      await recordAudit(tx, {
-        action: 'organization.status_changed',
-        targetType: 'organization',
-        targetId: orgId,
-        targetLabel: org.name,
-        changes: { status: [was.status, status], reason: [was.reason, reason] },
-      });
+      await saveStanding(tx, { orgId, name: org.name, status, reason, was });
 
       return true;
     });
@@ -116,6 +146,55 @@ const setStatus: Workspaces['setStatus'] = async (orgId, ...[status, how]) => {
     }),
   );
   forgetEntitlements(orgId);
+};
+
+/** Closes it when it is open. Whether it did. */
+const pauseIfOpen = (orgId: string, reason: string) =>
+  withOrg(orgId, async (tx) => {
+    const org = await held(tx, orgId);
+
+    if (!org) return false;
+
+    const was = await standingOf(tx, orgId);
+
+    if (was.state !== 'active') return false;
+
+    await saveStanding(tx, { orgId, name: org.name, status: 'suspended', reason, was });
+
+    return true;
+  });
+
+/** Deletes it unless the server did already, which keeps its reason. Whether it did. */
+const deleteUnlessDeleted = async (orgId: string, reason: string) => {
+  const org = await withOrg(orgId, (tx) => held(tx, orgId));
+
+  if (!org || (org.deletedAt && !org.deletedBy)) return false;
+
+  return Boolean(await startWorkspaceDeletion(orgId, { now: false, reason, untold: true }));
+};
+
+const CLOSE = { pause: pauseIfOpen, delete: deleteUnlessDeleted };
+
+const closeMany: Workspaces['closeMany'] = async (orgIds, { action, reason }) => {
+  requireReason(reason);
+
+  // Held in one order, so two calls never wait for each other's workspaces.
+  const asked = [...new Set(orgIds)].toSorted();
+  const changed: string[] = [];
+
+  await runAs(system('server console'), () =>
+    withSystem('close several workspaces', async (tx) => {
+      await inOrder(asked, async (orgId) => {
+        if (await CLOSE[action](orgId, reason)) changed.push(orgId);
+      });
+      await tellOwnersOfClosing(tx, changed, reason);
+    }),
+  );
+
+  // Again, now that it is saved: what was read meanwhile is how it stood before.
+  for (const orgId of changed) forgetEntitlements(orgId);
+
+  return { changed, skipped: asked.filter((orgId) => !changed.includes(orgId)) };
 };
 
 /** Every workspace on this server, as an extension manages them (`ExtensionTools.workspaces`). */
@@ -145,6 +224,7 @@ export const allWorkspaces: Workspaces = {
       throw fail('WORKSPACE_CHANGED', 'The workspace is not deleted');
     }
   },
+  closeMany,
   refreshPlan: async (orgId) => {
     if (!(await getWorkspace(orgId))) throw noSuchWorkspace();
 

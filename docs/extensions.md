@@ -177,7 +177,8 @@ await plugins.put({
   changes nothing by its own clock. `openAccess` ends it.
 - `CORE_PLUGIN_KEYS` wins: a plugin of the server's own takes the name, and the kept one goes.
 
-`people.workspacesOwnedBy(accountId)` says which workspaces a person owns at that moment.
+`people.workspacesOwnedBy(accountId)` says which workspaces a person owns at that moment, and
+`allWorkspacesOwnedBy` has the closed and deleted ones too.
 
 `installations.counts()` says how many workspaces have each plugin, without naming them, and
 `installations.find(orgId, plugin)` when one workspace installed it and removed it. The `Visitor`'s
@@ -194,6 +195,10 @@ stopped by themselves; with `EMAIL_MANAGED` its own admins can't. `setStatus` cl
 email and on its closed page: nothing runs in it until it is `active` again. And `workspaces.tell` puts a notice in the inbox and
 email of everybody who may install plugins in one. An extension with more data than that has its own
 database, or calls a service of its own.
+
+`closeMany` suspends or removes several at once for one reason, and each owner gets one email. With
+`workspaces.contact` set, an owner of a closed or removed one gets a button that writes to the
+extension's `/appeal` (`packages/extension/src/index.ts`).
 
 `fetch`, `publicFetch` and `jobs` use web-standard `Request` and `Response`. Keep to them and to
 `fetch`, without Node's own modules, and the same file can move to another runtime later.

@@ -103,6 +103,7 @@ const render = async (
           module: './Billing',
         }
       : null,
+    contactHost: null,
   });
 
   document.body.append(container);

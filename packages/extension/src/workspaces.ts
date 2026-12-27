@@ -83,6 +83,8 @@ export interface WorkspacePlugin {
 
 /** Somebody core writes to, and in which language. */
 export interface WorkspacePerson {
+  /** Their account; null for a member without one. */
+  accountId: string | null;
   name: string;
   email: string;
   language: 'en' | 'mn';
@@ -167,6 +169,16 @@ export interface Workspaces {
    * deleted.
    */
   restore: (orgId: string) => Promise<void>;
+  /**
+   * `setStatus` to `suspended` (`pause`) or `remove` (`delete`) for several at once, all or none,
+   * for one `reason`. Each owner gets one email that names all of theirs. `skipped`: those there is
+   * nothing to do to, as one that is closed already (`pause`), one `remove` deleted (`delete`) or
+   * one that is gone.
+   */
+  closeMany: (
+    orgIds: string[],
+    how: { action: 'pause' | 'delete'; reason: string },
+  ) => Promise<{ changed: string[]; skipped: string[] }>;
   /** Reads its plan again now: something was bought. */
   refreshPlan: (orgId: string) => Promise<void>;
   /**

@@ -39,7 +39,7 @@ export const extensionsContract = {
       path: '/extensions/slots',
       summary: 'Get what extensions show',
       description:
-        "The Marketplace page when an extension draws it, what others add above its plugins and to each plugin's sheet, and the Billing page when one bills workspaces",
+        "The Marketplace page when an extension draws it, what others add above its plugins and to each plugin's sheet, the Billing page when one bills workspaces, and the extension that takes owners' messages about a closed workspace",
     })
     .output(
       z.object({
@@ -47,6 +47,8 @@ export const extensionsContract = {
         marketplace: z.array(ExtensionModule).max(20),
         plugin: z.array(ExtensionModule).max(20),
         billing: ExtensionModule.nullable(),
+        /** Its calls go to `/core/v1/x/<contactHost>/appeal`. */
+        contactHost: z.string().nullable(),
       }),
     ),
   prices: oc

@@ -2,6 +2,7 @@ import { entitlements, organizations, type Transaction, users, withOrg } from '@
 import type { LANGUAGES } from '@erxes/core-db/enums';
 import { eq, sql } from 'drizzle-orm';
 import { config } from '~/config';
+import { inOrder } from '~/lib/sequence';
 import { appPageLink, sendEmail } from '~/modules/email/email';
 import { languagesIn, spokenBy } from './languages';
 import { ownersOf } from './owners';
@@ -89,6 +90,116 @@ const words = (org: Standing): Said => {
         en: { subject: `${name} is closed`, body: now.en },
         mn: { subject: `${name} хаагдлаа`, body: now.mn },
       };
+};
+
+/** A workspace the server just closed, or deleted: then it has a `purgeAt`. */
+type Closed = Pick<Standing, 'name' | 'timezone' | 'purgeAt'>;
+
+/** What one owner reads when the server closes or deletes several of theirs at once. */
+const severalWords = (closed: Closed[], reason: string): Said => {
+  const count = closed.length;
+  const deleted = closed.some(({ purgeAt }) => purgeAt);
+
+  const bodyIn = (language: Language) =>
+    [
+      reason,
+      ...closed.map(({ name, timezone, purgeAt }) => {
+        if (!purgeAt) return name;
+
+        const day = dayIn(language, timezone, purgeAt);
+
+        return language === 'en'
+          ? `${name}: gone for good on ${day}.`
+          : `${name}: бүрмөсөн устах өдөр ${day}.`;
+      }),
+    ].join('\n\n');
+
+  return {
+    en: {
+      subject: `${count} of your workspaces ${deleted ? 'were deleted' : 'are closed'}`,
+      body: bodyIn('en'),
+    },
+    mn: {
+      subject: `Таны ${count} ажлын орчин ${deleted ? 'устгагдлаа' : 'хаагдлаа'}`,
+      body: bodyIn('mn'),
+    },
+  };
+};
+
+/** A closed workspace and whom to tell of it. */
+const closedWorkspace = async (system: Transaction, orgId: string) => {
+  const languages = await languagesIn(system, orgId);
+
+  return withOrg(orgId, async (tx) => {
+    const [org] = await tx
+      .select({
+        orgId: organizations.id,
+        name: organizations.name,
+        country: organizations.country,
+        timezone: organizations.timezone,
+        purgeAt: organizations.purgeAt,
+      })
+      .from(organizations)
+      .where(eq(organizations.id, orgId))
+      .limit(1);
+
+    const owners = (await ownersOf(tx, orgId)).flatMap(({ id, email }) =>
+      email ? [{ email, language: languages.get(id) }] : [],
+    );
+
+    return org ? { ...org, owners } : null;
+  });
+};
+
+type ClosedWorkspace = NonNullable<Awaited<ReturnType<typeof closedWorkspace>>>;
+
+/** Each owner's email, with those of `closed` that are theirs. */
+const byOwner = (closed: ClosedWorkspace[]) => {
+  const told = closed.flatMap((workspace) =>
+    workspace.owners.map((owner) => ({ ...owner, workspace })),
+  );
+
+  return Object.values(Object.groupBy(told, ({ email }) => email.toLowerCase())).flatMap((theirs) =>
+    theirs?.[0] ? [{ first: theirs[0], theirs }] : [],
+  );
+};
+
+/**
+ * One email to each owner of the workspaces the server closed or deleted together, naming those of
+ * theirs, in the transaction that changed them (`withSystem`). It goes out from the first of them.
+ */
+export const tellOwnersOfClosing = async (
+  system: Transaction,
+  orgIds: string[],
+  reason: string,
+) => {
+  const closed: ClosedWorkspace[] = [];
+
+  await inOrder(orgIds, async (orgId) => {
+    const workspace = await closedWorkspace(system, orgId);
+
+    if (workspace) closed.push(workspace);
+  });
+
+  await inOrder(byOwner(closed), ({ first, theirs }) => {
+    const workspaces = theirs.map(({ workspace }) => workspace);
+    const { orgId, country } = first.workspace;
+    const language = theirs.find((one) => one.language)?.language;
+
+    const said =
+      workspaces.length === 1
+        ? words({ ...first.workspace, reason, open: false, restored: false, by: null })
+        : severalWords(workspaces, reason);
+
+    return withOrg(orgId, (tx) =>
+      sendEmail(
+        tx,
+        orgId,
+        { to: first.email, template: 'message', data: said[spokenBy(language, country)] },
+        { source: 'account' },
+      ),
+    );
+  });
 };
 
 /** What a member goes by: their name, or their email without one. */

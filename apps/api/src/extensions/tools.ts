@@ -3,7 +3,7 @@ import { type ExtensionStore, type ExtensionTools, oidcSignIn } from '@erxes/ext
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { logger } from '~/logger';
 import { allWorkspaces } from '~/modules/organizations/workspaces.service';
-import { workspacesOwnedBy } from '~/modules/personal/membership';
+import { allWorkspacesOwnedBy, workspacesOwnedBy } from '~/modules/personal/membership';
 import { installationFacts } from '~/modules/plugins/installationFacts';
 import { managedPlugins } from '~/modules/plugins/managedPlugins';
 
@@ -65,7 +65,7 @@ const storeOf = (extension: string): ExtensionStore => {
 export const extensionTools: ExtensionTools = {
   oidcSignIn,
   workspaces: allWorkspaces,
-  people: { workspacesOwnedBy },
+  people: { workspacesOwnedBy, allWorkspacesOwnedBy },
   plugins: managedPlugins,
   installations: installationFacts,
   store: storeOf,
