@@ -196,6 +196,7 @@ describe(
       };
 
       await open('You can’t open this workspace');
+      await until(() => expect(document.body.textContent).toContain('Sign in to this workspace'));
       await press('Sign in to this workspace');
       await until(() => expect(document.querySelector('h1')?.textContent).toBe('Gobi'));
     });
