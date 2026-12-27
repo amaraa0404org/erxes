@@ -65,6 +65,7 @@
     "assistant-shortcut": "Assistant ({{shortcut}})",
     "assistant-unread": "New reply",
     "account-menu": "Account menu",
+    "home": "Home",
     "open-app": "Open app",
     "chat": "Chat",
     "chat-mentions_one": "Chat, {{count}} mention",

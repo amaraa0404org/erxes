@@ -11,7 +11,6 @@ import {
   IconUserCircle,
 } from '@tabler/icons-react';
 import { cn, Sidebar } from 'erxes-ui';
-import { useAtomValue } from 'jotai';
 import type { PropsWithChildren } from 'react';
 import { useTranslation } from 'react-i18next';
 import { serverPageIcon, serverPageTitle } from '~/modules/extensions/serverPages';
@@ -19,7 +18,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { shownCount, useUnread } from '~/modules/notifications/useInbox';
 import { WorkspaceBadge } from '~/modules/workspaces/WorkspaceBadge';
-import { lastWorkspaceState, workspaceAddress } from '~/modules/workspaces/workspaces';
+import { useLastWorkspace, workspaceAddress } from '~/modules/workspaces/workspaces';
 import type { CameFrom } from './cameFrom';
 import { PlainLink } from './personalLinks';
 import { ProfileAvatar } from './ProfileAvatar';
@@ -105,10 +104,7 @@ const NavGroup = ({ label, children }: PropsWithChildren<{ label: string }>) => 
 /** Out of Profile, into the workspace used last, or the first one; none without a workspace. */
 const BackToWorkspace = ({ person }: { person: PersonalIdentity }) => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
-  const last = useAtomValue(lastWorkspaceState);
-
-  const workspace =
-    person.organizations.find(({ orgId }) => orgId === last) ?? person.organizations[0];
+  const workspace = useLastWorkspace(person.organizations);
 
   if (!workspace) return null;
 

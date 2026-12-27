@@ -10,6 +10,7 @@ import { ProfileBack } from '~/modules/navigation/Back';
 import { CoreTabActions, CoreTabBar } from '~/modules/navigation/CoreTabBar';
 import { CoreTabTooltip } from '~/modules/navigation/CoreTabTooltip';
 import { PersonUserMenu } from '~/modules/navigation/CoreTabUserMenu';
+import { ProfileHome } from '~/modules/navigation/HomeButton';
 import { NotificationsBell } from '~/modules/notifications/NotificationsBell';
 import { PersonalSearch } from '~/modules/search/PersonalSearch';
 import { BarMenu } from '~/modules/workspaces/BarMenu';
@@ -52,7 +53,12 @@ export const PersonalTopBar = ({
   const { t } = useTranslation('personal');
 
   return (
-    <CoreTabBar vertical={vertical} atEnd={atEnd} back={<ProfileBack person={person} />}>
+    <CoreTabBar
+      vertical={vertical}
+      atEnd={atEnd}
+      back={<ProfileBack person={person} />}
+      home={<ProfileHome person={person} />}
+    >
       <BarMenu name={t('account')} />
       <CoreTabActions>
         <PersonalSearch />

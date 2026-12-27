@@ -112,7 +112,7 @@ describe('the workspace menu', () => {
       { name: 'Acme, Owner', href: '/o/o1/', current: true },
       { name: 'Northwind, Member, 3 unread', href: '/o/northwind/', current: false },
       { name: 'Add a workspace', href: null, current: false },
-      { name: 'Home', href: '/', current: false },
+      { name: 'Invite people', href: '/settings/team-members', current: false },
     ]);
   });
 
@@ -137,7 +137,7 @@ describe('the workspace menu', () => {
   it('has no workspaces to pick on a server with one and no accounts', async () => {
     await open(await render(stateOf(false, ACME)));
 
-    expect(items()[0]?.name).toBe('Home');
+    expect(items()[0]?.name).toBe('Invite people');
     expect(items().map(({ name }) => name)).not.toContain('Add a workspace');
   });
 });
