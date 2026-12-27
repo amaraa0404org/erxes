@@ -41,8 +41,31 @@ describe('an owner deletes their workspace', { timeout: 120_000 }, () => {
       onlyOwner: true,
       alone: false,
     });
-    expect(Math.abs(Date.parse(shown.purgeAt) - Date.now() - 30 * DAY)).toBeLessThan(DAY / 12);
   });
+
+  it.each(['Asia/Ulaanbaatar', 'America/New_York', 'UTC'])(
+    'lasts until the day it says is over in %s, never under 30 days',
+    async (timezone) => {
+      const owner = await nara();
+      const { orgId } = owner;
+
+      await owner.inOrg(orgId).organizations.update({ timezone });
+
+      const shown = await owner.api.personal.deletion({ organizationId: orgId });
+
+      await remove(owner, orgId);
+
+      const org = await rowOf(orgId);
+      const end = org?.purgeAt ?? new Date(0);
+      const days = (end.getTime() - (org?.deletedAt?.getTime() ?? 0)) / DAY;
+      const clock = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, timeStyle: 'medium' });
+
+      expect(end.toISOString()).toBe(shown.purgeAt);
+      expect(clock.format(end)).toBe('23:59:59');
+      expect(days).toBeGreaterThanOrEqual(30);
+      expect(days).toBeLessThan(31.1);
+    },
+  );
 
   it('closes it for everybody, tells its owners and lets any of them bring it back', async () => {
     const owner = await nara();

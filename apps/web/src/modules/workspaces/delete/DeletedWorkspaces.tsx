@@ -10,7 +10,7 @@ import { paths } from '~/lib/paths';
 import { WorkspaceBadge } from '../WorkspaceBadge';
 import { signedInFirst } from '../workspaces';
 import { PlacesFull } from './PlacesFull';
-import { daysUntil, type Owned, RESTORE_DAYS, useDayThere } from './useLastDay';
+import { type Owned, shareLeft, useDayThere } from './useLastDay';
 import { useRestoreWorkspace } from './useRestoreWorkspace';
 
 type OwnDeleted = DeletedWorkspace & { owned: Owned };
@@ -75,7 +75,6 @@ const RestoreButton = ({
 const DaysLeft = ({ owned: { purgeAt, timezone } }: { owned: Owned }) => {
   const { t } = useTranslation('workspace', { keyPrefix: 'delete' });
   const dayThere = useDayThere();
-  const left = Math.min(100, Math.round((daysUntil(purgeAt) / RESTORE_DAYS) * 100));
 
   return (
     <span className="flex items-center gap-2">
@@ -83,7 +82,10 @@ const DaysLeft = ({ owned: { purgeAt, timezone } }: { owned: Owned }) => {
         aria-hidden
         className="flex h-1 w-10 shrink-0 sm:w-16 overflow-hidden rounded-full bg-border"
       >
-        <span className="w-(--left) rounded-full bg-success/70" style={{ '--left': `${left}%` }} />
+        <span
+          className="w-(--left) rounded-full bg-success/70"
+          style={{ '--left': `${shareLeft(purgeAt)}%` }}
+        />
       </span>
       <span className="whitespace-nowrap tabular-nums">
         {t('until', { date: dayThere(purgeAt, timezone) })}

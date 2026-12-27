@@ -29,8 +29,14 @@ import { tellOwnersOfStanding } from './closingNotices';
 
 const log = logger.child({ component: 'workspaces' });
 
-/** How long a deleted workspace can be restored before it is removed for good. */
-export const RESTORE_WINDOW = '30 days';
+/**
+ * When a workspace deleted now is removed for good: 30 days from now, at the end of that day where
+ * it is, as "until January 26" says.
+ */
+export const LAST_MOMENT = sql`(
+  date_trunc('day', (now() + interval '30 days') at time zone ${organizations.timezone})
+  + interval '1 day' - interval '1 millisecond'
+) at time zone ${organizations.timezone}`;
 
 /** 500 files a round: 100 000 files an attempt; a larger workspace finishes on the next one. */
 const FILE_ROUNDS = 200;
@@ -224,9 +230,7 @@ export const startWorkspaceDeletion = async (orgId: string, how: Deletion) => {
         .update(organizations)
         .set({
           deletedAt: sql`coalesce(${organizations.deletedAt}, now())`,
-          purgeAt: now
-            ? sql`now()`
-            : sql`coalesce(${organizations.purgeAt}, now() + ${RESTORE_WINDOW}::interval)`,
+          purgeAt: now ? sql`now()` : sql`coalesce(${organizations.purgeAt}, ${LAST_MOMENT})`,
           deletedBy: by?.userId ?? null,
         })
         .where(isWorkspace(orgId))

@@ -5,8 +5,8 @@ export type Owned = NonNullable<DeletedWorkspace['owned']>;
 
 const DAY_MS = 24 * 3600 * 1000;
 
-/** How long a deleted workspace can be restored. */
-export const RESTORE_DAYS = 30;
+/** How long a deleted workspace can be restored: until the end of the day these are over. */
+const RESTORE_DAYS = 30;
 
 /** An instant as its day in the workspace's own time zone, in the person's language. */
 export const useDayThere = () => {
@@ -15,6 +15,10 @@ export const useDayThere = () => {
   return (at: string, timezone: string) => format.date(todayIn(timezone, new Date(at)));
 };
 
-/** Whole days until `at`, the one that has begun counted. */
+/** From today to the day `at` is in: 0 on that day itself. */
 export const daysUntil = (at: string) =>
-  Math.max(0, Math.ceil((Date.parse(at) - Date.now()) / DAY_MS));
+  Math.max(0, Math.floor((Date.parse(at) - Date.now()) / DAY_MS));
+
+/** How much of the time to restore it is left, in percent. */
+export const shareLeft = (purgeAt: string) =>
+  Math.min(100, Math.ceil(((Date.parse(purgeAt) - Date.now()) / DAY_MS / RESTORE_DAYS) * 100));

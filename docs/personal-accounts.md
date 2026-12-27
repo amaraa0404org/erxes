@@ -139,8 +139,10 @@ Where people make workspaces themselves, any owner deletes one in Settings › G
 of workspaces (`personal.deleteWorkspace`), once they confirmed it is them in the last 10 minutes and
 typed its name. Nobody else can: no admin, no key, no app.
 
-- It closes at once and is removed for good 30 days later (`purge_at`). Until then any owner restores
-  it from their list (`personal.restoreWorkspace`), as it was: a paused one is paused again.
+- It closes at once and is removed for good 30 days later, at the end of that day in its time zone
+  (`purge_at`). Until then any owner restores it from their list (`personal.restoreWorkspace`), as it
+  was: a paused one is paused again.
+- One that opens only after a sign-in of its own asks for that sign-in here too.
 - Every owner is emailed who deleted it, and the others who restored it. Whoever has it open sees that
   it was deleted.
 - It takes none of the 3 places. Restoring needs a free one.

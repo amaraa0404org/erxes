@@ -10,11 +10,7 @@ import {
 import { and, eq, ne, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { workspaceUnavailable } from '~/http/requestedOrg';
-import {
-  RESTORE_WINDOW,
-  restoreWorkspace,
-  startWorkspaceDeletion,
-} from '../organizations/deletion';
+import { LAST_MOMENT, restoreWorkspace, startWorkspaceDeletion } from '../organizations/deletion';
 import { standingNow } from '../plans/standing';
 import { otherActiveOwners } from '../users/userRows';
 import { requireConfirmed } from './confirm';
@@ -54,7 +50,7 @@ export const deletionOf = async (person: Person, orgId: string) => {
         timezone: organizations.timezone,
         deletedAt: organizations.deletedAt,
         standing: standingNow(eq(entitlements.orgId, organizations.id)),
-        purgeAt: sql`now() + ${RESTORE_WINDOW}::interval`.mapWith(organizations.createdAt),
+        purgeAt: LAST_MOMENT.mapWith(organizations.createdAt),
         people: sql<number>`(
           select count(*)::int from ${users}
           where ${and(ne(users.status, 'disabled'), eq(users.kind, 'member'), eq(users.isSupport, false))}
