@@ -58,7 +58,9 @@ came with, with its old password. Nothing comes to it because of its email until
 the mailbox here: no invitation, no workspace that has a member with it, no page an extension keeps
 for that email. A code or Google proves it, and nobody is asked to. Whoever comes in by the mailbox
 alone ends the old password, passkeys and sessions, which may be somebody else's; who is signed in
-with the password keeps it.
+with the password keeps it. Until then only the emailed code confirms it is them, here and for another
+site that asks for a fresh sign-in, so nobody who merely knows the password can change how the account
+is signed in to. Where the server can't send email, the password confirms.
 
 The members of a workspace that moved here keep the password they have there. With a sign-in server
 at its own address, such a workspace shows its own sign-in page, and the password opens that

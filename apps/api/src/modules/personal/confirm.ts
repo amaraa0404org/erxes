@@ -20,6 +20,13 @@ import { assertNotLocked } from './signIn';
 
 const FRESH_MS = 10 * 60_000;
 
+/**
+ * The password of an account moved here may be a stranger's, who typed the email of somebody else.
+ * So only the code sent to that email confirms, which proves it: until then no second factor, no
+ * passkey and no other way in can keep out whoever reads the mailbox.
+ */
+export const mustProve = ({ emailVerified }: Person) => !emailVerified && canEmailCodes();
+
 /** With a second factor only that proves it is them: a password or a mailbox may be somebody else's by now. */
 const typedWaysOf = (profile: { twoFactorEnabled: boolean; hasPassword: boolean }) => {
   if (profile.twoFactorEnabled) return ['app', 'recovery'] satisfies ConfirmWay[];
@@ -37,10 +44,9 @@ export const protectionOf = async (person: Person) => {
     listPasskeys(person.accountId),
   ]);
 
-  const ways: ConfirmWay[] = [
-    ...(passkeys.length && passkeyHost() ? ['passkey' as const] : []),
-    ...typedWaysOf(profile),
-  ];
+  const ways: ConfirmWay[] = mustProve(person)
+    ? ['code']
+    : [...(passkeys.length && passkeyHost() ? ['passkey' as const] : []), ...typedWaysOf(profile)];
 
   return { profile, passkeys, ways };
 };
@@ -51,8 +57,10 @@ const isFresh = (at: Date | null) => at !== null && Date.now() - at.getTime() < 
  * Whether this browser confirmed in the last 10 minutes. Where nothing can be typed to confirm, a
  * sign-in as fresh stands for it: the device with the only passkey may be lost.
  */
-export const isConfirmed = ({ confirmedAt, startedAt }: Person, ways: ConfirmWay[]) =>
-  isFresh(confirmedAt) || (ways.every((way) => way === 'passkey') && isFresh(startedAt));
+export const isConfirmed = (person: Person, ways: ConfirmWay[]) =>
+  !mustProve(person) &&
+  (isFresh(person.confirmedAt) ||
+    (ways.every((way) => way === 'passkey') && isFresh(person.startedAt)));
 
 /** 403 CONFIRM_FIRST unless this browser confirmed in the last 10 minutes. */
 export const requireConfirmed = async (person: Person) => {

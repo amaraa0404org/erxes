@@ -1,4 +1,4 @@
-import { accounts, accountSessions, newId } from '@erxes/core-db';
+import { accountCodes, accounts, accountSessions, newId } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
@@ -11,7 +11,11 @@ import { softDevice } from './softDevice';
 import { useWorkspaces } from './workspaces.fixture';
 
 const Traded = z.object({
-  person: z.object({ id: z.string(), picture: z.string().nullable() }),
+  person: z.object({
+    id: z.string(),
+    emailVerified: z.boolean(),
+    picture: z.string().nullable(),
+  }),
   session: z.string(),
   auth_time: z.int(),
 });
@@ -42,7 +46,10 @@ describe('a site that wants proof of who is there', { timeout: 120_000 }, () => 
   type Browser = Awaited<ReturnType<typeof nara>>;
 
   /** Goes there from the site, and answers where that ends. */
-  const ask = async ({ visit }: Browser, wanted: Record<string, string | undefined>) => {
+  const ask = async (
+    { visit }: Pick<Browser, 'visit'>,
+    wanted: Record<string, string | undefined>,
+  ) => {
     const verifier = randomToken(32);
     const way = await visit(authorizeUrl(verifier, wanted));
 
@@ -53,7 +60,7 @@ describe('a site that wants proof of who is there', { timeout: 120_000 }, () => 
     };
   };
 
-  const confirm = async (browser: Browser) => {
+  const confirm = async (browser: Pick<Browser, 'id'>) => {
     await browser.id.personal.sendConfirmCode({});
     await browser.id.personal.confirm({
       way: 'code',
@@ -99,6 +106,45 @@ describe('a site that wants proof of who is there', { timeout: 120_000 }, () => 
 
     expect(lastOf(end)).toMatch(new RegExp(`^${SITE_CALLBACK}`));
     expect(now() - (await finish(end)).auth_time).toBeLessThan(60);
+  });
+
+  it.each([
+    ['prompt=login', { prompt: 'login' }],
+    ['max_age', { max_age: '3600' }],
+  ])('takes only the code from an account moved here, for %s', async (_, wanted) => {
+    const password = 'Old-pass-1';
+    const before = await nara();
+
+    await confirm(before);
+    await before.id.personal.changePassword({ newPassword: password });
+    await adminDb().update(accounts).set({ emailVerified: false });
+
+    // The old password may be a stranger's, and they typed it just now.
+    const browser = signIn.browser();
+
+    await browser.id.auth.signIn({ email: NARA.email, password });
+    expect((await (await ask(browser, {})).trade()).person).toMatchObject({ emailVerified: false });
+
+    const { way, page, trade: finish } = await ask(browser, wanted);
+
+    expect(page).toBe('/confirm');
+    expect((await browser.id.personal.security({})).confirm).toEqual({
+      done: false,
+      ways: ['code'],
+    });
+    await expect(
+      browser.id.personal.confirm({ way: 'password', value: password }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    expect(new URL(lastOf(await browser.goOn(way))).pathname).toBe('/confirm');
+
+    await adminDb().delete(accountCodes);
+    await confirm(browser);
+
+    const { person, auth_time: at, session } = await finish(await browser.goOn(way));
+
+    expect(person).toMatchObject({ emailVerified: true });
+    expect(now() - at).toBeLessThan(60);
+    expect(await (await site('session', { session })).json()).toMatchObject({ person });
   });
 
   it('takes a passkey for it', async () => {
@@ -186,6 +232,11 @@ describe('proving at erxes that it is still them', { timeout: 120_000 }, () => {
   const confirmedAt = async ({ erxes }: Browser) =>
     (await erxes.personal.security({})).confirm.done;
 
+  const proveThere = async ({ id }: Browser) => {
+    await id.personal.sendConfirmCode({});
+    await id.personal.confirm({ way: 'code', value: await signIn.emailedCode(NARA.email) });
+  };
+
   it('goes there, and the same session comes back proven', async () => {
     const browser = await signIn.nara();
 
@@ -199,15 +250,31 @@ describe('proving at erxes that it is still them', { timeout: 120_000 }, () => {
     // Coming back without confirming proves nothing.
     expect(await confirmedAt(browser)).toBe(false);
 
-    await browser.id.personal.sendConfirmCode({});
-    await browser.id.personal.confirm({
-      way: 'code',
-      value: await signIn.emailedCode(NARA.email),
-    });
-
+    await proveThere(browser);
     expect(lastOf(await browser.goOn(way))).toBe(t.server.url(page));
     expect(await confirmedAt(browser)).toBe(true);
     expect(browser.jar(t.server.url(''))).toEqual(before);
+  });
+
+  it('takes only the code there, and here nothing, while nobody proved her email', async () => {
+    const browser = await signIn.nara();
+
+    await adminDb().update(accounts).set({ emailVerified: false });
+    await adminDb()
+      .update(accountSessions)
+      .set({ confirmedAt: sql`now()` });
+    expect(await confirmedAt(browser)).toBe(false);
+    await expect(browser.erxes.personal.twoFactorSetup({})).rejects.toMatchObject({
+      code: 'CONFIRM_FIRST',
+    });
+
+    const way = await browser.visit(trip());
+
+    expect(new URL(lastOf(way)).pathname).toBe('/confirm');
+    await adminDb().delete(accountCodes);
+    await proveThere(browser);
+    expect(lastOf(await browser.goOn(way))).toBe(t.server.url(page));
+    expect(await confirmedAt(browser)).toBe(true);
   });
 
   it('proves nothing about her when somebody else comes back', async () => {

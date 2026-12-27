@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { useExtensions } from '~/extensions/extensions';
 import { hashPassword, sha256 } from '~/lib/crypto';
+import { codeAt, currentStep } from '~/modules/auth/totp';
 import { adminDb, useTestDatabase } from './db';
 import { confirmByCode, emailedCode, emailedToken, verifyEmail } from './people';
 import { settle } from './settle';
@@ -219,6 +220,56 @@ describe('an account moved here from another server', () => {
     // The next time nothing ends.
     await prove(t.server.browser());
     expect(await workspacesOf(owner)).toEqual(['Acme', 'Globex']);
+  });
+
+  it('can’t be locked by whoever knows only the old password', async () => {
+    const thief = await cameIn();
+    const { personal } = thief.api;
+
+    expect((await personal.security({})).confirm).toEqual({ done: false, ways: ['code'] });
+    await expect(
+      personal.confirm({ way: 'password', value: NOMIN.password }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+
+    for (const locking of [
+      () => personal.twoFactorSetup({}),
+      () => personal.passkeySetup({}),
+      () => personal.changePassword({ newPassword: 'Thief-pass-1' }),
+      () => personal.signOutOthers({}),
+    ])
+      await expect(locking()).rejects.toMatchObject({ code: 'CONFIRM_FIRST' });
+
+    const owner = t.server.browser();
+
+    expect(await verifyEmail(owner.api, NOMIN.email)).toEqual({ personal: true });
+    expect(await workspacesOf(owner)).toEqual(['Acme', 'Globex']);
+    expect((await owner.api.personal.security({})).twoFactor).toMatchObject({ on: false });
+    await expect(personal.get({})).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('gets a new password and an authenticator after one code', async () => {
+    const { api } = await cameIn();
+    const newPassword = 'New-pass-2';
+
+    await confirmByCode(api, NOMIN.email);
+    await api.personal.changePassword({ newPassword });
+
+    const { secret } = await api.personal.twoFactorSetup({});
+    const step = currentStep();
+
+    await api.personal.twoFactorEnable({ code: codeAt(secret, step - 1) });
+    expect((await api.personal.security({})).confirm.ways).toEqual(['app', 'recovery']);
+
+    const again = t.server.browser();
+    const first = await again.api.auth.signIn({ email: NOMIN.email, password: newPassword });
+
+    if (!('challenge' in first)) throw new Error('Her app should be asked for');
+
+    await again.api.auth.signInTwoFactor({
+      challenge: first.challenge,
+      code: codeAt(secret, step),
+    });
+    expect(await workspacesOf(again)).toEqual(['Acme', 'Globex']);
   });
 
   it('isn’t opened by a service that didn’t check the mailbox', async () => {
