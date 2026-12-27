@@ -10,7 +10,8 @@ import { CallControls } from './CallControls';
 import type { CallView } from './callSession';
 import { CallPicture, CallSound, CallTile, type Seat } from './CallTile';
 import { useCallTitle } from './callText';
-import { type CurrentCall, useCallActions } from './currentCall';
+import { useCallActions } from './currentCall';
+import type { CurrentCall } from './liveCalls';
 import { startRinging } from './ringTone';
 import { useCallOver, useCallSeconds } from './useCallLife';
 

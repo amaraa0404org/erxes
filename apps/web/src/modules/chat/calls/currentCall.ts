@@ -1,25 +1,11 @@
-import type { ChatCall, ChatCallEntry } from '@erxes/core-contract';
+import type { ChatCallEntry } from '@erxes/core-contract';
 import { CORE_API_PREFIX } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { atom, useAtomValue, useStore } from 'jotai';
-import { liveOptions } from '~/lib/live';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useStore } from 'jotai';
 import { useChatAction } from '../useChat';
 import { CallSession } from './callSession';
-
-/** The call this tab is in, and its sound and picture. */
-export interface CurrentCall {
-  call: ChatCall;
-  session: CallSession;
-}
-
-const currentCallState = atom<CurrentCall | null>(null);
-
-export const useCurrentCall = () => useAtomValue(currentCallState);
-
-/** Calls ringing or going on in the member's conversations. */
-export const useLiveCalls = () =>
-  useQuery(orpc.chatCalls.live.queryOptions({ ...liveOptions(['chat']) }));
+import { currentCallState } from './liveCalls';
 
 /** Leaves a call as the tab closes, when an ordinary request would be dropped. */
 export const leaveFromClosingTab = (id: string) =>

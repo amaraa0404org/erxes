@@ -2,7 +2,8 @@ import type { ChatChannel } from '@erxes/core-contract';
 import { IconPhone, IconVideo } from '@tabler/icons-react';
 import { Button, IconTip } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { useCallActions, useCurrentCall, useLiveCalls } from './currentCall';
+import { useCallActions } from './currentCall';
+import { useCurrentCall, useLiveCalls } from './liveCalls';
 
 /** Whether the member can call here: people to call, in a conversation still open. */
 const callable = (channel: ChatChannel) =>

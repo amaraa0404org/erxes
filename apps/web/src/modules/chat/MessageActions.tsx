@@ -1,45 +1,18 @@
 import type { ChatMessage } from '@erxes/core-contract';
-import {
-  IconArrowBackUp,
-  IconCopy,
-  IconDots,
-  IconMessageReply,
-  IconPencil,
-  IconPin,
-  IconPinnedOff,
-  IconTrash,
-} from '@tabler/icons-react';
-import { Button, DropdownMenu, IconTip, useConfirm, useToast } from 'erxes-ui';
+import { IconArrowBackUp, IconDots, IconMessageReply } from '@tabler/icons-react';
+import { Button, DropdownMenu, IconTip, lazyNamed, LoadingBoundary, Spinner } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { useSession } from '~/modules/auth/session';
 import { EmojiPicker } from './EmojiPicker';
 import { useReplying } from './Quote';
 import { useMessageActions } from './useChat';
 
+const MessageMenu = lazyNamed(() => import('./MessageMenu'), 'MessageMenu');
+
 /** Reactions one click away, over every message. */
 const QUICK_REACTIONS = ['👍', '❤️', '😂'];
 
-const MoreMenu = ({
-  message,
-  canManage,
-  onEdit,
-}: {
-  message: ChatMessage;
-  canManage: boolean;
-  onEdit: () => void;
-}) => {
+const MoreMenu = (props: { message: ChatMessage; canManage: boolean; onEdit: () => void }) => {
   const { t } = useTranslation('chat');
-  const { user } = useSession();
-  const { toast } = useToast();
-  const { confirm } = useConfirm();
-  const { pin, remove } = useMessageActions();
-  const mine = message.userId === user.id;
-  const pinned = message.pinnedAt !== null;
-
-  const onDelete = async () => {
-    await confirm({ message: t('delete-confirm', 'Delete this message for everyone?') });
-    remove.mutate({ id: message.id });
-  };
 
   return (
     <DropdownMenu>
@@ -51,35 +24,9 @@ const MoreMenu = ({
         </DropdownMenu.Trigger>
       </IconTip>
       <DropdownMenu.Content align="end">
-        {mine && message.source === 'erxes' && (
-          <DropdownMenu.Item onClick={onEdit}>
-            <IconPencil />
-            {t('edit', 'Edit message')}
-          </DropdownMenu.Item>
-        )}
-        <DropdownMenu.Item onClick={() => pin.mutate({ id: message.id, pinned: !pinned })}>
-          {pinned ? <IconPinnedOff /> : <IconPin />}
-          {pinned ? t('unpin', 'Unpin') : t('pin', 'Pin to channel')}
-        </DropdownMenu.Item>
-        <DropdownMenu.Item
-          onClick={() =>
-            void navigator.clipboard
-              .writeText(message.body)
-              .then(() => toast({ title: t('copied', 'Copied') }))
-          }
-        >
-          <IconCopy />
-          {t('copy-text', 'Copy text')}
-        </DropdownMenu.Item>
-        {(mine || canManage) && (
-          <>
-            <DropdownMenu.Separator />
-            <DropdownMenu.Item variant="destructive" onClick={() => void onDelete()}>
-              <IconTrash />
-              {t('delete', 'Delete message')}
-            </DropdownMenu.Item>
-          </>
-        )}
+        <LoadingBoundary fallback={<Spinner size="sm" className="mx-auto my-2" />}>
+          <MessageMenu {...props} />
+        </LoadingBoundary>
       </DropdownMenu.Content>
     </DropdownMenu>
   );
