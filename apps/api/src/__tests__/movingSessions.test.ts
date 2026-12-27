@@ -5,6 +5,7 @@ import { memberCookie } from '~/http/memberCookies';
 import { signJwt } from '~/lib/signing';
 import { adminDb, currentToken, useTestDatabase } from './db';
 import { ACME, GLOBEX, TODAY, useMovedWorkspaces } from './moving.fixture';
+import { emailedCode } from './people';
 import { PAT_ACME, PAT_GLOBEX } from './workspaces.fixture';
 
 const BOSS = { email: 'boss@globex.mn', password: 'Boss-pass-1' };
@@ -71,6 +72,26 @@ describe('a session at a workspace’s old address and at today’s', () => {
 
     expect((await bat.open(`${ACME}/`)).member).toBeNull();
     expect(await t.memberNow(bat, t.ids.acme)).toBeNull();
+  });
+
+  it('is over at every old address once the person signed out of their account', async () => {
+    const shared = await t.patAtAcme();
+
+    await t.signIn(shared, GLOBEX, PAT_GLOBEX);
+    expect((await shared.open(`${GLOBEX}/`)).member).toBe(t.ids.patGlobex);
+    await t.signOut(shared, TODAY, t.ids.globex);
+
+    const { email } = PAT_ACME;
+
+    await shared.call(`${TODAY}/core/v1/personal/start`, { email });
+    await shared.call(`${TODAY}/core/v1/personal/verify`, { email, code: emailedCode(email) });
+    expect(await t.memberNow(shared, t.ids.acme)).toBe(t.ids.patAcme);
+    await t.signOut(shared, TODAY);
+
+    expect(await shared.open(`${ACME}/`)).toMatchObject({ member: null, own: false });
+    expect((await shared.call(`${ACME}/core/v1/auth/me`)).status).toBe(401);
+    // Whoever left before them stays out too.
+    expect((await shared.open(`${GLOBEX}/`)).member).toBeNull();
   });
 
   it('starts again when they sign in after that', async () => {

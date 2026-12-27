@@ -40,10 +40,12 @@ type Member = NonNullable<Moving['member']>;
 
 /** Goes on with the member's session here, as the same one: signing out ends it at both addresses. */
 const goOn = async (req: Request, res: Response, org: string, member: Member) => {
-  const left = await whoLeft(req, org);
+  const left = (await whoLeft(req, org)).some(
+    ({ id, at }) => id === member.id && at >= member.since,
+  );
 
   // They signed out here since: what the old address still holds is over too.
-  if (left?.id === member.id && left.at >= member.since) {
+  if (left) {
     await endForGood(member.session, new Date((member.since + MAX_SESSION_SECONDS) * 1000));
 
     return null;

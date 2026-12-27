@@ -5,48 +5,77 @@ import { sessionCookieOptions } from '~/http/cookies';
 import { readCookies } from '~/http/readCookies';
 import { MAX_SESSION_SECONDS } from '~/http/session';
 import { signJwt, verifyJwt } from '~/lib/signing';
+import { membershipIn } from '../personal/membership';
 
 /**
- * Who signed out of which workspace on this browser, and when. A workspace with an old address has
- * a session at each: signing out at one ends what the other still holds, when the browser goes
- * from there to today's.
+ * Who signed out on this browser, and when: a member of one workspace, or a person of all of theirs.
+ * A workspace with an old address has a session at each: signing out at one ends what the other
+ * still holds, when the browser goes from there to today's.
  */
 
 const COOKIE = 'erxes_left';
 
 const TOKEN = { typ: 'erxes-left+jwt', audience: 'erxes-left' };
 
-/** Most workspaces it remembers, the latest: a browser keeps 4 KB. */
-const ORGS_MAX = 30;
+/** Most it remembers, the latest: all of a site's cookies travel in 8 KB (`memberSessions.ts`). */
+const MEMBERS_MAX = 15;
+const PEOPLE_MAX = 3;
 
 const Left = z.object({
-  orgs: z.array(z.object({ org: z.string(), id: z.string(), at: z.number() })),
+  members: z.array(z.object({ org: z.string(), id: z.string(), at: z.number() })),
+  /** Accounts. */
+  people: z.array(z.object({ id: z.string(), at: z.number() })),
 });
 
 const readLeft = async (req: Request) => {
   const token = readCookies(req.headers.cookie)[COOKIE];
+  const left = token ? await verifyJwt(token, Left, TOKEN).catch(() => null) : null;
 
-  return (token && (await verifyJwt(token, Left, TOKEN).catch(() => null))?.orgs) || [];
+  return left ?? { members: [], people: [] };
 };
 
-/** The member who signed out of this workspace last on this browser. */
-export const whoLeft = async (req: Request, orgId: string) =>
-  (await readLeft(req)).find(({ org }) => org === orgId);
+/** The members who signed out of this workspace on this browser, the last one first. */
+export const whoLeft = async (req: Request, orgId: string) => {
+  const { members, people } = await readLeft(req);
 
-/** Remembers that these members signed out here. */
+  const theirs = await Promise.all(
+    people.map(async ({ id, at }) => {
+      const member = await membershipIn(id, orgId);
+
+      return member ? [{ id: member.userId, at }] : [];
+    }),
+  );
+
+  return [
+    ...members.filter(({ org }) => org === orgId).map(({ id, at }) => ({ id, at })),
+    ...theirs.flat(),
+  ].toSorted((one, other) => other.at - one.at);
+};
+
+/** Remembers that this member, or this person with all their workspaces, signed out here. */
 export const rememberLeft = async (
   req: Request,
   res: Response,
-  members: { orgId: string; userId: string }[],
+  { member, accountId }: { member?: { orgId: string; userId: string } | null; accountId?: string },
 ) => {
-  if (!config.app.oldUrls.length || !members.length) return;
+  if (!config.app.oldUrls.length || !(member ?? accountId)) return;
 
   const at = Math.floor(Date.now() / 1000);
-  const now = members.map(({ orgId, userId }) => ({ org: orgId, id: userId, at }));
-  const before = (await readLeft(req)).filter(({ org }) => now.every((row) => row.org !== org));
-  const orgs = [...now, ...before].slice(0, ORGS_MAX);
+  const { members, people } = await readLeft(req);
 
-  res.cookie(COOKIE, await signJwt({ orgs }, { ...TOKEN, expiresInSeconds: MAX_SESSION_SECONDS }), {
+  const left = {
+    members: member
+      ? [
+          { org: member.orgId, id: member.userId, at },
+          ...members.filter(({ org, id }) => org !== member.orgId || id !== member.userId),
+        ].slice(0, MEMBERS_MAX)
+      : members,
+    people: accountId
+      ? [{ id: accountId, at }, ...people.filter(({ id }) => id !== accountId)].slice(0, PEOPLE_MAX)
+      : people,
+  };
+
+  res.cookie(COOKIE, await signJwt(left, { ...TOKEN, expiresInSeconds: MAX_SESSION_SECONDS }), {
     ...sessionCookieOptions(req),
     // As long as a session from before may last.
     maxAge: MAX_SESSION_SECONDS * 1000,

@@ -49,6 +49,13 @@ export const forgetMemberSessions = async (req: Request, res: Response, orgIds: 
 };
 
 /**
+ * Most workspaces a browser is a member in side by side, the ones used last: a server takes 8 KB of
+ * cookies (nginx's own limit), and each of these has some 400 bytes. A person's account opens all of
+ * theirs with one.
+ */
+const SESSIONS_MAX = 10;
+
+/**
  * Keeps a member's token on this browser: in its workspace's own cookie where one address serves
  * many, in place of an `erxes_session` from before they had one each. An address a workspace had
  * before serves that one alone.
@@ -60,11 +67,19 @@ export const keepMemberSession = async (
 ) => {
   const isShared = config.auth.multiOrg && !oldNameOf(req);
 
-  const before = (await sessionsIn(req)).some(
-    ({ cookie, claims }) => cookie === SESSION_COOKIE && claims.org === orgId,
-  );
+  if (isShared) {
+    const held = await sessionsIn(req);
+    const before = held.filter(({ claims }) => claims.org === orgId);
 
-  if (isShared && before) clear(req, res, SESSION_COOKIE);
+    const others = held
+      .filter(({ claims }) => claims.org !== orgId)
+      .toSorted((one, other) => other.claims.iat - one.claims.iat);
+
+    [
+      ...before.filter(({ cookie }) => cookie === SESSION_COOKIE),
+      ...others.slice(SESSIONS_MAX - 1),
+    ].forEach(({ cookie }) => clear(req, res, cookie));
+  }
 
   res.cookie(isShared ? memberCookie(orgId) : SESSION_COOKIE, token, sessionCookieOptions(req));
 };

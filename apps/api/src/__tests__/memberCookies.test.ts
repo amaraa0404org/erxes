@@ -1,7 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
+import { newId } from '@erxes/core-db';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { config } from '~/config';
 import { memberCookie } from '~/http/memberCookies';
 import { signAccessToken } from '~/http/session';
+import { inOrder } from '~/lib/sequence';
 import { currentToken, useTestDatabase } from './db';
 import { verifyEmail } from './people';
 import { PAT_ACME, PAT_GLOBEX, useWorkspaces } from './workspaces.fixture';
@@ -63,6 +65,39 @@ describe('a browser signed in to two workspaces with two passwords', () => {
     expect(await memberAt(t.ids.globex)).toBe(t.ids.patGlobex);
     expect(tuya.cookie()).toContain(memberCookie(t.ids.globex));
     expect(tuya.cookie()).not.toContain(memberCookie(t.ids.acme));
+  });
+
+  it('keeps the ten used last, so that a server still takes the cookies', async () => {
+    const orgs = Array.from({ length: 12 }, () => newId());
+    const now = Date.now();
+    const held: string[] = [];
+
+    vi.useFakeTimers({ toFake: ['Date'] });
+
+    // The first an hour ago, the next two hours ago.
+    await inOrder(orgs, async (org, index) => {
+      vi.setSystemTime(now - (index + 1) * 3_600_000);
+
+      const token = await signAccessToken(newId(), org, { ttlSeconds: 86_400 });
+
+      held.push(`${memberCookie(org)}=${token}`);
+    });
+
+    vi.useRealTimers();
+
+    const browser = t.server.browser(held.join('; '));
+
+    await browser.api.auth.signIn({ ...PAT_GLOBEX, organizationId: t.ids.globex });
+
+    const names = browser
+      .cookie()
+      .split('; ')
+      .map((cookie) => cookie.split('=')[0]);
+
+    expect(new Set(names)).toEqual(
+      new Set([t.ids.globex, ...orgs.slice(0, 9)].map((org) => memberCookie(org))),
+    );
+    expect(browser.cookie().length).toBeLessThan(4500);
   });
 
   it('never opens a workspace with another one’s session under its name', async () => {

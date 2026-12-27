@@ -77,9 +77,10 @@ export const signOut = async (context: CoreContext) => {
 
   const theirs = person ? await endPerson(req, res, person) : [];
 
-  const left = [...(member ? [member] : []), ...theirs];
+  await rememberLeft(req, res, { member, accountId: person?.accountId });
 
-  await rememberLeft(req, res, left);
-
-  return { ok: true as const, workspaces: left.map(({ orgId }) => orgId) };
+  return {
+    ok: true as const,
+    workspaces: [...(member ? [member] : []), ...theirs].map(({ orgId }) => orgId),
+  };
 };

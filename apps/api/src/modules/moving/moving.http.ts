@@ -31,9 +31,9 @@ const whoMoves = async (req: Request, org: string) => {
     return { member: { id, version, session, since } };
   }
 
-  const left = await whoLeft(req, org);
+  const [left] = await whoLeft(req, org);
 
-  if (left) return { left: { id: left.id, at: left.at } };
+  if (left) return { left };
 
   // Ended from elsewhere: it ends nothing here, and says whose the things this browser kept are.
   return claims ? { left: { id: claims.sub, at: 0 } } : {};
