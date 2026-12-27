@@ -238,7 +238,6 @@ describe('inviting someone again', () => {
     const inviterRole = await api.roles.create({
       name: 'Inviter',
       permissions: [...member, 'team.invite'],
-      grantablePermissions: member,
     });
 
     await api.users.invite({ email: DORJ.email, role: inviterRole.key });

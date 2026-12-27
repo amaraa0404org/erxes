@@ -12,6 +12,7 @@ import { sessionCookieOptions } from '~/http/cookies';
 import { SESSION_COOKIE } from '~/http/readCookies';
 import { updateAppearance } from '~/modules/auth/account.service';
 import { getSession, markOnboarded, signIn, recordSignedIn } from '~/modules/auth/auth.service';
+import { listMyOrganizations, switchOrganization } from '~/modules/auth/organizationSwitch.service';
 import { listSignInProviders, signInWithProvider } from '~/modules/auth/providerSignIn.service';
 import { runSetup, setupRequired } from '~/modules/setup/setup.service';
 import { httpOf, scoped, unscoped, type CoreContext } from '~/orpc';
@@ -99,6 +100,17 @@ export const authRouter = {
   workspace: unscoped.auth.workspace.handler(({ input, context }) =>
     findWorkspace(input, httpOf(context).req.get('host')),
   ),
+  organizations: unscoped.auth.organizations.handler(() => listMyOrganizations()),
+  switchOrganization: unscoped.auth.switchOrganization.handler(async ({ input, context }) => {
+    const { req } = httpOf(context);
+
+    // The link signs a browser in: an app or a key acting as the member never gets one, not
+    // even beside someone's session cookie.
+    if (req.headers.authorization || !(await sessionClaims(req)))
+      throw fail('NOT_ALLOWED', 'Switch organisations in erxes, signed in');
+
+    return switchOrganization(input.organizationId);
+  }),
   signInWithProvider: unscoped.auth.signInWithProvider.handler(async ({ input, context }) =>
     finishSignIn(context, await signInWithProvider(input, httpOf(context).req.get('host'))),
   ),
@@ -107,10 +119,13 @@ export const authRouter = {
 
     if (person) return person;
 
-    const { orgId, userId } = await completeTwoFactor(input);
+    const { orgId, userId, from } = await completeTwoFactor(input);
     const session = await getSession(orgId, userId);
 
-    await recordSignedIn(session.user, { twoFactor: input.code ? 'app' : 'recovery code' });
+    await recordSignedIn(session.user, {
+      twoFactor: input.code ? 'app' : 'recovery code',
+      ...(from ? { method: 'switch', from } : {}),
+    });
     await startMemberSession(context, userId, orgId);
 
     return session;

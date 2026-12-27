@@ -39,7 +39,7 @@ const agentAnswer = (
  * it: events at `/events`, jobs at `/jobs/<name>`, record access checks at
  * `/timelines/access`, transfer requests at `/transfer/<kind>`, public calls at `/public/*`,
  * agent setups at `/agents/<key>/setup`, agents' searches at `/agents/<key>/knowledge`. A job answers with the next status in `jobAnswers`,
- * then 204; a check allows the records in `readable`; a transfer request gets what
+ * then 204, once `answers.job` resolves; a check allows the records in `readable`; a transfer request gets what
  * `answers.transfer` returns, an agent setup what `answers.agentSetup` returns and a search what
  * `answers.agentKnowledge` does (a number is the status alone). `subjects` names each event's customer or company.
  */
@@ -60,6 +60,7 @@ export const pluginApi = async (coreUrl: string, plugin = 'hr') => {
   const agentSearches: PluginAgentKnowledgeRequest[] = [];
 
   const answers: {
+    job: () => Promise<void>;
     transfer: (request: PluginTransferRequest) => unknown;
     agentSetup: (request: PluginAgentSetupRequest) => PluginAgentSetupAnswer | number;
     agentKnowledge: (request: PluginAgentKnowledgeRequest) => PluginAgentKnowledgeAnswer | number;
@@ -67,6 +68,7 @@ export const pluginApi = async (coreUrl: string, plugin = 'hr') => {
     due: (question: PluginJobQuestion) => Promise<string[] | number>;
   } = {
     due: () => Promise.resolve(404),
+    job: () => Promise.resolve(),
     transfer: () => ({}),
     agentSetup: () => ({ instructions: 'You help.' }),
     agentKnowledge: () => ({ data: [] }),
@@ -180,7 +182,11 @@ export const pluginApi = async (coreUrl: string, plugin = 'hr') => {
 
         jobs.push({ ...job, path, idempotencyKey: headers['idempotency-key'] });
 
-        return { status: jobAnswers.shift() ?? 204 };
+        const status = jobAnswers.shift() ?? 204;
+
+        await answers.job();
+
+        return { status };
       }
 
       const event = await verifyCoreEvent(headers.authorization, raw, { coreUrl, plugin });
@@ -236,7 +242,7 @@ export const pluginApi = async (coreUrl: string, plugin = 'hr') => {
     transfers,
     agentSetups,
     agentSearches,
-    /** Set `answers.transfer`, `answers.agentSetup` and `answers.agentKnowledge` to answer those requests. */
+    /** Set `answers.job`, `answers.transfer`, `answers.agentSetup` and `answers.agentKnowledge` to answer those requests. */
     answers,
     close: () => {
       server.closeAllConnections();

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { securityFor } from './accountSecurity';
 import { appearanceContract } from './authAppearance';
 import { base, OrganizationId, Subdomain } from './authBase';
+import { organizationsContract } from './authOrganizations';
 import { Session } from './authSession';
 import { signInContract, SignInMethod } from './authSignIn';
 import { workspaceContract } from './authWorkspace';
@@ -121,6 +122,7 @@ export const authContract = {
   ...signInContract,
   ...securityFor('auth'),
   ...workspaceContract,
+  ...organizationsContract,
   ...appearanceContract,
   signOut: base
     .route({

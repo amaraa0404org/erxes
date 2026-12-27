@@ -128,6 +128,15 @@ const checkUserChange = async (
     await assertNotAbove(tx, target.role);
   }
 
+  // Their email opens their accounts in other organisations here: nobody gives themselves another's.
+  if (
+    config.auth.organizationSwitcher &&
+    change.email !== undefined &&
+    change.email !== target.email
+  ) {
+    assertTeamManager();
+  }
+
   // An owner's email is how they sign in: only owners change it.
   const ownerEmail = change.email && change.email !== target.email && target.role === 'owner';
 

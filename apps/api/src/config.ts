@@ -169,6 +169,12 @@ export const config = {
      * names one (self-hosted single organisation, local development).
      */
     defaultSubdomain: env.DEFAULT_SUBDOMAIN,
+    /**
+     * Members move between the organisations that have their email without signing in again
+     * (a self-hosted group of companies). Never where
+     * strangers' organisations share the server: people have accounts of their own there.
+     */
+    organizationSwitcher: (env.ORG_SWITCHER ?? false) && !env.CORE_MULTI_ORG,
     /** Failed sign-ins to one account within 15 minutes before owners hear about it. */
     failedSignInAlert: env.FAILED_SIGN_IN_ALERT,
     /**
@@ -260,6 +266,14 @@ export const config = {
       env.META_RELAY_URL && env.META_RELAY_KEY
         ? { url: env.META_RELAY_URL, key: env.META_RELAY_KEY }
         : null,
+  },
+  chat: {
+    /** The LiveKit server, which carries voice and video calls; without its keys there are none. */
+    calls: {
+      url: env.LIVEKIT_URL,
+      apiKey: env.LIVEKIT_API_KEY,
+      apiSecret: env.LIVEKIT_API_SECRET,
+    },
   },
   /** erxes.io, whose services this server may use: its AI, licenses and support. */
   erxes: {

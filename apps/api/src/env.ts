@@ -1,5 +1,4 @@
 import { EMAIL_DRIVERS, FILE_STORAGES, LOG_FORMATS, LOG_LEVELS } from '@erxes/core-db/enums';
-import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import {
   baseUrl,
@@ -14,48 +13,9 @@ import {
   supportJwks,
   text,
 } from './envFields';
+import { readSecrets } from './envSecrets';
 import { signInEnv, signInProblems } from './envSignIn';
 import { onWorkers } from './lib/platform';
-
-/** Settings that may also come from a file named by `<NAME>_FILE` (Docker and Kubernetes secrets). */
-const SECRETS = [
-  'DATA_URL',
-  'DATA_MIGRATION_URL',
-  'DATA_LISTEN_URL',
-  'DATA_SSL_CA',
-  'CORE_JWT_SECRET',
-  'CORE_SIGNING_KEY',
-  'CORE_SIGNING_KEYS_RETIRED',
-  'CORE_ENCRYPTION_KEY',
-  'CORE_ENCRYPTION_KEYS_RETIRED',
-  'CORE_PLUGIN_KEYS',
-  'EMAIL_SMTP_URL',
-  'GOOGLE_SIGN_IN_CLIENT_SECRET',
-  'OIDC_CLIENT_SECRET',
-  'ASSISTANT_ERXES_TOKEN',
-  'S3_ACCESS_KEY_ID',
-  'S3_SECRET_ACCESS_KEY',
-  'CLOUDFLARE_ACCESS_KEY_ID',
-  'CLOUDFLARE_SECRET_ACCESS_KEY',
-  'CLOUDFLARE_API_TOKEN',
-  'QUICK_QR_PASSWORD',
-  'INTEGRATION_OAUTH_APPS',
-  'MCP_OAUTH_APPS',
-  'META_APP_SECRET',
-  'META_RELAY_KEY',
-  'GITHUB_APP_PRIVATE_KEY',
-  'ERXES_LICENSE',
-  'ERXES_ACTIVATION_KEY',
-  'GITHUB_APP_CLIENT_SECRET',
-  'ASSISTANT_CUSTOM_PROVIDERS',
-  'ASSISTANT_FIREBASE_CREDENTIALS',
-] as const;
-
-const readSecret = (name: string) => {
-  const file = process.env[`${name}_FILE`];
-
-  return file ? readFileSync(file, 'utf8') : process.env[name];
-};
 
 const Env = z
   .object({
@@ -91,6 +51,7 @@ const Env = z
     ...signInEnv,
     ERXES_EXTENSIONS: list,
     DEFAULT_SUBDOMAIN: optional(z.string().toLowerCase()),
+    ORG_SWITCHER: flag,
     FAILED_SIGN_IN_ALERT: positive(10),
     CORE_SIGNING_KEY: text,
     CORE_SIGNING_KEY_DEV_FILE: text,
@@ -179,6 +140,10 @@ const Env = z
     CLOUDFLARE_USE_CDN: flag,
     CLOUDFLARE_API_TOKEN: text,
     CLOUDFLARE_ACCOUNT_HASH: text,
+    // Team chat's voice and video calls: a LiveKit server.
+    LIVEKIT_URL: overrideUrl,
+    LIVEKIT_API_KEY: text,
+    LIVEKIT_API_SECRET: optional(z.string().min(32)),
 
     AUDIT_RETENTION_DAYS: positive(365),
     NOTIFICATIONS_RETENTION_DAYS: positive(90),
@@ -264,6 +229,17 @@ const Env = z
       ctx.addIssue({ code: 'custom', message: 'Set META_RELAY_URL and META_RELAY_KEY together' });
     }
 
+    const calls = [env.LIVEKIT_URL, env.LIVEKIT_API_KEY, env.LIVEKIT_API_SECRET].filter(
+      Boolean,
+    ).length;
+
+    if (calls > 0 && calls < 3) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Set LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET together',
+      });
+    }
+
     if (env.META_RELAY_URL && !env.META_APP_ID) {
       ctx.addIssue({
         code: 'custom',
@@ -319,7 +295,7 @@ const Env = z
 
 const parsed = Env.safeParse({
   ...process.env,
-  ...Object.fromEntries(SECRETS.map((name) => [name, readSecret(name)])),
+  ...readSecrets(process.env),
 });
 
 if (!parsed.success) {

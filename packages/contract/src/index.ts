@@ -74,6 +74,8 @@ export * from './dataExtensionConditions';
 
 export * from './dataFieldGroups';
 
+export * from './dataOutputs';
+
 export * from './recordNativeFields';
 
 export * from './dataExtensionValues';
@@ -162,6 +164,8 @@ export * from './emailLimits';
 
 export * from './pluginJobs';
 
+export * from './pluginLive';
+
 export * from './pluginSignIn';
 
 export * from './plugins';
@@ -169,6 +173,8 @@ export * from './plugins';
 export { PluginOutline } from './pluginUi';
 
 export * from './pluginAssistant';
+
+export * from './pluginDataOutputs';
 
 export * from './pluginRelations';
 
@@ -183,6 +189,10 @@ export * from './pluginReads';
 export * from './pluginTransfer';
 
 export * from './productInventories';
+
+export * from './productLabels';
+
+export * from './labelSize';
 
 export * from './products';
 
@@ -215,6 +225,8 @@ export * from './tags';
 export * from './chat';
 
 export * from './chatBridges';
+
+export * from './chatCalls';
 
 export * from './chatCategories';
 

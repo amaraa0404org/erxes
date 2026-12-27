@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { sql } from 'drizzle-orm';
-import { readMigrationFiles } from 'drizzle-orm/migrator';
+import { type MigrationMeta, readMigrationFiles } from 'drizzle-orm/migrator';
 import { z } from 'zod';
 import { db } from './client.ts';
 
@@ -25,6 +25,35 @@ const migrationsFolder = () => {
 
 const Journal = z.object({ entries: z.array(z.object({ tag: z.string() })) });
 
+interface Applied extends Record<string, unknown> {
+  hash: string;
+  created_at: string;
+}
+
+/**
+ * The migrations a database has not run, in the journal's order. It knows them by their file's
+ * hash, not by their time: where two branches met, a database of either branch has run migrations
+ * that come later in the journal than ones it lacks. Files with the same text count as often as
+ * they ran. A hash no file has, at the time of a file, is that file before somebody edited it: it
+ * ran.
+ */
+const pendingMigrations = <T extends Pick<MigrationMeta, 'hash' | 'folderMillis'>>(
+  migrations: T[],
+  applied: Applied[],
+) => {
+  const known = new Set(migrations.map(({ hash }) => hash));
+  const edited = new Set(
+    applied.filter(({ hash }) => !known.has(hash)).map(({ created_at }) => Number(created_at)),
+  );
+
+  return migrations.filter(({ hash, folderMillis }, index) => {
+    const ran = applied.filter((row) => row.hash === hash).length;
+    const before = migrations.slice(0, index).filter((other) => other.hash === hash).length;
+
+    return ran <= before && !edited.has(folderMillis);
+  });
+};
+
 /**
  * Applies pending migrations and returns their tags. One transaction under a
  * transaction-scoped advisory lock, so replicas starting together and
@@ -33,11 +62,15 @@ const Journal = z.object({ entries: z.array(z.object({ tag: z.string() })) });
  */
 export const runMigrations = async () => {
   const folder = migrationsFolder();
-  const migrations = readMigrationFiles({ migrationsFolder: folder });
 
   const { entries } = Journal.parse(
     JSON.parse(readFileSync(join(folder, 'meta', '_journal.json'), 'utf8')),
   );
+
+  const migrations = readMigrationFiles({ migrationsFolder: folder }).map((migration, index) => ({
+    ...migration,
+    tag: entries[index]?.tag ?? String(migration.folderMillis),
+  }));
 
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('__id__:migrate'))`);
@@ -49,18 +82,8 @@ export const runMigrations = async () => {
       )
     `);
 
-    const { rows } = await tx.execute<{ created_at: string | null }>(
-      sql`select created_at from ${migrationsTable} order by created_at desc limit 1`,
-    );
-
-    const last = Number(rows[0]?.created_at ?? 0);
-
-    const pending = migrations
-      .map((migration, index) => ({
-        ...migration,
-        tag: entries[index]?.tag ?? String(migration.folderMillis),
-      }))
-      .filter((migration) => migration.folderMillis > last);
+    const { rows } = await tx.execute<Applied>(sql`select hash, created_at from ${migrationsTable}`);
+    const pending = pendingMigrations(migrations, rows);
 
     if (!pending.length) return [];
 

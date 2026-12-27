@@ -1,77 +1,26 @@
 import type { ChatMessage, User } from '@erxes/core-contract';
 import { IconPinFilled } from '@tabler/icons-react';
-import { Badge, Button, cn, Textarea, useFormat, useRelativeTime } from 'erxes-ui';
-import { useEffect, useRef, useState } from 'react';
+import { Badge, cn, lazyNamed, LoadingBoundary, useFormat, useRelativeTime } from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UserAvatar } from '~/components/UserAvatar';
 import { MessageActions } from './MessageActions';
 import { MessageBody } from './MessageBody';
 import { PersonAvatar } from './PersonAvatar';
 import { PROVIDERS } from './providers';
+import { Quote } from './Quote';
 import { Reactions } from './Reactions';
-import { SystemLine } from './SystemLine';
+import { ReadMark } from './ReadMark';
 import { useMessageActions } from './useChat';
 
 /** Who wrote a message: a member or AI employee, or a person in a bridged app. */
 const nameOfWriter = (message: ChatMessage) =>
   message.person?.name ?? message.person?.email ?? message.author?.name ?? 'erxes';
 
-const EditBox = ({ message, onDone }: { message: ChatMessage; onDone: () => void }) => {
-  const { t } = useTranslation('chat');
-  const { edit } = useMessageActions();
-  // The box starts with the message's words and keeps its own; save reads them.
-  const box = useRef<HTMLTextAreaElement>(null);
+/** Few messages are core's own lines, and their marks are many. */
+const SystemLine = lazyNamed(() => import('./SystemLine'), 'SystemLine');
 
-  // Editing starts with the caret at the end of the words being edited.
-  useEffect(() => {
-    const element = box.current;
-
-    element?.focus();
-    element?.setSelectionRange(element.value.length, element.value.length);
-  }, []);
-
-  const save = () => {
-    const body = box.current?.value ?? message.body;
-
-    if (!body.trim() || body === message.body) {
-      onDone();
-
-      return;
-    }
-
-    edit.mutate({ id: message.id, body }, { onSuccess: onDone });
-  };
-
-  return (
-    <div className="flex flex-col gap-2 rounded-lg border bg-background p-2 shadow-xs">
-      <Textarea
-        ref={box}
-        variant="ghost"
-        defaultValue={message.body}
-        aria-label={t('edit', 'Edit message')}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') onDone();
-
-          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-            event.preventDefault();
-            save();
-          }
-        }}
-      />
-      <div className="flex items-center justify-end gap-2">
-        <span className="mr-auto text-xs text-muted-foreground">
-          {t('edit-hint', 'Enter to save, Esc to cancel')}
-        </span>
-        <Button variant="ghost" size="sm" onClick={onDone}>
-          {t('cancel', 'Cancel')}
-        </Button>
-        <Button size="sm" disabled={edit.isPending} onClick={save}>
-          {t('save', 'Save')}
-        </Button>
-      </div>
-    </div>
-  );
-};
+const EditBox = lazyNamed(() => import('./EditBox'), 'EditBox');
 
 const ThreadSummary = ({ message, onOpen }: { message: ChatMessage; onOpen: () => void }) => {
   const { t } = useTranslation('chat');
@@ -175,6 +124,7 @@ export const MessageItem = ({
   canManage,
   inThread = false,
   highlighted = false,
+  readBy = null,
   onOpenThread,
 }: {
   message: ChatMessage;
@@ -183,13 +133,20 @@ export const MessageItem = ({
   canManage: boolean;
   inThread?: boolean;
   highlighted?: boolean;
+  /** Who has read it, for the member's own in a direct chat or a group. */
+  readBy?: string[] | null;
   onOpenThread: (id: string) => void;
 }) => {
   const { t } = useTranslation('chat');
   const { react } = useMessageActions();
   const [editing, setEditing] = useState(false);
 
-  if (message.kind === 'system') return <SystemLine message={message} members={members} />;
+  if (message.kind === 'system')
+    return (
+      <LoadingBoundary fallback={<div className="h-7" />}>
+        <SystemLine message={message} members={members} />
+      </LoadingBoundary>
+    );
 
   return (
     <div
@@ -209,11 +166,14 @@ export const MessageItem = ({
             {t('pinned', 'Pinned')}
           </span>
         )}
-        {editing ? (
-          <EditBox message={message} onDone={() => setEditing(false)} />
-        ) : (
-          <MessageBody message={message} members={members} />
-        )}
+        {message.replyTo && <Quote quote={message.replyTo} channelId={message.channelId} />}
+        <LoadingBoundary fallback={<MessageBody message={message} members={members} />}>
+          {editing ? (
+            <EditBox message={message} onDone={() => setEditing(false)} />
+          ) : (
+            <MessageBody message={message} members={members} />
+          )}
+        </LoadingBoundary>
         {message.editedAt && !message.deletedAt && !editing && (
           <span className="text-2xs text-muted-foreground">{t('edited', '(edited)')}</span>
         )}
@@ -226,6 +186,7 @@ export const MessageItem = ({
           <ThreadSummary message={message} onOpen={() => onOpenThread(message.id)} />
         )}
       </div>
+      {readBy && <ReadMark readBy={readBy} />}
       {!editing && !message.deletedAt && (
         <MessageActions
           message={message}

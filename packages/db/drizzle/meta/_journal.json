@@ -1681,6 +1681,55 @@
       "when": 1798372628523,
       "tag": "0239_server_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 240,
+      "version": "7",
+      "when": 1798398976961,
+      "tag": "0240_drop_role_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 241,
+      "version": "7",
+      "when": 1798398976962,
+      "tag": "0241_chat_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 242,
+      "version": "7",
+      "when": 1798398976963,
+      "tag": "0242_invoice_kept_lines",
+      "breakpoints": true
+    },
+    {
+      "idx": 243,
+      "version": "7",
+      "when": 1798398976964,
+      "tag": "0243_product_label_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 244,
+      "version": "7",
+      "when": 1798398976965,
+      "tag": "0244_chat_calls",
+      "breakpoints": true
+    },
+    {
+      "idx": 245,
+      "version": "7",
+      "when": 1798398976966,
+      "tag": "0245_plugin_job_group",
+      "breakpoints": true
+    },
+    {
+      "idx": 246,
+      "version": "7",
+      "when": 1798399026152,
+      "tag": "0246_plugin_job_turns",
+      "breakpoints": true
     }
   ]
 }

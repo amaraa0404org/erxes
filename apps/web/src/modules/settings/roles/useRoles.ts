@@ -71,21 +71,15 @@ export const useRoleAccess = () => {
   const { roles, roleName } = useRoles();
   const own = roles.find((role) => role.key === user.role);
 
-  const canGive = (action: string) =>
-    has(own?.permissions, action) && has(own?.grantablePermissions, action);
+  /** Nobody gives more than they have. */
+  const canGive = (action: string) => has(own?.permissions, action);
 
   const assignable = roles.filter(
     (role) => role.permissions.every(canGive) && (role.key !== 'owner' || user.role === 'owner'),
   );
 
-  const manageable = (key: string) => {
-    const current = roles.find((role) => role.key === key);
-
-    return (
-      current?.permissions.every((action) => has(own?.permissions, action)) &&
-      current.grantablePermissions.every(canGive)
-    );
-  };
+  const manageable = (key: string) =>
+    roles.find((role) => role.key === key)?.permissions.every(canGive);
 
   return { assignable, canGive, manageable, roleName };
 };
@@ -122,9 +116,7 @@ export const useRoleMutations = (
     });
 
   const save = useMutation({
-    mutationFn: (
-      input: Pick<Role, 'name' | 'description' | 'permissions' | 'grantablePermissions'>,
-    ) =>
+    mutationFn: (input: Pick<Role, 'name' | 'description' | 'permissions'>) =>
       role.key
         ? orpc.roles.update.call({ key: role.key, ...input })
         : orpc.roles.create.call(input),

@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { readMigrationFiles } from 'drizzle-orm/migrator';
+import { type MigrationMeta, readMigrationFiles } from 'drizzle-orm/migrator';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { PgBoss } from 'pg-boss';
@@ -146,15 +146,42 @@ export const blockedIndexFunctions = async (): Promise<string[]> => {
   return rows.map((row) => row.fn);
 };
 
-/**
- * drizzle-kit's `meta/_journal.json`: the migrations in the order they apply. `when` is what a
- * database goes by: it skips one that is older than the last it has.
- */
+/** drizzle-kit's `meta/_journal.json`: the migrations in the order they apply. */
 export const Journal = z.object({
   entries: z.array(z.object({ tag: z.string(), when: z.number() })),
 });
 
 export type MigrationSteps = Record<string, (tx: Transaction) => Promise<void>>;
+
+interface Applied extends Record<string, unknown> {
+  hash: string;
+  created_at: number;
+}
+
+/**
+ * The migrations a database has not run, in the journal's order. It knows them by their file's
+ * hash, not by their time: where two branches met, a database of either branch has run migrations
+ * that come later in the journal than ones it lacks. Files with the same text (empty ones with a
+ * code step) count as often as they ran. A hash no file has, at the time of a file, is that file
+ * before somebody edited it: it ran.
+ */
+const pendingMigrations = <T extends Pick<MigrationMeta, 'hash' | 'folderMillis'>>(
+  migrations: T[],
+  applied: Applied[],
+) => {
+  const known = new Set(migrations.map(({ hash }) => hash));
+
+  const edited = new Set(
+    applied.filter(({ hash }) => !known.has(hash)).map(({ created_at }) => created_at),
+  );
+
+  return migrations.filter(({ hash, folderMillis }, index) => {
+    const ran = applied.filter((row) => row.hash === hash).length;
+    const before = migrations.slice(0, index).filter((other) => other.hash === hash).length;
+
+    return ran <= before && !edited.has(folderMillis);
+  });
+};
 
 /**
  * Runs `work` on a connection that waits for an answer as long as it takes: a migration file goes
@@ -185,14 +212,14 @@ export const runMigrations = async (
   steps: MigrationSteps,
   folder = migrationsFolder(),
 ): Promise<string[]> => {
-  const migrations = readMigrationFiles({
-    migrationsFolder: folder,
-    migrationsTable: MIGRATIONS_TABLE,
-  });
-
   const { entries } = Journal.parse(
     JSON.parse(readFileSync(join(folder, 'meta', '_journal.json'), 'utf8')),
   );
+
+  const migrations = readMigrationFiles({ migrationsFolder: folder }).map((migration, index) => ({
+    ...migration,
+    tag: entries[index]?.tag ?? String(migration.folderMillis),
+  }));
 
   await migrateQueue();
 
@@ -206,19 +233,11 @@ export const runMigrations = async (
       )
     `);
 
-    const { rows } = await tx.execute<{ created_at: string | null }>(
-      sql`SELECT created_at FROM ${migrationsTable} ORDER BY created_at DESC LIMIT 1`,
+    const { rows } = await tx.execute<Applied>(
+      sql`SELECT hash, created_at FROM ${migrationsTable}`,
     );
 
-    const last = Number(rows[0]?.created_at ?? 0);
-
-    // Only newer migrations run: when merging branches, renumber yours
-    // after the other branch's and give them newer timestamps.
-    const pending = migrations.flatMap((migration, index) =>
-      migration.folderMillis > last
-        ? [{ migration, tag: entries[index]?.tag ?? String(migration.folderMillis) }]
-        : [],
-    );
+    const pending = pendingMigrations(migrations, rows);
 
     await tx.execute(sql.raw(MARK_LEAKPROOF));
     await tx.execute(sql.raw(GUARD_QUEUE));
@@ -227,10 +246,10 @@ export const runMigrations = async (
 
     // One parameterless string runs as a simple query: every statement in order, in this
     // transaction. A newline before each `;` ends a trailing `--` comment first.
-    await pending.reduce<Promise<void>>(async (previous, { migration, tag }) => {
+    await pending.reduce<Promise<void>>(async (previous, { sql: statements, tag }) => {
       await previous;
 
-      const script = migration.sql.filter((statement) => statement.trim()).join('\n;\n');
+      const script = statements.filter((statement) => statement.trim()).join('\n;\n');
 
       if (script) await tx.execute(sql.raw(script));
 
@@ -239,7 +258,7 @@ export const runMigrations = async (
 
     await tx.execute(
       sql`INSERT INTO ${migrationsTable} (hash, created_at) VALUES ${sql.join(
-        pending.map(({ migration }) => sql`(${migration.hash}, ${migration.folderMillis})`),
+        pending.map(({ hash, folderMillis }) => sql`(${hash}, ${folderMillis})`),
         sql`, `,
       )}`,
     );

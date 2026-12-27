@@ -13,7 +13,6 @@ const NEW_ROLE: Role = {
   name: '',
   description: null,
   permissions: [],
-  grantablePermissions: [],
   builtin: false,
   editable: true,
   members: 0,

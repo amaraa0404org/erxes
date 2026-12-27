@@ -164,6 +164,12 @@ const signInLimits = () => ({
     max: 60,
     key: (req) => `sign-in-method:${ip(req)}`,
   }),
+  /** Links that open another of a member's organisations: 60 a minute per address (an office). */
+  organizationSwitch: rateLimit({
+    windowSeconds: 60,
+    max: 60,
+    key: (req) => `organization-switch:${ip(req)}`,
+  }),
 });
 
 /** What a portal's visitors do. */
@@ -187,6 +193,13 @@ const portalLimits = () => ({
     max: 10,
     key: async (req) =>
       req.method === 'POST' ? `portal-contact:${await portalVisitor(req)}` : null,
+  }),
+  /** Pictures customers upload: 10 a minute per visitor. */
+  customerPicture: rateLimit({
+    windowSeconds: 60,
+    max: 10,
+    key: async (req) =>
+      req.method === 'POST' ? `customer-picture:${await portalVisitor(req)}` : null,
   }),
 });
 
