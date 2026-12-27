@@ -26,15 +26,16 @@ export const MemberLinks = ({ user }: { user: User }) => {
       <div className="flex flex-col gap-2 p-3">
         {USER_LINK_FIELDS.map((field) => {
           const value = user.links[field.name] ?? '';
+          const label = field.name === 'website' ? t('website', field.label) : field.label;
 
           return (
-            <PanelField key={field.name} icon={field.Icon} label={field.label}>
+            <PanelField key={field.name} icon={field.Icon} label={label}>
               <div className="flex items-center gap-1">
                 <MemberPanelTextField
                   icon={field.Icon}
                   scope={`${user.id}.links.${field.name}`}
                   value={value}
-                  placeholder={field.label}
+                  placeholder={label}
                   disabled={!permissions?.canEdit}
                   onSave={(next) =>
                     edit.mutate({ id: user.id, links: { [field.name]: next || null } })

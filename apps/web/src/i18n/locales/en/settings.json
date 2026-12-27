@@ -92,6 +92,7 @@
     }
   },
   "profile": {
+    "website": "Website",
     "email": "Email",
     "position": "Position",
     "name-description": "This is your public display name.",
@@ -1711,6 +1712,7 @@
     }
   },
   "team-member": {
+    "website": "Website",
     "choose-role": "Choose a role",
     "no-roles": "You have no roles you can assign. Ask an owner for access.",
     "_": "Team Member",

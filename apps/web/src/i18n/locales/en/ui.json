@@ -298,7 +298,8 @@
   "list": {
     "load-more": "Load more…",
     "no-results": "No results found.",
-    "search": "Search"
+    "search": "Search",
+    "suggestions": "Suggestions"
   },
   "member": {
     "add": "Add",

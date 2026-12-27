@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import type { AuditEntry } from '@erxes/core-contract';
 import { describe, expect, it } from 'vite-plus/test';
 import { auditSentence } from '../auditSentence';

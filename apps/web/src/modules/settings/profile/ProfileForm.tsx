@@ -270,7 +270,11 @@ const LinksSection = () => {
               label={
                 <span className="flex items-center gap-1.5 capitalize">
                   <LinkIcon className="size-3.5" aria-hidden="true" />
-                  {name === 'twitter' ? 'X (Twitter)' : name}
+                  {name === 'twitter'
+                    ? 'X (Twitter)'
+                    : name === 'website'
+                      ? t('website', 'Website')
+                      : name}
                 </span>
               }
               placeholder="https://"

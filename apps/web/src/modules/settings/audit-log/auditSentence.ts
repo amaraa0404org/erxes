@@ -1,34 +1,50 @@
 import type { AuditEntry } from '@erxes/core-contract';
 import { formatMoney, formatter, textOf } from 'erxes-ui';
+import { i18n } from '~/i18n';
+import { type AuditWords, auditWords } from './auditWords';
 
 type Changes = Record<string, [unknown, unknown]>;
 
-const ROLE: Record<string, string> = { owner: 'Owner', admin: 'Admin', member: 'Member' };
+/** A recorded value as said in a sentence; a built-in role's key as its name. */
+const value = (input: unknown, words: AuditWords, language: string) => {
+  if (input === null || input === undefined || input === '') return words.say('empty');
 
-const value = (input: unknown) => {
-  if (input === null || input === undefined || input === '') return 'empty';
+  if (typeof input === 'string') {
+    return i18n.getFixedT(language, 'workspace')(`roles.builtin.${input}.name`, {
+      defaultValue: input,
+    });
+  }
 
-  if (typeof input === 'string') return ROLE[input] ?? input;
-
-  if (Array.isArray(input)) return input.length ? input.join(', ') : 'none';
+  if (Array.isArray(input)) return input.length ? input.join(', ') : words.say('none');
 
   return JSON.stringify(input);
 };
 
 /** Field names as people say them: `primaryEmail` → "primary email", `customFields.x` → "a property". */
-const fieldName = (field: string) =>
-  field.startsWith('customFields.')
-    ? 'a property'
-    : field === 'tagIds'
-      ? 'tags'
-      : field.replace(/([A-Z])/g, ' $1').toLowerCase();
+const fieldName = (field: string, words: AuditWords, language: string) => {
+  if (field.startsWith('customFields.')) return words.say('a-property');
+
+  if (field === 'tagIds') return words.say('tags');
+
+  const own =
+    words.find(`field.${field}`) ||
+    i18n.getFixedT(language, 'common')(`activity.fields.${field}`, {
+      defaultValue: field.replace(/([A-Z])/g, ' $1'),
+    });
+
+  return own.toLowerCase();
+};
 
 /** The fields an entry names: the keys of its changes, or of what an update sent. */
-const fields = (changes: Record<string, unknown> | null) => {
-  const names = Object.keys(changes ?? {}).map(fieldName);
+const fields = (
+  changes: Record<string, unknown> | null,
+  words: AuditWords,
+  language: string,
+): string => {
+  const names = Object.keys(changes ?? {}).map((field) => fieldName(field, words, language));
 
   return names.length > 3
-    ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`
+    ? words.say('more-fields', { names: names.slice(0, 3).join(', '), rest: names.length - 3 })
     : names.join(', ');
 };
 
@@ -45,18 +61,27 @@ const refundAmount = (metadata: Record<string, unknown>, language: string) =>
 const humanize = (text: string) => text.replace(/[_.]/g, ' ');
 
 /** Changes to the organisation's settings (`settings.*`). */
-const settingSentence = (action: string, label: string, changes: Changes | null) => {
+const settingSentence = (
+  action: string,
+  label: string,
+  changes: Changes | null,
+  words: AuditWords,
+  language: string,
+) => {
   switch (action) {
     case 'settings.files_changed':
-      return 'changed the file upload settings';
+      return words.say('files_changed');
     case 'settings.files_bucket_set':
-      return `set new uploads to go to the bucket ${label}`;
+      return words.say('files_bucket_set', { label });
     case 'settings.files_bucket_removed':
-      return `set new uploads to go to the server again, instead of the bucket ${label}`;
+      return words.say('files_bucket_removed', { label });
     case 'settings.audit_retention_changed':
       return changes?.retentionDays
-        ? `changed audit retention from ${value(changes.retentionDays[0])} to ${value(changes.retentionDays[1])} days`
-        : 'changed audit retention';
+        ? words.say('retention-changed', {
+            from: value(changes.retentionDays[0], words, language),
+            to: value(changes.retentionDays[1], words, language),
+          })
+        : words.say('retention');
   }
 
   return null;
@@ -66,139 +91,211 @@ const settingSentence = (action: string, label: string, changes: Changes | null)
  * A member's correction to an owner's points (`loyalty.adjusted`: the target is the customer or
  * company, the label its programme) and changes to loyalty programmes (`loyalty_program.*`).
  */
-const loyaltySentence = (entry: AuditEntry, label: string, language: string) => {
+const loyaltySentence = (entry: AuditEntry, label: string, words: AuditWords, language: string) => {
   const metadata = entry.metadata ?? {};
 
   switch (entry.action) {
     case 'loyalty.adjusted': {
       const points = typeof metadata.points === 'number' ? metadata.points : 0;
       const size = Math.abs(points);
-      const count = `${formatter(language).number(size)} ${size === 1 ? 'point' : 'points'}`;
-      const owner = `a ${entry.targetType ?? 'record'}`;
+      const type = entry.targetType ?? 'record';
 
-      return `${points < 0 ? `took ${count} from ${owner}` : `gave ${owner} ${count}`} in ${label}: ${textOf(metadata.reason)}`;
+      return words.say(points < 0 ? 'points-taken' : 'points-given', {
+        points: words.say('point', { count: size, points: formatter(language).number(size) }),
+        owner: words.find(`target.${type}`, type),
+        label,
+        reason: textOf(metadata.reason),
+      });
     }
 
     case 'loyalty_program.created':
-      return `created the loyalty programme ${label}`;
+      return words.say('programme-created', { label });
     case 'loyalty_program.updated': {
-      const changed = fields(metadata);
+      const changed = fields(metadata, words, language);
 
-      return `updated the loyalty programme ${label}${changed ? `: ${changed}` : ''}`;
+      return changed
+        ? words.say('programme-updated-fields', { label, fields: changed })
+        : words.say('programme-updated', { label });
     }
 
     case 'loyalty_program.archived':
-      return `archived the loyalty programme ${label}`;
+      return words.say('programme-archived', { label });
   }
 
   return null;
 };
 
 /** What became of the workspace itself. */
-const workspaceSentence = (action: string, label: string, changes: AuditEntry['changes']) => {
+const workspaceSentence = (
+  action: string,
+  label: string,
+  changes: AuditEntry['changes'],
+  words: AuditWords,
+  language: string,
+) => {
   switch (action) {
     case 'organization.created':
-      return `created the organization ${label}`;
+      return words.say('organization-created', { label });
     case 'organization.deleted':
-      return `deleted the workspace ${label}`;
+      return words.say('organization-deleted', { label });
     case 'organization.restored':
-      return `restored the workspace ${label}`;
+      return words.say('organization-restored', { label });
     case 'organization.updated':
-      return `changed the organization's ${fields(changes) || 'details'}`;
+      return words.say('organization-updated', {
+        fields: fields(changes, words, language) || words.say('details'),
+      });
+  }
+
+  return null;
+};
+
+/** Sign-ins, members and their passwords. */
+const memberSentence = (entry: AuditEntry, label: string, words: AuditWords, language: string) => {
+  const { changes } = entry;
+  const metadata = entry.metadata ?? {};
+
+  switch (entry.action) {
+    case 'auth.signed_in':
+      return words.say('signed_in');
+    case 'auth.signed_out':
+      return words.say('signed_out');
+    case 'auth.sign_in_failed':
+      return metadata.reason
+        ? words.say('sign-in-failed-reason', { label, reason: textOf(metadata.reason) })
+        : words.say('sign-in-failed', { label });
+    case 'auth.password_changed':
+      return words.say('password_changed');
+    case 'auth.password_set':
+      return words.say('password_set');
+    case 'user.invited':
+      return words.say('invited', { label, role: value(metadata.role, words, language) });
+    case 'user.role_changed':
+      return changes?.role
+        ? words.say('role-changed-from', {
+            label,
+            from: value(changes.role[0], words, language),
+            to: value(changes.role[1], words, language),
+          })
+        : words.say('role-changed', { label });
+    case 'user.updated':
+      return words.say('user-updated', {
+        label,
+        fields: fields(changes, words, language) || words.say('profile'),
+      });
+    case 'user.password_set':
+      return words.say('user-password-set', { label });
+    case 'user.disabled':
+      return words.say('disabled', { label });
+    case 'user.enabled':
+      return words.say('enabled', { label });
+  }
+
+  return null;
+};
+
+/** The audit log itself, refunds and files. */
+const eventSentence = (entry: AuditEntry, label: string, words: AuditWords, language: string) => {
+  const metadata = entry.metadata ?? {};
+
+  switch (entry.action) {
+    case 'audit.stream_created':
+      return words.say('stream_created', { label, url: textOf(metadata.url) });
+    case 'audit.stream_updated':
+      return words.say('stream_updated', { label });
+    case 'audit.stream_paused':
+      return words.say('stream_paused', { label });
+    case 'audit.stream_resumed':
+      return words.say('stream_resumed', { label });
+    case 'audit.stream_removed':
+      return words.say('stream_removed', { label });
+    case 'audit.exported':
+      return words.say('exported', {
+        rows: value(metadata.rows, words, language),
+        format: textOf(metadata.format ?? 'csv').toUpperCase(),
+      });
+    case 'payment.refunded':
+      return words.say(metadata.method === 'manual' ? 'refunded-outside' : 'refunded', {
+        amount: refundAmount(metadata, language),
+        label,
+        reason: textOf(metadata.reason),
+      });
+    case 'payment.default_gateway_changed':
+      return entry.targetLabel
+        ? words.say('gateway-set', { label: entry.targetLabel })
+        : words.say('gateway-cleared');
+    case 'file.uploaded':
+      return words.say('uploaded', { label });
+    case 'file.downloaded':
+      return words.say('downloaded', { label });
+    case 'file.deleted':
+      return words.say('file-deleted', { label });
   }
 
   return null;
 };
 
 /**
- * One readable sentence for an entry ("changed Bold's role from Member to
+ * Any other action of core's, as what was done to which record; `null` where the language has no
+ * word for it, so the action's own name is read.
+ */
+const recordSentence = (entry: AuditEntry, label: string, words: AuditWords, language: string) => {
+  const [record = '', verb = ''] = entry.action.split('.');
+  const own = words.find(`action.${entry.action}`);
+
+  if (own) return label ? `${own}: ${label}` : own;
+
+  const noun = words.find(`noun.${record}`);
+
+  if (!noun) return null;
+
+  if (verb === 'updated' && entry.changes) {
+    return words.say('record-fields', {
+      noun,
+      label,
+      fields: fields(entry.changes, words, language),
+    });
+  }
+
+  if (verb === 'merged') {
+    const names = entry.metadata?.mergedNames;
+
+    return words.say('merged', {
+      names: (Array.isArray(names) && names.map(textOf).join(', ')) || words.say('records'),
+      noun,
+      label,
+    });
+  }
+
+  const done = words.find(`verb.${verb}`, humanize(verb));
+
+  return words.say(label ? 'record-named' : 'record', { verb: done, noun, label });
+};
+
+/**
+ * One readable sentence for an entry in `language` ("changed Bold's role from Member to
  * Admin"); the actor's name is shown next to it. Plugin actions read from
- * their names (`hr.employee.deleted` → "employee deleted"). Amounts read in `language`.
+ * their names (`hr.employee.deleted` → "employee deleted").
  */
 export const auditSentence = (entry: AuditEntry, language: string): string => {
+  const words = auditWords(language);
   const label = entry.targetLabel ?? entry.targetId ?? '';
-  const changes = entry.changes;
-  const metadata = entry.metadata ?? {};
-  const [record = '', verb = ''] = entry.action.split('.');
+  const { changes } = entry;
 
-  const setting =
-    settingSentence(entry.action, label, changes) ??
-    workspaceSentence(entry.action, label, changes) ??
-    loyaltySentence(entry, label, language);
+  const sentence =
+    settingSentence(entry.action, label, changes, words, language) ??
+    workspaceSentence(entry.action, label, changes, words, language) ??
+    loyaltySentence(entry, label, words, language) ??
+    memberSentence(entry, label, words, language) ??
+    eventSentence(entry, label, words, language) ??
+    (entry.source === 'core' ? recordSentence(entry, label, words, language) : null);
 
-  if (setting) return setting;
-
-  switch (entry.action) {
-    case 'auth.signed_in':
-      return 'signed in';
-    case 'auth.signed_out':
-      return 'signed out';
-    case 'audit.stream_created':
-      return `started streaming the audit log to ${label} (${textOf(metadata.url)})`;
-    case 'audit.stream_updated':
-      return `changed audit log streaming to ${label}`;
-    case 'audit.stream_paused':
-      return `paused audit log streaming to ${label}`;
-    case 'audit.stream_resumed':
-      return `resumed audit log streaming to ${label}`;
-    case 'audit.stream_removed':
-      return `stopped streaming the audit log to ${label}`;
-    case 'payment.refunded':
-      return `refunded ${refundAmount(metadata, language)} of ${label}${metadata.method === 'manual' ? ' (paid back outside erxes)' : ''}: ${textOf(metadata.reason)}`;
-    case 'payment.default_gateway_changed':
-      return entry.targetLabel
-        ? `made ${entry.targetLabel} the default payment gateway`
-        : 'cleared the default payment gateway';
-    case 'auth.sign_in_failed':
-      return `failed to sign in as ${label}${metadata.reason ? ` (${textOf(metadata.reason)})` : ''}`;
-    case 'auth.password_changed':
-    case 'auth.password_set':
-      return `${entry.action === 'auth.password_set' ? 'set' : 'changed'} their password`;
-    case 'user.invited':
-      return `invited ${label} as ${value(metadata.role)}`;
-    case 'user.role_changed':
-      return changes?.role
-        ? `changed ${label}'s role from ${value(changes.role[0])} to ${value(changes.role[1])}`
-        : `changed ${label}'s role`;
-    case 'user.updated':
-      return `updated ${label}'s ${fields(changes) || 'profile'}`;
-    case 'user.password_set':
-      return `set a new password for ${label}`;
-    case 'user.disabled':
-      return `deactivated ${label}`;
-    case 'user.enabled':
-      return `reactivated ${label}`;
-    case 'audit.exported':
-      return `exported the audit log (${value(metadata.rows)} entries, ${textOf(metadata.format ?? 'csv').toUpperCase()})`;
-    case 'file.uploaded':
-      return `uploaded ${label}`;
-    case 'file.downloaded':
-      return `downloaded ${label}`;
-    case 'file.deleted':
-      return `deleted the file ${label}`;
-  }
-
-  if (
-    entry.source === 'core' &&
-    ['customer', 'company', 'tag', 'field', 'field_group'].includes(record)
-  ) {
-    const noun =
-      record === 'field' ? 'property' : record === 'field_group' ? 'property group' : record;
-
-    if (verb === 'updated' && changes) return `updated ${noun} ${label}: ${fields(changes)}`;
-
-    if (verb === 'merged') {
-      const names = Array.isArray(metadata.mergedNames) ? metadata.mergedNames.map(textOf) : [];
-
-      return `merged ${names.join(', ') || 'records'} into ${noun} ${label}`;
-    }
-
-    return `${humanize(verb)} ${noun} ${label}`.trim();
-  }
+  if (sentence) return sentence;
 
   const action = entry.action.startsWith(`${entry.source}.`)
     ? entry.action.slice(entry.source.length + 1)
     : entry.action;
 
-  return `${humanize(action)}${label ? ` · ${label}` : ''}${changes ? `: ${fields(changes)}` : ''}`;
+  const changed = changes ? `: ${fields(changes, words, language)}` : '';
+
+  return `${humanize(action)}${label ? ` · ${label}` : ''}${changed}`;
 };

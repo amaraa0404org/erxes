@@ -124,16 +124,22 @@ const CommandList = ({
   ref,
   className,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.List>) => (
-  <CommandPrimitive.List
-    ref={ref}
-    className={cn(
-      'max-h-72 overflow-y-auto hide-scroll m-1 focus-within:[&>div]:outline-hidden focus-within:outline-hidden',
-      className,
-    )}
-    {...props}
-  />
-);
+}: React.ComponentProps<typeof CommandPrimitive.List>) => {
+  const { t } = useTranslation('ui', { keyPrefix: 'list' });
+
+  return (
+    <CommandPrimitive.List
+      ref={ref}
+      // cmdk names the list "Suggestions" for screen readers.
+      label={t('suggestions', 'Suggestions')}
+      className={cn(
+        'max-h-72 overflow-y-auto hide-scroll m-1 focus-within:[&>div]:outline-hidden focus-within:outline-hidden',
+        className,
+      )}
+      {...props}
+    />
+  );
+};
 
 const CommandEmpty = ({
   ref,
