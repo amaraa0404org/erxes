@@ -58,6 +58,8 @@ export const AccountActivity = z.object({
   userAgent: z.string().nullable(),
   method: z.string().nullable(),
   fields: z.array(z.string()).optional(),
+  /** The workspace they deleted or restored, by its name then. */
+  workspace: z.string().nullable().optional(),
   createdAt: isoDate(),
 });
 

@@ -3,31 +3,45 @@ import { useQueryState } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 import { usePersonUpdates } from '~/lib/live';
 import { nextPageQuery } from '~/lib/nextPage';
+import { paths } from '~/lib/paths';
 import { AuthenticationLayout } from '~/modules/auth/components/AuthenticationLayout';
 import { AuthHeading } from '~/modules/auth/components/AuthParts';
 import { SignUpProgress } from '~/modules/auth/SignUpProgress';
 import { AddWorkspace } from './add/AddWorkspace';
+import { DeletedWorkspaces } from './delete/DeletedWorkspaces';
 import { authorizeIn, isAuthorizeRequest } from './authorizeRequest';
 import { AccountFooter } from './WorkspaceChooser';
 import { openWorkspace } from './workspaces';
 
 /**
- * Signed in and in no workspace yet: the invitations waiting, or a first workspace of one's own.
+ * Signed in and in no workspace: the ones of theirs that were deleted, the invitations waiting, or a
+ * first workspace of one's own.
  * Someone on the way to connecting an app goes on to it from the workspace they get.
  */
 export const FirstWorkspacePage = ({ person }: { person: PersonalIdentity }) => {
-  const { t } = useTranslation('workspace', { keyPrefix: 'add' });
+  const { t } = useTranslation('workspace');
   const [next] = useQueryState('next', nextPageQuery.next);
   const name = person.firstName || person.fullName;
+  // The only workspace they own was deleted: that is what they come for.
+  const returning = person.deleted.some(({ owned }) => owned);
 
   usePersonUpdates();
 
   return (
     <AuthenticationLayout>
-      {person.canCreate && <SignUpProgress step={2} />}
-      <AuthHeading title={name ? t('first-title-name', { name }) : t('first-title')} />
+      {returning ? (
+        <>
+          <AuthHeading title={t('workspaces.yours')} />
+          <DeletedWorkspaces onRestored={() => window.location.assign(paths.home)} />
+        </>
+      ) : (
+        <>
+          {person.canCreate && <SignUpProgress step={2} />}
+          <AuthHeading title={name ? t('add.first-title-name', { name }) : t('add.first-title')} />
+        </>
+      )}
       <AddWorkspace
-        first
+        first={!returning}
         person={person}
         onOpen={(orgId) =>
           isAuthorizeRequest(next)

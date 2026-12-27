@@ -1,5 +1,5 @@
 import { caller, organizations, requestOrgId, roles, users, withOrg } from '@erxes/core-db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { httpOf, unscoped } from '~/orpc';
 import { workspacesOf } from '../personal/membership';
 
@@ -12,6 +12,7 @@ const ownWorkspace = async () => {
         name: organizations.name,
         logoUrl: organizations.logoUrl,
         role: roles.name,
+        owner: sql<boolean>`${users.role} = 'owner'`,
         userId: users.id,
       })
       .from(users)

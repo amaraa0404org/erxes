@@ -14,10 +14,12 @@ import { personOfCookie, rememberWorkspaces } from '~/http/accountSession';
 import { MAX_SESSION_SECONDS } from '~/http/session';
 import { randomToken } from '~/lib/crypto';
 import { auth } from '../personal/betterAuth';
+import { keepConfirmed } from '../personal/confirm';
 import { arrive } from '../personal/enter';
 import { joinInvitation } from '../personal/spaces';
 import { comeBack, leave } from './attempts';
 import { challengeOf, ERXES, issueCode, redeemCode, type Redeemed } from './codes';
+import { provenAt } from './freshSignIn';
 import { invitationIn, leaveHint } from './hints';
 import { BRIDGE, ERXES_CALLBACK, withQuery } from './pages';
 
@@ -31,12 +33,19 @@ const KIND = 'sign-in-start';
 /** Marks a sign-in core started a second time by itself: it isn't started a third. */
 const AGAIN = 'again.';
 
-const Going = z.object({ next: z.string(), verifier: z.string() });
+const Going = z.object({
+  next: z.string(),
+  verifier: z.string(),
+  /** The account signed in here that went to prove it is them. */
+  proving: z.string().optional(),
+});
 
 const StartQuery = z.object({
   next: z.string().max(8000).optional(),
   lang: z.string().max(20).optional(),
   again: z.literal('1').optional(),
+  /** To prove it is them, though they are signed in: before what can't be undone at once. */
+  fresh: z.literal('1').optional(),
 });
 
 const Returned = z.object({
@@ -65,12 +74,16 @@ const start = async (req: Request, res: Response) => {
 
   if (!url) return res.redirect(302, signInPage(next));
 
-  if (await personOfCookie(req)) return res.redirect(302, next);
+  const person = await personOfCookie(req);
+
+  if (person && !query.fresh) return res.redirect(302, next);
 
   const verifier = randomToken(32);
   const state = `${query.again ? AGAIN : ''}${randomToken(32)}`;
 
-  await leave(req, res, KIND, { next, verifier } satisfies z.infer<typeof Going>, state);
+  const going: z.infer<typeof Going> = { next, verifier, proving: person?.accountId };
+
+  await leave(req, res, KIND, going, state);
 
   return res.redirect(
     302,
@@ -81,6 +94,7 @@ const start = async (req: Request, res: Response) => {
       state,
       code_challenge: challengeOf(verifier),
       code_challenge_method: 'S256',
+      prompt: person ? 'login' : undefined,
       hint: await leaveHint(next),
       ui_locales: query.lang,
     }),
@@ -126,6 +140,21 @@ const signIn = async (req: Request, res: Response, person: Redeemed, next: strin
   });
 };
 
+/**
+ * Whoever went to prove it is them, and came back as themselves, did: this browser's session here
+ * goes on as one that confirmed when they did there. False for anybody else, who signs in.
+ */
+const proved = async (req: Request, going: z.infer<typeof Going>, came: Redeemed) => {
+  const person = await personOfCookie(req);
+
+  if (!person || going.proving !== came.accountId || person.accountId !== came.accountId)
+    return false;
+
+  await keepConfirmed(person, provenAt(came));
+
+  return true;
+};
+
 const finish = async (req: Request, res: Response) => {
   const { code = '', state = '', lang } = Returned.safeParse(req.query).data ?? {};
   const going = await comeBack(req, KIND, state, Going);
@@ -143,7 +172,10 @@ const finish = async (req: Request, res: Response) => {
     if (lang && /^[a-z]{2}$/.test(lang))
       res.cookie(LANGUAGE_COOKIE, lang, { maxAge: 60_000, sameSite: 'lax', secure: req.secure });
 
-    return res.redirect(302, await signIn(req, res, person, going.next));
+    return res.redirect(
+      302,
+      (await proved(req, going, person)) ? going.next : await signIn(req, res, person, going.next),
+    );
   }
 
   const next = going?.next ?? '/';
@@ -155,7 +187,11 @@ const finish = async (req: Request, res: Response) => {
     302,
     state.startsWith(AGAIN)
       ? signInPage(next, PROBLEM)
-      : `${SIGN_IN_START}?${new URLSearchParams({ next, again: '1' }).toString()}`,
+      : `${SIGN_IN_START}?${new URLSearchParams({
+          next,
+          again: '1',
+          ...(going?.proving && { fresh: '1' }),
+        }).toString()}`,
   );
 };
 

@@ -8,7 +8,7 @@ import { httpOf, type CoreContext } from '~/orpc';
 import { recordPersonalEvent } from './activity';
 import { auth } from './betterAuth';
 import { answered } from './betterAuthErrors';
-import { claimMembers } from './membership';
+import { claimMembers } from './claimMembers';
 
 export interface Arrival {
   /** The sign-in method they came through; null for a password or an emailed code. */

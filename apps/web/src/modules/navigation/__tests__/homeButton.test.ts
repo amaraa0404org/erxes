@@ -122,6 +122,7 @@ describe('the Home button in a workspace', () => {
 const ORGANIZATION = {
   name: 'Acme',
   role: 'Owner',
+  owner: true,
   userId: 'u1',
   logoUrl: null,
   signIn: null,

@@ -353,5 +353,12 @@ describe('a notice to a workspace', () => {
       loggedEmails.map(({ to, subject }) => ({ to, subject })).filter(({ to }) => to.includes('@')),
     ).toEqual([{ to: 'boss@globex.mn', subject: `${NOTICE.en.title} · Globex` }]);
     expect(loggedEmails[0]?.html).toContain(`/o/${t.ids.globex}${NOTICE.link}`);
+
+    // Their own language wins over the workspace's country.
+    loggedEmails.length = 0;
+    await boss.api.personal.update({ language: 'mn' });
+    await workspaces.tell(t.ids.globex, { ...NOTICE, key: 'visits:due:2' });
+    await settle();
+    expect(loggedEmails).toMatchObject([{ subject: `${NOTICE.mn.title} · Globex` }]);
   });
 });

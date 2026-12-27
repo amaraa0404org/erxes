@@ -172,6 +172,59 @@ describe('a site that wants proof of who is there', { timeout: 120_000 }, () => 
   });
 });
 
+/** erxes asks for it again too, before a person does what can't be undone at once. */
+describe('proving at erxes that it is still them', { timeout: 120_000 }, () => {
+  useTestDatabase();
+
+  const t = useWorkspaces();
+  const signIn = useSignInServer(t.server);
+  const page = '/settings?delete=lake';
+  const trip = () => `${signIn.start(page)}&fresh=1`;
+
+  type Browser = Awaited<ReturnType<typeof signIn.nara>>;
+
+  const confirmedAt = async ({ erxes }: Browser) =>
+    (await erxes.personal.security({})).confirm.done;
+
+  it('goes there, and the same session comes back proven', async () => {
+    const browser = await signIn.nara();
+
+    await anHourAgo();
+    expect(await confirmedAt(browser)).toBe(false);
+
+    const before = new Map(browser.jar(t.server.url('')));
+    const way = await browser.visit(trip());
+
+    expect(new URL(lastOf(way)).pathname).toBe('/confirm');
+    // Coming back without confirming proves nothing.
+    expect(await confirmedAt(browser)).toBe(false);
+
+    await browser.id.personal.sendConfirmCode({});
+    await browser.id.personal.confirm({
+      way: 'code',
+      value: await signIn.emailedCode(NARA.email),
+    });
+
+    expect(lastOf(await browser.goOn(way))).toBe(t.server.url(page));
+    expect(await confirmedAt(browser)).toBe(true);
+    expect(browser.jar(t.server.url(''))).toEqual(before);
+  });
+
+  it('proves nothing about her when somebody else comes back', async () => {
+    const browser = await signIn.nara();
+
+    await anHourAgo();
+
+    const way = await browser.visit(trip());
+
+    await browser.id.auth.signOut({});
+    await browser.prove('bold@example.test', 'Bold Dorj');
+    await browser.goOn(way);
+
+    expect(await browser.erxes.personal.get({})).toMatchObject({ email: 'bold@example.test' });
+  });
+});
+
 /** Whose picture an address is. */
 const idIn = (address: string) => new URL(address).pathname.split('/').at(-1) ?? '';
 

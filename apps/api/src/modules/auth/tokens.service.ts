@@ -14,12 +14,13 @@ import {
   withOrg,
   withSystem,
 } from '@erxes/core-db';
-import { and, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, gt, inArray, isNull, sql } from 'drizzle-orm';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { appPageLink, sendEmail } from '~/modules/email/email';
 import { hashPassword, randomToken, safeEqual, sha256 } from '~/lib/crypto';
+import { notDeleted } from '~/modules/organizations/live';
 import { memberLabel } from '~/modules/users/userRows';
 import { asMember } from './account.service';
 
@@ -81,8 +82,9 @@ export const redeem = async (token: string, purpose: (typeof AUTH_TOKEN_PURPOSES
 
   const [row] = await withSystem('auth link lookup', (tx) =>
     tx
-      .select()
+      .select(getTableColumns(authTokens))
       .from(authTokens)
+      .innerJoin(organizations, and(eq(organizations.id, authTokens.orgId), notDeleted))
       .where(
         and(
           eq(authTokens.id, id),

@@ -24,6 +24,7 @@ const TUUL = {
   role: 'Owner',
   userId: 'u-ana',
   logoUrl: null,
+  owner: false,
   signIn: null,
 };
 
@@ -33,6 +34,7 @@ const NORTHWIND = {
   role: 'Member',
   userId: 'u-ana-nw',
   logoUrl: null,
+  owner: false,
   signIn: null,
 };
 

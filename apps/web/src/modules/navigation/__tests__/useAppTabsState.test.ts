@@ -29,6 +29,7 @@ describe('personal tabs', () => {
           role: 'Owner',
           userId: 'u-ana',
           logoUrl: null,
+          owner: false,
           signIn: null,
         },
       ],

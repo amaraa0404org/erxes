@@ -168,6 +168,7 @@ export {
   LANGUAGES,
   formatter,
   localTimeZone,
+  todayIn,
   toIsoDay,
   useFormat,
   zoneOffset,

@@ -42,6 +42,28 @@ describe('pages outside every workspace, left open', () => {
     expect(invitations()).toEqual([]);
   });
 
+  it('Your workspaces, not Welcome, when their only one was deleted', async () => {
+    const owned = {
+      timezone: 'Asia/Ulaanbaatar',
+      deletedAt: '2026-12-27T08:00:00.000Z',
+      purgeAt: '2027-01-26T08:00:00.000Z',
+      deletedBy: 'Nara',
+      restorable: true,
+      reason: null,
+    };
+
+    const person = {
+      ...PERSON,
+      deleted: [{ orgId: 'lake', name: 'Lake House', logoUrl: null, owned }],
+    };
+
+    await mount(createElement(FirstWorkspacePage, { person }), { personal: true });
+
+    expect(document.querySelector('h1')?.textContent).toBe('Your workspaces');
+    // Making another is there too, but isn't what they came for.
+    expect(document.querySelector('form')).toBeNull();
+  });
+
   it('the chooser lists a workspace once they are in it', async () => {
     core.workspaces = [inboxOf('lake', 'Lake House'), inboxOf('gobi', 'Gobi Cashmere')];
     await mount(createElement(WorkspaceGate, null, null), { personal: true, at: '/contacts' });

@@ -11,6 +11,8 @@ export const Workspace = z.object({
   logoUrl: z.string().nullable(),
   /** The member's role there, by its name. */
   role: z.string(),
+  /** They own it. */
+  owner: z.boolean(),
   /** The member there (the same person, another member id). */
   userId: Id,
   /** The workspace opens only after signing in with this method: send the browser to `url`. */

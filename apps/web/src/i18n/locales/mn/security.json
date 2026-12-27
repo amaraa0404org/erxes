@@ -89,5 +89,7 @@
   "use-security-key": "Хамгаалалтын түлхүүр ашиглах",
   "wrong-passkey": "Энэ түлхүүр энд ажиллахгүй байна",
   "activity-passkey-added": "Нэвтрэх түлхүүр нэмсэн",
-  "activity-passkey-removed": "Нэвтрэх түлхүүр хассан"
+  "activity-passkey-removed": "Нэвтрэх түлхүүр хассан",
+  "activity-workspace-deleted": "Ажлын орчин устгасан",
+  "activity-workspace-restored": "Ажлын орчин сэргээсэн"
 }

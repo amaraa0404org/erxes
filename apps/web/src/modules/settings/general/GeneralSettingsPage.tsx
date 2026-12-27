@@ -10,6 +10,7 @@ import { currencyOptions } from '~/lib/region';
 import { useCan, useSession } from '~/modules/auth/session';
 import { ContactFields } from './ContactFields';
 import { LogoField } from './LogoField';
+import { DeleteWorkspaceRow } from './DeleteWorkspaceRow';
 import { MemberRestrictionsFields } from './MemberRestrictionsFields';
 import { useSaveOrganization } from './useSaveOrganization';
 
@@ -198,6 +199,7 @@ export const GeneralSettingsPage = () => {
           </p>
         )}
         <OrganizationForm organization={organization} canEdit={canEdit} />
+        <DeleteWorkspaceRow />
       </div>
     </ScrollArea>
   );

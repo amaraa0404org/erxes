@@ -80,6 +80,7 @@ const asPersonOfTwo = async (page: Page, home: string) => {
     logoUrl,
     role: 'Owner',
     userId: `u-${orgId}`,
+    owner: false,
     signIn: null,
   }));
 

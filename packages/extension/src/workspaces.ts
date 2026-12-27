@@ -25,6 +25,11 @@ export interface WorkspaceRow extends Workspace {
   /** Deleted, and when it is removed for good; until then it can be restored. */
   deletedAt: string | null;
   purgeAt: string | null;
+  /**
+   * The email of the owner who deleted it, who can restore it like its other owners; null when
+   * `remove` did, and only `restore` brings it back.
+   */
+  deletedBy: string | null;
 }
 
 export interface WorkspaceSearch {
@@ -70,7 +75,10 @@ export interface Workspaces {
       | [status: 'active']
       | [status: Exclude<WorkspaceStatus, 'active'>, why: { reason: string }]
   ) => Promise<void>;
-  /** Locks it now and removes it with all its data in 30 days, or at once with `now`. */
+  /**
+   * Locks it now and removes it with all its data in 30 days, or at once with `now`. Its owners
+   * can't restore it, not even one they had deleted themselves.
+   */
   remove: (orgId: string, options?: { now: boolean }) => Promise<void>;
   /** As it was before `remove`: one that was closed stays closed. */
   restore: (orgId: string) => Promise<void>;

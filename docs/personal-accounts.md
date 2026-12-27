@@ -133,6 +133,20 @@ workspace they can open, by workspace, and above them the invitations to their e
 and **Decline**. A change in any of them arrives at once over one stream (`/personal/stream`),
 also on the pages where someone in no workspace waits for one or picks one of several.
 
+## Deleting a workspace
+
+Where people make workspaces themselves, any owner deletes one in Settings › General or on their list
+of workspaces (`personal.deleteWorkspace`), once they confirmed it is them in the last 10 minutes and
+typed its name. Nobody else can: no admin, no key, no app.
+
+- It closes at once and is removed for good 30 days later (`purge_at`). Until then any owner restores
+  it from their list (`personal.restoreWorkspace`), as it was: a paused one is paused again.
+- Every owner is emailed who deleted it, and the others who restored it. Whoever has it open sees that
+  it was deleted.
+- It takes none of the 3 places. Restoring needs a free one.
+- `core_organizations.deleted_by` is the owner who deleted it. Empty, the server did
+  (`workspaces.remove`), and only the server restores it.
+
 ## What proves what
 
 - Only a code sent to an email, or a provider that checked it, proves the email. Knowing a
@@ -144,8 +158,8 @@ also on the pages where someone in no workspace waits for one or picks one of se
   the other: an owner can't read a member's personal assistant.
 - The personal assistant runs on the person's own AI provider. Without one, the workspace they ask from
   answers with its Erxes AI, and never sees the chat.
-- Leaving or being removed from a workspace ends access there and nowhere else. The last owner can't
-  leave.
+- Leaving or being removed from a workspace ends access there and nowhere else. The last owner
+  can't leave: they make somebody else owner, or delete it.
 - Plugins, API keys, erxes support visits and AI employees never reach the personal API.
 
 | Table                                              | What it holds                                                                    |
