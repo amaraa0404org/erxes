@@ -44,18 +44,27 @@ export const oldWorkspace = async (): Promise<OldWorkspace> => {
   return { orgId: orgId ?? '', name, old: OLD_URL.replace('{subdomain}', subdomain), owner };
 };
 
-const post = (page: Page, path: string, body: Partial<OldWorkspace['owner']> = {}) =>
+/** Each workspace has a network of its own: core counts how often one signs in. */
+const networkOf = ({ name }: OldWorkspace) =>
+  `198.18.${[2, 4].map((from) => Number.parseInt(name.slice(-6).slice(from, from + 2), 16)).join('.')}`;
+
+const post = (
+  page: Page,
+  workspace: OldWorkspace,
+  path: string,
+  body: Partial<OldWorkspace['owner']> = {},
+) =>
   page.evaluate(
-    async ([address, json]) => {
+    async ([address, network, json]) => {
       const answer = await fetch(address, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': network },
         body: json,
       });
 
       return answer.status;
     },
-    [`/core/v1${path}`, JSON.stringify(body)] as const,
+    [`/core/v1${path}`, networkOf(workspace), JSON.stringify(body)] as const,
   );
 
 /** Opens an address of the API's: a page at the old address that doesn't lead on. */
@@ -69,8 +78,8 @@ export const eveningAt = async (
   kept: Record<string, unknown> = {},
 ) => {
   await standAt(page, workspace);
-  expect(await post(page, '/auth/sign-in', workspace.owner)).toBe(200);
-  expect(await post(page, '/auth/onboarded')).toBe(200);
+  expect(await post(page, workspace, '/auth/sign-in', workspace.owner)).toBe(200);
+  expect(await post(page, workspace, '/auth/onboarded')).toBe(200);
 
   await page.evaluate((values) => {
     for (const [key, value] of Object.entries(values))
@@ -81,5 +90,5 @@ export const eveningAt = async (
 /** Signs out as a page left open at the old address does. */
 export const signOutAt = async (page: Page, workspace: OldWorkspace) => {
   await standAt(page, workspace);
-  expect(await post(page, '/auth/sign-out')).toBe(200);
+  expect(await post(page, workspace, '/auth/sign-out')).toBe(200);
 };
