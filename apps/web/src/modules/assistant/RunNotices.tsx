@@ -14,7 +14,7 @@ export const ChatFailure = ({
   action,
 }: {
   message: string;
-  action?: { label: string; onClick: () => void };
+  action?: { label: string; onClick: () => void } | undefined;
 }) => {
   const { t } = useTranslation('assistant');
 

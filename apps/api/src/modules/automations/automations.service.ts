@@ -8,7 +8,7 @@ import {
   type Db,
   newId,
 } from '@erxes/core-db';
-import { and, desc, eq, getTableColumns, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, max, sql } from 'drizzle-orm';
 import { wholeList } from '~/lib/keyset';
 import { orgTimezone } from '~/lib/orgTime';
 import { notFound } from '~/http/errors';
@@ -49,8 +49,20 @@ export const findAutomation = async (client: Db, id: string) => {
   return row;
 };
 
+/** Adds the definition as the next version, one at a time: tests publish versions no one turned on. */
 const publish = async (client: Db, row: AutomationRow, definition: AutomationDefinition) => {
-  const version = (row.activeVersion ?? 0) + 1;
+  await client
+    .select({ id: automations.id })
+    .from(automations)
+    .where(eq(automations.id, row.id))
+    .for('update');
+
+  const [latest] = await client
+    .select({ version: max(automationVersions.version) })
+    .from(automationVersions)
+    .where(eq(automationVersions.automationId, row.id));
+
+  const version = (latest?.version ?? 0) + 1;
 
   await client.insert(automationVersions).values({
     automationId: row.id,
@@ -191,6 +203,15 @@ export const activateAutomation = async (client: Db, id: string) => {
   });
 
   return getAutomation(client, id);
+};
+
+/** Checks the working copy and publishes it for one test: the automation stays off. */
+export const publishForTest = async (client: Db, row: AutomationRow) => {
+  await checkDefinition(client, row.definition);
+
+  const version = await publish(client, row, row.definition);
+
+  return { ...row, activeVersion: version, activatedBy: caller('user').userId };
 };
 
 /** No new runs start; runs in progress finish. */

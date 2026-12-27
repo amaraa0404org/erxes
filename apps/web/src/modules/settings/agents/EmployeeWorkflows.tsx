@@ -11,7 +11,7 @@ import { useCan, useSession } from '~/modules/auth/session';
 import { aiStepOf, useAiWorkflows } from '~/modules/automations/aiWorkflows';
 import { catalogQuery } from '~/modules/automations/automationQueries';
 import { describeTrigger } from '~/modules/automations/builder/triggerText';
-import { QuickStarts } from './QuickStarts';
+import { QuickStarts, type WorkflowStart } from './QuickStarts';
 import { WorkflowCard } from './WorkflowCard';
 import { WorkflowSheet } from './WorkflowSheet';
 
@@ -19,9 +19,10 @@ import { WorkflowSheet } from './WorkflowSheet';
 interface SheetState {
   open: boolean;
   workflow: Automation | null;
+  start: WorkflowStart | null;
 }
 
-/** What an AI employee does by itself: its workflows, or with none yet, three to start at once. */
+/** What an AI employee does by itself: its workflows, or with none yet, three to start from. */
 export const EmployeeWorkflows = ({ agent }: { agent: TeamAgent }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents.workflows' });
   const manages = useCan()('automations.manage');
@@ -29,10 +30,13 @@ export const EmployeeWorkflows = ({ agent }: { agent: TeamAgent }) => {
   const workflows = useAiWorkflows();
   const catalog = useQuery(catalogQuery());
   const events = catalog.data?.triggers ?? [];
-  const [sheet, setSheet] = useState<SheetState>({ open: false, workflow: null });
+  const [sheet, setSheet] = useState<SheetState>({ open: false, workflow: null, start: null });
+
+  const openSheet = (from: Partial<Omit<SheetState, 'open'>> = {}) =>
+    setSheet({ open: true, workflow: null, start: null, ...from });
 
   const create = manages && (
-    <Button variant="outline" onClick={() => setSheet({ open: true, workflow: null })}>
+    <Button variant="outline" onClick={() => openSheet()}>
       <IconPlus />
       {t('new', 'New workflow')}
     </Button>
@@ -54,7 +58,7 @@ export const EmployeeWorkflows = ({ agent }: { agent: TeamAgent }) => {
                   </h2>
                   {create}
                 </div>
-                <QuickStarts agent={agent} />
+                <QuickStarts onPick={(start) => openSheet({ start })} />
               </>
             ) : (
               <Empty>
@@ -72,7 +76,7 @@ export const EmployeeWorkflows = ({ agent }: { agent: TeamAgent }) => {
                     workflow={workflow}
                     when={describeTrigger(workflow.definition.trigger, events, [], timezone)}
                     timezone={timezone}
-                    onEdit={manages ? () => setSheet({ open: true, workflow }) : undefined}
+                    onEdit={manages ? () => openSheet({ workflow }) : undefined}
                   />
                 ))}
               </ul>
@@ -85,6 +89,7 @@ export const EmployeeWorkflows = ({ agent }: { agent: TeamAgent }) => {
         events={events}
         open={sheet.open}
         workflow={sheet.workflow}
+        start={sheet.start}
         onOpenChange={(open) => setSheet((was) => ({ ...was, open }))}
       />
     </div>

@@ -1,7 +1,8 @@
 import { IconClock } from '@tabler/icons-react';
 import { Button } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { GENERAL, HaloAvatar, KeyNotice, type Suggestion } from './EmptyState';
+import { GENERAL, HaloAvatar, type Suggestion } from './EmptyState';
+import { KeyNotice } from './KeyNotice';
 
 const STARTERS: Suggestion[] = [
   ...GENERAL,

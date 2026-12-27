@@ -3,18 +3,21 @@ import { messageOf, orpc } from '@erxes/core-contract/client';
 import { type Icon, IconHelp, IconShoppingBag } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { cn } from 'erxes-ui';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AgentBar, AgentHero } from '~/modules/assistant/AgentParts';
 import { ChatAgentContext, madeChatAgent } from '~/modules/assistant/chatAgent';
 import { Composer } from '~/modules/assistant/Composer';
-import { KeyNotice, StarterCard } from '~/modules/assistant/EmptyState';
+import { StarterCard } from '~/modules/assistant/EmptyState';
+import { KeyNotice } from '~/modules/assistant/KeyNotice';
 import { ChatFailure } from '~/modules/assistant/RunNotices';
 import { Transcript, WorkingRow } from '~/modules/assistant/Transcript';
 import type { TranscriptMessage } from '~/modules/assistant/transcriptRows';
 import { useAttachments } from '~/modules/assistant/useAttachments';
 import { AgentBlocks } from './AgentBlocks';
+import { PausedBar } from './PauseAgent';
 import type { SavedAgent } from './savedAgent';
+import { useFailed } from './useFailed';
 
 /** What an answer carries beside its text: cards, and why it handed over to a person. */
 interface AnswerExtra {
@@ -60,27 +63,50 @@ const answerMessage = (key: string, text: string): TranscriptMessage => ({
   endedAt: null,
 });
 
-/**
- * The conversation with the agent as it is saved, under its own access. An answer comes whole, so
- * stopping only stops waiting for it.
- */
+/** Asks the agent for one answer; `stop` ends it on the server too, not only the wait for it. */
+const useAnswer = (agentId: string) => {
+  const client = useQueryClient();
+  const request = useRef<AbortController>(null);
+
+  const ask = useMutation({
+    mutationFn: (input: { text: string; restart: boolean }) => {
+      const controller = new AbortController();
+
+      request.current = controller;
+
+      return orpc.agents.try.call({ id: agentId, ...input }, { signal: controller.signal });
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: orpc.agents.runs.key() }),
+  });
+
+  const stopTry = useMutation(orpc.agents.stopTry.mutationOptions({ onError: useFailed() }));
+
+  return {
+    ask,
+    // The next message waits until the server has stopped, or it would find the agent busy.
+    busy: ask.isPending || stopTry.isPending,
+    stop: () => {
+      if (!ask.isPending) return;
+
+      ask.reset();
+      request.current?.abort();
+      stopTry.mutate({ id: agentId });
+    },
+  };
+};
+
+/** The conversation with the agent as it is saved, under its own access. An answer comes whole. */
 const useTryChat = (agent: SavedAgent) => {
   const [messages, setMessages] = useState<TranscriptMessage[]>([]);
   const [extras, setExtras] = useState<Record<string, AnswerExtra>>({});
   const [failure, setFailure] = useState<{ message: string; ask: string } | null>(null);
-  const client = useQueryClient();
+  const { ask, busy, stop } = useAnswer(agent.id);
   const connected = Boolean(agent.runsOn);
-
-  const ask = useMutation(
-    orpc.agents.try.mutationOptions({
-      onSettled: () => client.invalidateQueries({ queryKey: orpc.agents.runs.key() }),
-    }),
-  );
 
   const run = (text: string) => {
     setFailure(null);
     ask.mutate(
-      { id: agent.id, text, restart: !messages.some((message) => message.role === 'assistant') },
+      { text, restart: !messages.some((message) => message.role === 'assistant') },
       {
         onSuccess: ({ answer, blocks, handedOff }) => {
           const key = crypto.randomUUID();
@@ -95,7 +121,7 @@ const useTryChat = (agent: SavedAgent) => {
 
   // A one-click task shows as its short label; the agent gets the full ask.
   const send = (text: string, shown = text) => {
-    if (ask.isPending || !connected) return;
+    if (busy || !connected) return;
 
     setMessages((was) => [...was, userMessage(shown)]);
     run(text);
@@ -106,10 +132,10 @@ const useTryChat = (agent: SavedAgent) => {
     extras,
     failure,
     connected,
-    busy: ask.isPending,
+    busy,
     send,
     retry: () => failure && run(failure.ask),
-    stop: () => ask.reset(),
+    stop,
   };
 };
 
@@ -196,6 +222,7 @@ export const TryAgent = ({ agent }: { agent: SavedAgent }) => {
   return (
     <ChatAgentContext value={chatAgent}>
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        <PausedBar agent={agent} />
         {empty ? (
           <AgentHero agent={chatAgent} />
         ) : (

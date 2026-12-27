@@ -82,6 +82,7 @@ const AGENT = {
   createdAt: AT,
   updatedAt: AT,
   inTeam: true,
+  paused: false,
   monthlyTokenLimit: null,
   avatarBody: 'squircle',
   avatarColor: 'blue',

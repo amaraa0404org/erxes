@@ -1,7 +1,13 @@
 import { act } from 'react';
 import { expect, vi } from 'vite-plus/test';
 
-export const loadAssistant = () => import('~/modules/assistant/AssistantPanel');
+/** What onboarding loads on first use: the assistant, the last step and its card for AI. */
+export const loadLazyParts = () =>
+  Promise.all([
+    import('~/modules/assistant/AssistantPanel'),
+    import('../components/LastStep'),
+    import('../components/ConnectAiCard'),
+  ]);
 
 export const assistantPanel = () => {
   const panel = document.getElementById('assistant-panel');

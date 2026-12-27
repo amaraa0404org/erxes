@@ -192,6 +192,16 @@
         }
       }
     },
+    "stopTry": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/agents/{id}/try/stop"
+        }
+      }
+    },
     "runs": {
       "~orpc": {
         "errorMap": {},
@@ -783,6 +793,16 @@
         "route": {
           "method": "POST",
           "path": "/assistant/works/{id}/answer"
+        }
+      }
+    },
+    "retry": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/assistant/works/{id}/retry"
         }
       }
     },

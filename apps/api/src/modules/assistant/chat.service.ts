@@ -13,7 +13,7 @@ import { agentNamed } from '~/modules/agents/names';
 import { pluginAgentName, type UsedBy } from '~/modules/agents/agent';
 import { declaredAgent, pluginAgentScopeKey } from '~/modules/agents/pluginAgentScope';
 import { StorageBusy } from '~/modules/agents/storage';
-import { recordUsage, refuseOverLimit } from '~/modules/agents/usage';
+import { recordUsage, refuseRun } from '~/modules/agents/usage';
 import { readConversationEntries, watchConversation } from '~/modules/agents/watch';
 import { readContents, withUnreadPages } from './attachments';
 import type { ProviderKey } from './connectedProviders';
@@ -170,7 +170,7 @@ export const sendMessage = async (request: AssistantSendRequest) => {
   const { threadId } = request;
   const employee = await withOrg(orgId, (tx) => employeeOf(tx, request));
 
-  if (employee) await refuseOverLimit(orgId, { ...employee, inTeam: true });
+  if (employee) await refuseRun(orgId, { ...employee, inTeam: true });
 
   const { thread, usedBy, picked, parts } = await withOrg(orgId, async (tx) => {
     const row = threadId ? await findThread(tx, threadId) : await createThread(tx, request);

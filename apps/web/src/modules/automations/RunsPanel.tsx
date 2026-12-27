@@ -49,6 +49,8 @@ const useStartedBy = () => {
         return t('started-by.webhook', 'Webhook call');
       case 'manual':
         return t('started-by.manual', 'Started by hand');
+      case 'test':
+        return t('started-by.test', 'Test run');
       case 'schedule':
         return t('started-by.schedule', 'Schedule');
       case 'date':

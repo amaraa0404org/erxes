@@ -9,9 +9,10 @@ import {
   IconWorld,
 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { cn, Form, IconTip, Input, Label, Select, Switch, Textarea, useFormat } from 'erxes-ui';
-import { type ReactNode, useId } from 'react';
+import { cn, IconTip, Input, Select, Switch, useFormat } from 'erxes-ui';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ProviderLogo } from '~/modules/assistant/ProviderLogo';
 import { useOffered } from '~/modules/assistant/providers';
 import { usePlan } from '~/modules/plan/usePlan';
 
@@ -20,6 +21,17 @@ const DEFAULT = 'default';
 const NO_PORTAL = 'none';
 
 type FieldsProps = { draft: AgentSettings; onChange: (draft: AgentSettings) => void };
+
+const ModelLabel = ({
+  provider,
+  model,
+  label,
+}: Pick<AgentSettings, 'provider' | 'model'> & { label: string | null }) => (
+  <span className="flex min-w-0 items-center gap-2">
+    <ProviderLogo provider={provider} model={model} />
+    <span className="truncate">{label}</span>
+  </span>
+);
 
 /** The organisation's default model, or one model of a provider with a saved key. */
 const ModelSelect = ({ draft, onChange }: FieldsProps) => {
@@ -57,11 +69,13 @@ const ModelSelect = ({ draft, onChange }: FieldsProps) => {
         <Select.Item value={DEFAULT}>{t('model-default', "The workspace's default")}</Select.Item>
         {options.map((option) => (
           <Select.Item key={option.value} value={option.value}>
-            {option.label}
+            <ModelLabel {...option} />
           </Select.Item>
         ))}
         {value !== DEFAULT && !options.some((option) => option.value === value) && (
-          <Select.Item value={value}>{draft.model}</Select.Item>
+          <Select.Item value={value}>
+            <ModelLabel provider={draft.provider} model={draft.model} label={draft.model} />
+          </Select.Item>
         )}
       </Select.Content>
     </Select>
@@ -104,60 +118,6 @@ export const InfoTip = ({ label }: { label: string }) => (
     </button>
   </IconTip>
 );
-
-/** Its name and its job, written as a member would brief a new colleague. */
-export const BriefFields = ({ draft, face, onChange }: FieldsProps & { face: ReactNode }) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const id = useId();
-  const team = draft.inTeam;
-
-  return (
-    <Form.Section
-      title={t('brief-title', 'Brief it')}
-      description={t(
-        'brief-text',
-        'Write it the way you would brief a new colleague: what to check, what to do, what to leave to people.',
-      )}
-      action={face}
-    >
-      <div className="space-y-1.5">
-        <Label htmlFor={`${id}-name`}>{t('its-name', 'Its name')}</Label>
-        <Input
-          id={`${id}-name`}
-          value={draft.name}
-          maxLength={100}
-          placeholder={
-            team
-              ? t('name-placeholder-team', 'Accountant')
-              : t('name-placeholder', 'Shop assistant')
-          }
-          onChange={(event) => onChange({ ...draft, name: event.target.value })}
-        />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor={`${id}-job`}>{t('its-job', 'What it does')}</Label>
-        <Textarea
-          id={`${id}-job`}
-          value={draft.instructions}
-          maxLength={12_000}
-          rows={8}
-          placeholder={
-            team
-              ? t(
-                  'instructions-placeholder-team',
-                  'Each morning, check unpaid invoices and remind the owner of each one.',
-                )
-              : t(
-                  'instructions-placeholder',
-                  'Answer questions about our products in short messages. Never invent prices.',
-                )
-          }
-          onChange={(event) => onChange({ ...draft, instructions: event.target.value })}
-        />
-      </div>
-    </Form.Section>
-  );
-};
 
 /** One option on one line: what it is on the left, its control on the right. */
 const Option = ({

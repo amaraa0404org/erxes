@@ -191,6 +191,11 @@ export const AgentSettings = z.object({
 
 export type AgentSettings = z.infer<typeof AgentSettings>;
 
+/** What a change may set: any setting, and `paused`, which its own switch sets and no form does. */
+const AgentChange = AgentSettings.extend({ paused: z.boolean() }).partial();
+
+export type AgentChange = z.infer<typeof AgentChange>;
+
 /** Only for customer conversations. Internal team work uses the assigned role. */
 const AgentAccess = z.object({
   areas: ApiKeyAreas,
@@ -226,6 +231,7 @@ const AgentModel = z.object({ provider: AssistantProvider, model: z.string() });
 const ConversationRef = z.object({ id: Id, key: AgentConversationKey });
 
 const {
+  AGENT_PAUSED,
   AGENT_RUN_FAILED,
   ASSISTANT_BUSY,
   ASSISTANT_KEY_UNREADABLE,
@@ -237,6 +243,7 @@ const {
 const base = oc.errors(COMMON_ERRORS);
 
 const running = base.errors({
+  AGENT_PAUSED,
   AGENT_RUN_FAILED,
   ASSISTANT_BUSY,
   ASSISTANT_KEY_UNREADABLE,
@@ -297,9 +304,9 @@ export const agentsContract = {
       path: '/agents/{id}',
       summary: 'Change an agent',
       description:
-        'Change its name, instructions, model, avatar, the portal whose customers it serves, or whether it is on the team: assigned work and @mentions reach it there. Its first portal gives it a customer key that opens only the portal; 400 LIMIT_EXCEEDED if you hold 20 keys',
+        'Change its name, instructions, model, avatar, the portal whose customers it serves, or whether it is on the team: assigned work and @mentions reach it there. paused stops new runs until it is false again (409 AGENT_PAUSED meanwhile); its place in the team, chats and settings stay. Its first portal gives it a customer key that opens only the portal; 400 LIMIT_EXCEEDED if you hold 20 keys',
     })
-    .input(AgentSettings.partial().extend({ id: Id }))
+    .input(AgentChange.extend({ id: Id }))
     .output(Agent),
   remove: base
     .errors({ BEYOND_OWN_PERMISSIONS })
@@ -328,6 +335,16 @@ export const agentsContract = {
       }),
     )
     .output(AgentAnswer.extend({ model: z.string(), handedOff: z.string().nullable() })),
+  stopTry: base
+    .route({
+      method: 'POST',
+      path: '/agents/{id}/try/stop',
+      summary: 'Stop trying an agent',
+      description:
+        "Stop the agent's answer in your own test conversation, on whichever server writes it. What it wrote stays, and your next message goes on from there",
+    })
+    .input(z.object({ id: Id }))
+    .output(z.object({ ok: z.literal(true) })),
   runs: base
     .route({
       method: 'GET',

@@ -2,9 +2,18 @@
 import { createElement } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { z } from 'zod';
-import { automationOf, button, directReplies, EMPLOYEE, fill, LAST_PAGE, press } from './employee';
+import {
+  automationOf,
+  button,
+  directReplies,
+  EMPLOYEE,
+  field,
+  fill,
+  LAST_PAGE,
+  press,
+} from './employee';
 import { mount, setUpSettings, unmount } from './settingsHarness';
+import { server, write } from './workflowServer';
 
 /** The actions the signed-in member may not do. */
 const member = { denied: [] as string[] };
@@ -24,16 +33,6 @@ vi.mock('~/modules/auth/session', () => ({
     permissions: [],
   }),
 }));
-
-type Row = ReturnType<typeof automationOf>;
-
-const server = {
-  automations: [] as Row[],
-  /** Every change sent, as "METHOD path" with its body. */
-  sent: [] as [string, unknown][],
-  /** What core finds wrong when a workflow is turned on. */
-  problems: [] as string[],
-};
 
 const ANSWERS: Record<string, () => unknown> = {
   ...directReplies,
@@ -56,55 +55,6 @@ const ANSWERS: Record<string, () => unknown> = {
     triggers: [{ type: 'core.customer.created', label: 'Customer created', plugin: null }],
     actions: [],
   }),
-};
-
-const change = (id: string, over: Record<string, unknown>) => {
-  server.automations = server.automations.map((row) => (row.id === id ? { ...row, ...over } : row));
-
-  return Response.json(server.automations.find((row) => row.id === id));
-};
-
-/** Core's automations, kept in memory: create, change, turn on and off, start and delete. */
-const write = async (request: Request, pathname: string) => {
-  const text = await request.text();
-  const body = z.record(z.string(), z.unknown()).parse(text ? JSON.parse(text) : {});
-  const [id = '', action] = pathname.replace('/core/v1/automations', '').split('/').slice(1);
-
-  server.sent.push([`${request.method} ${pathname.replace('/core/v1', '')}`, body]);
-
-  if (request.method === 'DELETE') {
-    server.automations = server.automations.filter((row) => row.id !== id);
-
-    return Response.json({ id });
-  }
-
-  if (!id) {
-    const made = automationOf({ ...body, id: 'made-1', status: 'draft', nextRunAt: null });
-
-    server.automations = [made, ...server.automations];
-
-    return Response.json(made);
-  }
-
-  if (action === 'activate' && server.problems.length > 0)
-    return Response.json(
-      {
-        defined: true,
-        code: 'INVALID_AUTOMATION',
-        status: 400,
-        message: 'The automation is not ready',
-        data: { problems: server.problems },
-      },
-      { status: 400 },
-    );
-
-  if (action === 'activate') return change(id, { status: 'active' });
-
-  if (action === 'pause') return change(id, { status: 'paused' });
-
-  if (action === 'start') return Response.json({ started: 1, skipped: 0, continuing: false });
-
-  return change(id, body);
 };
 
 const answer = async (request: Request) => {
@@ -151,14 +101,6 @@ const open = async (path: string, text: string) => {
     ),
     createElement(Toaster, { key: 'toasts' }),
   ]);
-};
-
-const field = (label: string) => {
-  const id = [...document.querySelectorAll('label')].find(
-    (each) => each.textContent === label,
-  )?.htmlFor;
-
-  return document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[id="${id}"]`);
 };
 
 /** The tabs in the page's header, and in the bar under it which a phone shows instead. */
@@ -259,10 +201,16 @@ describe("an AI employee's workflows", () => {
     expect(button('New workflow')).toBeDefined();
   });
 
-  it('makes and turns on a quick start in one click', async () => {
+  it('opens the form of a quick start, filled in, and makes nothing until it is saved', async () => {
     const page = await open(`${PAGE}?tab=workflows`, 'Weekly Monday check');
 
     await press('Weekly Monday checkEvery Mon · 09:00');
+    await vi.waitFor(() => expect(field('Name')?.value).toBe('Weekly Monday check'));
+    expect(field('Task')?.value).toContain('Look back at last week');
+    expect(server.sent).toEqual([]);
+
+    await fill(field('Task'), 'Count last week’s orders');
+    await press('Save & turn on');
     await vi.waitFor(() =>
       expect(document.body.textContent).toContain('Weekly Monday check is on'),
     );
@@ -274,7 +222,14 @@ describe("an AI employee's workflows", () => {
           name: 'Weekly Monday check',
           definition: {
             trigger: { kind: 'schedule', every: 'week', at: '09:00', weekdays: [1] },
-            steps: [{ id: 'ai', type: 'ai', agentId: 'user-9', goal: '' }],
+            steps: [
+              {
+                id: 'ai',
+                type: 'ai',
+                agentId: 'user-9',
+                goal: 'Count last week’s orders',
+              },
+            ],
             reentry: 'always',
           },
         },
@@ -284,7 +239,7 @@ describe("an AI employee's workflows", () => {
     await vi.waitFor(() => expect(page.textContent).toContain('Active'));
   });
 
-  it('runs one now and turns it off', async () => {
+  it('runs one now, and as a test while it is off', async () => {
     server.automations = [automationOf()];
     await open(`${PAGE}?tab=workflows`, 'Morning brief');
 
@@ -300,8 +255,15 @@ describe("an AI employee's workflows", () => {
       'POST /automations/flow-1/start',
       'POST /automations/flow-1/pause',
     ]);
-    // Core starts only a workflow that is on.
-    expect(button('Run now')?.disabled).toBe(true);
+    expect(button('Run now')).toBeUndefined();
+
+    await press('Test run');
+    await vi.waitFor(() => expect(server.sent).toHaveLength(3));
+    expect([server.sent[0], server.sent[2]]).toEqual([
+      ['POST /automations/flow-1/start', { test: false }],
+      ['POST /automations/flow-1/start', { test: true }],
+    ]);
+    expect(server.automations[0]?.status).toBe('paused');
   });
 
   it('keeps the sheet open on what core refused, and the next try changes the same workflow', async () => {

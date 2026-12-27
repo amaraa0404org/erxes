@@ -181,7 +181,7 @@ export const apiKeysContract = {
       path: '/api-keys/{id}',
       summary: 'Change an API key',
       description:
-        'Change a key you made: its name and rules (a key made before rules takes them now). The secret stays; a lifetime given starts again from now; redirect addresses left out stay as they are',
+        "Change a key you made, or as an owner an AI employee's key: its name and rules (a key made before rules takes them now). An AI employee's key still does only what its maker's role allows. The secret stays; a lifetime given starts again from now; redirect addresses left out stay as they are",
     })
     .input(
       ApiKeyRules.extend({

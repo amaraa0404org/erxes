@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { useDetour } from '~/modules/navigation/returnTrip';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
+import { ProviderLogo } from './ProviderLogo';
 import { useErxesAiOnly, useProviderName } from './providers';
 import type { ModelRunState } from './useModelRun';
 
@@ -34,7 +35,15 @@ export const ProviderModelGroups = ({
   onPick: (provider: AssistantProvider, model: string) => void;
 }) =>
   entries.map((entry) => (
-    <Command.Group key={`${entry.provider}:${entry.label}`} heading={entry.label}>
+    <Command.Group
+      key={`${entry.provider}:${entry.label}`}
+      heading={
+        <span className="flex items-center gap-1.5">
+          <ProviderLogo provider={entry.provider} />
+          {entry.label}
+        </span>
+      }
+    >
       {entry.error && (
         <Command.Item disabled value={`${entry.provider}-error`}>
           <span className="text-destructive-text">{entry.error}</span>
@@ -46,6 +55,7 @@ export const ProviderModelGroups = ({
           value={`${entry.provider} ${model.id} ${model.name ?? ''}`}
           onSelect={() => onPick(entry.provider, model.id)}
         >
+          <ProviderLogo provider={entry.provider} model={model.id} />
           <span className="min-w-0 flex-1 truncate">{model.name ?? model.id}</span>
           {current?.provider === entry.provider && current.model === model.id && (
             <IconCheck aria-hidden className="size-4" />
@@ -124,6 +134,7 @@ export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disable
           aria-label={t('model.label', 'Model: {{name}}', { name })}
           render={<Button variant="ghost" size="sm" tone="muted" className="h-8 min-w-0" />}
         >
+          {run && <ProviderLogo provider={run.provider} model={run.model} />}
           <span className="truncate">{run ? `${source}${model}` : name}</span>
           {activeLevelName && (
             <span className="shrink-0 text-muted-foreground">· {activeLevelName}</span>

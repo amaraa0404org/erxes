@@ -5,7 +5,6 @@ import {
   IconCompass,
   IconFileDescription,
   IconHelp,
-  IconKey,
   IconListCheck,
   IconSparkles,
   IconTag,
@@ -13,15 +12,12 @@ import {
   IconUsersGroup,
   type Icon,
 } from '@tabler/icons-react';
-import { buttonVariants, cn } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import { DetourLink } from '~/modules/navigation/returnTrip';
 import { AssistantAvatar } from './AssistantAvatar';
 import { assistantWelcomeLeadState } from './assistantState';
-import { useManagedAi } from './providers';
-import { paths } from '~/lib/paths';
-import { useCan, useSession } from '~/modules/auth/session';
+import { KeyNotice } from './KeyNotice';
+import { useSession } from '~/modules/auth/session';
 
 export type Suggestion = readonly [key: string, text: string, icon: Icon];
 
@@ -94,40 +90,6 @@ const ABOUT_RECORD: Record<AssistantRecordType, Suggestion[]> = {
   member: [['suggestion.member-summary', 'Summarize this team member', IconFileDescription]],
   product: [['suggestion.product-summary', 'Summarize this product', IconFileDescription]],
   automation: [['suggestion.automation-explain', 'Explain what this automation does', IconBolt]],
-};
-
-export const KeyNotice = () => {
-  const { t } = useTranslation('assistant');
-  const canManage = useCan()('assistant.manage');
-  const erxesAiOnly = useManagedAi();
-
-  return (
-    <div className="flex items-start gap-3 rounded-xl border border-border/60 bg-muted/50 p-3 text-left text-sm">
-      <IconKey aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-      <div className="flex flex-col gap-2">
-        {erxesAiOnly ? (
-          <p>{t('erxes-ai-unavailable', 'Erxes AI is not available right now')}</p>
-        ) : canManage ? (
-          <>
-            <p>
-              {t(
-                'no-provider',
-                'Connect an AI provider in Integrations to start. Everyone in the workspace uses it.',
-              )}
-            </p>
-            <DetourLink
-              to={paths.settings.aiIntegrations}
-              className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'self-start')}
-            >
-              {t('connect-provider', 'Connect an AI provider')}
-            </DetourLink>
-          </>
-        ) : (
-          <p>{t('no-provider-ask', 'Ask an admin to connect an AI provider in Integrations.')}</p>
-        )}
-      </div>
-    </div>
-  );
 };
 
 export const HaloAvatar = ({ size, winking }: { size: number; winking: boolean }) => {

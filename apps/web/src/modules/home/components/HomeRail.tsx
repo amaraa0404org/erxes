@@ -119,7 +119,10 @@ const AiTeam = () => {
                   render={<Link to={paths.aiTeam.of(agent.id)} />}
                 >
                   <AgentBloub appearance={agentAppearance(agent)} size="sm" />
-                  <Person name={agent.name} caption={t('rail.customer')} />
+                  <Person
+                    name={agent.name}
+                    caption={agent.paused ? t('rail.paused') : t('rail.customer')}
+                  />
                 </Sidebar.MenuButton>
               </Sidebar.MenuItem>
             ))}

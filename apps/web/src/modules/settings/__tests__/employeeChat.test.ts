@@ -1,10 +1,9 @@
 // @vitest-environment happy-dom
-import { act, createElement } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { act } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { z } from 'zod';
-import { button, directReplies, EMPLOYEE, press, threadOf, WATCHED } from './employee';
-import { mount, setUpSettings, unmount } from './settingsHarness';
+import { open, resetServer, server, setUpAgentPage } from './agentPageServer';
+import { button, EMPLOYEE, press } from './employee';
+import { unmount } from './settingsHarness';
 
 /** Whether the signed-in member manages AI employees; everyone here may chat. */
 const member = { manages: false };
@@ -23,134 +22,14 @@ vi.mock('~/modules/auth/session', () => ({
   }),
 }));
 
-const server = {
-  agent: EMPLOYEE as Record<string, unknown>,
-  direct: [] as unknown[],
-  replies: true,
-  sent: [] as unknown[],
-  lists: [] as URLSearchParams[],
-  saved: [] as unknown[],
-};
-
-const ANSWERS: Record<string, () => unknown> = {
-  ...directReplies,
-  '/core/v1/chat/settings': () => ({ agentIds: server.replies ? null : [], retentionDays: null }),
-  '/core/v1/agents': () => ({ data: [server.agent] }),
-  '/core/v1/agents/agent-1': () => server.agent,
-  '/core/v1/plugins': () => ({ data: [] }),
-  [`/core/v1/users/${EMPLOYEE.userId}`]: () => ({
-    id: EMPLOYEE.userId,
-    kind: 'agent',
-    role: 'sales',
-  }),
-  '/core/v1/roles': () => ({
-    data: [{ key: 'sales', name: 'Sales', permissions: [] }],
-  }),
-  '/core/v1/permissions': () => ({ data: [] }),
-  '/core/v1/assistant/files': () => ({ data: [] }),
-  '/core/v1/assistant/providers': () => ({ data: [{ provider: 'openai' }] }),
-  '/core/v1/assistant/settings': () => ({
-    codeMode: false,
-    defaultProvider: null,
-    defaultModel: null,
-  }),
-  '/core/v1/assistant/models': () => ({
-    data: [
-      {
-        provider: 'openai',
-        error: null,
-        models: [{ id: 'gpt-a', family: 'gpt', name: 'GPT A', recommended: true, thinking: null }],
-      },
-    ],
-  }),
-  '/core/v1/assistant/threads/t1': () => threadOf('t1', 'user-9'),
-  '/core/v1/assistant/threads/mine': () => threadOf('mine', null),
-};
-
-const answer = async (request: Request) => {
-  const { pathname, searchParams } = new URL(request.url);
-
-  if (pathname === '/core/v1/chat/direct') server.direct.push(await request.json());
-
-  if (pathname === '/core/v1/assistant/send') {
-    server.sent.push(await request.json());
-
-    return Response.json({ threadId: 't1' });
-  }
-
-  if (pathname === '/core/v1/assistant/threads') {
-    server.lists.push(searchParams);
-
-    return Response.json({
-      data: [
-        threadOf('t1', 'user-9', new Date().toISOString()),
-        threadOf('t0', 'user-9', '2025-12-19T12:00:00.000Z'),
-      ],
-      pageInfo: { hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null },
-    });
-  }
-
-  if (pathname === '/core/v1/assistant/threads/t1/watch') {
-    return new Response(`event: message\ndata: ${JSON.stringify(WATCHED)}\n\n`, {
-      headers: { 'content-type': 'text/event-stream' },
-    });
-  }
-
-  if (request.method === 'PATCH') {
-    const change = z.record(z.string(), z.unknown()).parse(await request.json());
-
-    server.saved.push(change);
-    server.agent = { ...server.agent, ...change };
-  }
-
-  const reply = ANSWERS[pathname];
-
-  return reply
-    ? Response.json(reply())
-    : Response.json({ code: 'NOT_FOUND', message: 'Not found' }, { status: 404 });
-};
-
-beforeAll(async () => {
-  await setUpSettings();
-  vi.stubGlobal('fetch', answer);
-  await import('../agents/AgentPage');
-});
+beforeAll(setUpAgentPage);
 
 beforeEach(() => {
   member.manages = false;
-  Object.assign(server, {
-    agent: EMPLOYEE,
-    replies: true,
-    direct: [],
-    sent: [],
-    lists: [],
-    saved: [],
-  });
+  resetServer();
 });
 
 afterEach(unmount);
-
-const open = async (path: string, text: string) => {
-  const { i18n } = await import('~/i18n');
-  const { AgentPage } = await import('../agents/AgentPage');
-  const { AssistantPage } = await import('~/modules/assistant/AssistantPage');
-
-  await i18n.loadNamespaces('assistant');
-
-  return mount(
-    path,
-    text,
-    createElement(
-      Routes,
-      null,
-      createElement(Route, { path: '/ai-team/:id', element: createElement(AgentPage) }),
-      createElement(Route, {
-        path: '/assistant',
-        element: createElement(AssistantPage),
-      }),
-    ),
-  );
-};
 
 /** Whether the menu of a chat Olivia started offers to delete it. */
 const deletable = async () => {

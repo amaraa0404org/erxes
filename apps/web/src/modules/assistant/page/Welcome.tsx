@@ -17,7 +17,8 @@ import { ToggleGroup } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useGreeting } from '~/lib/useGreeting';
-import { GENERAL, HaloAvatar, KeyNotice, StarterCard, type Suggestion } from '../EmptyState';
+import { GENERAL, HaloAvatar, StarterCard, type Suggestion } from '../EmptyState';
+import { KeyNotice } from '../KeyNotice';
 
 type Job = 'ask' | 'report' | 'change' | 'automate';
 

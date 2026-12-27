@@ -42,6 +42,8 @@ export const agents = pgTable(
     portalId: text(),
     web: boolean().notNull().default(false),
     memory: boolean().notNull().default(true),
+    /** Nothing new starts while it is on; its place in the team, its chats and its settings stay. */
+    paused: boolean().notNull().default(false),
     userId: text(),
     /** The most tokens it may use in a UTC month as an AI employee; null: no limit. */
     monthlyTokenLimit: integer(),

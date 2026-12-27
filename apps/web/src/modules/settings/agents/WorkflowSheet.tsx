@@ -9,6 +9,7 @@ import { aiStepOf } from '~/modules/automations/aiWorkflows';
 import type { Catalog } from '~/modules/automations/automationQueries';
 import { CatalogPicker } from '~/modules/automations/builder/CatalogPicker';
 import { ScheduleTriggerSettings } from '~/modules/automations/builder/ScheduleTriggerSettings';
+import type { WorkflowStart } from './QuickStarts';
 import { useSaveWorkflow, workflowDefinition, workflowProblems } from './useSaveWorkflow';
 
 const NAME_MAX = 120;
@@ -150,21 +151,21 @@ interface FormProps {
   agent: TeamAgent;
   /** The workflow to change; null makes a new one. */
   workflow: Automation | null;
+  /** What a new one starts with; null starts it blank. */
+  start: WorkflowStart | null;
   events: Catalog['triggers'];
   onDone: () => void;
 }
 
-const useWorkflowForm = ({ agent, workflow, events, onDone }: FormProps) => {
+const useWorkflowForm = ({ agent, workflow, start, events, onDone }: FormProps) => {
   const t = useWorkflowsText();
   const { toast } = useToast();
   const save = useSaveWorkflow(workflow);
   const step = workflow ? aiStepOf(workflow) : undefined;
-  const [name, setName] = useState(workflow?.name ?? '');
-  const [goal, setGoal] = useState(step?.goal ?? '');
-
-  const [trigger, setTrigger] = useState<AutomationTrigger>(
-    workflow?.definition.trigger ?? STARTS[0].trigger,
-  );
+  const original = workflow?.definition.trigger ?? start?.trigger;
+  const [name, setName] = useState(workflow?.name ?? start?.name ?? '');
+  const [goal, setGoal] = useState(step?.goal ?? start?.goal ?? '');
+  const [trigger, setTrigger] = useState<AutomationTrigger>(original ?? STARTS[0].trigger);
 
   const defaultName = useDefaultName(agent.name, trigger, events);
 
@@ -192,7 +193,7 @@ const useWorkflowForm = ({ agent, workflow, events, onDone }: FormProps) => {
     );
   };
 
-  return { name, setName, goal, setGoal, trigger, setTrigger, defaultName, save, submit };
+  return { name, setName, goal, setGoal, trigger, setTrigger, original, defaultName, save, submit };
 };
 
 const WorkflowForm = (props: FormProps) => {
@@ -225,7 +226,7 @@ const WorkflowForm = (props: FormProps) => {
           </div>
           <When
             trigger={form.trigger}
-            original={workflow?.definition.trigger}
+            original={form.original}
             events={events.filter(({ type }) => !isAppEvent(type))}
             onChange={form.setTrigger}
           />

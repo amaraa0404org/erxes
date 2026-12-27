@@ -19,6 +19,7 @@ import { DetourLink } from '~/modules/navigation/returnTrip';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
 import { ProviderModelGroups } from '~/modules/assistant/ModelPicker';
+import { ProviderLogo } from '~/modules/assistant/ProviderLogo';
 import {
   type Listed,
   providerName,
@@ -156,8 +157,9 @@ const DefaultModelPicker = ({ chosen, listed }: { chosen: Chosen; listed: Listed
           aria-labelledby={`${labelId} ${valueId}`}
           render={<Button variant="outline" className="w-full justify-between" />}
         >
-          <span id={valueId} className="truncate">
-            {name}
+          <span id={valueId} className="flex min-w-0 items-center gap-2">
+            {chosen && <ProviderLogo {...chosen} />}
+            <span className="truncate">{name}</span>
           </span>
           <IconChevronDown aria-hidden className="size-4 shrink-0" />
         </Popover.Trigger>

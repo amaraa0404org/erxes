@@ -1,7 +1,10 @@
+import type { AssistantMessagePart } from '@erxes/core-contract';
+import { IconRefresh } from '@tabler/icons-react';
 import { cn, lazyNamed, LoadingBoundary, Spinner } from 'erxes-ui';
-
+import { useTranslation } from 'react-i18next';
 import { AgentByline, BESIDE_FACE } from './AgentByline';
 import { CopyButton } from './CopyButton';
+import { IconAction } from './IconAction';
 import { PageActionCard } from './PageActionCard';
 import { Reply, type ReplyActions } from './Reply';
 import { RunTrace } from './RunTrace';
@@ -14,6 +17,10 @@ const ArtifactRow = lazyNamed(() => import('./artifacts/ArtifactCard'), 'Artifac
 
 export interface TranscriptActions extends ReplyActions {
   busy: boolean;
+  /** Sends a message again, with other words; undefined where nothing is sent again. */
+  onResend?: (parts: AssistantMessagePart[]) => void;
+  /** Asks the last message again; undefined when there is none to ask. */
+  onRegenerate?: (() => void) | undefined;
 }
 
 type ShownRow = Exclude<TranscriptRow, ActivityRow>;
@@ -63,6 +70,37 @@ export const WorkingRow = ({ label }: { label: string }) => (
   </p>
 );
 
+/** Under a finished reply: copies it, and asks for the latest one again. */
+const TurnActions = ({
+  text,
+  last,
+  onRegenerate,
+}: {
+  text: string;
+  last: boolean;
+  onRegenerate: (() => void) | undefined;
+}) => {
+  const { t } = useTranslation('assistant');
+
+  if (!text && !onRegenerate) return null;
+
+  return (
+    <div
+      className={cn(
+        '-mt-1.5 -ml-1.5 flex text-muted-foreground transition-opacity',
+        !last && 'opacity-0 group-hover/turn:opacity-100 focus-within:opacity-100',
+      )}
+    >
+      {text && <CopyButton text={text} />}
+      {onRegenerate && (
+        <IconAction label={t('regenerate', 'Regenerate')} onClick={onRegenerate}>
+          <IconRefresh className="size-3.5" />
+        </IconAction>
+      )}
+    </div>
+  );
+};
+
 export const AssistantTurn = ({
   message: { rows, startedAt, endedAt },
   last,
@@ -96,15 +134,12 @@ export const AssistantTurn = ({
           />
         </div>
       ))}
-      {!working && text && (
-        <div
-          className={cn(
-            '-mt-1.5 -ml-1.5 flex text-muted-foreground transition-opacity',
-            !last && 'opacity-0 group-hover/turn:opacity-100 focus-within:opacity-100',
-          )}
-        >
-          <CopyButton text={text} />
-        </div>
+      {!working && (
+        <TurnActions
+          text={text}
+          last={last}
+          onRegenerate={last ? actions.onRegenerate : undefined}
+        />
       )}
     </article>
   );

@@ -24,12 +24,12 @@ import {
   saveAgentSkill,
 } from './agentMind.service';
 import { askAgent, startRun } from './agentRun';
-import { removeAgent as removeConversation } from './host';
+import { removeAgent as removeConversation, stopAgent } from './host';
 import { storageKeyOf } from './openHarness';
 import { agentNamed } from './names';
 import { conversationRuns, type RunUsage, whenUnanswered } from './runs';
 import { busy } from './storage';
-import { refuseOverLimit } from './usage';
+import { refuseRun } from './usage';
 
 type Submit = InferContractRouterInputs<typeof coreContract>['agents']['submit'];
 
@@ -37,7 +37,7 @@ type Submit = InferContractRouterInputs<typeof coreContract>['agents']['submit']
 const submitToAgent = async ({ id, key, customerId, text, requestId }: Submit) => {
   const orgId = requestOrgId();
 
-  await refuseOverLimit(orgId, await withOrg(orgId, (tx) => agentOrThrow(tx, id)));
+  await refuseRun(orgId, await withOrg(orgId, (tx) => agentOrThrow(tx, id)));
 
   const chat = await withOrg(orgId, (tx) =>
     openChat(tx, { agentId: id, key, customerId: customerId ?? null }),
@@ -76,11 +76,22 @@ const tryAgent = async (id: string, text: string, restart: boolean) => {
   const agent = agentNamed(madeAgentName(id));
   const scope = { orgId, key: tryKey(userId) };
 
-  await refuseOverLimit(orgId, await withOrg(orgId, (tx) => agentOrThrow(tx, id)));
+  await refuseRun(orgId, await withOrg(orgId, (tx) => agentOrThrow(tx, id)));
 
   if (restart) await removeConversation(agent, scope);
 
   return askAgent(agent, scope, { type: 'input', content: text }).catch(busy);
+};
+
+/** Stops the caller's own Try it on whichever server runs it; `try` then answers that it stopped. */
+const stopTry = async (id: string) => {
+  const { userId } = sessionMember();
+  const orgId = requestOrgId();
+
+  await withOrg(orgId, (tx) => agentOrThrow(tx, id));
+  await stopAgent(agentNamed(madeAgentName(id)), { orgId, key: tryKey(userId) });
+
+  return { ok: true as const };
 };
 
 /** The runs of the conversations the caller may read, read outside a transaction. */
@@ -108,6 +119,7 @@ export const agentsRouter = {
   ),
   remove: scoped.agents.remove.handler(({ input }) => removeAgentWithMind(db(), input.id)),
   try: unscoped.agents.try.handler(({ input }) => tryAgent(input.id, input.text, input.restart)),
+  stopTry: unscoped.agents.stopTry.handler(({ input }) => stopTry(input.id)),
   runs: unscoped.agents.runs.handler(({ input }) => runsOf(input.id, input.key)),
   restart: unscoped.agents.restart.handler(({ input }) => restartConversation(input.id, input.key)),
   submit: unscoped.agents.submit.handler(({ input }) => submitToAgent(input)),

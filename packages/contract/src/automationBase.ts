@@ -4,6 +4,7 @@ import { COMMON_ERRORS, ERRORS } from './errors';
 /** What automation procedures answer with besides the common errors. */
 export const automationBase = oc.errors({
   ...COMMON_ERRORS,
+  AGENT_PAUSED: ERRORS.AGENT_PAUSED,
   CROSS_SITE: ERRORS.CROSS_SITE,
   INVALID_AUTOMATION: ERRORS.INVALID_AUTOMATION,
   INVALID_FILE: ERRORS.INVALID_FILE,

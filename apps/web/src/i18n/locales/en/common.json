@@ -563,6 +563,8 @@
     "cancel": "Cancel",
     "answer": "Answer",
     "answer-placeholder": "What {{name}} gets",
+    "or-reply": "Or reply…",
+    "send": "Send",
     "share": "Share",
     "expired": "Nobody answered in 7 days",
     "shared-by": "{{name}} shared",

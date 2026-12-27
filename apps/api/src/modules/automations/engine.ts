@@ -1,4 +1,5 @@
 import { automationRuns, automationRunSteps, automations, type Db, withOrg } from '@erxes/core-db';
+import { ORPCError } from '@orpc/server';
 import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { AGENT_JOB, defineJob } from '~/modules/jobs/jobs';
@@ -11,13 +12,14 @@ import {
   ADVANCE_QUEUE,
   automationMember,
   continueAfter,
-  definitionOf,
+  definitionsOf,
   failRun,
   finishRun,
   lockLiveRun,
   queueAdvance,
   RunPayload,
   type RunRow,
+  skipRun,
 } from './runs';
 import { subjectOf } from './subjects';
 import { armConditions, finalError, isMissed, missed, runStep } from './steps';
@@ -28,15 +30,17 @@ const MAX_STEPS_PER_RUN = 500;
 /** 5 attempts, 30 s first, each wait about twice the last, up to an hour. */
 const RETRY = { attempts: 5, delay: 30, maxDelay: 3600 };
 
-/** The run's automation, its version's definition and the step at its cursor; else the run ends. */
+/** The run's automation as who it acts for, its version's definition and the step at its cursor; else the run ends. */
 const loadStep = async (tx: Db, run: RunRow) => {
-  const [automation] = await tx
+  const [row] = await tx
     .select()
     .from(automations)
     .where(eq(automations.id, run.automationId))
     .limit(1);
 
-  const definition = automation ? await definitionOf(tx, run.automationId, run.version) : null;
+  const versions = await definitionsOf(tx, [run]);
+  const definition = versions.get(run.automationId, run.version);
+  const automation = row && { ...row, activatedBy: versions.actorOf(run, row.activatedBy) };
 
   if (!automation || !definition) {
     await finishRun(tx, run.id, 'failed', { error: 'The automation or its version is gone' });
@@ -87,15 +91,20 @@ const callStep = async (job: {
   if (!prepared) return;
 
   const answer = await prepared.call().catch((error: unknown) => {
+    if (error instanceof ORPCError && error.code === 'AGENT_PAUSED')
+      return { end: skipRun, reason: error.message };
+
     const final = prepared.finalError?.(error) ?? finalError(error);
 
     if (!final) throw error;
 
-    return { final };
+    return { end: failRun, reason: final };
   });
 
-  if ('final' in answer) {
-    await withOrg(job.orgId, (tx) => failRun(tx, job, answer.final));
+  if ('end' in answer) {
+    await withOrg(job.orgId, async (tx) => {
+      await answer.end(tx, job, answer.reason);
+    });
 
     return;
   }

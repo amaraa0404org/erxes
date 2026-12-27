@@ -3,6 +3,7 @@ import { messageOf, orpc } from '@erxes/core-contract/client';
 import {
   IconDots,
   IconExternalLink,
+  IconFlask,
   IconPencil,
   IconPlayerPlay,
   IconTrash,
@@ -27,6 +28,7 @@ import { aiStepOf } from '~/modules/automations/aiWorkflows';
 import type { describeTrigger } from '~/modules/automations/builder/triggerText';
 import { TriggerIcon } from '~/modules/automations/TemplatePicker';
 import { useAutomationToggle } from '~/modules/automations/useAutomationToggle';
+import { workflowProblems } from './useSaveWorkflow';
 
 const STATUSES = {
   active: { variant: 'success', label: 'Active' },
@@ -36,12 +38,13 @@ const STATUSES = {
 
 const useWorkflowsText = () => useTranslation('settings', { keyPrefix: 'agents.workflows' }).t;
 
-/** Starts it once now, whatever its trigger. */
+/** Starts it once now, whatever its trigger. One that is off runs as a test and stays off. */
 const RunNow = ({ workflow }: { workflow: Automation }) => {
   const t = useWorkflowsText();
   const { toast } = useToast();
   const client = useQueryClient();
-  const label = t('run-now', 'Run now');
+  const test = workflow.status !== 'active';
+  const label = test ? t('test-run', 'Test run') : t('run-now', 'Run now');
 
   const start = useMutation(
     orpc.automations.start.mutationOptions({
@@ -56,7 +59,7 @@ const RunNow = ({ workflow }: { workflow: Automation }) => {
         toast({
           variant: 'destructive',
           title: t('start-failed', 'Could not start it'),
-          description: messageOf(error),
+          description: workflowProblems(error).join(' '),
         }),
       onSettled: () => client.invalidateQueries({ queryKey: orpc.automations.key() }),
     }),
@@ -68,11 +71,10 @@ const RunNow = ({ workflow }: { workflow: Automation }) => {
         variant="ghost"
         size="icon"
         aria-label={label}
-        // Core starts only a workflow that is on.
-        disabled={start.isPending || workflow.status !== 'active'}
-        onClick={() => start.mutate({ id: workflow.id })}
+        disabled={start.isPending}
+        onClick={() => start.mutate({ id: workflow.id, test })}
       >
-        <IconPlayerPlay />
+        {test ? <IconFlask /> : <IconPlayerPlay />}
       </Button>
     </IconTip>
   );

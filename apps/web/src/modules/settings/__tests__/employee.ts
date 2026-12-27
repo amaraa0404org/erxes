@@ -19,6 +19,7 @@ export const EMPLOYEE = {
   createdAt: AT,
   updatedAt: AT,
   inTeam: true,
+  paused: false,
   monthlyTokenLimit: null,
   avatarBody: 'squircle',
   avatarColor: 'blue',
@@ -150,3 +151,12 @@ export const fill = (field: HTMLInputElement | HTMLTextAreaElement | null, text:
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')?.set?.call(field, text);
     field.dispatchEvent(new Event('input', { bubbles: true }));
   });
+
+/** The field a member sees by this label. */
+export const field = (label: string) => {
+  const id = [...document.querySelectorAll('label')].find(
+    (each) => each.textContent === label,
+  )?.htmlFor;
+
+  return document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[id="${id}"]`);
+};

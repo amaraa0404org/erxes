@@ -345,14 +345,14 @@ const resumeWaiting = async (tx: Db, event: EventRow, subjectId: string, dto: Co
     const context = { ...run.context, subject: subjects.get(run.subjectType) ?? null };
     const step = stepAt(definition.steps, run.cursor);
     const awaited = run.waitEvent === event.type && step?.type === 'wait_for' ? step : null;
-    const activatedBy = owners.find((owner) => owner.id === run.automationId)?.activatedBy ?? null;
+    const activatedBy = owners.find((owner) => owner.id === run.automationId)?.activatedBy;
 
     const ref =
       run.subjectType && run.subjectId ? { type: run.subjectType, id: run.subjectId } : null;
 
     // The goal, and the awaited event's conditions, in one check.
     const [goalMet, arrived] = await savepoint(() =>
-      checkerOf(activatedBy).check(ref, [
+      checkerOf(definitions.actorOf(run, activatedBy)).check(ref, [
         { group: definition.goal, context },
         { group: awaited?.conditions, context: { ...context, event: dto } },
       ]),

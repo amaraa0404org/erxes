@@ -14,7 +14,7 @@ import { enqueueJob } from '~/modules/jobs/jobs';
 import { notify } from '~/modules/notifications/notifications.service';
 import { allowedTo } from '~/modules/users/userRows';
 import { ESCALATION_QUEUE } from '../names';
-import { teamAgentOf } from '../teamAgent';
+import { refuseAway } from '../teamAgent';
 import { type EscalationRow, latestEscalation, mayEscalate } from './escalationView';
 import { queueTurn, viewOf, type WorkRow } from './works.service';
 
@@ -237,8 +237,7 @@ export const decideEscalation = async (tx: Db, orgId: string, id: string, decisi
   if (found.status !== 'open' || found.expiresAt <= new Date())
     throw fail('NOT_ALLOWED', 'Someone already decided this, or it expired');
 
-  if (decision.status === 'shared' && !(await teamAgentOf(tx, work.agentId)))
-    throw fail('NOT_ALLOWED', 'This AI employee is no longer on the team');
+  if (decision.status === 'shared') await refuseAway(tx, work.agentId);
 
   const [row] = await tx
     .update(agentEscalations)

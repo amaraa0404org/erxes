@@ -1,7 +1,8 @@
 import type { AssistantRecordType } from '@erxes/core-contract';
 import { AgentHero } from './AgentParts';
 import type { ChatAgent } from './chatAgent';
-import { EmptyHero, KeyNotice, Suggestions } from './EmptyState';
+import { EmptyHero, Suggestions } from './EmptyState';
+import { KeyNotice } from './KeyNotice';
 import { PageGreeting, Starters } from './page/Welcome';
 
 /** Who a blank chat is with, and where: the assistant's page greets, its side panel asks. */

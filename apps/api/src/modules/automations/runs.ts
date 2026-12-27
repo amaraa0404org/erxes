@@ -34,7 +34,14 @@ export const subjectRefOf = (run: Pick<RunRow, 'subjectType' | 'subjectId'>): Su
 
 type VersionRef = { automationId: string; version: number };
 
-/** The definitions of these automation versions in one query; look one up with `get(automationId, version)`. */
+/** The event type of a test: a run of a version published for it alone, of an automation left off. */
+export const TEST_RUN = 'test';
+
+/**
+ * The definitions of these automation versions in one query; look one up with
+ * `get(automationId, version)`. `actorOf` is who a run acts as: the member who turned its
+ * automation on, or the one who started the test.
+ */
 export const definitionsOf = async (tx: Db, versions: VersionRef[]) => {
   const rows = versions.length
     ? await tx
@@ -42,6 +49,7 @@ export const definitionsOf = async (tx: Db, versions: VersionRef[]) => {
           automationId: automationVersions.automationId,
           version: automationVersions.version,
           definition: automationVersions.definition,
+          publishedBy: automationVersions.publishedBy,
         })
         .from(automationVersions)
         .where(
@@ -56,13 +64,21 @@ export const definitionsOf = async (tx: Db, versions: VersionRef[]) => {
         )
     : [];
 
-  const byVersion = new Map(
-    rows.map((row) => [`${row.automationId}@${row.version}`, row.definition]),
-  );
+  const byVersion = new Map(rows.map((row) => [`${row.automationId}@${row.version}`, row]));
+
+  const versionOf = (automationId: string, version: number) =>
+    byVersion.get(`${automationId}@${version}`);
 
   return {
     get: (automationId: string, version: number) =>
-      byVersion.get(`${automationId}@${version}`) ?? null,
+      versionOf(automationId, version)?.definition ?? null,
+    actorOf: (
+      run: Pick<RunRow, 'automationId' | 'version' | 'eventType'>,
+      activatedBy: string | null | undefined,
+    ) =>
+      (run.eventType === TEST_RUN
+        ? versionOf(run.automationId, run.version)?.publishedBy
+        : activatedBy) ?? null,
   };
 };
 
@@ -266,30 +282,45 @@ const publishFailure = (
       ),
   );
 
-/** After a step's last attempt: the run fails at that step and its owner hears. */
-export const failRun = async (
+interface StepJob {
+  orgId: string;
+  attempt: number;
+  payload: { runId: string; cursor?: Cursor };
+}
+
+/** Ends the run at the step its job was for, logged with why; null when it already left that step. */
+const endAtStep = async (
   tx: Db,
-  job: { orgId: string; attempt: number; payload: { runId: string; cursor?: Cursor } },
+  { attempt, payload: { runId, cursor } }: StepJob,
   error: string,
+  { step: status, run: ending }: { step: 'failed' | 'skipped'; run: 'failed' | 'cancelled' },
 ) => {
-  const run = await lockLiveRun(tx, job.payload.runId);
-  const { cursor } = job.payload;
+  const run = await lockLiveRun(tx, runId);
 
-  // A call for a step the run already left (cancelled, retried) fails nothing.
-  if (!run || (cursor && !sameCursor(run.cursor, cursor))) return;
+  if (!run || (cursor && !sameCursor(run.cursor, cursor))) return null;
 
-  const definition = await definitionOf(tx, run.automationId, run.version);
+  const versions = await definitionsOf(tx, [run]);
+  const definition = versions.get(run.automationId, run.version);
   const step = definition ? stepAt(definition.steps, run.cursor) : null;
 
-  if (step)
-    await logStep(tx, run, step, {
-      status: 'failed',
-      error,
-      attempt: job.attempt,
-      startedAt: new Date(),
-    });
+  if (step) await logStep(tx, run, step, { status, error, attempt, startedAt: new Date() });
 
-  await finishRun(tx, run.id, 'failed', { error });
+  await finishRun(tx, run.id, ending, { error });
+
+  return { run, step, versions };
+};
+
+/** The step's AI employee is paused: the run ends there, which is no failure to tell anyone of. */
+export const skipRun = (tx: Db, job: StepJob, reason: string) =>
+  endAtStep(tx, job, reason, { step: 'skipped', run: 'cancelled' });
+
+/** After a step's last attempt: the run fails at that step and its owner hears. */
+export const failRun = async (tx: Db, job: StepJob, error: string) => {
+  const ended = await endAtStep(tx, job, error, { step: 'failed', run: 'failed' });
+
+  if (!ended) return;
+
+  const { run, step, versions } = ended;
 
   const [automation] = await tx
     .select()
@@ -299,7 +330,9 @@ export const failRun = async (
 
   if (!automation) return;
 
-  await notifyFailure(tx, run, automation, error);
+  const activatedBy = versions.actorOf(run, automation.activatedBy);
+
+  await notifyFailure(tx, run, { ...automation, activatedBy }, error);
   await publishFailure(tx, run, automation, { error, stepId: step?.id ?? null });
 };
 

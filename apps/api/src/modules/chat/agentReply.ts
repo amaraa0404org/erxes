@@ -157,7 +157,13 @@ const answerOf = (
     }),
     (error: unknown) => {
       if (error instanceof ORPCError)
-        return { body: `I couldn't do that: ${error.message}`, artifacts: [] };
+        return {
+          body:
+            error.code === 'AGENT_PAUSED'
+              ? "I'm paused right now."
+              : `I couldn't do that: ${error.message}`,
+          artifacts: [],
+        };
 
       throw error;
     },

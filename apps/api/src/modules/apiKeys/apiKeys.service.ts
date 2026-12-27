@@ -95,6 +95,16 @@ const madeAgentsKey = exists(sql`(select 1 from ${agents} where ${agents.keyId} 
 /** An agent's key, a made agent's or one made for a plugin's agents, may open nothing. */
 const agentsKey = sql`(${isNotNull(apiKeys.plugin)} or ${madeAgentsKey})`;
 
+const isAgentsKey = async (client: Db, id: string) => {
+  const found = await client
+    .select({ id: apiKeys.id })
+    .from(apiKeys)
+    .where(and(eq(apiKeys.id, id), agentsKey))
+    .limit(1);
+
+  return found.length > 0;
+};
+
 export const listApiKeys = async (client: Db) => {
   const { userId } = keyManager();
   const own = managesEveryKey() ? undefined : eq(apiKeys.userId, userId);
@@ -243,8 +253,10 @@ export const createApiKey = async (
 };
 
 /**
- * Changes a key its maker made: name and rules, with the maker's role and permissions as
- * they are now. A member key takes rules here and stops acting as its member.
+ * Changes a key: name and rules, with the role and permissions of who changes it as they are
+ * now. Its maker does, and for an agent's key an owner too: it stays its maker's, so it never
+ * does more than the maker's role allows. A member key takes rules here and stops acting as
+ * its member.
  */
 export const updateApiKey = async (
   client: Db,
@@ -253,8 +265,10 @@ export const updateApiKey = async (
 ) => {
   const me = sessionMember();
   const [row] = await client.select().from(apiKeys).where(eq(apiKeys.id, id)).limit(1);
+  const ofAgent = await isAgentsKey(client, id);
 
-  if (!row || row.userId !== me.userId) throw notFound('API key');
+  if (!row || (row.userId !== me.userId && !(ofAgent && me.role === 'owner')))
+    throw notFound('API key');
 
   const keepsExpiry = input.lifetimeDays === undefined;
 
@@ -266,13 +280,7 @@ export const updateApiKey = async (
 
   const rules = await keyRuleColumns(client, me, input);
 
-  const [agent] = await client
-    .select({ id: apiKeys.id })
-    .from(apiKeys)
-    .where(and(eq(apiKeys.id, id), agentsKey))
-    .limit(1);
-
-  if (!agent) mustOpenSomething(rules);
+  if (!ofAgent) mustOpenSomething(rules);
 
   await client
     .update(apiKeys)

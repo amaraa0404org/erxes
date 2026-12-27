@@ -1,5 +1,5 @@
 import { useIsMutating } from '@tanstack/react-query';
-import { usePreviousHotkeyScope } from 'erxes-ui';
+import { lazyNamed, LoadingBoundary, Spinner, usePreviousHotkeyScope } from 'erxes-ui';
 import { useAtom, useAtomValue } from 'jotai';
 import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
@@ -13,7 +13,6 @@ import { useWorkspaces } from '~/modules/workspaces/workspaces';
 import { EssentialsStep } from './components/EssentialsStep';
 import { GoalStep } from './components/GoalStep';
 import { LanguageStep } from './components/LanguageStep';
-import { TeamStep, UpdatesStep } from './components/LastStep';
 import { LookupFailed } from './components/LookupFailed';
 import { OnboardingShell } from './components/OnboardingShell';
 import { PasswordSection } from './components/PasswordSection';
@@ -29,6 +28,9 @@ import {
 } from './state/onboardingState';
 import { useFinishOnboarding } from './useFinishOnboarding';
 import { saveAnswerKey } from './useSaveAnswer';
+
+const TeamStep = lazyNamed(() => import('./components/LastStep'), 'TeamStep');
+const UpdatesStep = lazyNamed(() => import('./components/LastStep'), 'UpdatesStep');
 
 const useWelcomeHotkeyScope = () => {
   const { setHotkeyScopeAndMemorizePreviousScope, goBackToPreviousHotkeyScope } =
@@ -76,10 +78,14 @@ const Step = ({
     return <GoalStep goal={goal} onGoal={onGoal} onNext={next} onBack={back} />;
   }
 
-  return owner ? (
-    <TeamStep finish={finish} onBack={back} />
-  ) : (
-    <UpdatesStep finish={finish} onBack={back} />
+  return (
+    <LoadingBoundary fallback={<Spinner />}>
+      {owner ? (
+        <TeamStep finish={finish} onBack={back} />
+      ) : (
+        <UpdatesStep finish={finish} onBack={back} />
+      )}
+    </LoadingBoundary>
   );
 };
 

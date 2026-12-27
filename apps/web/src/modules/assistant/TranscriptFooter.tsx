@@ -5,19 +5,32 @@ import { useTranslation } from 'react-i18next';
 import { AgentByline, BESIDE_FACE } from './AgentByline';
 import { AgentDown, AgentRefused } from './AgentParts';
 import { ChatAgentContext } from './chatAgent';
-import { KeyNotice } from './EmptyState';
+import { KeyNotice } from './KeyNotice';
 import { ChatFailure, WorkspaceOutOfCredits } from './RunNotices';
 import type { TranscriptFailure } from './runFailure';
 import { useSharedChat } from './sharedChat';
 import { WorkingRow } from './Transcript';
 import type { useConversation } from './useConversation';
 
-const RunFailure = ({ failure }: { failure: TranscriptFailure }) =>
-  failure.kind === 'credits' ? (
-    <WorkspaceOutOfCredits buyUrl={failure.buyUrl} />
-  ) : (
-    <ChatFailure message={failure.message} />
+const RunFailure = ({
+  failure,
+  onRetry,
+}: {
+  failure: TranscriptFailure;
+  /** Undefined when there is no message to send again. */
+  onRetry: (() => void) | undefined;
+}) => {
+  const { t } = useTranslation('assistant');
+
+  if (failure.kind === 'credits') return <WorkspaceOutOfCredits buyUrl={failure.buyUrl} />;
+
+  return (
+    <ChatFailure
+      message={failure.message}
+      action={onRetry && { label: t('retry', 'Try again'), onClick: onRetry }}
+    />
   );
+};
 
 const SendFailure = ({ error, onRetry }: { error: Error; onRetry: () => void }) => {
   const { t } = useTranslation('assistant');
@@ -47,7 +60,10 @@ const SendFailure = ({ error, onRetry }: { error: Error; onRetry: () => void }) 
 type FooterView = Pick<
   ReturnType<typeof useConversation>,
   'busy' | 'transcript' | 'watch' | 'sendError' | 'retry'
->;
+> & {
+  /** Undefined where the last message cannot be sent again. */
+  askAgain?: (() => void) | undefined;
+};
 
 /** Under a chat's last message: that it works on a reply, or why the reply did not come. */
 export const TranscriptFooter = ({ view }: { view: FooterView }) => {
@@ -63,7 +79,9 @@ export const TranscriptFooter = ({ view }: { view: FooterView }) => {
           <WorkingRow label={t('working', 'Working on it…')} />
         </div>
       )}
-      {transcript.failure && <RunFailure failure={transcript.failure} />}
+      {transcript.failure && !view.busy && (
+        <RunFailure failure={transcript.failure} onRetry={view.askAgain} />
+      )}
       {view.sendError && <SendFailure error={view.sendError} onRetry={view.retry} />}
       {watch.error && (
         <ChatFailure

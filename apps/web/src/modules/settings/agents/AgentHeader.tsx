@@ -11,10 +11,12 @@ import { Badge, Breadcrumb, Button, buttonVariants, cn, PageHeader, Tabs } from 
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { isPlainClick } from '~/lib/isPlainClick';
 import { paths } from '~/lib/paths';
 import { EditableAgentBloub } from '~/modules/assistant/AgentBloub';
 import { useEmployeeState } from '~/modules/assistant/works/useEmployeeState';
 import { type AgentMode, employeeOf } from './agentModes';
+import { PauseButton } from './PauseAgent';
 import type { SavedAgent } from './savedAgent';
 
 const useModeLabels = (): Record<AgentMode, string> => {
@@ -93,10 +95,12 @@ const Who = ({
   saved,
   manages,
   dot,
+  onAbout,
 }: {
   saved: SavedAgent | undefined;
   manages: boolean;
   dot: ReturnType<ReturnType<typeof useEmployeeState>>['dot'];
+  onAbout: () => void;
 }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const today = t('today', 'Today');
@@ -121,11 +125,23 @@ const Who = ({
                 <Link
                   className="truncate text-sm font-medium hover:underline"
                   to={paths.aiTeam.tab(saved.id, 'about')}
+                  // As its tab does, it asks before it drops unsaved settings.
+                  onClick={(event) => {
+                    if (isPlainClick(event)) {
+                      event.preventDefault();
+                      onAbout();
+                    }
+                  }}
                 >
                   {saved.name}
                 </Link>
               ) : (
                 <Breadcrumb.Page variant="text">{saved.name}</Breadcrumb.Page>
+              )}
+              {saved.paused && (
+                <Badge variant="muted" className="ml-2 shrink-0">
+                  {t('paused', 'Paused')}
+                </Badge>
               )}
             </span>
           </Breadcrumb.Item>
@@ -154,6 +170,8 @@ export const AgentHeader = ({
   children?: ReactNode;
 }) => {
   const { dot, routines } = useEmployeeState()(saved?.userId ?? '');
+  // Over a chat, the bar that says it is paused has the way to resume it.
+  const pausable = manages && !(saved?.paused && (mode === 'chat' || mode === 'try'));
 
   const modeTabs = saved && modes.length > 1 && (
     <ModeTabs modes={modes} mode={mode} routines={routines} onMode={onMode} />
@@ -164,11 +182,17 @@ export const AgentHeader = ({
       {/* Nothing is cut at its edge, so the open tab's line lands on the rule under it. */}
       <PageHeader className="overflow-visible">
         <PageHeader.Start className="min-w-0 flex-initial">
-          <Who saved={saved} manages={manages} dot={dot} />
+          <Who
+            saved={saved}
+            manages={manages}
+            dot={saved?.paused ? null : dot}
+            onAbout={() => onMode('about')}
+          />
         </PageHeader.Start>
         {saved && (
           <PageHeader.End className="shrink-0">
             {children}
+            {pausable && <PauseButton agent={saved} />}
             {mode === 'try' && <NewTry onNewTry={onNewTry} />}
             {modeTabs && <div className="hidden lg:flex">{modeTabs}</div>}
           </PageHeader.End>

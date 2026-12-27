@@ -7,9 +7,6 @@ import { useNavigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { avatarOf } from '~/modules/assistant/AgentBloub';
 
-/** What it does until someone writes it a job in its settings: what the team asks. */
-const ANY_JOB = 'Help the team with the work they give you.';
-
 /** Makes an AI employee of the team and opens its page. */
 export const useHire = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
@@ -35,16 +32,18 @@ export const useHire = () => {
 
   const hire = ({
     name,
+    instructions,
     look,
     role,
   }: {
     name: string;
+    instructions: string;
     look: AssistantAppearance;
     role: string;
   }) => {
     create.mutate({
       name,
-      instructions: ANY_JOB,
+      instructions,
       ...avatarOf(look),
       provider: null,
       model: null,

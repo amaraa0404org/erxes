@@ -1949,9 +1949,48 @@
     "create-failed": "Could not make it",
     "hire-title": "Hire an AI employee",
     "brief-title": "Brief it",
-    "brief-text": "Write it the way you would brief a new colleague: what to check, what to do, what to leave to people.",
     "its-name": "Its name",
     "its-job": "What it does",
+    "name-missing": "Give it a name",
+    "job-missing": "Write what it does",
+    "look": "Look",
+    "position": "Position",
+    "replace-job": "Replace the job you wrote?",
+    "replace": "Replace",
+    "presets": {
+      "sales": {
+        "role": "Sales",
+        "name": "Ava",
+        "job": "Follow up on leads so that none goes quiet.\n\n- List the leads nobody contacted in the last 3 days, each with its next step.\n- Before a meeting, sum up the customer: company, past deals, open questions.\n- Draft follow-up messages in short, friendly sentences. A person sends them.\n- Never promise a discount, a price or a delivery date."
+      },
+      "support": {
+        "role": "Support",
+        "name": "Mia",
+        "job": "Help customers fast and hand over the hard cases well.\n\n- Sort each request: question, problem, complaint or order.\n- Look up the customer’s history before answering, and use it.\n- Draft a short, polite answer in the customer’s language.\n- Give refunds, legal questions and angry customers to a person, with a two-line summary."
+      },
+      "operations": {
+        "role": "Operations",
+        "name": "Max",
+        "job": "Keep the team’s day on track.\n\n- In the daily brief, list what is due today, what is late and who owns it.\n- Point out blocked work and what would unblock it.\n- Remind the owner of late work politely, once a day at most.\n- Never close, delete or reassign work unless asked."
+      },
+      "analyst": {
+        "role": "Analyst",
+        "name": "Leo",
+        "job": "Turn our records into numbers the team can act on.\n\n- Each week, show new customers, leads, conversions and revenue against the week before.\n- Name the biggest change and its likely cause.\n- Say where each number comes from, and when data is missing.\n- Mark every estimate as an estimate."
+      },
+      "custom": {
+        "role": "Custom"
+      }
+    },
+    "paused": "Paused",
+    "is-paused": "{{name}} is paused",
+    "pause": "Pause",
+    "resume": "Resume",
+    "resumed": "{{name}} is back at work",
+    "unsaved": "Unsaved changes",
+    "discard": "Discard",
+    "discard-confirm": "Discard your unsaved changes?",
+    "access-theirs": "Only {{name}} or an owner can change this",
     "team-role": "Team role",
     "team-limits": "Both the requester’s role and the employee’s role must allow the task.",
     "summary-role": "Works for the whole team",
@@ -1976,11 +2015,15 @@
       "edit-title": "Edit workflow",
       "empty": "No workflows yet",
       "start-heading": "Start with a routine",
-      "quick-starts": "Start with one click",
       "quick": {
         "daily": "Daily morning brief",
         "weekly": "Weekly Monday check",
         "customer": "On new customer"
+      },
+      "quick-goal": {
+        "daily": "Write this morning’s brief: what is due today, what is late and who owns it, and what waits for an answer. Most urgent first, ten lines at most.",
+        "weekly": "Look back at last week: new customers, work finished and work still open, each against the week before. End with the three things to do first this week.",
+        "customer": "Look at the new customer and list what is missing from their record. Draft a short welcome message, and name who should follow up."
       },
       "quick-when": {
         "daily": "Every day · 09:00",
@@ -1998,12 +2041,12 @@
       "done": "{{count}} done",
       "failed": "{{count}} failed",
       "run-now": "Run now",
+      "test-run": "Test run",
       "started": "{{name}} is running",
       "started-none": "No matching records to run on",
       "start-failed": "Could not start it",
       "turn-on": "Turn on",
       "turned-on": "{{name}} is on",
-      "turn-on-failed": "Could not turn it on",
       "pause": "Pause",
       "edit": "Edit",
       "more": "More",
