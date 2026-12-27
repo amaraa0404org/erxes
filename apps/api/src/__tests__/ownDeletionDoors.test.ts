@@ -1,10 +1,13 @@
+import { accountMembers, newId, organizations, users } from '@erxes/core-db';
 import { oidcSignIn } from '@erxes/extension';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { useExtensions } from '~/extensions/extensions';
-import { useTestDatabase } from './db';
+import { codeAt, currentStep } from '~/modules/auth/totp';
+import { adminDb, useTestDatabase } from './db';
 import { fakeOidc } from './fakeOidc';
 import { rowOf, useOwners } from './ownDeletion.fixture';
-import { confirmByCode } from './people';
+import { confirmByCode, signUp } from './people';
 
 describe('deleting a workspace that opens in its own way', { timeout: 120_000 }, () => {
   useTestDatabase();
@@ -82,5 +85,55 @@ describe('deleting a workspace that opens in its own way', { timeout: 120_000 },
     expect((await again.api.personal.get({})).deleted).toMatchObject([{ owned: { signIn: null } }]);
     await restore(again, orgId);
     expect(await rowOf(orgId)).toMatchObject({ deletedAt: null });
+  });
+
+  it('lets an owner with two-factor sign-in there unlock it, and restore it', async () => {
+    const owner = await nara();
+    const { orgId } = owner;
+    const id = newId();
+
+    await adminDb()
+      .insert(users)
+      .values({ id, orgId, email: who.bold, role: 'owner', status: 'active' });
+
+    const member = t.server.client({ user: id, org: orgId });
+    const { secret } = await member.auth.twoFactorSetup({});
+    const step = currentStep();
+
+    await member.auth.twoFactorEnable({ code: codeAt(secret, step - 1) });
+    await remove(owner, orgId);
+
+    const bold = t.server.browser();
+
+    await signUp(bold.api, { email: who.bold, fullName: 'Bold' });
+
+    const { deleted, locked } = await bold.api.personal.get({});
+
+    expect(deleted).toEqual([]);
+    expect(locked).toMatchObject([{ orgId, name: 'Lake House', deleted: true }]);
+    await expect(restore(bold, orgId)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+
+    await bold.api.personal.unlock({
+      ticket: locked[0]?.ticket ?? '',
+      code: codeAt(secret, step),
+    });
+    expect(await bold.api.personal.get({})).toMatchObject({
+      locked: [],
+      deleted: [{ orgId, owned: { restorable: true } }],
+    });
+    await restore(bold, orgId);
+    expect(await rowOf(orgId)).toMatchObject({ deletedAt: null });
+
+    // Over its last day, nothing is left to unlock.
+    await remove(owner, orgId);
+    await adminDb()
+      .delete(accountMembers)
+      .where(and(eq(accountMembers.orgId, orgId), eq(accountMembers.userId, id)));
+    expect((await bold.api.personal.get({})).locked).toHaveLength(1);
+    await adminDb()
+      .update(organizations)
+      .set({ purgeAt: sql`now()` })
+      .where(eq(organizations.id, orgId));
+    expect((await bold.api.personal.get({})).locked).toEqual([]);
   });
 });

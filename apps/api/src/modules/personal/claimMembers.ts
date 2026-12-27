@@ -13,7 +13,7 @@ import { config } from '~/config';
 import { inTurn } from '~/lib/inTurn';
 import { signJwt } from '~/lib/signing';
 import { notDeleted } from '~/modules/organizations/live';
-import { isPerson, signsIn } from './membership';
+import { isPerson, signsIn, stillThere } from './membership';
 
 interface Member {
   orgId: string;
@@ -84,9 +84,13 @@ export const attach = async (tx: Transaction, accountId: string, member: Member)
 export const UNLOCK = { typ: 'erxes-account-unlock+jwt', audience: 'erxes-account' };
 
 /** A member only their authenticator opens: `personal.unlock` with this ticket and a code. */
-const lockedOf = async (accountId: string, member: Member & { name: string }) => ({
+const lockedOf = async (
+  accountId: string,
+  member: Member & { name: string; deletedAt: Date | null },
+) => ({
   orgId: member.orgId,
   name: member.name,
+  deleted: member.deletedAt !== null,
   ticket: await signJwt(
     { org: member.orgId, user: member.id, sv: member.sessionVersion },
     { ...UNLOCK, subject: accountId, expiresInSeconds: 3600 },
@@ -97,8 +101,8 @@ const lockedOf = async (accountId: string, member: Member & { name: string }) =>
  * Adds the workspaces where `email` is an active member to the account, once the person proved
  * they read that mailbox. A member that already belongs to someone's account stays theirs, unless
  * `take`: the person asked for this email's workspaces by proving it now. A member with two-factor
- * sign-in isn't added: it comes back in `locked`. One that is deleted is theirs from now on too, to
- * restore, and isn't told of.
+ * sign-in isn't added: it comes back in `locked`. Until its last day a deleted one is theirs from
+ * now on too, to restore; it isn't among the `added`.
  */
 export const claimMembers = async (accountId: string, email: string, take = false) => {
   const { added, locked } = await withSystem('claim memberships', async (tx) => {
@@ -123,6 +127,7 @@ export const claimMembers = async (accountId: string, email: string, take = fals
         and(
           sql`lower(${users.email}) = ${email}`,
           isPerson,
+          stillThere,
           or(
             isNull(accountMembers.accountId),
             ne(accountMembers.sessionVersion, users.sessionVersion),
@@ -139,11 +144,9 @@ export const claimMembers = async (accountId: string, email: string, take = fals
     // One transaction, one connection: in turn.
     await inTurn(open, (member) => attach(tx, accountId, member));
 
-    const there = rows.filter((row) => !row.deletedAt);
-
     return {
-      added: there.filter((row) => !row.totpEnabledAt),
-      locked: there.filter((row) => row.totpEnabledAt),
+      added: open.filter((row) => !row.deletedAt),
+      locked: rows.filter((row) => row.totpEnabledAt),
     };
   });
 

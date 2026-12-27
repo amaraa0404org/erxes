@@ -22,8 +22,10 @@ export const FirstWorkspacePage = ({ person }: { person: PersonalIdentity }) => 
   const { t } = useTranslation('workspace');
   const [next] = useQueryState('next', nextPageQuery.next);
   const name = person.firstName || person.fullName;
+
   // The only workspace they own was deleted: that is what they come for.
-  const returning = person.deleted.some(({ owned }) => owned);
+  const returning =
+    person.deleted.some(({ owned }) => owned) || person.locked.some(({ deleted }) => deleted);
 
   usePersonUpdates();
 

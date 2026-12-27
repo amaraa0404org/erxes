@@ -9,7 +9,7 @@ import { personalAccountRoutes } from './personalAccount';
 import { personalInboxRoutes } from './personalInbox';
 import { PersonalProfile, ProfileChange } from './personalProfile';
 import { personalPasskeyRoutes } from './personalPasskeys';
-import { personalSignInRoutes } from './personalSignIn';
+import { LockedWorkspace, personalSignInRoutes } from './personalSignIn';
 import { DeletedWorkspace, personalWorkspaceRoutes } from './personalWorkspaces';
 import { Workspace } from './workspaces';
 
@@ -40,7 +40,7 @@ const identity = PersonalProfile.extend({
   /** Workspaces of theirs that are deleted, until the last day. */
   deleted: z.array(DeletedWorkspace),
   /** Workspaces with this email whose member has two-factor sign-in there: `unlock` each once. */
-  locked: z.array(z.object({ orgId: Id, name: z.string(), ticket: z.string() })),
+  locked: z.array(LockedWorkspace),
 });
 
 export type PersonalIdentity = z.infer<typeof identity>;

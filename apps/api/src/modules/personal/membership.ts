@@ -32,6 +32,9 @@ export const isPerson = and(
 /** Such a member, of a workspace that is there to work in. */
 export const signsIn = and(isPerson, notDeleted);
 
+/** Of a workspace that is there, or deleted and not over its last day yet. */
+export const stillThere = or(notDeleted, gt(organizations.purgeAt, sql`now()`));
+
 /** The member a membership stands for, until a reset or the member being disabled ends it. */
 const isTheirMember = and(
   eq(users.orgId, accountMembers.orgId),
@@ -90,10 +93,7 @@ const readMemberships = async (accountId: string, { orgId, deleted }: Which) => 
         and(eq(deleters.orgId, organizations.id), eq(deleters.id, organizations.deletedBy)),
       )
       .where(
-        and(
-          eq(accountMembers.accountId, accountId),
-          deleted ? and(isPerson, or(notDeleted, gt(organizations.purgeAt, sql`now()`))) : signsIn,
-        ),
+        and(eq(accountMembers.accountId, accountId), deleted ? and(isPerson, stillThere) : signsIn),
       )
       .orderBy(asc(organizations.name), asc(organizations.id));
 
