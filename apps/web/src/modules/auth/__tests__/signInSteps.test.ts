@@ -20,7 +20,8 @@ const refused = (code: string, status: number) =>
 const ANSWERS: Record<string, () => Response> = {
   '/core/v1/auth/me': () => refused('UNAUTHORIZED', 401),
   '/core/v1/setup': () => Response.json(SETUP),
-  '/core/v1/auth/sign-in/providers': () => Response.json({ providers: [] }),
+  '/core/v1/auth/sign-in/providers': () =>
+    Response.json({ organization: null, password: false, providers: [] }),
   '/core/v1/auth/sign-in/at': () => Response.json({ redirect: '/core/v1/sign-in/sso?email=x' }),
   '/core/v1/personal/start': () => Response.json({ ok: true }),
 };

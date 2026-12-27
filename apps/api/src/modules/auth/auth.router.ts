@@ -9,7 +9,8 @@ import { getSession, markOnboarded, signIn, recordSignedIn } from '~/modules/aut
 import { listMyOrganizations, switchOrganization } from '~/modules/auth/organizationSwitch.service';
 import { listSignInProviders, signInWithProvider } from '~/modules/auth/providerSignIn.service';
 import { runSetup, setupRequired } from '~/modules/setup/setup.service';
-import { httpOf, scoped, unscoped } from '~/orpc';
+import { type CoreContext, httpOf, scoped, unscoped } from '~/orpc';
+import { oldNameOf } from '~/http/oldAddress';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { finishWithFactor } from '../personal/secondFactor';
@@ -20,6 +21,15 @@ import { memberSecurityRoutes } from './memberSecurity.router';
 import { finishSignIn, startMemberSession } from './memberSession';
 import { openOwnersAccount, signInOptions, signInWithMethod } from './signInOptions';
 import { signOut } from './signOut';
+
+/** A call at a workspace's old address is about that one, unless it names another. */
+const atAddress = <T extends { organizationId?: string; subdomain?: string }>(
+  context: CoreContext,
+  input: T,
+): T =>
+  input.organizationId || input.subdomain
+    ? input
+    : { ...input, subdomain: oldNameOf(httpOf(context).req) };
 
 export const authRouter = {
   ...memberSecurityRoutes,
@@ -47,13 +57,15 @@ export const authRouter = {
       throw fail('SIGN_IN_UNAVAILABLE', "This server doesn't sign in with a password");
     }
 
+    const asked = atAddress(context, input);
+
     // A server many organisations share signs people in as themselves. Naming one organisation
-    // (its employee app) still signs in as its member, there only.
-    if (config.auth.multiOrg && !input.organizationId && !input.subdomain) {
-      return signInWithPassword(context, input);
+    // (its employee app, its own sign-in) still signs in as its member, there only.
+    if (config.auth.multiOrg && !asked.organizationId && !asked.subdomain) {
+      return signInWithPassword(context, asked);
     }
 
-    return finishSignIn(context, await signIn(input, httpOf(context).req.get('host')));
+    return finishSignIn(context, await signIn(asked, httpOf(context).req.get('host')));
   }),
   signInAt: unscoped.auth.signInAt.handler(async ({ input }) => ({
     redirect: (await elsewhere(input.email))?.redirect ?? null,
@@ -62,11 +74,11 @@ export const authRouter = {
     signInWithMethod(context, input),
   ),
   signInProviders: unscoped.auth.signInProviders.handler(({ input, context }) =>
-    listSignInProviders(input, httpOf(context).req.get('host')),
+    listSignInProviders(atAddress(context, input), httpOf(context).req.get('host')),
   ),
   signInRequest: unscoped.auth.signInRequest.handler(({ input }) => readHint(input.hint)),
   workspace: unscoped.auth.workspace.handler(({ input, context }) =>
-    findWorkspace(input, httpOf(context).req.get('host')),
+    findWorkspace(atAddress(context, input), httpOf(context).req.get('host')),
   ),
   organizations: unscoped.auth.organizations.handler(() => listMyOrganizations()),
   switchOrganization: unscoped.auth.switchOrganization.handler(async ({ input, context }) => {
@@ -80,7 +92,10 @@ export const authRouter = {
     return switchOrganization(input.organizationId);
   }),
   signInWithProvider: unscoped.auth.signInWithProvider.handler(async ({ input, context }) =>
-    finishSignIn(context, await signInWithProvider(input, httpOf(context).req.get('host'))),
+    finishSignIn(
+      context,
+      await signInWithProvider(atAddress(context, input), httpOf(context).req.get('host')),
+    ),
   ),
   signInTwoFactor: unscoped.auth.signInTwoFactor.handler(async ({ input, context }) => {
     const person = await finishWithFactor(context, input);
@@ -102,8 +117,8 @@ export const authRouter = {
   me: scoped.auth.me.handler(() => getSession(requestOrgId(), caller('user').userId)),
   onboarded: scoped.auth.onboarded.handler(() => markOnboarded()),
   updateAppearance: scoped.auth.updateAppearance.handler(({ input }) => updateAppearance(input)),
-  requestPasswordReset: unscoped.auth.requestPasswordReset.handler(({ input }) =>
-    requestPasswordReset(input),
+  requestPasswordReset: unscoped.auth.requestPasswordReset.handler(({ input, context }) =>
+    requestPasswordReset(atAddress(context, input)),
   ),
   resetPassword: unscoped.auth.resetPassword.handler(async ({ input, context }) => {
     const { orgId, userId } = await resetPassword(input);

@@ -11,7 +11,7 @@ import {
   withSystem,
 } from '@erxes/core-db';
 import type { InferContractRouterInputs } from '@orpc/contract';
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, exists, isNotNull, ne, sql } from 'drizzle-orm';
 import { atSubdomain, notDeleted } from '~/modules/organizations/live';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
@@ -65,13 +65,38 @@ export const organizationOf = async (input: Named, host: string | undefined) => 
   return rows.length === 1 ? rows[0]?.id : undefined;
 };
 
-/** The sign-in screen's other ways in: the organisation's sign-in providers, by label. */
+/** Whether anyone there signs in with a password of their own, and the organisation's name. */
+const passwordsIn = (orgId: string) =>
+  withOrg(orgId, async (tx) => {
+    const [row] = await tx
+      .select({
+        name: organizations.name,
+        password: sql<boolean>`${exists(
+          tx
+            .select({ one: sql`1` })
+            .from(users)
+            .where(and(isNotNull(users.passwordHash), eq(users.status, 'active'), users.canSignIn)),
+        )}`,
+      })
+      .from(organizations)
+      .limit(1);
+
+    return row;
+  });
+
+/** What the sign-in screen offers an organisation's members besides the server's own ways. */
 export const listSignInProviders = async (input: Inputs['signInProviders'], host?: string) => {
   const orgId = await organizationOf(input, host);
 
-  const providers = orgId ? await providersOf(orgId) : [];
+  const [own, providers] = orgId
+    ? await Promise.all([passwordsIn(orgId), providersOf(orgId)])
+    : [undefined, []];
 
-  return { providers: providers.map(({ plugin, label }) => ({ plugin, label })) };
+  return {
+    organization: own?.name ?? null,
+    password: config.auth.signIn.password && (own?.password ?? false),
+    providers: providers.map(({ plugin, label }) => ({ plugin, label })),
+  };
 };
 
 /** The member with the identity's email, when the provider vouches for it: never an owner. */

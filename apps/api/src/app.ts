@@ -20,6 +20,7 @@ import { answerError, fail } from '~/http/errors';
 import { isDraining } from '~/lib/lifecycle';
 import { publicJwks } from '~/lib/signing';
 import { mcpRoutes } from '~/modules/mcp/mcp.http';
+import { movingRouter } from '~/modules/moving/moving.http';
 import { oauthRoutes } from '~/modules/oauth/oauth.http';
 import { pictureSize, picturesRouter } from '~/modules/customerAuth/customerPictures';
 import { customerCors } from '~/modules/customerAuth/customerPortals';
@@ -110,6 +111,10 @@ export const createApp = (log: Logger = logger): Express => {
   app.set('trust proxy', 'loopback, linklocal, uniquelocal');
   app.use(requestLogger(log));
   app.use(requestContext);
+
+  // A workspace's old address: people's pages go on to today's, calls are answered as here.
+  app.use('/core/v1/arrive', limit.signInMethod);
+  app.use(movingRouter);
 
   // Signed file links stream bytes: before the JSON parser and sign-in.
   app.use('/core/v1/files/signed', limit.upload, signedFilesRouter);

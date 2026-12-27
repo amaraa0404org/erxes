@@ -4,7 +4,9 @@ import express, { type Request, type RequestHandler, type Response, Router } fro
 import { z } from 'zod';
 import { orgBasePath, SIGN_IN_PATH } from '@erxes/core-contract';
 import { config } from '~/config';
+import { personOfCookie } from '~/http/accountSession';
 import { membersOfSession } from '~/http/auth';
+import { oldNameIn, workspaceNamed } from '~/http/oldAddress';
 import { requestedOrg } from '~/http/requestedOrg';
 import { ISSUER, verifyJwt } from '~/lib/signing';
 import { requireOpenToPrograms } from '~/modules/plans/programs';
@@ -19,6 +21,7 @@ import {
 } from './oauthAuthorize';
 import {
   APP_SCOPES,
+  apiAt,
   apiBaseOf,
   clientOf,
   newRedirectRefusal,
@@ -63,7 +66,8 @@ const memberOfSession = async (req: Request, client: OAuthClient) => {
 
   if (chosen) await requireOpenToPrograms(chosen);
 
-  if (!session) return mine.length ? 'outsider' : null;
+  // A member of another workspace alone may have a password of their own in this one too.
+  if (!session) return (await personOfCookie(req)) ? 'outsider' : null;
 
   const [row] = await withOrg(session.orgId, (tx) =>
     tx
@@ -83,6 +87,18 @@ const memberOfSession = async (req: Request, client: OAuthClient) => {
     return null;
 
   return row;
+};
+
+/**
+ * The base an app knows this server by. A browser that comes from an address the workspace had
+ * before says so (`erxesAt`, `pageNow`): the app checks the issuer, and calls on there.
+ */
+const authorizeBaseOf = async (req: Request) => {
+  const at = typeof req.query.erxesAt === 'string' ? req.query.erxesAt : '';
+  const name = oldNameIn(at);
+  const isTheirs = name && (await workspaceNamed(name)) === requestedOrg(req);
+
+  return isTheirs ? apiAt(new URL(at).origin) : apiBaseOf(req);
 };
 
 oauthRouter.get('/authorize', async (req: Request, res: Response) => {
@@ -124,7 +140,7 @@ oauthRouter.get('/authorize', async (req: Request, res: Response) => {
   const checked = checkAuthorization(
     client,
     { ...query, redirect_uri: redirectUri },
-    apiBaseOf(req),
+    await authorizeBaseOf(req),
   );
 
   if ('refused' in checked) {

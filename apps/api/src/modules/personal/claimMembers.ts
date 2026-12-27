@@ -12,8 +12,8 @@ import { z } from 'zod';
 import { config } from '~/config';
 import { inTurn } from '~/lib/inTurn';
 import { signJwt } from '~/lib/signing';
-import { notDeleted } from '~/modules/organizations/live';
-import { isPerson, signsIn, stillThere } from './membership';
+import { notDeleted, stillThere } from '~/modules/organizations/live';
+import { isPerson, signsIn } from './membership';
 
 interface Member {
   orgId: string;

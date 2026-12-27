@@ -9,7 +9,7 @@ import {
   users,
   entitlements,
 } from '@erxes/core-db';
-import { and, asc, count, eq, gt, isNotNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, isNotNull, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Request } from 'express';
 import { config } from '~/config';
@@ -17,7 +17,7 @@ import { extensions, signInMethod } from '~/extensions/extensions';
 import { callerOfRow } from '~/http/members';
 import { workspaceUnavailable } from '~/http/requestedOrg';
 import { inTurn } from '~/lib/inTurn';
-import { notDeleted } from '~/modules/organizations/live';
+import { notDeleted, stillThere } from '~/modules/organizations/live';
 import { currentServerRules } from '~/modules/organizations/serverRules';
 import { heardStanding, standingNow } from '~/modules/plans/standing';
 import type { Person } from './session';
@@ -32,9 +32,6 @@ export const isPerson = and(
 
 /** Such a member, of a workspace that is there to work in. */
 export const signsIn = and(isPerson, notDeleted);
-
-/** Of a workspace that is there, or deleted and not over its last day yet. */
-export const stillThere = or(notDeleted, gt(organizations.purgeAt, sql`now()`));
 
 /** The member a membership stands for, until a reset or the member being disabled ends it. */
 export const isTheirMember = and(

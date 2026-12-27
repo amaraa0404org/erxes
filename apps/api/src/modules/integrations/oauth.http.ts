@@ -8,6 +8,7 @@ import { memberOf } from '~/http/members';
 import { membersOfSession } from '~/http/auth';
 import { appLink, appPageLink } from '~/modules/email/email';
 import { requireOpenToPrograms } from '~/modules/plans/programs';
+import { isCallbackElsewhere } from './callbackAddress';
 import { exchangeCode, openState, signInApp } from './oauth';
 import { saveSignIn } from './signIns';
 
@@ -114,7 +115,8 @@ const callback: RequestHandler = async (req, res, next) => {
 
   if (!signIn) return refuse(res, 400, EXPIRED);
 
-  if (!config.integrations.oauthCallbackUrl) return finish(req, res, next);
+  if (!config.integrations.oauthCallbackUrl && !isCallbackElsewhere(req))
+    return finish(req, res, next);
 
   const { search } = new URL(req.originalUrl, 'http://core');
 

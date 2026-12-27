@@ -99,12 +99,19 @@ export const signInContract = {
     .route({
       method: 'GET',
       path: '/auth/sign-in/providers',
-      summary: 'List the ways to sign in besides email',
+      summary: "List an organisation's own ways to sign in",
       description:
-        "The organisation's sign-in providers, for the sign-in screen: plugins that check a member's login with another system (a company directory), each with the label to show. The organisation is the one `organizationId` (CORE_MULTI_ORG) or `subdomain` names; without CORE_MULTI_ORG, else the one the address or DEFAULT_SUBDOMAIN names; else a self-hosted server's only one; none when that names none",
+        "For the sign-in screen: the organisation's name, whether members there have a password of their own (`signIn` with the organisation named), and its sign-in providers: plugins that check a member's login with another system (a company directory), each with the label to show. The organisation is the one `organizationId` (CORE_MULTI_ORG) or `subdomain` names; without CORE_MULTI_ORG, else the one the address or DEFAULT_SUBDOMAIN names; else a self-hosted server's only one; none when that names none",
     })
     .input(z.object({ subdomain: Subdomain, organizationId: OrganizationId }))
-    .output(z.object({ providers: z.array(SignInProvider) })),
+    .output(
+      z.object({
+        /** Null when the request names none. */
+        organization: z.string().nullable(),
+        password: z.boolean(),
+        providers: z.array(SignInProvider),
+      }),
+    ),
   signInRequest: base
     .route({
       method: 'GET',

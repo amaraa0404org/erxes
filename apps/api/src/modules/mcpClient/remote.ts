@@ -1,3 +1,4 @@
+import { SUBDOMAIN } from '@erxes/core-contract/oldAddresses';
 import type { McpTool } from '@erxes/core-db';
 import {
   Client,
@@ -53,34 +54,29 @@ const watched = () => {
   return { seen, fetch };
 };
 
-const SUBDOMAIN = '{subdomain}';
-
 const hostOf = (url: string | undefined) => (url ? (URL.parse(url)?.hostname ?? null) : null);
 
-const ownHosts = () => {
-  const app = config.app.url;
-  const wildcard = app.includes(`${SUBDOMAIN}.`);
-  const appHost = hostOf(app.replace(SUBDOMAIN, 'x'));
-  const base = wildcard && appHost ? appHost.slice(2) : appHost;
+/** Whether `host` is at one of our addresses: for one with `{subdomain}`, anything under it. */
+const isAt = (host: string, address: string | undefined) => {
+  const own = hostOf(address?.replace(`${SUBDOMAIN}.`, ''));
 
-  return {
-    exact: [
-      base,
-      hostOf(config.integrations.oauthCallbackUrl),
-      config.erxes.aiToken ? hostOf(config.erxes.url) : null,
-    ].filter((host) => host !== null),
-    suffix: wildcard ? base : null,
-  };
+  return (
+    own !== null &&
+    (host === own || Boolean(address?.includes(`${SUBDOMAIN}.`) && host.endsWith(`.${own}`)))
+  );
 };
 
 export const isErxesHost = (url: string) => {
   const host = hostOf(url)?.toLowerCase();
 
-  if (!host) return false;
+  const own = [
+    config.app.url,
+    ...config.app.oldUrls,
+    config.integrations.oauthCallbackUrl,
+    config.erxes.aiToken ? config.erxes.url : undefined,
+  ];
 
-  const own = ownHosts();
-
-  return own.exact.includes(host) || Boolean(own.suffix && host.endsWith(`.${own.suffix}`));
+  return Boolean(host && own.some((address) => isAt(host, address)));
 };
 
 const ensureExternal = (url: string) => {

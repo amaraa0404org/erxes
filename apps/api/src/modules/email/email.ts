@@ -224,15 +224,16 @@ const organizationHere = async (client: Db) => {
   return organization;
 };
 
+/** An address of this server's settings, with the scope's organisation's subdomain (`withOrg`). */
+export const atOrganization = async (client: Db, address: string) =>
+  address.replace('{subdomain}', (await organizationHere(client))?.subdomain ?? '');
+
 /**
  * An address on the scope's organisation's erxes server (`withOrg`): `APP_URL`, with its
  * subdomain. For core addresses (`/core/v1/…`) and origins; an app page is `appPageLink`.
  */
-export const appLink = async (client: Db, path: string) => {
-  const organization = await organizationHere(client);
-
-  return `${config.app.url.replace('{subdomain}', organization?.subdomain ?? '')}${path}`;
-};
+export const appLink = (client: Db, path: string) =>
+  atOrganization(client, `${config.app.url}${path}`);
 
 /**
  * A link to app page `path` (`/reset-password?token=…`) in the scope's organisation. Under

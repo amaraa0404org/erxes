@@ -363,6 +363,8 @@ const memberIn = (claims: SessionClaims) => ({
   orgId: claims.org,
   sessionVersion: claims.sv,
   sessionId: claims.sid,
+  /** Unix seconds of the sign-in. */
+  since: claims.auth_time ?? claims.iat,
   endsAt: new Date(signInEndsAt(claims) * 1000),
 });
 

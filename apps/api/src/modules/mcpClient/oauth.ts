@@ -13,7 +13,7 @@ import { config } from '~/config';
 import { coreKey } from '~/lib/coreKey';
 import { hmacSha256, randomToken, safeEqual, sha256 } from '~/lib/crypto';
 import { fetchOutbound } from '~/lib/outbound';
-import { providerLink } from '~/modules/integrations/oauth';
+import { providerLink } from '~/modules/integrations/callbackAddress';
 import type { Sealed } from './credentials';
 
 const CALLBACK_PATH = '/core/v1/mcp-servers/oauth/callback';

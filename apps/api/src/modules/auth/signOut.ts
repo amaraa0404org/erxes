@@ -9,6 +9,7 @@ import { requestedOrg } from '~/http/requestedOrg';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { forgetAssistantSession } from '~/modules/notifications/assistantPush';
 import { type CoreContext, httpOf } from '~/orpc';
+import { rememberLeft } from '../moving/left';
 import { membershipsOf } from '../personal/membership';
 import { forgetMemberConfirmed } from './memberSecurity';
 
@@ -51,6 +52,8 @@ const endPerson = async (req: Request, res: Response, { accountId, sessionId }: 
 
   await Promise.all(memberships.map((row) => forgetSession({ ...row, sessionId })));
   await endAccountSession(req, res);
+
+  return memberships;
 };
 
 /** Whose session a call that signs out works with: as `authenticate` finds it. */
@@ -72,7 +75,9 @@ export const signOut = async (context: CoreContext) => {
 
   if (member) await endMember(req, res, member);
 
-  if (person) await endPerson(req, res, person);
+  const theirs = person ? await endPerson(req, res, person) : [];
+
+  await rememberLeft(req, res, [...(member ? [member] : []), ...theirs]);
 
   return { ok: true as const };
 };
