@@ -130,7 +130,13 @@ const show = async (
         createElement(
           WorkspacesContext,
           {
-            value: { personal: true, homeOrgId: 'lake', organizations: [current], current },
+            value: {
+              personal: true,
+              scoped: true,
+              homeOrgId: 'lake',
+              organizations: [current],
+              current,
+            },
           },
           createElement(
             MemoryRouter,

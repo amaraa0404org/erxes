@@ -1,11 +1,16 @@
 import { env } from 'cloudflare:workers';
+import { pemKeysIn, secretsIn } from '~/lib/keyLists';
 import { awakeCore } from './awakeCore';
 import { answersCalls, coreNamed, deploysCore, isSettled } from './cores';
-import { BACKGROUND, coreFor } from './route';
+import { BACKGROUND, coreFor, type RouteSettings } from './route';
 
 export { Core } from './core';
 
-const SECRETS = { jwtSecret: env.CORE_JWT_SECRET, signingKey: env.CORE_SIGNING_KEY };
+const SETTINGS: RouteSettings = {
+  jwtSecrets: [env.CORE_JWT_SECRET, ...secretsIn(env.CORE_JWT_SECRETS_RETIRED)],
+  signingKeys: [env.CORE_SIGNING_KEY, env.CORE_SIGNING_KEYS_RETIRED].flatMap(pemKeysIn),
+  oldUrls: secretsIn(env.APP_URLS_RETIRED),
+};
 
 /**
  * `/core/health`: 503 once the deployed core has said nothing for three minutes. Few people would
@@ -33,7 +38,7 @@ export default {
   fetch: async (request: Request) => {
     if (new URL(request.url).pathname === '/core/health') return health();
 
-    const core = await awakeCore(request, await coreFor(request, SECRETS));
+    const core = await awakeCore(request, await coreFor(request, SETTINGS));
 
     return core.fetch(request);
   },

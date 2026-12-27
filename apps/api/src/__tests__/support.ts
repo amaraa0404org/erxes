@@ -30,7 +30,8 @@ export type TestCaller =
 
 const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 
-const SESSION = 'erxes_session=';
+/** A session's cookie being set, or taken away with an empty value. */
+const SESSION = /^(erxes_session\w*)=([^;]*)/;
 
 /** The typed clients of the core at `base`, wherever it runs. */
 export const clientsOf = (base: () => string) => {
@@ -119,14 +120,22 @@ export const useTestServer = (log?: Logger) => {
   const clients = clientsOf(() => base);
 
   /**
-   * The UI's view of core: a client that keeps the session cookie core sets
-   * and sends it back, from core's own origin, the way a browser does.
-   * `cookie()` is that cookie (`erxes_session=…`), or '' before a sign-in.
+   * The UI's view of core: a client that keeps the session cookies core sets
+   * and sends them back, from core's own origin, the way a browser does.
+   * `cookie()` is those (`erxes_session=…`), or '' while it has none.
    * `browser(cookie)` starts from a cookie another browser had. `inOrg(orgId)` is a tab of the
    * same browser that works in a linked organisation (`X-Erxes-Org`).
    */
   const browser = (initial = '') => {
-    let cookie = initial;
+    const jar = new Map(
+      initial.split('; ').flatMap((pair): [string, string][] => {
+        const [name = '', ...value] = pair.split('=');
+
+        return name ? [[name, value.join('=')]] : [];
+      }),
+    );
+
+    const cookie = () => [...jar].map(([name, value]) => `${name}=${value}`).join('; ');
 
     const tab = (org?: string): CoreClient =>
       createORPCClient(
@@ -134,21 +143,25 @@ export const useTestServer = (log?: Logger) => {
           url: () => `${base}${CORE_API_PREFIX}`,
           headers: () => ({
             origin: base,
-            ...(cookie ? { cookie } : {}),
+            ...(jar.size ? { cookie: cookie() } : {}),
             ...(org ? { 'x-erxes-org': org } : {}),
           }),
           fetch: async (request, init) => {
             const response = await fetch(request, init);
-            const session = response.headers.getSetCookie().find((set) => set.startsWith(SESSION));
 
-            if (session !== undefined) cookie = session.split(';')[0] ?? '';
+            for (const set of response.headers.getSetCookie()) {
+              const [, name = '', value = ''] = SESSION.exec(set) ?? [];
+
+              if (value) jar.set(name, value);
+              else jar.delete(name);
+            }
 
             return response;
           },
         }),
       );
 
-    return { api: tab(), inOrg: tab, cookie: () => cookie };
+    return { api: tab(), inOrg: tab, cookie };
   };
 
   return {

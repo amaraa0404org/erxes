@@ -29,6 +29,7 @@ const NORTHWIND = workspace('northwind', 'Northwind', 'Member');
 
 const stateOf = (personal: boolean, ...organizations: (typeof ACME)[]): WorkspaceState => ({
   personal,
+  scoped: true,
   homeOrgId: ACME.orgId,
   organizations,
   current: ACME,

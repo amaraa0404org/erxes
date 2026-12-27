@@ -15,7 +15,7 @@ import type { Request, Response } from 'express';
 import { createLocalJWKSet, jwtVerify } from 'jose';
 import { z } from 'zod';
 import { config } from '~/config';
-import { forgetWorkspaces } from '~/http/accountSession';
+import { oldNameOf } from '~/http/oldAddress';
 import { startSession } from '~/http/session';
 import { lockOrganization } from '~/lib/locks';
 import { oneRow } from '~/lib/rows';
@@ -202,7 +202,7 @@ const refused = (res: Response, subdomain: string, status: 'off' | 'invalid') =>
  */
 export const supportLogin = async (req: Request, res: Response) => {
   const host = req.get('x-forwarded-host') ?? req.get('host');
-  const named = typeof req.query.workspace === 'string' ? req.query.workspace : '';
+  const named = typeof req.query.workspace === 'string' ? req.query.workspace : oldNameOf(req);
   const subdomain = (config.auth.multiOrg ? named : subdomainFromHost(host)) ?? '';
   const token = typeof req.query.token === 'string' ? req.query.token : '';
 
@@ -225,7 +225,5 @@ export const supportLogin = async (req: Request, res: Response) => {
 
   req.log.info({ orgId, staffId: staff.sub }, 'erxes support entered');
   await startSession(req, res, { userId: member.id, orgId, sessionVersion: member.sessionVersion });
-  // The admin may be signed in to an account of their own here: its workspaces aren't this visit's.
-  forgetWorkspaces(req, res);
   res.redirect(302, config.auth.multiOrg ? orgBasePath(orgId) : '/');
 };

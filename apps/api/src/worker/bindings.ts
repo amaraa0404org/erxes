@@ -35,6 +35,10 @@ export interface CoreEnv {
   FAILURES?: { writeDataPoint: (point: { indexes: [string]; blobs: string[] }) => void };
   /** The deploy this code came with. */
   VERSION: { id: string; timestamp: string };
+  /** Settings the Worker's own route reads too (`route.ts`). */
   CORE_JWT_SECRET: string;
+  CORE_JWT_SECRETS_RETIRED?: string;
   CORE_SIGNING_KEY: string;
+  CORE_SIGNING_KEYS_RETIRED?: string;
+  APP_URLS_RETIRED?: string;
 }

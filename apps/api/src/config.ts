@@ -128,6 +128,8 @@ export const config = {
   },
   auth: {
     jwtSecret: env.CORE_JWT_SECRET ?? 'erxes-core-local-development-secret',
+    /** Previous secrets: what they signed (sessions, file links) stays good until it ends. */
+    retiredJwtSecrets: env.CORE_JWT_SECRETS_RETIRED,
     accessTokenTtlSeconds: env.CORE_ACCESS_TOKEN_TTL_SECONDS,
     /** Browser session (HttpOnly cookie) length. */
     sessionHours: env.CORE_SESSION_HOURS,
@@ -188,7 +190,7 @@ export const config = {
     /** Previous keys (PEM, public or private), still published so older signatures verify. */
     retiredSigningKeys: env.CORE_SIGNING_KEYS_RETIRED,
     encryptionKey: env.CORE_ENCRYPTION_KEY ?? 'erxes-core-local-development-encryption-key',
-    retiredEncryptionKeys: (env.CORE_ENCRYPTION_KEYS_RETIRED ?? '').split(/[\s,]+/).filter(Boolean),
+    retiredEncryptionKeys: env.CORE_ENCRYPTION_KEYS_RETIRED,
   },
   /**
    * A server of its own where people sign in, for erxes and other sites
@@ -208,6 +210,8 @@ export const config = {
      * by the organisation's (`https://{subdomain}.erxes.io`).
      */
     url: env.APP_URL,
+    /** Where workspaces were before (docs/moving-address.md), as `https://{subdomain}.example.com`. */
+    oldUrls: env.APP_URLS_RETIRED,
   },
   email: {
     /**

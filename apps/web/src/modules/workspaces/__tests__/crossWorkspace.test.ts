@@ -50,6 +50,7 @@ const pageAt = async (pathname: string) => {
 
 const stateOf = (current: typeof HOME, organizations = [HOME, OTHER]) => ({
   personal: true,
+  scoped: true,
   homeOrgId: HOME.orgId,
   organizations,
   current,

@@ -270,7 +270,7 @@ describe('erxes support visits', { timeout: 300_000 }, () => {
     });
   });
 
-  it('takes over a browser signed in as a person, who keeps no list of workspaces', async () => {
+  it('visits beside the account the browser is signed in to', async () => {
     const { multiOrg } = config.auth;
 
     config.auth.multiOrg = true;
@@ -299,19 +299,18 @@ describe('erxes support visits', { timeout: 300_000 }, () => {
         { redirect: 'manual', headers: { cookie: cookies.join('; ') } },
       );
 
-      const set = response.headers.getSetCookie();
-
-      const session = set.find((item) => item.startsWith('erxes_session='))?.split(';')[0];
+      const set = response.headers.getSetCookie().map((item) => item.split(';')[0] ?? '');
+      const browser = t.browser([...cookies, ...set].join('; '));
 
       expect(response.headers.get('location')).toBe(`/o/${t.ids.org}`);
-      expect(set).toEqual(
-        expect.arrayContaining([
-          expect.stringMatching(/^erxes_workspaces=;.*Expires=Thu, 01 Jan 1970/),
-        ]),
-      );
-      await expect(t.browser(session).inOrg(t.ids.org).auth.me({})).resolves.toMatchObject({
+      await expect(browser.inOrg(t.ids.org).auth.me({})).resolves.toMatchObject({
         user: { isSupport: true },
       });
+      // Their own account stays theirs, and has nothing of the visit.
+      const theirs = await browser.api.personal.get({});
+
+      expect(theirs.email).toBe(email);
+      expect(theirs.organizations.map(({ orgId }) => orgId)).not.toContain(t.ids.org);
     } finally {
       config.auth.multiOrg = multiOrg;
     }

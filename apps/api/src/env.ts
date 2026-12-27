@@ -6,10 +6,12 @@ import {
   flag,
   list,
   oauthApps,
+  oldAddresses,
   optional,
   overrideUrl,
   pluginKeys,
   positive,
+  secrets,
   supportJwks,
   text,
 } from './envFields';
@@ -43,6 +45,7 @@ const Env = z
     CORE_SETUP: flag,
 
     CORE_JWT_SECRET: text,
+    CORE_JWT_SECRETS_RETIRED: secrets,
     CORE_ACCESS_TOKEN_TTL_SECONDS: positive(3600),
     CORE_SESSION_HOURS: positive(12),
     CORE_MULTI_ORG: flag,
@@ -57,11 +60,13 @@ const Env = z
     CORE_SIGNING_KEY_DEV_FILE: text,
     CORE_SIGNING_KEYS_RETIRED: text,
     CORE_ENCRYPTION_KEY: text,
-    CORE_ENCRYPTION_KEYS_RETIRED: text,
+    CORE_ENCRYPTION_KEYS_RETIRED: secrets,
     CORE_PLUGIN_KEYS: pluginKeys,
     PLUGINS_AUTO_INSTALL: flag,
 
     APP_URL: baseUrl('http://localhost:3500'),
+    // Where workspaces were before, for whoever still goes there (docs/moving-address.md).
+    APP_URLS_RETIRED: oldAddresses,
 
     EMAIL_DRIVER: optional(z.enum(EMAIL_DRIVERS)),
     EMAIL_SMTP_URL: text,
@@ -193,6 +198,14 @@ const Env = z
         code: 'custom',
         message:
           'CORE_MULTI_ORG serves every organisation at one address: set APP_URL to it, without {subdomain}',
+      });
+    }
+
+    if (env.APP_URLS_RETIRED.length && !env.CORE_MULTI_ORG) {
+      ctx.addIssue({
+        code: 'custom',
+        message:
+          'APP_URLS_RETIRED sends people from the addresses workspaces had to the one they share now: set CORE_MULTI_ORG too',
       });
     }
 

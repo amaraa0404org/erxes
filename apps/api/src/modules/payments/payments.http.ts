@@ -3,9 +3,8 @@ import { eq } from 'drizzle-orm';
 import { type Request, Router } from 'express';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
-import { safeEqual } from '~/lib/crypto';
 import { refreshForCallback } from './invoiceChecks';
-import { callbackSignature, refresh, settleable } from './invoiceState';
+import { isCallbackSignature, refresh, settleable } from './invoiceState';
 
 /** Where the invoice's caller wants the payer back (`returnUrl` on create). */
 const ReturnTo = z.object({ returnUrl: z.url({ protocol: /^https?$/ }).optional() });
@@ -31,7 +30,7 @@ const returnPage = (paid: boolean) => {
 const ownerOf = async (req: Request) => {
   const { id, sig } = Params.parse(req.params);
 
-  if (!safeEqual(sig, callbackSignature(id))) throw fail('INVALID_SIGNATURE', 'Invalid signature');
+  if (!isCallbackSignature(id, sig)) throw fail('INVALID_SIGNATURE', 'Invalid signature');
 
   const [owner] = await withSystem('payment callback lookup', (tx) =>
     tx

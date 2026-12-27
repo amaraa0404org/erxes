@@ -21,7 +21,7 @@ const SESSION = { token: 'first', expiresAt: '2026-01-01T00:05:00.000Z', apiUrl:
 /** What core answers each of the start's calls, asked for alone or together. */
 const core = {
   me: { permissions: ['contacts.view'] },
-  workspaces: { personal: true, homeOrgId: 'acme', organizations: [] },
+  workspaces: { personal: true, scoped: true, homeOrgId: 'acme', organizations: [] },
   person: { fullName: 'Pat' },
   plugins: { data: [{ name: 'tms' }] },
   plan: { plan: null },

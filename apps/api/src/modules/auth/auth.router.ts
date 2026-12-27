@@ -1,57 +1,25 @@
 import { SIGN_IN_START } from '@erxes/core-contract/workspacePaths';
-import { caller, requestOrgId, runAs, withOrg, withSystem } from '@erxes/core-db';
+import { caller, requestOrgId, withSystem } from '@erxes/core-db';
 import { completeTwoFactor } from '~/modules/auth/twoFactor.service';
 import { acceptInvitation, invitationInfo } from '~/modules/auth/tokens.service';
 import { findWorkspace } from '~/modules/auth/workspace.service';
 import { requestPasswordReset, resetPassword } from '~/modules/auth/passwordReset.service';
-import { forgetAssistantSession } from '~/modules/notifications/assistantPush';
-import { memberOf } from '~/http/members';
-import { sessionClaims } from '~/http/auth';
-import { recordAudit } from '~/modules/audit/audit.service';
-import { sessionCookieOptions } from '~/http/cookies';
-import { SESSION_COOKIE } from '~/http/readCookies';
 import { updateAppearance } from '~/modules/auth/account.service';
 import { getSession, markOnboarded, signIn, recordSignedIn } from '~/modules/auth/auth.service';
 import { listMyOrganizations, switchOrganization } from '~/modules/auth/organizationSwitch.service';
 import { listSignInProviders, signInWithProvider } from '~/modules/auth/providerSignIn.service';
 import { runSetup, setupRequired } from '~/modules/setup/setup.service';
-import { httpOf, scoped, unscoped, type CoreContext } from '~/orpc';
+import { httpOf, scoped, unscoped } from '~/orpc';
 import { config } from '~/config';
-import { endAccountSession, personOfCookie } from '~/http/accountSession';
 import { fail } from '~/http/errors';
-import { membershipsOf } from '../personal/membership';
 import { finishWithFactor } from '../personal/secondFactor';
 import { registrationOpen } from '../personal/session';
 import { elsewhere, signInWithPassword } from '../personal/signIn';
 import { readHint } from '../signInServer/hints';
-import { forgetMemberConfirmed } from './memberSecurity';
 import { memberSecurityRoutes } from './memberSecurity.router';
 import { finishSignIn, startMemberSession } from './memberSession';
 import { openOwnersAccount, signInOptions, signInWithMethod } from './signInOptions';
-
-/** The member's phone stops getting this session's notifications, and the log says they left. */
-const forgetSession = async (session: { orgId: string; userId: string; sessionId: string }) => {
-  const member = await memberOf(session.orgId, session.userId);
-
-  if (!member) return;
-
-  await withOrg(session.orgId, (tx) =>
-    runAs(member, async () => {
-      await forgetAssistantSession(tx, session.sessionId);
-      await recordAudit(tx, {
-        action: 'auth.signed_out',
-        targetType: 'user',
-        targetId: session.userId,
-      });
-    }),
-  );
-};
-
-const endSession = (context: CoreContext) => {
-  const { req, res } = httpOf(context);
-
-  res.clearCookie(SESSION_COOKIE, { ...sessionCookieOptions(req), maxAge: undefined });
-};
+import { signOut } from './signOut';
 
 export const authRouter = {
   ...memberSecurityRoutes,
@@ -130,28 +98,7 @@ export const authRouter = {
 
     return session;
   }),
-  signOut: unscoped.auth.signOut.handler(async ({ context }) => {
-    const { req, res } = httpOf(context);
-    const person = await personOfCookie(req);
-
-    const member = person ? null : await sessionClaims(req, { bearer: true });
-
-    if (member) await forgetMemberConfirmed(member);
-
-    const signedIn = person
-      ? (await membershipsOf(person.accountId)).map((row) => ({
-          ...row,
-          sessionId: person.sessionId,
-        }))
-      : [member].flatMap((claims) => claims ?? []);
-
-    await Promise.all(signedIn.map(forgetSession));
-
-    if (person) await endAccountSession(req, res);
-    else endSession(context);
-
-    return { ok: true as const };
-  }),
+  signOut: unscoped.auth.signOut.handler(({ context }) => signOut(context)),
   me: scoped.auth.me.handler(() => getSession(requestOrgId(), caller('user').userId)),
   onboarded: scoped.auth.onboarded.handler(() => markOnboarded()),
   updateAppearance: scoped.auth.updateAppearance.handler(({ input }) => updateAppearance(input)),

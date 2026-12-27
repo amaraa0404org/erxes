@@ -40,6 +40,7 @@ const NORTHWIND = {
 
 const stateIn = (current: typeof TUUL, organizations = [TUUL, NORTHWIND]): WorkspaceState => ({
   personal: true,
+  scoped: true,
   homeOrgId: TUUL.orgId,
   organizations,
   current,

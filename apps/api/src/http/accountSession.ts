@@ -61,10 +61,12 @@ export const rememberWorkspaces = async (req: Request, res: Response, accountId:
   );
 
   res.cookie(WORKSPACES_COOKIE, token, sessionCookieOptions(req));
+
+  return workspaces;
 };
 
 /** This browser's calls no longer say which workspaces a person has. */
-export const forgetWorkspaces = (req: Request, res: Response) => {
+const forgetWorkspaces = (req: Request, res: Response) => {
   res.clearCookie(WORKSPACES_COOKIE, { ...sessionCookieOptions(req), maxAge: undefined });
 };
 

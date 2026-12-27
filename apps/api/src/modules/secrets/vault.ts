@@ -2,6 +2,7 @@ import { type Db, newId, requestOrgId, secrets, withSystem } from '@erxes/core-d
 import { and, asc, eq, gt, ne, sql } from 'drizzle-orm';
 import { config } from '~/config';
 import { notFound } from '~/http/errors';
+import { jwtSecrets } from '~/lib/coreKey';
 import { decrypt, deriveKey, encrypt, sha256 } from '~/lib/crypto';
 import { repeatWhile } from '~/lib/sequence';
 import { logger } from '~/logger';
@@ -45,9 +46,11 @@ export const openPersonal = (value: string, bound: string) => {
   return decrypt(key, value.slice(separator + 1), 'account:' + bound);
 };
 
-const legacyKeys = [config.auth.encryptionKey, config.auth.jwtSecret].map((secret) =>
-  deriveKey(secret, 'erxes-core-secrets-v1'),
-);
+const legacyKeys = [
+  config.auth.encryptionKey,
+  ...config.auth.retiredEncryptionKeys,
+  ...jwtSecrets(),
+].map((secret) => deriveKey(secret, 'erxes-core-secrets-v1'));
 
 const boundTo = ({ orgId, id, owner }: Identity) => JSON.stringify([orgId, id, owner]);
 

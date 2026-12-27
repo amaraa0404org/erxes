@@ -19,7 +19,7 @@ import { stubbed } from './sessionStub';
 
 vi.mock('~/modules/auth/session', async () => (await import('./sessionStub')).sessionModule);
 
-const ACCOUNT = { personal: true, homeOrgId: 'o1', organizations: [], current: null };
+const ACCOUNT = { personal: true, scoped: true, homeOrgId: 'o1', organizations: [], current: null };
 
 const renderWithAccount = () =>
   render(createElement(WorkspacesContext, { value: ACCOUNT }, createElement(MainOnboarding)));

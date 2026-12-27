@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { Router, type Request } from 'express';
 import { sessionLives } from '~/http/accountSession';
 import { sessionClaims } from '~/http/auth';
+import { hasEnded } from '~/http/endedSessions';
 import { fail } from '~/http/errors';
 import { membershipsOf } from '~/modules/personal/membership';
 import { standingNow } from '~/modules/plans/standing';
@@ -60,6 +61,7 @@ const endReason = async (req: Request, member: Member) => {
         status: users.status,
         sessionVersion: users.sessionVersion,
         standing: standingNow(eq(entitlements.orgId, users.orgId)),
+        signedOut: hasEnded(tx, req.sessionId ?? ''),
       })
       .from(users)
       .where(eq(users.id, member.userId))
@@ -68,8 +70,8 @@ const endReason = async (req: Request, member: Member) => {
 
   if (user?.status !== 'active') return 'member-inactive';
 
-  // Password changed, reset, or signed out everywhere.
-  if (user.sessionVersion !== req.sessionVersion) return 'session-ended';
+  // Password changed, reset, signed out everywhere, or this session signed out.
+  if (user.sessionVersion !== req.sessionVersion || user.signedOut) return 'session-ended';
 
   // Closed, and the signal didn't reach this server.
   return user.standing === 'active' ? null : 'reconnect';

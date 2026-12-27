@@ -12,8 +12,7 @@ import {
 import { automations, type Db } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { coreKey } from '~/lib/coreKey';
-import { hmacSha256 } from '~/lib/crypto';
+import { coreSigner } from '~/lib/coreKey';
 import { appTriggerTypes } from '~/modules/integrations/appCatalog';
 import { appLink } from '~/modules/email/email';
 import { REPLY_ACTION } from './actions/reply';
@@ -28,11 +27,12 @@ type AutomationRow = typeof automations.$inferSelect;
 
 type HookTrigger = Extract<AutomationDefinition['trigger'], { kind: 'webhook' }>;
 
-export const hookSignature = (automationId: string) =>
-  hmacSha256(coreKey('erxes-automation-hook-v1'), automationId, 'base64url');
+const hookSigner = coreSigner('erxes-automation-hook-v1');
+
+export const isHookSignature = hookSigner.isSigned;
 
 const hookPath = (automationId: string) =>
-  `/core/v1/automations/hooks/${automationId}/${hookSignature(automationId)}`;
+  `/core/v1/automations/hooks/${automationId}/${hookSigner.sign(automationId)}`;
 
 export const withHookUrls = async <T extends { id: string; state: AutomationRow['state'] }>(
   client: Db,

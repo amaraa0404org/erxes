@@ -40,6 +40,7 @@ const open = async (member: string) => {
 
   client.setQueryData(orpc.workspaces.list.queryKey(), {
     personal: false,
+    scoped: true,
     homeOrgId: 'gobi',
     organizations: [
       {

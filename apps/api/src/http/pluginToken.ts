@@ -10,6 +10,6 @@ export const PluginClaims = z.object({
   scope: z.string().optional(),
 });
 
-/** The organisation a plugin's token signed with core's `signingKey` is for; none for any other. */
-export const pluginOrg = async (token: string, signingKey: string) =>
-  (await readSigned(token, signingKey, PLUGIN_TOKEN, PluginClaims))?.org;
+/** The organisation a plugin's token signed with one of core's keys is for; none for any other. */
+export const pluginOrg = async (token: string, signingKeys: string[]) =>
+  (await readSigned(token, signingKeys, PLUGIN_TOKEN, PluginClaims))?.org;

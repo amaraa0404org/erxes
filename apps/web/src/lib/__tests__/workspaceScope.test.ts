@@ -7,7 +7,7 @@ const clientAt = async (pathname: string) => {
   vi.stubGlobal('window', { location: new URL(`https://erxes.example${pathname}`) });
 
   const requests: Request[] = [];
-  const workspaces = { enabled: true, homeOrgId: 'home', organizations: [] };
+  const workspaces = { enabled: true, scoped: true, homeOrgId: 'home', organizations: [] };
 
   vi.stubGlobal(
     'fetch',

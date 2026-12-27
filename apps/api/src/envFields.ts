@@ -4,9 +4,11 @@ import {
   AssistantModelId,
   BuiltinAssistantProvider,
 } from '@erxes/core-contract';
+import { isPattern } from '@erxes/core-contract/oldAddresses';
 import { BOOLEAN_STRINGS } from '@erxes/core-db/enums';
 import { z } from 'zod';
 import { isPublicKey } from '~/lib/crypto';
+import { secretsIn } from '~/lib/keyLists';
 
 /** The kinds of value `env.ts` reads. Blank counts as unset; values are trimmed. */
 export const optional = <T extends z.ZodType>(schema: T) =>
@@ -35,6 +37,22 @@ export const list = optional(z.string()).transform((value) =>
     .map((entry) => entry.trim())
     .filter(Boolean),
 );
+
+/** Addresses workspaces had before, each with `{subdomain}` where the workspace's name was. */
+export const oldAddresses = list
+  .transform((patterns) => patterns.map((pattern) => pattern.replace(/\/+$/, '')))
+  .pipe(
+    z.array(
+      z
+        .string()
+        .refine(
+          (pattern) => /^https?:\/\//.test(pattern) && isPattern(pattern),
+          'addresses such as https://{subdomain}.old.example.com, comma-separated',
+        ),
+    ),
+  );
+
+export const secrets = optional(z.string()).transform(secretsIn);
 
 const OAuthApp = z.object({ clientId: z.string().min(1), clientSecret: z.string().min(1) });
 

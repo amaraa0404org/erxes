@@ -10,7 +10,7 @@ const NARA = { email: 'nara@example.test', fullName: 'Nara Bat', password: 'Pers
 
 /** The workspaces the routing cookie names; undefined without one core signed. */
 const workspacesIn = (cookies: Record<string, string | undefined>) =>
-  verifyWorkspacesToken(cookies[WORKSPACES_COOKIE] ?? '', config.auth.signingKey ?? '');
+  verifyWorkspacesToken(cookies[WORKSPACES_COOKIE] ?? '', [config.auth.signingKey ?? '']);
 
 describe('where a person is signed in', () => {
   useTestDatabase();

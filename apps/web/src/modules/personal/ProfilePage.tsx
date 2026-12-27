@@ -41,6 +41,7 @@ const p = paths.personal;
 const workspacesOf = (person: PersonalIdentity): WorkspaceState => ({
   personal: true,
   // As `workspaces.list` names it for a person: their first workspace, so tabs stay theirs.
+  scoped: true,
   homeOrgId: person.organizations[0]?.orgId ?? '',
   organizations: person.organizations,
   current: null,

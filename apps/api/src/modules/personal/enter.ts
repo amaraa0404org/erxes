@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { forwardCookies, rememberWorkspaces } from '~/http/accountSession';
 import { config } from '~/config';
+import { forgetMemberSessions } from '~/http/memberSessions';
 import { signJwt, verifyJwt } from '~/lib/signing';
 import { httpOf, type CoreContext } from '~/orpc';
 import { recordPersonalEvent } from './activity';
@@ -57,13 +58,22 @@ export const arrive = async (
 ) => {
   const { req, res } = httpOf(context);
 
-  forwardCookies(res, headers);
-
   // A sign-in server knows no workspaces: erxes does this when they get there.
-  if (config.signInServer.home) return;
+  if (!config.signInServer.home) {
+    await claimMembers(accountId, email);
 
-  await claimMembers(accountId, email);
-  await rememberWorkspaces(req, res, accountId);
+    const workspaces = await rememberWorkspaces(req, res, accountId);
+
+    // Whoever used this browser before may have left their own session in one of them.
+    await forgetMemberSessions(
+      req,
+      res,
+      workspaces.map(({ orgId }) => orgId),
+    );
+  }
+
+  // Last: a member's session from before had a cookie of this name, and the browser keeps the last.
+  forwardCookies(res, headers);
 };
 
 /** Signs a proved person in on this browser. */
