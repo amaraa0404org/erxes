@@ -40,7 +40,10 @@ export const useWorkspaceName = (setup: SetupStatus | undefined) => {
     orpc.auth.signInProviders.queryOptions({ input: asked, enabled, retry: false }),
   );
 
-  return { isPending: enabled && isPending, name: data?.password ? data.organization : null };
+  // Elsewhere the sign-in page asks the same for itself, and stays the page it is.
+  const name = enabled && data?.password ? data.organization : null;
+
+  return { isPending: enabled && isPending, name };
 };
 
 export const isSignedOut = (error: unknown) => isApiError(error, 'UNAUTHORIZED');
