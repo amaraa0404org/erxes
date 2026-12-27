@@ -4,6 +4,8 @@ import { config } from '~/config';
 import { randomToken, sha256 } from '~/lib/crypto';
 import { useTestDatabase } from './db';
 import { ACME, GLOBEX, TODAY, useMovedWorkspaces } from './moving.fixture';
+import { CONTACTS } from './orgApps.fixture';
+import { PAT_GLOBEX } from './workspaces.fixture';
 
 const REDIRECT = 'https://assistant.example/return';
 
@@ -131,6 +133,29 @@ describe('OAuth over a workspace’s old address', () => {
     expect(await issuerFor(GLOBEX)).toBe('invalid_target');
     expect(await issuerFor('https://evil.example')).toBe('invalid_target');
     expect(await issuerFor('http://acme.old.example')).toBe('invalid_target');
+  });
+
+  it('asks a member of another workspace alone to sign in to the one whose app it is', async () => {
+    const pat = await t.patAtAcme();
+
+    await pat.open(`${ACME}/`);
+
+    const made = await pat.call(
+      `${TODAY}/core/v1/api-keys`,
+      { ...CONTACTS, name: 'Zapier', type: 'oauth' },
+      { 'x-erxes-org': t.ids.acme },
+    );
+
+    const app = z.object({ apiKey: z.object({ id: z.string() }) }).parse(await made.json()).apiKey;
+    const stranger = await t.inAt(GLOBEX, PAT_GLOBEX);
+
+    await stranger.open(`${GLOBEX}/`);
+
+    const asked = await stranger.visit(authorizeAt(TODAY, app.id, randomToken(32)));
+    const signIn = new URL(asked.headers.get('location') ?? '', TODAY);
+
+    expect(signIn.pathname).toBe('/sign-in');
+    expect(queryOf(signIn.searchParams.get('next') ?? '').get('erxesOrg')).toBe(t.ids.acme);
   });
 
   it('finishes a service’s sign-in that comes back to the old one where the session is', async () => {

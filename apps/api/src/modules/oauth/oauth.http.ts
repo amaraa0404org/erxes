@@ -2,7 +2,7 @@ import { organizations, users, withOrg } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
 import express, { type Request, type RequestHandler, type Response, Router } from 'express';
 import { z } from 'zod';
-import { orgBasePath, SIGN_IN_PATH } from '@erxes/core-contract';
+import { ORG_QUERY, orgBasePath, SIGN_IN_PATH } from '@erxes/core-contract';
 import { config } from '~/config';
 import { personOfCookie } from '~/http/accountSession';
 import { membersOfSession } from '~/http/auth';
@@ -27,6 +27,7 @@ import {
   newRedirectRefusal,
   type OAuthClient,
   oauthError,
+  originOf,
   param,
   ORG_APP_SCOPE,
   redirectAllowed,
@@ -66,8 +67,12 @@ const memberOfSession = async (req: Request, client: OAuthClient) => {
 
   if (chosen) await requireOpenToPrograms(chosen);
 
-  // A member of another workspace alone may have a password of their own in this one too.
-  if (!session) return (await personOfCookie(req)) ? 'outsider' : null;
+  if (!session) {
+    // Where workspaces share an address, a member of another alone may have a password here too.
+    const signsIn = !mine.length || (config.auth.multiOrg && !(await personOfCookie(req)));
+
+    return signsIn ? null : 'outsider';
+  }
 
   const [row] = await withOrg(session.orgId, (tx) =>
     tx
@@ -101,6 +106,15 @@ const authorizeBaseOf = async (req: Request) => {
   return isTheirs ? apiAt(new URL(at).origin) : apiBaseOf(req);
 };
 
+/** Sign-in, and back to the app's request: an organisation's own app says where to sign in. */
+const signInFor = (req: Request, client: OAuthClient) => {
+  const next = new URL(req.originalUrl, originOf(req));
+
+  if (config.auth.multiOrg && client.kind === 'org') next.searchParams.set(ORG_QUERY, client.orgId);
+
+  return `${SIGN_IN_PATH}?next=${encodeURIComponent(`${next.pathname}${next.search}`)}`;
+};
+
 oauthRouter.get('/authorize', async (req: Request, res: Response) => {
   const { data: query } = AuthorizeQuery.safeParse(req.query);
 
@@ -129,7 +143,7 @@ oauthRouter.get('/authorize', async (req: Request, res: Response) => {
 
   if (!member) {
     // Sign in first, then come back here.
-    return res.redirect(302, `${SIGN_IN_PATH}?next=${encodeURIComponent(req.originalUrl)}`);
+    return res.redirect(302, signInFor(req, client));
   }
 
   const known = redirectAllowed(client, redirectUri, member.subdomain);

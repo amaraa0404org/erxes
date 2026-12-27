@@ -234,11 +234,11 @@ describe('confirming it is me, as a member', () => {
     await expect(there.api.auth.signOutOthers({})).rejects.toMatchObject(FIRST);
     expect((await here.api.auth.security({})).confirm).toEqual({ done: true, ways: ['password'] });
 
-    // It ends when they sign out, though somebody kept a copy of the cookie.
+    // It ends when they sign out, with the session: a copy of the cookie is worth nothing.
     const copy = t.server.browser(here.cookie());
 
     await here.api.auth.signOut({});
-    await expect(copy.api.auth.signOutOthers({})).rejects.toMatchObject(FIRST);
+    await expect(copy.api.auth.signOutOthers({})).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
   });
 
   it('stops guessing after ten tries, with every one in the audit log', async () => {
