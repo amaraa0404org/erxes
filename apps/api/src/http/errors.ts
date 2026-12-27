@@ -5,6 +5,7 @@ import { ORPCError, type ValidationError } from '@orpc/server';
 import type { NextFunction, Request, Response } from 'express';
 import { DatabaseError } from 'pg';
 import { z } from 'zod';
+import { countFailure } from '~/lib/failures';
 import { answersClosed, closedDoorOf } from './closedDoor';
 
 type DataOf<C extends ErrorCode> = (typeof ERRORS)[C] extends { data: infer S extends z.ZodType }
@@ -242,6 +243,17 @@ const fromBodyParser = (error: unknown) => {
 };
 
 /**
+ * Counts an error that answers 5xx: what core or something it needs failed at, not the caller, nor
+ * a paused organisation, which answers 503 by itself.
+ */
+export const countAnswer = (error: unknown, path: string) => {
+  if (!(error instanceof ORPCError)) countFailure(path, '500');
+  else if (error.status >= 500 && !closedDoorOf(error)) countFailure(path, String(error.code));
+};
+
+const Matched = z.object({ path: z.string() });
+
+/**
  * Express's error handler, for what fails outside oRPC (Express routes, auth,
  * body parsing): the same body oRPC sends, a page of a closed organisation where a
  * browser asked for one, or a logged 500.
@@ -264,6 +276,8 @@ export const answerError = (error: unknown, req: Request, res: Response, _next: 
 
     return;
   }
+
+  countAnswer(known, Matched.safeParse(req.route).data?.path ?? req.method);
 
   if (known instanceof ORPCError) {
     res.status(known.status).json(known.toJSON());

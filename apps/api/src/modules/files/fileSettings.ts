@@ -121,6 +121,9 @@ export const assertUploadAllowed = (
   }
 };
 
+/** Files in the server's storage; an organisation's own bucket has no limit. */
+export const onServer = sql`${files.storage} is distinct from 'bucket'`;
+
 /**
  * Throws when the organisation's files, those being uploaded too, would pass its share of the
  * server's storage. Its own bucket has no limit.
@@ -133,7 +136,7 @@ export const assertRoomFor = async (client: Db, storage: FileStore, size: number
   const [used] = await client
     .select({ bytes: sum(files.size).mapWith(Number) })
     .from(files)
-    .where(sql`${files.storage} is distinct from 'bucket'`);
+    .where(onServer);
 
   if ((used?.bytes ?? 0) + size > maxTotalMb * MB) {
     throw fail(

@@ -4,6 +4,9 @@ export const ORG_HEADER = 'X-Erxes-Org';
 /** The same as a query parameter, for requests that can't carry a header: streams, file links. */
 export const ORG_QUERY = 'erxesOrg';
 
+/** On a call from a page the person is in, not one from a tab they left open. */
+export const FRONT_HEADER = 'X-Erxes-Front';
+
 const ORG_PATH = /^\/o\/([^/?#]+)(?:[/?#]|$)/;
 
 /** The organisation a page address is under (`/o/<orgId>/…`), or null for an unscoped one. */

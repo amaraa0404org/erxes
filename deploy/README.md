@@ -97,6 +97,9 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
 - **Email**: `wrangler email sending enable <domain>`, then in `apps/api/wrangler.jsonc` a
   `send_email` binding named `EMAIL`, `EMAIL_DRIVER=cloudflare` and an `EMAIL_FROM` on that domain.
   Workers can't reach Cloudflare's own SMTP server; another provider's `EMAIL_SMTP_URL` works.
+- **What failed**: 5xx answers and jobs that gave up are counted in the Analytics Engine dataset
+  `erxes_failures`: the organisation (`index1`), the procedure, route or queue (`blob1`) and the code
+  (`blob2`). Turn Analytics Engine on once in the dashboard, or take the binding `FAILURES` out.
 - **Core**: set `APP_URL` in `apps/api/wrangler.jsonc`, and `CORE_LOCATION` to the region nearest to
   Postgres (a request makes 10 to 30 calls to it, so distance is what makes it slow). Run `pnpm db:migrate` from a computer that
   reaches Postgres, then `pnpm --filter @erxes/api worker:deploy --secrets-file <file>`. The file

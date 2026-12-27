@@ -7,7 +7,7 @@ import type { ERRORS, ErrorCode } from './errors';
 import type { coreContract } from './coreContract';
 import { coreRoutes } from './routes';
 import { CORE_API_PREFIX } from './values';
-import { ORG_HEADER, ORG_QUERY, orgOfPath } from './workspacePaths';
+import { FRONT_HEADER, ORG_HEADER, ORG_QUERY, orgOfPath } from './workspacePaths';
 
 export { ORG_HEADER, ORG_QUERY, orgBasePath, orgOfPath } from './workspacePaths';
 
@@ -41,6 +41,10 @@ export const scopeCoreAddress = (address: string, orgId: string | null = workspa
   return `${queryAt < 0 ? path : path.slice(0, queryAt)}?${params.toString()}${hash}`;
 };
 
+/** Whether the person is in this tab now: visible, in the window that has the focus. */
+export const isInFront = () =>
+  globalThis.document?.visibilityState === 'visible' && globalThis.document.hasFocus();
+
 /** A core client for organisation `orgId`, or the session's own when null. */
 const coreClient = (
   orgId: string | null,
@@ -52,6 +56,8 @@ const coreClient = (
       url: () => `${window.location.origin}${CORE_API_PREFIX}`,
       fetch: (request, init) => {
         if (orgId) request.headers.set(ORG_HEADER, orgId);
+
+        if (isInFront()) request.headers.set(FRONT_HEADER, '1');
 
         return send(request, { ...init, credentials: 'same-origin' });
       },

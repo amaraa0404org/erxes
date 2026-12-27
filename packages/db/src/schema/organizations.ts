@@ -72,6 +72,8 @@ export const organizations = pgTable(
       .notNull(),
     createdAt: timestamp({ withTimezone: true, mode: 'date' }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true, mode: 'date' }).defaultNow().notNull(),
+    /** When a member last had it in front of them, to the hour; null: nobody ever did. */
+    lastUsedAt: timestamp({ withTimezone: true, mode: 'date' }),
     /**
      * When it was deleted: nobody gets in, and a background job removes it at `purgeAt`.
      * Its subdomain no longer counts as taken in core.
@@ -84,6 +86,8 @@ export const organizations = pgTable(
      * whoever runs the server deleted it, and only they restore it.
      */
     deletedBy: text(),
+    /** Why whoever runs the server deleted it, for its owners. */
+    deletedReason: text(),
   },
   (table) => [
     uniqueIndex('core_organizations_subdomain_key')

@@ -146,8 +146,13 @@ export const blockedIndexFunctions = async (): Promise<string[]> => {
   return rows.map((row) => row.fn);
 };
 
-/** drizzle-kit's `meta/_journal.json`: the migrations in the order they apply. */
-export const Journal = z.object({ entries: z.array(z.object({ tag: z.string() })) });
+/**
+ * drizzle-kit's `meta/_journal.json`: the migrations in the order they apply. `when` is what a
+ * database goes by: it skips one that is older than the last it has.
+ */
+export const Journal = z.object({
+  entries: z.array(z.object({ tag: z.string(), when: z.number() })),
+});
 
 export type MigrationSteps = Record<string, (tx: Transaction) => Promise<void>>;
 

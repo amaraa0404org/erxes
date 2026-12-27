@@ -185,7 +185,7 @@
   "email-deliveries": {
     "hold": {
       "daily_limit": "Held: today’s sending limit is used; it goes out when the next day’s allowance opens",
-      "halted": "Held: sending is halted until an admin resumes it",
+      "halted": "Held: sending is halted",
       "unproven_hourly": "Not sent: over the hourly cap of sign-in emails to addresses no delivery proved yet"
     },
     "reason": {

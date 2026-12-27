@@ -121,7 +121,7 @@ const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20))
 /** Opens the page at `address`: its head first, then erxes. */
 const open = async (address: string) => {
   window.history.replaceState(null, '', address);
-  askForStart(START, 'X-Erxes-Org');
+  askForStart(START, 'X-Erxes-Org', 'X-Erxes-Front');
   beginWithStart(queryClient);
 
   const container = document.body.appendChild(document.createElement('div'));
@@ -159,10 +159,15 @@ afterEach(() => {
   document.body.replaceChildren();
   queryClient.clear();
   asked.length = 0;
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
-it('asks once for everything a workspace’s page starts with', async () => {
+it.each([
+  ['they are in', true, { 'X-Erxes-Front': '1' }],
+  ['they left behind', false, {}],
+])('asks once for everything a workspace’s page starts with: one %s', async (_, focused, front) => {
+  vi.spyOn(document, 'hasFocus').mockReturnValue(focused);
   await open('/o/acme/tms/bookings?tab=1');
 
   await shows('contacts.view Pat tms');
@@ -171,7 +176,7 @@ it('asks once for everything a workspace’s page starts with', async () => {
       path: START,
       init: {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'X-Erxes-Org': 'acme' },
+        headers: { 'content-type': 'application/json', 'X-Erxes-Org': 'acme', ...front },
         body: JSON.stringify({ page: 'tms' }),
       },
     },

@@ -32,6 +32,8 @@ interface Bindings {
   server?: () => string;
   /** Hands messages to the server a lease names; null when nobody can reach it. */
   agentServer?: (owner: string) => HandMessage | null;
+  /** Counts what fails, by organisation (`~/lib/failures`). */
+  countFailure?: (failure: { orgId: string; path: string; code: string }) => void;
 }
 
 const bound: { current: Bindings } = { current: {} };

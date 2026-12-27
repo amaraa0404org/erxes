@@ -2,6 +2,7 @@ import {
   auditCheckpoints,
   auditLogs,
   files,
+  newId,
   organizations,
   paymentInvoices,
   users,
@@ -66,28 +67,47 @@ describe('every workspace, as an extension manages them', { timeout: 120_000 }, 
       subdomain: 'goods',
       status: 'active',
       ownerEmail: 'dana@shop.test',
-      seats: 1,
+      people: 1,
       timezone: 'UTC',
       deletedAt: null,
       purgeAt: null,
     });
-    // Disabled members take no seat.
-    expect(await allWorkspaces.get(t.ids.org)).toMatchObject({ seats: 2 });
+
+    // Neither who was turned off, nor who hasn't come yet: not among its people, nor its owner.
+    const early = { orgId, role: 'owner', createdAt: new Date(0) } as const;
+
+    await adminDb()
+      .insert(users)
+      .values([
+        { ...early, id: newId(), email: 'gone@shop.test', status: 'disabled' },
+        { ...early, id: newId(), email: 'asked@shop.test', status: 'invited' },
+      ]);
+    expect(await allWorkspaces.get(orgId)).toMatchObject({
+      people: 1,
+      ownerEmail: 'dana@shop.test',
+    });
+    expect((await allWorkspaces.details(orgId))?.owners).toMatchObject([
+      { name: 'Dana', email: 'dana@shop.test' },
+    ]);
+    expect(await allWorkspaces.get(t.ids.org)).toMatchObject({ people: 2 });
     expect(await allWorkspaces.get('nobody')).toBeNull();
 
     expect(await names('good')).toEqual(['100% Goods']);
     expect(await names('DANA@shop')).toEqual(['100% Goods']);
     expect(await names(' globex ')).toEqual(['Globex']);
     expect(await names(t.ids.org)).toEqual(['Acme']);
-    // Not a wildcard, and other members' emails don't lead anywhere.
+    // Not a wildcard, and any member's email leads there.
     expect(await names('%')).toEqual(['100% Goods']);
-    expect(await names('member@acme.mn')).toEqual([]);
+    expect(await names('member@acme.mn')).toEqual(['Acme']);
 
     const first = await allWorkspaces.list({ limit: 2 });
     const second = await allWorkspaces.list({ limit: 2, after: first.next });
 
     expect(first.rows).toHaveLength(2);
     expect(second.next).toBeNull();
+    // How many there are, on every page.
+    expect([first.total, second.total]).toEqual([3, 3]);
+    expect((await allWorkspaces.list({ search: 'good', limit: 1 })).total).toBe(1);
     // By name, across pages.
     expect([...first.rows, ...second.rows].map((row) => row.name)).toEqual([
       '100% Goods',
@@ -310,8 +330,11 @@ describe('removing a workspace', { timeout: 300_000 }, () => {
       deletedAt: null,
       purgeAt: null,
     });
-    // Restoring twice changes nothing.
-    await expect(allWorkspaces.restore(t.ids.org)).resolves.toBeUndefined();
+    // Restoring twice changes nothing, and says so.
+    await expect(allWorkspaces.restore(t.ids.org)).rejects.toMatchObject({
+      status: 409,
+      code: 'WORKSPACE_CHANGED',
+    });
   });
 
   it('goes at once with `now`: no restore, and its address is free', async () => {
@@ -344,7 +367,7 @@ describe('removing a workspace', { timeout: 300_000 }, () => {
     // The others are as they were, the new one at the old address too.
     expect(await leftOf(t.ids.otherOrg)).toMatchObject({ organization: 1, users: 1, employees: 1 });
     expect((await t.other().customers.list({})).totalCount).toBe(0);
-    expect(await allWorkspaces.get(again.orgId)).toMatchObject({ subdomain: 'acme', seats: 1 });
+    expect(await allWorkspaces.get(again.orgId)).toMatchObject({ subdomain: 'acme', people: 1 });
     await expect(allWorkspaces.remove(t.ids.org)).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(allWorkspaces.refreshPlan(t.ids.org)).rejects.toMatchObject({
       code: 'NOT_FOUND',
