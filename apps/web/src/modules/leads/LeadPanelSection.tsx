@@ -2,34 +2,22 @@ import { useFormat, PanelField, PanelSection } from 'erxes-ui';
 import type { LeadRecordType } from '@erxes/core-contract';
 import { IconCalendarCheck, IconHourglass, IconWorld } from '@tabler/icons-react';
 import { useMinuteClock } from '~/lib/useMinuteClock';
-import { pluginTitle, useInstalledPlugins } from '~/modules/products/useCatalogContext';
 import { daysSince, type LeadRecord, useLeadStages } from './useLeads';
+import { useSourceName } from './useSourceName';
 import { useLeadsT } from './i18n';
 
 const Text = ({ children }: { children: React.ReactNode }) => (
   <span className="truncate px-2 text-sm">{children}</span>
 );
 
-/**
- * Where someone came from, in words: the app that added them by its title ("Ecommerce"), a
- * member or an import, or a source a caller named, with its details.
- */
+/** A source's name; one a caller named reads with its details. */
 const useSourceText = (record: LeadRecord) => {
-  const t = useLeadsT();
-  const { plugins } = useInstalledPlugins();
+  const name = useSourceName(record);
   const { source, sourceDetails } = record;
 
-  if (source === 'plugin') {
-    return sourceDetails.plugin ? pluginTitle(plugins, sourceDetails.plugin) : t('source-plugin');
-  }
+  if (source === 'plugin' || source === 'manual' || source === 'import') return name;
 
-  if (source === 'manual') return t('source-manual');
-
-  if (source === 'import') return t('source-import');
-
-  const details = Object.values(sourceDetails).filter(Boolean);
-
-  return [source, ...details].join(' · ');
+  return [name, ...Object.values(sourceDetails).filter(Boolean)].join(' · ');
 };
 
 /** A lead's stage and time in it, and anyone's source and conversion date. */

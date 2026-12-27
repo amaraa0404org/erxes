@@ -61,7 +61,7 @@ export const AuditFilterBar = ({
     <PageSubHeader>
       {/* Filters sit 8px apart so the whole set fits one row at 1440px. */}
       <div className="flex flex-1 flex-wrap items-center gap-2">
-        <InputGroup className="w-56">
+        <InputGroup className="w-48">
           <InputGroup.Addon>
             <IconSearch className="size-4" />
           </InputGroup.Addon>
@@ -85,7 +85,7 @@ export const AuditFilterBar = ({
           </Select.Content>
         </Select>
         <Select value={filters.source} onValueChange={(source) => onChange({ source })}>
-          <Select.Trigger className="h-7 w-32" aria-label={t('source', 'Source')}>
+          <Select.Trigger className="h-7 w-40" aria-label={t('source', 'Source')}>
             <Select.Value />
           </Select.Trigger>
           <Select.Content>

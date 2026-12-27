@@ -20,6 +20,7 @@ import { useMinuteClock } from '~/lib/useMinuteClock';
 import { DisqualifyDialog } from './DisqualifyDialog';
 import { LeadStageBadge, LeadStagePill } from './LeadStageBadge';
 import { daysSince, type LeadRecord, useLeadStages, useMoveLeads } from './useLeads';
+import { useSourceName } from './useSourceName';
 import { useLeadsT } from './i18n';
 
 /** The stage pill in a table row: the table's own inline popover (a plain dropdown mispositions inside the grid). */
@@ -121,6 +122,18 @@ const inStageColumns = <T extends LeadRecord>(): RecordTableColumnDef<T>[] => [
   },
 ];
 
+const SourceCell = ({ record }: { record: LeadRecord }) => {
+  const name = useSourceName(record);
+  const { campaign } = record.sourceDetails;
+
+  return (
+    <Muted>
+      <span className="truncate">{name ?? ''}</span>
+      {campaign && <span className="ml-1 truncate">· {campaign}</span>}
+    </Muted>
+  );
+};
+
 /** Every person and company: where they came from, and their newest timeline entry. */
 const originColumns = <
   T extends LeadRecord & { lastActivityAt: string },
@@ -129,14 +142,7 @@ const originColumns = <
     id: 'source',
     accessorKey: 'source',
     header: () => <LeadsHead label="source" icon={IconWorld} />,
-    cell: ({ row }) => (
-      <Muted>
-        <span className="capitalize">{row.original.source ?? ''}</span>
-        {row.original.sourceDetails.campaign && (
-          <span className="ml-1 truncate">· {row.original.sourceDetails.campaign}</span>
-        )}
-      </Muted>
-    ),
+    cell: ({ row }) => <SourceCell record={row.original} />,
     size: 160,
   },
   {
