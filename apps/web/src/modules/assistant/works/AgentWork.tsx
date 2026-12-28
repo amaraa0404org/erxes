@@ -7,7 +7,8 @@ import { UserAvatar } from '~/components/UserAvatar';
 import { liveOptions } from '~/lib/live';
 import { Progress, Segments, StepList } from './AgentSteps';
 import { Escalation } from './Escalation';
-import { WorkActions, WorkOutcome, WorkQuestion, WorkStatus, type WorkT } from './WorkParts';
+import { WorkActions, WorkOutcome, WorkStatus, type WorkT } from './WorkParts';
+import { WorkQuestion } from './WorkQuestion';
 
 const Footer = ({ work, t }: { work: AssistantWork; t: WorkT }) => {
   const steps = work.steps.length > 0;

@@ -3,9 +3,10 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
-import { KeyNotice } from '~/modules/assistant/EmptyState';
+import { KeyNotice } from '~/modules/assistant/KeyNotice';
 import { useChatSettings } from '~/modules/chat/useChat';
 import { ChannelPage } from '~/modules/chat/ChannelPage';
+import { PausedBar } from './PauseAgent';
 import type { SavedAgent } from './savedAgent';
 
 /** Open the same pair as Chat. Only resolve its id on entry, never when messages refresh. */
@@ -39,6 +40,7 @@ export const EmployeeDirect = ({
             renderHeader={(tools) => (
               <>
                 {renderHeader(tools)}
+                <PausedBar agent={employee} />
                 {settings.isError && (
                   <p role="alert" className="px-5 py-3 text-sm text-destructive-text">
                     {messageOf(settings.error)}

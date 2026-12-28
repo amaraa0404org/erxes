@@ -61,7 +61,12 @@ const overLimit = async (client: Db, agent: Limited) => {
   return true;
 };
 
-export const refuseOverLimit = async (orgId: string, agent: Employee) => {
+export const pausedError = (name: string) => fail('AGENT_PAUSED', `${name} is paused`);
+
+/** Refuses a new run of an agent that is paused or, on the team, over its monthly limit. */
+export const refuseRun = async (orgId: string, agent: Employee & { paused: boolean }) => {
+  if (agent.paused) throw pausedError(agent.name);
+
   if (!agent.inTeam) return;
 
   if (await withOrg(orgId, (tx) => overLimit(tx, agent)))

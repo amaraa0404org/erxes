@@ -9,7 +9,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { i18n, i18nReady } from '~/i18n';
-import { KeyNotice } from '~/modules/assistant/EmptyState';
+import { KeyNotice } from '~/modules/assistant/KeyNotice';
 import { ModelPicker } from '~/modules/assistant/ModelPicker';
 import { useModelRun } from '~/modules/assistant/useModelRun';
 import { PanelRecordOpener } from '~/modules/side-panel/PanelRecordOpener';

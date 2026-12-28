@@ -4,7 +4,14 @@ import { notFound } from '~/http/errors';
 import { onTimeline, readersOf } from '~/modules/activities/timelineAccess';
 import { scoped, unscoped } from '~/orpc';
 import { decideEscalation, escalateWork, recordReaders } from './escalations.service';
-import { answerWork, getWork, listGivenWorks, stopWork, workTarget } from './works.service';
+import {
+  answerWork,
+  getWork,
+  listGivenWorks,
+  retryWork,
+  stopWork,
+  workTarget,
+} from './works.service';
 
 const workOfEscalation = (id: string) => async (tx: Db) => {
   const [row] = await tx
@@ -30,7 +37,13 @@ export const assistantWorksRouter = {
   answer: unscoped.assistantWorks.answer.handler(({ input }) =>
     onTimeline(
       (tx) => workTarget(tx, input.id),
-      (tx) => answerWork(tx, requestOrgId(), input.id, input.option),
+      (tx) => answerWork(tx, requestOrgId(), input),
+    ),
+  ),
+  retry: unscoped.assistantWorks.retry.handler(({ input }) =>
+    onTimeline(
+      (tx) => workTarget(tx, input.id),
+      (tx) => retryWork(tx, requestOrgId(), input.id),
     ),
   ),
   stop: unscoped.assistantWorks.stop.handler(({ input }) =>

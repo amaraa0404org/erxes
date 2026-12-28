@@ -24,6 +24,7 @@ const useRoster = () => {
               name: agent.name,
               look: agentAppearance(agent),
               to: paths.aiTeam.of(agent.id),
+              paused: agent.paused,
             },
           ]
         : [],
@@ -37,6 +38,7 @@ const useRoster = () => {
     name: memberName(member),
     look: agentAppearance(),
     to: paths.settings.teamMembers,
+    paused: false,
   }));
 
   return { query: members, employees };
@@ -51,7 +53,11 @@ export const useEmployees = () => {
     // Not `isPending`: a member who may read neither list waits for nothing.
     loading: query.isLoading,
     failed: query.isError,
-    employees: employees.map((employee) => ({ ...employee, ...stateOf(employee.id) })),
+    employees: employees.map((employee) => {
+      const { dot, routines } = stateOf(employee.id);
+
+      return { ...employee, routines, dot: employee.paused ? null : dot };
+    }),
   };
 };
 
@@ -63,7 +69,9 @@ const TONES = { needs: 'text-warning-text', working: 'text-primary-text' } as co
 export const useStateCaption = () => {
   const { t } = useTranslation(HOME_NS);
 
-  return ({ dot, routines }: EmployeeState) => {
+  return ({ dot, routines, paused }: EmployeeState & { paused: boolean }) => {
+    if (paused) return { text: t('rail.paused'), tone: 'text-muted-foreground' };
+
     if (dot === 'needs' || dot === 'working') return { text: t(`rail.${dot}`), tone: TONES[dot] };
 
     return {

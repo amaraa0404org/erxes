@@ -100,6 +100,7 @@ export type AssistantRecord = z.infer<typeof AssistantRecord>;
 const base = oc.errors(COMMON_ERRORS);
 
 const {
+  AGENT_PAUSED,
   AGENT_REFUSED,
   AGENT_RUN_FAILED,
   ASSISTANT_BUSY,
@@ -117,6 +118,7 @@ const {
 
 /** What sending a message answers with besides the common errors. */
 const sending = base.errors({
+  AGENT_PAUSED,
   AGENT_REFUSED,
   AGENT_RUN_FAILED,
   ASSISTANT_BUSY,

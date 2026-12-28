@@ -144,9 +144,16 @@ export const automationsContract = {
       method: 'POST',
       path: '/automations/{id}/start',
       summary: 'Run an automation now',
-      description: 'Run a manual (or any) automation now: on the given records, or on its audience',
+      description:
+        'Run a manual (or any) automation now: on the given records, or on its audience. 409 NOT_ACTIVE when it is off, unless test: a test runs the working copy once, for real, as you, and leaves the automation off; without subjects it takes one record of the audience. 409 AGENT_PAUSED when its AI employee is paused',
     })
-    .input(z.object({ id: Id, subjects: z.array(Id).max(1000).optional() }))
+    .input(
+      z.object({
+        id: Id,
+        subjects: z.array(Id).max(1000).optional(),
+        test: z.boolean().default(false),
+      }),
+    )
     .output(
       z.object({
         started: z.int(),

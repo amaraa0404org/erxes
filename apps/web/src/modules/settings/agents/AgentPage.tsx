@@ -1,12 +1,21 @@
 import { orpc } from '@erxes/core-contract/client';
 import { useQuery } from '@tanstack/react-query';
-import { lazyNamed, LoadingBoundary, PageContainer, ScrollArea, Spinner } from 'erxes-ui';
+import {
+  lazyNamed,
+  LoadingBoundary,
+  PageContainer,
+  ScrollArea,
+  Spinner,
+  useConfirm,
+} from 'erxes-ui';
 import { parseAsString, useQueryStates } from 'nuqs';
 import { type ReactNode, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Navigate, useParams } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { i18n } from '~/i18n';
 import { paths } from '~/lib/paths';
+import { losesChanges } from '~/lib/useLeaveWarning';
 import { CHAT_LINKS } from '~/modules/assistant/page/usePageChat';
 import { SidepanelProvider } from '~/modules/assistant/sidepanel/sidepanelContext';
 import { useCan } from '~/modules/auth/session';
@@ -76,6 +85,25 @@ const AgentModeView = ({ saved, mode, tab, tryKey, onTab }: ModeProps) => {
   );
 };
 
+/** Opens a tab, asking first when the open one has unsaved changes, which leaving drops. */
+const useGuardedTab = (open: (tab: string | null) => void) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+  const { confirm } = useConfirm();
+
+  return (tab: string | null) => {
+    if (!losesChanges()) {
+      open(tab);
+
+      return;
+    }
+
+    void confirm({
+      message: t('discard-confirm', 'Discard your unsaved changes?'),
+      options: { okLabel: t('discard', 'Discard'), variants: { ok: 'destructive' } },
+    }).then(() => open(tab));
+  };
+};
+
 /** Team employees open in a direct message. Existing sessions live in the assistant. */
 export const AgentPage = () => {
   const { id = '' } = useParams();
@@ -91,8 +119,13 @@ export const AgentPage = () => {
     artifact: parseAsString,
   });
 
-  const setTab = (next: string | null) =>
-    void setPage({ tab: next, reply: null, details: null, artifact: null }, { history: 'replace' });
+  const setTab = useGuardedTab(
+    (next) =>
+      void setPage(
+        { tab: next, reply: null, details: null, artifact: null },
+        { history: 'replace' },
+      ),
+  );
 
   const employee = agent.data && employeeOf(agent.data);
   const [tryKey, setTryKey] = useState(0);

@@ -80,7 +80,7 @@ const routine = (id: string, status: string) =>
     },
   });
 
-const server = { team: TEAM, works: [] as ReturnType<typeof workOf>[], refused: '' };
+const server = { team: TEAM, works: [] as ReturnType<typeof workOf>[], refused: '', paused: '' };
 
 /** A page of `rows` as core sends it: `limit` of them after the cursor's. */
 const pageOf = <Row extends { id: string }>(rows: Row[], asked: URLSearchParams) => {
@@ -101,7 +101,12 @@ const pageOf = <Row extends { id: string }>(rows: Row[], asked: URLSearchParams)
 
 const ANSWERS: Record<string, (asked: URLSearchParams) => unknown> = {
   '/core/v1/users': (asked) => pageOf(server.team, asked),
-  '/core/v1/agents': () => ({ data: server.team.length > 0 ? AGENTS : [] }),
+  '/core/v1/agents': () => ({
+    data:
+      server.team.length > 0
+        ? AGENTS.map((agent) => ({ ...agent, paused: agent.userId === server.paused }))
+        : [],
+  }),
   '/core/v1/assistant/appearance': () => ({ body: 'circle', color: 'ink', expression: 'neutral' }),
   '/core/v1/assistant/providers': () => ({ data: [{ provider: 'openai', label: 'OpenAI' }] }),
   '/core/v1/assistant/works/given': (asked) =>
@@ -128,7 +133,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   Object.assign(member, { manages: true, chats: true, seesTeam: true });
-  Object.assign(server, { team: TEAM, works: [], refused: '' });
+  Object.assign(server, { team: TEAM, works: [], refused: '', paused: '' });
 });
 
 afterEach(unmount);
@@ -163,6 +168,20 @@ describe('the AI team on Home', () => {
         .map((row) => row.textContent),
     ).toEqual(['Repeats2 routines']);
     expect(page.querySelector('a[href="/assistant"]')?.textContent).toBe('Assistant');
+  });
+
+  it('says which employee is paused, before its routines', async () => {
+    const { HomeRail } = await import('../components/HomeRail');
+
+    server.paused = 'user-11';
+
+    const page = await mount(
+      '/',
+      'RepeatsPaused',
+      createElement(Sidebar.Provider, null, createElement(HomeRail)),
+    );
+
+    expect(page.textContent).not.toContain('2 routines');
   });
 
   it('counts the same works in the rail as under "Needs you"', async () => {

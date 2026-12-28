@@ -41,6 +41,7 @@ export const ASSISTANT_ACCESS = {
   'assistantWorks.get': MEMBER,
   'assistantWorks.given': MEMBER,
   'assistantWorks.answer': MEMBER,
+  'assistantWorks.retry': MEMBER,
   'assistantWorks.stop': MEMBER,
   'assistantWorks.escalate': MEMBER,
   'assistantWorks.share': MEMBER,

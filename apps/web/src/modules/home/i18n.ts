@@ -70,6 +70,7 @@ const en = {
     subagents_one: '{{count}} sub-agent working…',
     subagents_other: '{{count}} sub-agents working…',
     ready: 'Ready',
+    paused: 'Paused',
     customer: 'Customer agent',
   },
   work: {
@@ -148,6 +149,7 @@ const mn: typeof en = {
     subagents_one: '{{count}} дэд агент ажиллаж байна…',
     subagents_other: '{{count}} дэд агент ажиллаж байна…',
     ready: 'Бэлэн',
+    paused: 'Түр зогссон',
     customer: 'Харилцагчийн агент',
   },
   work: {

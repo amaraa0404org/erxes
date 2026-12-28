@@ -1,12 +1,12 @@
 import type { AssistantWorkGiven } from '@erxes/core-contract';
 import { IconArrowUpRight, IconCircleCheck } from '@tabler/icons-react';
-import { Button, cn, Empty, RelativeDateDisplay } from 'erxes-ui';
+import { Button, cn, Empty, lazyNamed, LoadingBoundary, RelativeDateDisplay } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { AgentBloub, agentAppearance } from '~/modules/assistant/AgentBloub';
 import { useCurrentWorks, useLatestWorks } from '~/modules/assistant/works/useGivenWorks';
-import { WorkOutcome, WorkQuestion, WorkStatus } from '~/modules/assistant/works/WorkParts';
+import { WorkActions, WorkOutcome, WorkStatus } from '~/modules/assistant/works/WorkParts';
 import { HOME_NS } from '../i18n';
 import { needsMember } from '../needsMember';
 import { type Employee, useEmployees } from '../useEmployees';
@@ -15,6 +15,11 @@ import {
   DashboardWidgetEmptyState,
   DashboardWidgetListSkeleton,
 } from './DashboardWidgetCard';
+
+const WorkQuestion = lazyNamed(
+  () => import('~/modules/assistant/works/WorkQuestion'),
+  'WorkQuestion',
+);
 
 interface WorkProps {
   work: AssistantWorkGiven;
@@ -67,9 +72,14 @@ const NeedsRow = ({ work, employees }: WorkProps) => {
     <li className={cn('flex flex-col gap-3 p-4', work.canAnswer && 'bg-warning/5')}>
       <WorkHead work={work} employees={employees} />
       {work.status === 'needs_you' ? (
-        <WorkQuestion work={work} t={t} />
+        <LoadingBoundary>
+          <WorkQuestion work={work} t={t} />
+        </LoadingBoundary>
       ) : (
-        <WorkOutcome work={work} t={t} />
+        <>
+          <WorkOutcome work={work} t={t} />
+          <WorkActions work={work} t={t} />
+        </>
       )}
     </li>
   );

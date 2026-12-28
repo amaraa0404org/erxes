@@ -1,7 +1,7 @@
-import type { AssistantWork, GivenWorksQuery } from '@erxes/core-contract';
+import type { AssistantWork, GivenWorksQuery, WorkAnswer } from '@erxes/core-contract';
 import type { z } from 'zod';
 import { assistantThreads, assistantWorks, caller, type Db, newId, users } from '@erxes/core-db';
-import { ASSISTANT_WORK_OPEN } from '@erxes/core-db/assistantEnums';
+import { ASSISTANT_WORK_OPEN, ASSISTANT_WORK_RETRIED } from '@erxes/core-db/assistantEnums';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { keysetPage } from '~/lib/keyset';
 import { can } from '~/http/access';
@@ -12,6 +12,7 @@ import { enqueueJob } from '~/modules/jobs/jobs';
 import { notify } from '~/modules/notifications/notifications.service';
 import { permissionCatalog } from '~/modules/roles/roles.service';
 import { WORK_QUEUE } from '../names';
+import { refuseAway } from '../teamAgent';
 import {
   type EscalationRow,
   escalationView,
@@ -29,7 +30,7 @@ const ofRecord = (recordType: string, recordId: string) =>
 export const queueTurn = (client: Db, orgId: string, payload: TurnPayload) =>
   enqueueJob(client, { orgId, queue: WORK_QUEUE, payload });
 
-/** An agent was assigned a record: its work and chat begin, unless one is open. */
+/** An agent was given a record: its work and chat begin, unless one is open. */
 const startWork = async (
   tx: Db,
   orgId: string,
@@ -52,7 +53,7 @@ const startWork = async (
       ),
     );
 
-  if (open) return;
+  if (open) return undefined;
 
   const threadId = newId();
   const id = newId();
@@ -66,8 +67,15 @@ const startWork = async (
     title: work.recordName ?? title,
     background: true,
   });
-  await tx.insert(assistantWorks).values({ ...row, id, threadId, link });
+
+  const [started] = await tx
+    .insert(assistantWorks)
+    .values({ ...row, id, threadId, link })
+    .returning();
+
   await queueTurn(tx, orgId, { workId: id, memberId: work.askedBy });
+
+  return started;
 };
 
 const titles = {
@@ -223,10 +231,8 @@ export const workTarget = async (tx: Db, id: string) => {
   return work;
 };
 
-/** Someone allowed to picks an option; the next turn runs with their rights. */
-export const answerWork = async (tx: Db, orgId: string, id: string, option: string) => {
-  const me = caller('user');
-
+/** The work, locked, for a member who sees its record. */
+const lockedWork = async (tx: Db, id: string) => {
   const [work] = await tx
     .select()
     .from(assistantWorks)
@@ -237,6 +243,17 @@ export const answerWork = async (tx: Db, orgId: string, id: string, option: stri
 
   await assertTimelineAccess(tx, work.recordType, work.recordId);
 
+  return work;
+};
+
+/** Someone allowed to picks an option or writes their own; the next turn runs with their rights. */
+export const answerWork = async (
+  tx: Db,
+  orgId: string,
+  { id, option, text = option }: WorkAnswer,
+) => {
+  const me = caller('user');
+  const work = await lockedWork(tx, id);
   const { question } = work;
 
   if (work.status !== 'needs_you' || !question)
@@ -245,13 +262,15 @@ export const answerWork = async (tx: Db, orgId: string, id: string, option: stri
       `${await nameOfAgent(tx, work.agentId)} is not waiting for an answer`,
     );
 
-  if (!question.options.includes(option)) {
+  if (option !== undefined && !question.options.includes(option)) {
     const message = `Pick one of: ${question.options.join(', ')}`;
 
     throw fail('INVALID_INPUT', message, { issues: [{ path: ['option'], message }] });
   }
 
   if (question.permission && !can(me, question.permission)) throw notAllowed(question.permission);
+
+  await refuseAway(tx, work.agentId);
 
   const [who] = await tx
     .select({ name: users.fullName })
@@ -267,12 +286,43 @@ export const answerWork = async (tx: Db, orgId: string, id: string, option: stri
   await queueTurn(tx, orgId, {
     workId: id,
     memberId: me.userId,
-    input: `${who?.name ?? 'A teammate'} answered "${question.text}": ${option}`,
+    input: `${who?.name ?? 'A teammate'} answered "${question.text}": ${text}`,
   });
 
   if (!row) throw notFound('Work');
 
   return viewOf(tx, row);
+};
+
+const RETRIED = new Set<WorkRow['status']>(ASSISTANT_WORK_RETRIED);
+
+/**
+ * Gives the AI employee the record again, as assigning it again would: a new work, the caller's.
+ * What the old one still runs ends in the old one.
+ */
+export const retryWork = async (tx: Db, orgId: string, id: string) => {
+  const work = await lockedWork(tx, id);
+
+  if (!RETRIED.has(work.status))
+    throw fail('NOT_ALLOWED', 'Only work that was blocked, stopped or partly done is tried again');
+
+  await refuseAway(tx, work.agentId);
+
+  const { recordType, recordId, recordName, agentId } = work;
+
+  const started = await startWork(tx, orgId, {
+    recordType,
+    recordId,
+    recordName: recordName ?? undefined,
+    agentId,
+    askedBy: caller('user').userId,
+    title: recordId,
+  });
+
+  if (!started)
+    throw fail('NOT_ALLOWED', `${await nameOfAgent(tx, agentId)} already works on this record`);
+
+  return viewOf(tx, started);
 };
 
 const closeWork = async (tx: Db, record: { recordType: string; recordId: string }) => {

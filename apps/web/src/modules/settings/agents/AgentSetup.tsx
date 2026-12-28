@@ -1,16 +1,16 @@
-import type { AgentSettings } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { IconTrash } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, Spinner, useConfirm, useToast } from 'erxes-ui';
-import { useState } from 'react';
+import { Button, useConfirm } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
+import { useLeaveWarning } from '~/lib/useLeaveWarning';
 import { EditableAgentBloub } from '~/modules/assistant/AgentBloub';
-import { BriefFields } from './AgentFields';
+import { useAgentDraft } from './agentDraft';
 import { AgentMoreOptions } from './AgentMoreOptions';
 import { AgentPluginSections } from './AgentPluginParts';
+import { BriefFields } from './BriefFields';
 import { type SavedAgent, useRefreshAgent } from './savedAgent';
 import { useFailed } from './useFailed';
 
@@ -54,53 +54,35 @@ const DeleteAgent = ({ agent }: { agent: SavedAgent }) => {
 /** Its job: the brief, the folded options, and what each plugin sets for it. */
 export const AgentSetup = ({ agent }: { agent: SavedAgent }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const { toast } = useToast();
-  const refresh = useRefreshAgent(agent.id);
-  const [draft, setDraft] = useState<AgentSettings>(() => ({ ...agent }));
+  const { draft, dirty, complete, saving, change, discard, save } = useAgentDraft(agent);
 
-  const update = useMutation(
-    orpc.agents.update.mutationOptions({
-      onSuccess: () => {
-        void refresh();
-        toast({ title: t('saved', 'Saved') });
-      },
-      onError: useFailed(),
-    }),
-  );
-
-  const { name, instructions, provider, model, portalId, web, memory, inTeam, monthlyTokenLimit } =
-    draft;
+  useLeaveWarning(dirty);
 
   return (
     <div className="space-y-4">
       <BriefFields
         draft={draft}
         face={<EditableAgentBloub agent={agent} canManage size="lg" />}
-        onChange={setDraft}
+        onChange={change}
       />
-      <AgentMoreOptions draft={draft} used={agent.usedThisMonth} onChange={setDraft} />
-      <div className="flex justify-between gap-2">
+      <AgentMoreOptions draft={draft} used={agent.usedThisMonth} onChange={change} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <DeleteAgent agent={agent} />
-        <Button
-          disabled={update.isPending || !name.trim() || !instructions.trim()}
-          onClick={() =>
-            update.mutate({
-              id: agent.id,
-              name,
-              instructions,
-              provider,
-              model,
-              portalId,
-              web,
-              memory,
-              inTeam,
-              monthlyTokenLimit,
-            })
-          }
-        >
-          {update.isPending && <Spinner size="sm" />}
-          {t('save', 'Save')}
-        </Button>
+        <div className="ml-auto flex items-center gap-2">
+          {dirty && (
+            <>
+              <output className="text-xs text-muted-foreground">
+                {t('unsaved', 'Unsaved changes')}
+              </output>
+              <Button variant="ghost" disabled={saving} onClick={discard}>
+                {t('discard', 'Discard')}
+              </Button>
+            </>
+          )}
+          <Button pending={saving} disabled={!dirty || !complete} onClick={save}>
+            {t('save', 'Save')}
+          </Button>
+        </div>
       </div>
       <AgentPluginSections agentId={agent.id} />
     </div>

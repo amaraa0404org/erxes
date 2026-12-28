@@ -40,6 +40,7 @@ export const ACCESS = {
   'agents.update': needs('assistant.manage'),
   'agents.remove': needs('assistant.manage'),
   'agents.try': needs('assistant.manage'),
+  'agents.stopTry': needs('assistant.manage'),
   'agents.submit': { plugin: 'installed' },
   // A plugin reads and restarts only the conversations it talks in.
   'agents.runs': { member: 'assistant.manage', plugin: 'installed' },

@@ -6,7 +6,7 @@ import { askAgentRun } from '~/modules/agents/agentRun';
 import { stopAgent } from '~/modules/agents/host';
 import { employeeLink } from '~/modules/agents/links';
 import { agentNamed } from '~/modules/agents/names';
-import { refuseOverLimit } from '~/modules/agents/usage';
+import { refuseRun } from '~/modules/agents/usage';
 import { modelKey, withServedModel } from './connections.service';
 import { ASSISTANT_AGENT } from './names';
 import { agentCaller, teamAgentOf } from './teamAgent';
@@ -49,7 +49,7 @@ export const askTeamAgent = async (
 
   const agent = (await inScope((tx) => teamAgentOf(tx, task.agentId)))?.agent;
 
-  if (agent) await refuseOverLimit(orgId, { ...agent, inTeam: true });
+  if (agent) await refuseRun(orgId, { ...agent, inTeam: true });
 
   const key = await withServedModel(
     await inScope(async (tx) => {

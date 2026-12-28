@@ -37,14 +37,14 @@ const exposure = (draft: KeyDraft, plugins: KeyPlugin[]) => [
 
 type Saved = Pick<Agent, 'id' | 'portalId'> & { plugins: string[] };
 
-/** Only the key's maker changes its rules. */
+/** Only the key's maker or an owner changes its rules. */
 const TheirKey = ({ apiKey }: { apiKey: ApiKey }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
 
   return (
     <Alert>
       <Alert.Title>
-        {t('access-theirs', 'Only {{name}} can change this', {
+        {t('access-theirs', 'Only {{name}} or an owner can change this', {
           name: apiKey.memberName ?? apiKey.memberEmail,
         })}
       </Alert.Title>
@@ -113,8 +113,8 @@ const useSaveAccess = (agent: Saved, apiKey: ApiKey, onSaved: () => void) => {
 };
 
 /**
- * What the agent may read and do: its key's rules, which only the key's maker changes. An agent
- * that serves customers warns before its key opens core areas or plugin changes to them.
+ * What the agent may read and do: its key's rules, which the key's maker or an owner changes. An
+ * agent that serves customers warns before its key opens core areas or plugin changes to them.
  */
 export const AgentAccess = ({
   agent,
@@ -130,12 +130,12 @@ export const AgentAccess = ({
   const giver = useGiver();
   const [draft, setDraft] = useState(() => draftOf(apiKey, giver));
   const { openingOf, opensOf, save, pending } = useSaveAccess(agent, apiKey, onSaved);
-  const mine = apiKey.userId === user.id;
+  const editable = apiKey.userId === user.id || user.role === 'owner';
   const opened = openingOf(draft);
 
   return (
     <div className="space-y-4">
-      {!mine && <TheirKey apiKey={apiKey} />}
+      {!editable && <TheirKey apiKey={apiKey} />}
       <AccessSection agent draft={draft} onChange={(next) => setDraft(fitLimits(next))} />
       {opened.length > 0 && (
         <Alert variant="destructive">
@@ -143,7 +143,7 @@ export const AgentAccess = ({
           <Alert.Description>{opensOf(opened)}</Alert.Description>
         </Alert>
       )}
-      {mine && (
+      {editable && (
         <div className="flex justify-end">
           <Button disabled={pending} onClick={() => save(draft)}>
             {pending && <Spinner size="sm" />}

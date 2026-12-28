@@ -3,7 +3,7 @@ import { PERMISSION_LACKING } from '@erxes/core-db/enums';
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { CursorQuery, cursorPageOf, Id, isoDate } from './common';
-import { COMMON_ERRORS } from './errors';
+import { COMMON_ERRORS, ERRORS } from './errors';
 import { PermissionAction } from './roles';
 import { TimelineTarget } from './timelines';
 
@@ -79,7 +79,21 @@ export type GivenWorksQuery = z.infer<typeof GivenWorksQuery>;
 
 const RecordRef = z.object({ recordType: TimelineTarget, recordId: Id });
 
-const base = oc.errors(COMMON_ERRORS);
+const base = oc.errors({ ...COMMON_ERRORS, AGENT_PAUSED: ERRORS.AGENT_PAUSED });
+
+/** One of the question's options, or the member's own words. */
+const WorkAnswer = z
+  .object({
+    id: Id,
+    option: z.string().trim().min(1).max(80).optional(),
+    text: z.string().trim().min(1).max(2000).optional(),
+  })
+  .refine(({ option, text }) => (option === undefined) !== (text === undefined), {
+    message: 'Give an option or a text',
+    path: ['option'],
+  });
+
+export type WorkAnswer = z.infer<typeof WorkAnswer>;
 
 export const assistantWorksContract = {
   given: base
@@ -108,9 +122,19 @@ export const assistantWorksContract = {
       path: '/assistant/works/{id}/answer',
       summary: 'Answer an AI employee',
       description:
-        "Pick one of the options of its question. Members whose role allows the question's permission answer; the work goes on with their rights",
+        "Pick one of the options of its question, or answer in your own words with text. Members whose role allows the question's permission answer; the work goes on with their rights. 409 AGENT_PAUSED while it is paused",
     })
-    .input(z.object({ id: Id, option: z.string().trim().min(1).max(80) }))
+    .input(WorkAnswer)
+    .output(AssistantWork),
+  retry: base
+    .route({
+      method: 'POST',
+      path: '/assistant/works/{id}/retry',
+      summary: 'Have an AI employee try again',
+      description:
+        'Gives it the record of a work that was blocked, stopped or partly done again: a new work, yours, with your rights. Members who see the record. 403 NOT_ALLOWED when the work ended otherwise, the record has open work, or the AI employee left the team; 409 AGENT_PAUSED while it is paused',
+    })
+    .input(z.object({ id: Id }))
     .output(AssistantWork),
   stop: base
     .route({

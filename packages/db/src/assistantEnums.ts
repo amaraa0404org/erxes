@@ -149,6 +149,9 @@ export const ASSISTANT_WORK_OUTCOMES = ['done', 'partly', 'not_done'] as const;
 
 export const ASSISTANT_WORK_OPEN = ['working', 'needs_you'] as const;
 
+/** How work ended that may be given again (`assistantWorks.retry`). */
+export const ASSISTANT_WORK_RETRIED = ['blocked', 'stopped', 'partial'] as const;
+
 /** How a delegated task's temporary sub-agent stands. */
 export const ASSISTANT_SUBAGENT_STATUSES = ['working', 'done', 'failed'] as const;
 

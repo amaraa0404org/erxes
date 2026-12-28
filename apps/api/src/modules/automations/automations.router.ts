@@ -41,8 +41,8 @@ export const automationsRouter = {
   activate: scoped.automations.activate.handler(({ input }) => activateAutomation(db(), input.id)),
   pause: scoped.automations.pause.handler(({ input }) => pauseAutomation(db(), input.id)),
   remove: scoped.automations.remove.handler(({ input }) => removeAutomation(db(), input.id)),
-  start: scoped.automations.start.handler(({ input }) =>
-    startAutomation(db(), input.id, input.subjects),
+  start: scoped.automations.start.handler(({ input: { id, ...start } }) =>
+    startAutomation(db(), id, start),
   ),
   test: scoped.automations.test.handler(({ input: { id, ...rest } }) =>
     testAutomation(db(), id, rest),

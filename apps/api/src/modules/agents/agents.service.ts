@@ -1,4 +1,4 @@
-import { type AgentSettings, type NewAgent } from '@erxes/core-contract';
+import { type AgentChange, type AgentSettings, type NewAgent } from '@erxes/core-contract';
 import {
   agentChats,
   agents,
@@ -224,7 +224,7 @@ export const createAgent = async (client: Db, input: NewAgent) => {
   return shownAgent(await agentOrThrow(client, agent.id));
 };
 
-export const updateAgent = async (client: Db, id: string, input: Partial<AgentSettings>) => {
+export const updateAgent = async (client: Db, id: string, input: AgentChange) => {
   refuseModelChoice({ provider: input.provider, model: input.model });
 
   const { inTeam, ...settings } = input;
@@ -285,6 +285,7 @@ export const updateAgent = async (client: Db, id: string, input: Partial<AgentSe
     targetType: 'agent',
     targetId: id,
     targetLabel: agent.name,
+    ...(agent.paused !== before.paused && { metadata: { paused: agent.paused } }),
   });
 
   return shownAgent(await agentOrThrow(client, id));

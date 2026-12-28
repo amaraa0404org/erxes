@@ -149,6 +149,47 @@ describe('AI workflows', { timeout: 120_000 }, () => {
     expect(await toldOf(id)).toEqual([]);
   });
 
+  it('tests a workflow that is off, once, on its working copy, and leaves it off', async () => {
+    model.script(() => ({ text: 'Tried.' }));
+
+    const { id } = await aiWorkflow('Draft');
+
+    await expect(t.owner().automations.start({ id })).rejects.toMatchObject({ status: 409 });
+    await expect(t.member().automations.start({ id, test: true })).rejects.toMatchObject({
+      status: 403,
+    });
+    await expect(t.owner().automations.start({ id, test: true })).resolves.toMatchObject({
+      started: 1,
+    });
+    await settle();
+
+    const draft = (await t.owner().automations.runs({ id, limit: 10 })).data;
+
+    expect(draft).toMatchObject([{ status: 'succeeded', eventType: 'test' }]);
+    expect(await t.owner().automations.get({ id })).toMatchObject({
+      status: 'draft',
+      activeVersion: null,
+    });
+
+    // Turned on after a test, it runs what it says now; paused, it can be tested again.
+    expect((await runOnce(id)).run.status).toBe('succeeded');
+    await t.owner().automations.pause({ id });
+    await t.owner().automations.start({ id, test: true });
+    await settle();
+    expect((await t.owner().automations.runs({ id, limit: 10 })).data).toHaveLength(3);
+    expect((await t.owner().automations.get({ id })).status).toBe('paused');
+  });
+
+  it('says what a test still lacks', async () => {
+    const { id } = await aiWorkflow('Nobody', GOAL, '');
+
+    await expect(t.owner().automations.start({ id, test: true })).rejects.toMatchObject({
+      code: 'INVALID_AUTOMATION',
+      message: 'Choose an AI employee',
+    });
+    expect((await t.owner().automations.runs({ id, limit: 10 })).data).toEqual([]);
+  });
+
   it('turns on only with an active AI employee on the team', async () => {
     const noEmployee = await aiWorkflow('No employee', GOAL, '');
     const gone = await aiWorkflow('Gone employee', GOAL, t.ids.member);

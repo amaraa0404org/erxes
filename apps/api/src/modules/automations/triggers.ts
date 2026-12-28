@@ -12,7 +12,7 @@ import { dateKeyOf, onDate } from './dateFields';
 import { startRun, startRuns } from './consumer';
 import { rememberTriggerData } from './eventData';
 import { type FiringEvent, firing } from './firing';
-import { definitionOf, log } from './runs';
+import { definitionOf, log, TEST_RUN } from './runs';
 import { nextOccurrence } from './schedule';
 import {
   loadSubjects,
@@ -310,11 +310,13 @@ interface StartNow {
   key?: string;
   data?: Record<string, unknown>;
   depth?: number;
+  test?: boolean;
 }
 
 /**
  * A member or another automation starts an automation now: on the given records, or on its
- * audience (the first page now, the rest in the background: `continuing`).
+ * audience (the first page now, the rest in the background: `continuing`). A test takes one
+ * record of the audience.
  */
 export const startNow = async (
   tx: Db,
@@ -322,11 +324,11 @@ export const startNow = async (
   definition: AutomationDefinition,
   start: StartNow = {},
 ) => {
-  const { subjects, depth } = start;
+  const { subjects, depth, test = false } = start;
   const manualKey = start.key ?? `manual:${newId()}`;
   const scheduledFor = new Date().toISOString();
 
-  const event = firing('manual', scheduledFor, start.data ?? {});
+  const event = firing(test ? TEST_RUN : 'manual', scheduledFor, start.data ?? {});
 
   const { trigger } = definition;
 
@@ -357,7 +359,9 @@ export const startNow = async (
 
   if (audience) {
     const enrollment = audienceEnrollment(audience, manualKey, event, depth);
-    const page = await enrollPage(tx, automation, definition, enrollment);
+    const page = await enrollPage(tx, automation, definition, enrollment, test ? { limit: 1 } : {});
+
+    if (test) return { started: page.started, skipped: page.skipped, continuing: false };
 
     if (page.next)
       await queueFire(tx, automation, {
@@ -374,7 +378,7 @@ export const startNow = async (
 
   const run = await startRun(tx, automation, definition, {
     eventId: manualKey,
-    eventType: 'manual',
+    eventType: event.type,
     subject: null,
     event,
     depth,

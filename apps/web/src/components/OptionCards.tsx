@@ -9,15 +9,18 @@ export type OptionCard<K extends string> = {
   label: string;
   hint?: string;
   icon?: Icon;
+  /** A drawing in place of an icon, for `look="art"`. */
+  art?: ReactNode;
   lang?: string;
 };
 
-type Look = 'card' | 'chip' | 'row' | 'tile';
+type Look = 'card' | 'chip' | 'row' | 'tile' | 'art';
 
 interface FaceProps {
   name: string;
   hint: string | undefined;
   icon: Icon | undefined;
+  art: ReactNode;
   multiple: boolean;
 }
 
@@ -93,6 +96,15 @@ const TileFace = ({ name, icon: OptionIcon }: FaceProps) => (
   </>
 );
 
+const ArtFace = ({ name, art }: FaceProps) => (
+  <>
+    {art}
+    <span className="max-w-full truncate text-sm font-medium group-data-on:text-primary-text">
+      {name}
+    </span>
+  </>
+);
+
 const LOOKS: Record<
   Look,
   { group: string; option: string; Face: (props: FaceProps) => ReactNode }
@@ -120,6 +132,12 @@ const LOOKS: Record<
     option:
       'flex min-h-28 w-tile-half flex-col items-center justify-center gap-2.5 rounded-2xl border bg-background px-3 py-4 text-center transition-all hover:border-primary-text/50 hover:bg-accent/50 data-on:border-primary-text data-on:bg-primary/6 data-on:shadow-sm sm:min-h-32 sm:w-36',
     Face: TileFace,
+  },
+  art: {
+    group: 'grid w-full grid-cols-[repeat(auto-fill,minmax(6.75rem,1fr))] gap-2',
+    option:
+      'flex min-w-0 flex-col items-center gap-1 rounded-xl border bg-background px-1 py-3 transition-colors hover:border-primary/50 hover:bg-accent/50 data-on:border-primary data-on:bg-primary/6',
+    Face: ArtFace,
   },
 };
 
@@ -179,7 +197,7 @@ export const OptionCards = <K extends string>({
       aria-label={label}
       className={cn(group, look === 'tile' && options.length % TILES_A_ROW === 1 && 'max-w-lg')}
     >
-      {options.map(({ key, label: name, hint, icon, lang }, index) => {
+      {options.map(({ key, label: name, hint, icon, art, lang }, index) => {
         const on = selected.includes(key);
 
         return (
@@ -203,7 +221,7 @@ export const OptionCards = <K extends string>({
               look === 'card' && (hint ? 'items-start' : 'items-center'),
             )}
           >
-            <Face name={name} hint={hint} icon={icon} multiple={multiple} />
+            <Face name={name} hint={hint} icon={icon} art={art} multiple={multiple} />
           </button>
         );
       })}

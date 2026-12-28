@@ -19,6 +19,7 @@ import { agentRefOf } from './chatAgent';
 import type { ComposerBlock, ComposerMessage } from './Composer';
 import { sendRequest } from './modelChoice';
 import { withPageMap } from './pageMap';
+import { lastSent } from './resend';
 import { transcriptOf } from './transcriptRows';
 import { useHistory } from './useHistory';
 import { useLivePageActions } from './useLivePageActions';
@@ -116,6 +117,27 @@ const useStopReply = (threadId: string | null, sending: boolean) => {
   };
 };
 
+/** The chat as it reads: its thread, and what was said, live and from before. */
+const useReading = (tab: AssistantTab, open: boolean) => {
+  const thread = useThread(tab.threadId);
+  const watch = useQuery(conversationOptions(tab.threadId));
+  const [startedEmpty] = useState(tab.threadId === null);
+  const transcript = transcriptOf(shownView(watch.data));
+  const history = useHistory(tab.threadId, watch.data, transcript.messages);
+
+  useRunRefresh(transcript, open);
+  useSeenReply(open ? tab.threadId : null, transcript.answer);
+  useSubagentRefresh(transcript);
+
+  return {
+    thread,
+    watch,
+    transcript,
+    history,
+    loaded: startedEmpty || watch.status !== 'pending',
+  };
+};
+
 interface ConversationOptions {
   tab: AssistantTab;
   onThreadId: (threadId: string) => void;
@@ -133,12 +155,8 @@ export const useConversation = ({
   takesAsks,
 }: ConversationOptions) => {
   const model = useModelRun();
-  const thread = useThread(tab.threadId);
-  const watch = useQuery(conversationOptions(tab.threadId));
-  const [startedEmpty] = useState(tab.threadId === null);
-  const transcript = transcriptOf(shownView(watch.data));
-
-  const history = useHistory(tab.threadId, watch.data, transcript.messages);
+  const reading = useReading(tab, open);
+  const { thread, watch, transcript } = reading;
 
   const send = useMutation(orpc.assistant.send.mutationOptions());
   const stopper = useStopReply(tab.threadId, send.isPending);
@@ -152,10 +170,6 @@ export const useConversation = ({
   };
 
   const busy = transcript.running || send.isPending;
-
-  useRunRefresh(transcript, open);
-  useSeenReply(open ? tab.threadId : null, transcript.answer);
-  useSubagentRefresh(transcript);
   const armPageActions = useLivePageActions(tab.threadId);
 
   const agent = agentRefOf(thread.data, tab);
@@ -197,16 +211,14 @@ export const useConversation = ({
   }, [asked, blank, takeAsk]);
 
   const block: ComposerBlock = model.noKey ? 'no-key' : null;
+  const last = lastSent(transcript.messages);
+  const askAgain = last && !busy ? () => sendParts(last) : undefined;
 
   return {
+    ...reading,
     model,
     agent,
     actsAs,
-    thread,
-    watch,
-    transcript,
-    history,
-    loaded: startedEmpty || watch.status !== 'pending',
     busy,
     block,
     send: sendMessage,
@@ -214,9 +226,13 @@ export const useConversation = ({
     retry: () => {
       if (send.variables) send.mutate(send.variables, { onSuccess: sent });
     },
+    askAgain,
     stop: stopper.stop,
     actions: {
       busy,
+      onResend: sendParts,
+      // Under a reply that failed, the failure has the button.
+      onRegenerate: transcript.failure ? undefined : askAgain,
       onAction: (action: AssistantAction, label: string, files: AssistantAttachment[] = []) =>
         sendParts(actionParts(action, label, page, files)),
       onAsk: (text: string) => sendMessage(textMessage(text)),

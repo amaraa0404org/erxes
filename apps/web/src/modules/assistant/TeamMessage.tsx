@@ -12,6 +12,7 @@ export const TeamMessage = ({
   sender,
   parts,
   text,
+  edit,
   words,
   children,
 }: {
@@ -20,6 +21,8 @@ export const TeamMessage = ({
   parts: AssistantMessagePart[];
   /** What the copy button copies. */
   text: string;
+  /** The button that edits it, shown to its writer. */
+  edit: ReactNode;
   /** The same text with its mentions drawn. */
   words: ReactNode;
   /** What goes under the words. */
@@ -38,7 +41,8 @@ export const TeamMessage = ({
           <span className="truncate text-xs font-medium text-foreground">{name}</span>
           {mine && <span className="text-xs text-muted-foreground">{t('you', 'You')}</span>}
           {text && (
-            <span className="ml-auto opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+            <span className="ml-auto flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+              {mine && edit}
               <CopyButton text={text} />
             </span>
           )}

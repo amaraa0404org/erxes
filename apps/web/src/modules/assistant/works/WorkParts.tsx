@@ -7,10 +7,11 @@ import {
   IconLock,
   IconPlayerStop,
   IconQuestionMark,
+  IconRefresh,
   IconShieldCog,
 } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, cn, IconTip } from 'erxes-ui';
+import { Badge, Button, cn, IconTip, useToast } from 'erxes-ui';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -63,19 +64,39 @@ export const WorkStatus = ({ work, t }: { work: AssistantWork; t: WorkT }) => {
   );
 };
 
-export const WorkActions = ({ work, t }: { work: AssistantWork; t: WorkT }) => {
+/** What a change to a work does after: the works are read again, or it says why it was refused. */
+const useWorkOptions = () => {
   const client = useQueryClient();
+  const { toast } = useToast();
 
-  const stop = useMutation(
-    orpc.assistantWorks.stop.mutationOptions({
-      onSuccess: () => client.invalidateQueries({ queryKey: orpc.assistantWorks.key() }),
-    }),
-  );
+  return {
+    onSuccess: () => client.invalidateQueries({ queryKey: orpc.assistantWorks.key() }),
+    onError: (error: Error) => toast({ variant: 'destructive', title: messageOf(error) }),
+  };
+};
 
+export const WorkActions = ({ work, t }: { work: AssistantWork; t: WorkT }) => {
+  const options = useWorkOptions();
+  const stop = useMutation(orpc.assistantWorks.stop.mutationOptions(options));
+  const retry = useMutation(orpc.assistantWorks.retry.mutationOptions(options));
   const open = work.status === 'working' || work.status === 'needs_you';
 
   return (
     <div className="ml-auto flex items-center">
+      {!open && work.status !== 'done' && (
+        <IconTip label={t('retry', 'Retry')}>
+          <Button
+            variant="ghost"
+            size="icon"
+            tone="muted"
+            aria-label={t('retry', 'Retry')}
+            disabled={retry.isPending}
+            onClick={() => retry.mutate({ id: work.id })}
+          >
+            <IconRefresh />
+          </Button>
+        </IconTip>
+      )}
       {open && (
         <IconTip label={t('stop', 'Stop')}>
           <Button
@@ -90,44 +111,6 @@ export const WorkActions = ({ work, t }: { work: AssistantWork; t: WorkT }) => {
           </Button>
         </IconTip>
       )}
-    </div>
-  );
-};
-
-export const WorkQuestion = ({ work, t }: { work: AssistantWork; t: WorkT }) => {
-  const client = useQueryClient();
-
-  const answer = useMutation(
-    orpc.assistantWorks.answer.mutationOptions({
-      onSuccess: () => client.invalidateQueries({ queryKey: orpc.assistantWorks.key() }),
-    }),
-  );
-
-  if (!work.question) return null;
-
-  return (
-    <div className="flex flex-col gap-3">
-      <p className="text-base font-medium">{work.question.text}</p>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {work.question.options.map((option) => (
-          <Button
-            key={option}
-            variant="outline"
-            disabled={!work.canAnswer || answer.isPending}
-            onClick={() => answer.mutate({ id: work.id, option })}
-          >
-            {option}
-          </Button>
-        ))}
-        <WorkActions work={work} t={t} />
-      </div>
-      {!work.canAnswer && work.question.permission && (
-        <p className="flex items-center gap-1 text-xs text-muted-foreground">
-          <IconLock aria-hidden className="size-3" />
-          <PermissionLabel action={work.question.permission} t={t} />
-        </p>
-      )}
-      {answer.isError && <p className="text-xs text-destructive-text">{messageOf(answer.error)}</p>}
     </div>
   );
 };

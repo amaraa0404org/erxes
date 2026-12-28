@@ -1730,6 +1730,13 @@
       "when": 1798399026152,
       "tag": "0246_plugin_job_turns",
       "breakpoints": true
+    },
+    {
+      "idx": 247,
+      "version": "7",
+      "when": 1798433120277,
+      "tag": "0247_agent_paused",
+      "breakpoints": true
     }
   ]
 }

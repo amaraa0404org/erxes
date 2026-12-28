@@ -378,6 +378,9 @@
   "copy": "Copy",
   "copied": "Copied",
   "copy-failed": "Could not copy",
+  "edit-message": "Edit",
+  "regenerate": "Regenerate",
+  "cancel": "Cancel",
   "connectors": {
     "add": "Add connector",
     "edit": "Edit connector",

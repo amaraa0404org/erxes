@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Badge, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
+import { ProviderLogo } from '~/modules/assistant/ProviderLogo';
 
 type Conversation = InferContractRouterOutputs<
   typeof coreContract
@@ -42,7 +43,12 @@ const RunRow = ({ run }: { run: Run }) => {
     <li className="space-y-1.5 px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span>{fmt.dateTime(run.at)}</span>
-        {run.model && <span>{run.model}</span>}
+        {run.model && (
+          <span className="flex items-center gap-1.5">
+            <ProviderLogo model={run.model} />
+            {run.model}
+          </span>
+        )}
         {run.status === 'failed' && (
           <Badge variant="destructive">{t('run-failed', 'No answer')}</Badge>
         )}

@@ -218,7 +218,11 @@ export const Transcript = ({
               className="animate-in fade-in slide-in-from-bottom-1"
             >
               {message.role === 'user' ? (
-                <UserMessage parts={message.parts} postedBy={message.postedBy} />
+                <UserMessage
+                  parts={message.parts}
+                  postedBy={message.postedBy}
+                  onResend={actions.busy ? undefined : actions.onResend}
+                />
               ) : (
                 <AssistantTurn
                   message={message}

@@ -4,16 +4,20 @@ import {
   AssistantMentions,
   type AssistantMessagePart,
 } from '@erxes/core-contract';
-import { IconTag } from '@tabler/icons-react';
+import { IconPencil, IconTag } from '@tabler/icons-react';
 import { badgeVariants, cn } from 'erxes-ui';
-import { use } from 'react';
+import { use, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { usePluginTitle } from '~/modules/plugins/pluginText';
 import { AgentTile, PluginBadge } from './AgentParts';
 import { ChatAgentContext } from './chatAgent';
 import { CopyButton } from './CopyButton';
+import { EditMessage } from './EditMessage';
+import { IconAction } from './IconAction';
 import { MessageAttachments } from './MessageAttachments';
 import { MessageText } from './MessageText';
 import { RecordChip } from './RecordChip';
+import { isEditable, rewritten } from './resend';
 import { senderOf, useSharedChat } from './sharedChat';
 import { TeamMessage } from './TeamMessage';
 import { userText } from './transcriptRows';
@@ -111,15 +115,38 @@ const PostedBy = ({ plugin }: { plugin: string }) => {
 export const UserMessage = ({
   parts,
   postedBy,
+  onResend,
 }: {
   parts: AssistantMessagePart[];
   postedBy: string | null;
+  /** Sends the message again with other words; undefined while that is not possible. */
+  onResend?: ((parts: AssistantMessagePart[]) => void) | undefined;
 }) => {
+  const { t } = useTranslation('assistant');
   const text = userText(parts);
   const automation = automationOf(parts);
   const shared = useSharedChat();
+  const [editing, setEditing] = useState(false);
 
   if (automation) return <WorkflowRunBanner automation={automation} prompt={text} />;
+
+  if (editing && onResend)
+    return (
+      <EditMessage
+        text={text}
+        onCancel={() => setEditing(false)}
+        onSend={(words) => {
+          setEditing(false);
+          onResend(rewritten(parts, words));
+        }}
+      />
+    );
+
+  const edit = onResend && !postedBy && isEditable(parts) && (
+    <IconAction label={t('edit-message', 'Edit')} onClick={() => setEditing(true)}>
+      <IconPencil className="size-3.5" />
+    </IconAction>
+  );
 
   if (shared && !postedBy) {
     return (
@@ -127,6 +154,7 @@ export const UserMessage = ({
         sender={senderOf(parts) ?? shared.starter}
         parts={parts}
         text={text}
+        edit={edit}
         words={<MessageText text={text} mentions={mentionsOf(parts)} />}
       >
         <ActionValues parts={parts} />
@@ -141,6 +169,7 @@ export const UserMessage = ({
       {text && (
         <div className="group flex w-full items-center justify-end gap-1.5">
           <div className="flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+            {edit}
             <CopyButton text={text} />
           </div>
           <p

@@ -1,11 +1,13 @@
-import type { CursorQuery } from '@erxes/core-contract';
+import type { AutomationDefinition, CursorQuery } from '@erxes/core-contract';
 import { automationRuns, automationRunSteps, type Db } from '@erxes/core-db';
 import { FINISHED_RUN_STATUSES } from '@erxes/core-db/enums';
 import { and, asc, eq, getTableColumns, inArray, isNotNull, type SQL, sql } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 import { keysetPage } from '~/lib/keyset';
+import { pausedError } from '~/modules/agents/usage';
+import { teamAgentOf } from '~/modules/assistant/teamAgent';
 import { recordAudit } from '~/modules/audit/audit.service';
-import { findAutomation } from './automations.service';
+import { findAutomation, publishForTest } from './automations.service';
 import { healedFields } from './dataFields';
 import { learnedStepOutputs } from './eventData';
 import { cancelRun, definitionOf, retryRun } from './runs';
@@ -91,25 +93,43 @@ export const cancelAutomationRun = async (client: Db, runId: string) => {
   return findRun(client, runId);
 };
 
-/** A member starts an active automation now, on the given records or its audience. */
-export const startAutomation = async (client: Db, id: string, subjects?: string[]) => {
-  const row = await findAutomation(client, id);
+/** A paused AI employee starts nothing, which who starts it hears now and not from the run. */
+const refusePaused = async (client: Db, { steps }: AutomationDefinition) => {
+  const [step] = steps;
+  const employee = step?.type === 'ai' ? await teamAgentOf(client, step.agentId) : undefined;
+
+  if (employee?.agent.paused) throw pausedError(employee.agent.name);
+};
+
+/**
+ * A member starts an active automation now, on the given records or its audience; or tests the
+ * working copy of any automation, which stays as it is.
+ */
+export const startAutomation = async (
+  client: Db,
+  id: string,
+  { subjects, test = false }: { subjects?: string[]; test?: boolean } = {},
+) => {
+  const found = await findAutomation(client, id);
+  const row = test ? await publishForTest(client, found) : found;
 
   const definition =
-    row.status === 'active' && row.activeVersion
+    (test || row.status === 'active') && row.activeVersion
       ? await definitionOf(client, id, row.activeVersion)
       : null;
 
   if (!definition) throw fail('NOT_ACTIVE', 'Turn the automation on first');
 
-  const result = await startNow(client, row, definition, { subjects });
+  await refusePaused(client, definition);
+
+  const result = await startNow(client, row, definition, { subjects, test });
 
   await recordAudit(client, {
     action: 'automation.started',
     targetType: 'automation',
     targetId: id,
     targetLabel: row.name,
-    metadata: result,
+    metadata: { ...result, ...(test && { test }) },
   });
 
   return result;

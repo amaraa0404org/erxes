@@ -23,7 +23,7 @@ import {
   onboardingStepState,
   onboardingWhoState,
 } from '../state/onboardingState';
-import { loadAssistant } from './onboardingAssistant';
+import { loadLazyParts } from './onboardingAssistant';
 import { OPENAI } from './onboardingFixtures';
 import { pluginAnswers } from './onboardingPlugins';
 
@@ -353,7 +353,7 @@ export const setUp = async () => {
   await i18nReady;
   await i18n.changeLanguage('en');
   // Loaded up front, so a test that expects no card isn't answered by one still loading.
-  await Promise.all([loadAssistant(), import('../components/ConnectAiCard')]);
+  await loadLazyParts();
 };
 
 export const reset = () => {
