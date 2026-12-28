@@ -3,6 +3,7 @@ import { ORG_QUERY } from '@erxes/core-contract/workspacePaths';
 import { decodeJwt } from 'jose';
 import { verifyAccessToken } from '~/http/accessToken';
 import { memberSessionsIn, sessionFor } from '~/http/memberCookies';
+import { orgOfPage } from '~/http/orgOfPage';
 import { pluginOrg } from '~/http/pluginToken';
 import { readCookies, SESSION_COOKIE } from '~/http/readCookies';
 import { verifyWorkspacesToken, WORKSPACES_COOKIE } from '~/http/workspacesCookie';
@@ -44,10 +45,24 @@ const claimedOrg = (token: string) => {
   }
 };
 
-/** The workspace a person's call names, as `requestedOrg` reads it in core. */
-const namedOrg = (request: Request) =>
-  request.headers.get('x-erxes-org')?.trim() ||
-  new URL(request.url).searchParams.get(ORG_QUERY)?.trim();
+/** The address the browser used. */
+const hostOf = (request: Request) =>
+  request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? '';
+
+/** The workspace a browser's call is for, as `orgOfCall` reads it in core. */
+const orgOfCall = (request: Request) => {
+  const { pathname, searchParams } = new URL(request.url);
+
+  return (
+    request.headers.get('x-erxes-org')?.trim() ||
+    searchParams.get(ORG_QUERY)?.trim() ||
+    orgOfPage({
+      path: pathname,
+      referer: request.headers.get('referer'),
+      host: hostOf(request),
+    })
+  );
+};
 
 /** What the route reads of core's settings: today's keys first, then the retired ones. */
 export interface RouteSettings {
@@ -65,11 +80,7 @@ export interface Destination {
 }
 
 /** The workspace an old address names: its calls without a session share one public core. */
-const oldNameOf = (request: Request, oldUrls: string[]) =>
-  subdomainAt(
-    request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? '',
-    oldUrls,
-  );
+const oldNameOf = (request: Request, oldUrls: string[]) => subdomainAt(hostOf(request), oldUrls);
 
 /** The core of a call nobody signed in for. */
 const coreOfStranger = (request: Request, token: string | undefined, oldUrls: string[]) =>
@@ -86,7 +97,7 @@ const coreOfBrowser = async (
   { jwtSecrets, signingKeys, oldUrls }: RouteSettings,
 ) => {
   const cookies = readCookies(request.headers.get('cookie') ?? '');
-  const named = namedOrg(request);
+  const named = orgOfCall(request);
   const member = sessionFor(await memberSessionsIn(cookies, jwtSecrets), named);
 
   if (named && member) return coreOfOrg(named);

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { config } from '~/config';
+import { WORKSPACES_COOKIE, WORKSPACES_TOKEN } from '~/http/workspacesCookie';
+import { signJwt } from '~/lib/signing';
 import { useTestDatabase } from './db';
 import { notify } from './inbox.fixture';
 import { heard, openStream } from './liveStream';
@@ -18,8 +20,15 @@ describe('a person’s live updates on Cloudflare Workers', () => {
     const [atGlobex = ''] = await notify(t.ids.globex, t.ids.patGlobex, 'At Globex');
     const pat = await t.patEverywhere();
 
+    // What a browser has beside its session: which workspaces the route may send a call to.
+    const workspaces = await signJwt(
+      { orgs: [t.ids.acme, t.ids.globex] },
+      { ...WORKSPACES_TOKEN, subject: 'pat', expiresInSeconds: 60 },
+    );
+
     const stream = await openStream(worker.url('/core/v1/personal/stream'), {
-      cookie: pat.cookie(),
+      cookie: `${pat.cookie()}; ${WORKSPACES_COOKIE}=${workspaces}`,
+      referer: worker.url(`/o/${t.ids.acme}/inbox`),
     });
 
     const inboxes = () => heard(stream.events).filter((topic) => topic === 'inbox').length;

@@ -172,7 +172,8 @@ typed its name. Nobody else can: no admin, no key, no app.
 - Only a code sent to an email, or a provider that checked it, proves the email. Knowing a
   workspace's invitation link doesn't.
 - An admin can't set or read a person's password: they invite an email, and that person signs in.
-- Each request names its workspace (`X-Erxes-Org`, or `erxesOrg` on file and stream addresses). Core
+- Each request names its workspace (`X-Erxes-Org`, or `erxesOrg` on file and stream addresses). One
+  that names none, as a plugin's picture may, is for the workspace whose page it comes from. Core
   finds the member and checks that it is active and hasn't been signed out since.
 - A person's own rows are read inside `withAccount`, a workspace's inside `withOrg`. Neither opens
   the other: an owner can't read a member's personal assistant.

@@ -141,13 +141,21 @@ describe('what an extension adds to erxes', { timeout: 120_000 }, () => {
 
   it('answers a person outside any workspace, and never for one they are not in', async () => {
     const pat = await t.pat();
+    const headers = signedIn(pat.cookie());
 
-    expect((await call('desk', { headers: signedIn(pat.cookie()) })).seen?.visitor).toEqual({
+    const person = {
       accountId: await accountOf(),
       email: 'pat@acme.mn',
       fullName: null,
       workspace: null,
-    });
+    };
+
+    expect((await call('desk', { headers })).seen?.visitor).toEqual(person);
+    // Also from a workspace's page: naming none says that they ask as themselves.
+    expect(
+      (await call('desk', { headers: { ...headers, referer: t.server.url(`/o/${t.ids.acme}/`) } }))
+        .seen?.visitor,
+    ).toEqual(person);
     expect(await statusOf('desk', { headers: signedIn(pat.cookie(), t.ids.initech) })).toBe(403);
   });
 

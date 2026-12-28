@@ -5,7 +5,7 @@ import { sessionClaims } from '~/http/auth';
 import { endForGood } from '~/http/endedSessions';
 import { memberOf } from '~/http/members';
 import { forgetMemberSessions } from '~/http/memberSessions';
-import { requestedOrg } from '~/http/requestedOrg';
+import { orgOfCall } from '~/http/requestedOrg';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { forgetAssistantSession } from '~/modules/notifications/assistantPush';
 import { type CoreContext, httpOf } from '~/orpc';
@@ -58,7 +58,7 @@ const endPerson = async (req: Request, res: Response, { accountId, sessionId }: 
 
 /** Whose session a call that signs out works with: as `authenticate` finds it. */
 const whoLeaves = async (req: Request) => {
-  const isPersonal = !req.headers.authorization && !requestedOrg(req);
+  const isPersonal = !req.headers.authorization && !orgOfCall(req);
   const first = isPersonal ? await personOfCookie(req) : null;
   const member = first ? null : await sessionClaims(req);
 
