@@ -31,7 +31,7 @@ const config: KnipConfig = {
         'src/signIn.ts',
         'src/worker/signIn/index.ts',
         'src/__tests__/worker.entry.ts',
-        'src/__tests__/signInWorker.entry.ts',
+        'src/__tests__/workerFront.entry.ts',
         'src/__tests__/signInServer.entry.ts',
       ],
       project: ['src/**/*.ts', 'scripts/**/*.ts'],

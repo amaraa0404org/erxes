@@ -23,11 +23,11 @@ import { WEB_RESEARCH_GUIDE } from './skills/webResearch';
 import { webTools } from '~/modules/web/webTools';
 import { agentCustomerToken } from '~/modules/customerAuth/customerSessions';
 import { agentPortalToken } from '~/modules/portals/portalKeys';
-import type { Agent, AgentScope, UsedBy } from './agent';
+import type { Agent, AgentScope, RunUsage, UsedBy } from './agent';
 import { type AgentOwner, agentMind } from './agentMind';
 import { runEntries, showTool, shownBlocks } from './blocks';
 import { KNOWLEDGE_GUIDE, knowledgeTool } from './knowledgeTool';
-import { failureGuard, handOffOf, handOffTool, replyOf, type RunUsage, usageOf } from './runs';
+import { failureGuard, handOffOf, handOffTool, replyOf, usageOf } from './runs';
 import type { AgentToolCall } from './tool';
 
 const OFFER_A_PERSON = `When you can't tell what the customer means, ask one short question. When you don't know the answer, say so plainly, tell them what you do know, and ask if they'd like a person to help. Never call handOff just because you don't know something, aren't sure of it or need it confirmed. Call it only when the customer asks for a person or says yes to one, or when your instructions above say to hand over in that case, with the reason for the team and one short line telling the customer, in their language, that a person will reply. Never ask a question in the turn you call it.`;

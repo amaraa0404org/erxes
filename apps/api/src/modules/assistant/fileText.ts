@@ -7,8 +7,8 @@ import {
 } from '@erxes/core-contract';
 import type { ModelRef } from '@earendil-works/pi-durable';
 import { caller, withOrg } from '@erxes/core-db';
-import { perHost } from '@erxes/core-db/host';
 import { fail } from '~/http/errors';
+import { afterAnswer } from '~/lib/afterAnswer';
 import { workerGate } from '~/lib/workers';
 import type { UsedBy } from '~/modules/agents/agent';
 import { describeError } from '~/modules/apiTools/results';
@@ -78,7 +78,7 @@ const readContent = async (orgId: string, file: AssistantAttachment) => {
   } catch (error) {
     throw unreadable(error);
   } finally {
-    void settled.then(fileReads.release);
+    afterAnswer(settled.then(fileReads.release));
   }
 };
 
@@ -120,7 +120,7 @@ const joined = (pdf: PicturedPdf, read: Map<number, PageText>) => {
 /** The last scans read: an agent reads a long one in parts, and each would pay for all of it. */
 const SCANS_KEPT = 8;
 
-const scansRead = perHost(() => new Map<string, FileText>());
+const scansRead = new Map<string, FileText>();
 
 const readScan = async (
   orgId: string,
@@ -150,10 +150,8 @@ const readScan = async (
   const settled = pdf.unread.length === 0 || pdf.images.length === PDF_IMAGES_MAX;
 
   if (whole && settled) {
-    const kept = scansRead.get();
-
-    kept.set(file.id, answer);
-    [...kept.keys()].slice(0, -SCANS_KEPT).forEach((id) => kept.delete(id));
+    scansRead.set(file.id, answer);
+    [...scansRead.keys()].slice(0, -SCANS_KEPT).forEach((id) => scansRead.delete(id));
   }
 
   return answer;
@@ -164,7 +162,7 @@ const readText = async (
   file: AssistantAttachment,
   reader: TextReader = {},
 ): Promise<FileText> => {
-  const kept = scansRead.get().get(file.id);
+  const kept = scansRead.get(file.id);
 
   if (kept) return kept;
 

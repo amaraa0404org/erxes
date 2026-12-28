@@ -124,7 +124,6 @@ export const pluginEventJob = defineJob({
   timeoutSeconds: 60,
   retry: { attempts: 10, delay: 120, maxDelay: 8 * 3600 },
   concurrency: 5,
-  anywhere: true,
   payload: z.object({ plugin: z.string(), eventId: z.string() }),
   async handle(job) {
     const { plugin } = job.payload;

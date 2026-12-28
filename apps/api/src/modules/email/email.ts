@@ -15,11 +15,18 @@ import { type EmailOrigin, queueDeliveries, settleDelivery } from './deliveries'
 import { MailConnectionOff, openMailConnection } from './mailConnections';
 import { hasNoMailbox, NO_MAILBOX, NoMailbox } from './noMailbox';
 import { isAuthSource } from './ramp';
+import { logRefusal } from './logRefusal';
 import { decideAtSend } from './sendGate';
 import { connectionFrom, ownFrom, serverFrom } from './sender';
 import { tagHeaders } from './tagHeaders';
 import { EmailPayload, type InlineImage, renderEmail } from './templates';
-import { type DeliveryProvider, orgTransport, serverProvider, serverTransport } from './transport';
+import {
+  type DeliveryProvider,
+  orgTransport,
+  sendThrough,
+  serverProvider,
+  serverTransport,
+} from './transport';
 
 const log = logger.child({ component: 'email' });
 
@@ -47,30 +54,6 @@ interface Message {
 
 /** Sent emails while `EMAIL_DRIVER=log` (development, tests). */
 export const loggedEmails: Omit<Message, 'deliveryId'>[] = [];
-
-/** What an SMTP server answers when it refuses a message (nodemailer's error fields). */
-class SmtpRefusal extends Error {
-  constructor(
-    message: string,
-    readonly responseCode: number,
-  ) {
-    super(message);
-  }
-}
-
-/**
- * The log driver refuses like a server would for the `.invalid` domains (RFC
- * 2606: never real): `bounce.invalid` has no such mailbox (550) and
- * `busy.invalid` asks to try later (421), so bounces and slow-downs can be
- * tried without a mail server.
- */
-const logRefusal = (to: string) => {
-  const domain = to.split('@')[1]?.toLowerCase();
-
-  if (domain === 'bounce.invalid') throw new SmtpRefusal('550 5.1.1 No such user', 550);
-
-  if (domain === 'busy.invalid') throw new SmtpRefusal('421 4.7.0 Try again later', 421);
-};
 
 /** The log driver: kept for the tests, refusing `.invalid` addresses as a server would. */
 const logEmail = ({ deliveryId: _delivery, ...message }: Message, fromName: string) => {
@@ -113,7 +96,7 @@ const connectionRoute = async (orgId: string, connectionId: string) => {
     }: Message) => {
       const tag = { orgId, deliveryId, configurationSet: mail.configurationSet };
 
-      await transport.sendMail({
+      await sendThrough(transport, {
         from: await connectionFrom(orgId, mail.from, fromName),
         ...rest,
         headers: { ...headers, ...tagHeaders(provider, tag) },
@@ -143,7 +126,7 @@ const openRoute = async (orgId: string, connectionId?: string | null) => {
         headers,
         ...mail
       }: Message) => {
-        await own.transport.sendMail({
+        await sendThrough(own.transport, {
           from: await ownFrom(orgId, own.settings, fromName, fromEmail),
           ...mail,
           headers: { ...headers, ...tagHeaders(provider, { orgId, deliveryId, configurationSet }) },
@@ -178,7 +161,7 @@ const openRoute = async (orgId: string, connectionId?: string | null) => {
 
       const tag = { orgId, deliveryId, configurationSet: config.email.events.sesConfigurationSet };
 
-      await transporter.sendMail({
+      await sendThrough(transporter, {
         from,
         ...mail,
         headers: { ...headers, ...tagHeaders(provider, tag) },

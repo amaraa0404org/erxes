@@ -1,6 +1,7 @@
 import type { coreContract } from '@erxes/core-contract';
 import type { ContractRouterClient } from '@orpc/contract';
 import { z } from 'zod';
+import { keptTokens } from './lib/keptTokens';
 
 type CoreClient = ContractRouterClient<typeof coreContract>;
 
@@ -45,42 +46,19 @@ export const pluginCalls = (
   clientFor: (orgId: string) => CoreClient,
   fetcher: typeof globalThis.fetch,
 ) => {
-  const tokens = new Map<string, Promise<CallToken>>();
+  const kept = keptTokens<CallToken>(({ expiresAt }) => Date.parse(expiresAt), RENEW_BEFORE_MS);
 
-  const tokenFor = async (orgId: string, plugin: string, refused?: string) => {
-    const key = `${orgId}/${plugin}`;
-    const cached = tokens.get(key);
-
-    if (cached) {
-      const value = await cached.catch(() => null);
-
-      if (
-        value &&
-        value.token !== refused &&
-        Date.parse(value.expiresAt) - Date.now() > RENEW_BEFORE_MS
-      ) {
-        return value;
-      }
-
-      // Another call is renewing it already.
-      const renewing = tokens.get(key);
-
-      if (renewing && renewing !== cached) return renewing;
-    }
-
-    const request = clientFor(orgId)
-      .plugins.callToken({ name: plugin })
-      .catch((error: unknown) => {
-        throw asCallError(error);
-      });
-
-    tokens.set(key, request);
-    request.catch(() => {
-      if (tokens.get(key) === request) tokens.delete(key);
-    });
-
-    return request;
-  };
+  const tokenFor = (orgId: string, plugin: string, refused?: string) =>
+    kept(
+      `${orgId}/${plugin}`,
+      () =>
+        clientFor(orgId)
+          .plugins.callToken({ name: plugin })
+          .catch((error: unknown) => {
+            throw asCallError(error);
+          }),
+      refused,
+    );
 
   return async (orgId: string, plugin: string, path: string, init: RequestInit = {}) => {
     const send = (call: CallToken) => {

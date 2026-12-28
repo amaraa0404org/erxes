@@ -6,7 +6,7 @@ import { sealedValues } from '~/modules/integrations/define';
 import { MAIL_KEYS, mailIntegrationOf } from '~/modules/integrations/mail';
 import { openSecret } from '~/modules/secrets/vault';
 import { canDeliverEmail } from './sender';
-import { keptTransport } from './transport';
+import { transportFor } from './transport';
 
 // Mail service connections (SMTP, Amazon SES, SendGrid in Settings › Integrations): what a
 // portal, broadcast, automation step or plugin's email picks to go out through instead of
@@ -85,8 +85,8 @@ export class MailConnectionOff extends Error {
 }
 
 /**
- * A Mail service connection opened for sending: its From and server, and a transport kept
- * until the connection changes. Throws `MailConnectionOff` when it isn't active.
+ * A Mail service connection opened for sending: its From and server, and a transport for
+ * one email (`sendThrough`). Throws `MailConnectionOff` when it isn't active.
  */
 export const openMailConnection = async (orgId: string, id: string) => {
   // Read here, not through `integrations/connections`: that one's imports lead back to email.
@@ -109,10 +109,6 @@ export const openMailConnection = async (orgId: string, id: string) => {
   });
 
   const mail = integration.client(keys, { cacheKey: id });
-  const version = row.connection.updatedAt.toISOString();
 
-  return {
-    mail,
-    transport: await keptTransport(`connection:${id}`, version, mail.server, mail.secret),
-  };
+  return { mail, transport: await transportFor(mail.server, mail.secret) };
 };

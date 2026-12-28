@@ -1,45 +1,47 @@
-import type { Duplex } from 'node:stream';
 import { EmailMessage } from 'cloudflare:email';
-import { env } from 'cloudflare:workers';
-import { closeDb, configureDb, type Host, runtimeRole } from '@erxes/core-db';
+import { env, waitUntil } from 'cloudflare:workers';
+import { closeDb, configureDb } from '@erxes/core-db';
 import { createApp } from '~/app';
-import { config } from '~/config';
 import { extensionJobs } from '~/extensions/jobs';
 import { useExtensions } from '~/extensions/extensions';
 import { extensionOf } from '~/extensions/loadExtensions';
 import { setBindings } from '~/lib/platform';
+import { refuseBypassingRole } from '~/lib/runtimeRole';
+import { newServer } from '~/lib/serverState';
 import { loadSigningKeys } from '~/lib/signing';
 import { logger } from '~/logger';
-import { awaitsAgents, type HandMessage, takeMessage } from '~/modules/agents/agentRun';
+import {
+  awaitsAgents,
+  type HandMessage,
+  submitMessage,
+  takeMessage,
+} from '~/modules/agents/agentRun';
 import { runsAgents } from '~/modules/agents/host';
-import { recoverAgents, resumeAgent } from '~/modules/agents/recovery';
+import { recoverAgents } from '~/modules/agents/recovery';
 import { discordGateway } from '~/modules/integrations/discordGateway';
 import { JOBS } from '~/modules/jobs/registry';
-import { joinJobs, runJobHere, startJobs, stopJobs } from '~/modules/jobs/runner';
+import { joinJobs, startJobs, stopJobs } from '~/modules/jobs/runner';
 import { fetchLicense } from '~/modules/license/activation';
-import { liveHub } from '~/modules/live/hub';
+import { serverHub } from '~/modules/live/hub';
+import { hasStreams } from '~/modules/live/openEvents';
 import { syncPluginSecrets } from '~/modules/plugins/plugins.service';
 import { argon2id } from './argon2';
 import { backgroundWork } from './backgroundWork';
-import { objectNamed, ownName, readName, servingCore } from './cores';
+import { backgroundCore, backgroundName, objectNamed, readName } from './cores';
 import { EXTENSIONS } from '~/worker/extensions';
-import { followRelay, startRelay } from './liveRelay';
-import { coreOfOrg } from './route';
-import { pooled, postgres } from './tunnel';
+import { serveApp } from './serveApp';
+import { backgroundDb, postgres, requestDb } from './tunnel';
 
-/** Where core's app listens inside the Worker: only `handleAsNodeRequest` reaches it. */
+/** Where core's app listens inside the Worker: only the Worker reaches it. */
 const PORT = 3400;
-
-/** Each core has its own connections, and one organisation needs few. */
-const POOL_MAX = 4;
 
 const log = logger.child({ component: 'main' });
 
-/** The core a lease names, before the id of the conversation it opened (`AgentDatabase`). */
+/** The background core a lease names, before the id of the conversation it opened (`AgentDatabase`). */
 const agentServer = (owner: string) => {
   const name = owner.slice(0, owner.lastIndexOf(':'));
 
-  return readName(name).deploy === null || name === ownName()
+  return readName(name).deploy === null || name === backgroundName()
     ? null
     : (...handed: Parameters<HandMessage>) => objectNamed(name).takeMessage(...handed);
 };
@@ -49,9 +51,9 @@ setBindings({
   files: env.FILES,
   sendMail: ({ from, to, raw }) => env.EMAIL.send(new EmailMessage(from, to, raw)),
   runner: () => env.RUNNER.get(env.RUNNER.newUniqueId()),
-  resumeAgent: async (conversation) =>
-    (await servingCore(coreOfOrg(conversation.orgId))).resumeAgent(conversation),
-  server: ownName,
+  waitUntil,
+  submitMessage: async (message, waits) => (await backgroundCore()).submitMessage(message, waits),
+  server: backgroundName,
   agentServer,
   countFailure: ({ orgId, path, code }) =>
     env.FAILURES?.writeDataPoint({ indexes: [orgId], blobs: [path, code] }),
@@ -64,45 +66,22 @@ useExtensions(
 /** Core's queues, and those of the extensions' schedules. */
 const QUEUES = [...JOBS, ...extensionJobs()];
 
-// Once for every core this process holds: what the app keeps for one, it keeps per host.
-createApp().listen(PORT);
+/** The app, which this Worker's requests and the background core answer with. */
+export const app = serveApp({
+  server: createApp().listen(PORT),
+  port: PORT,
+  database: () => requestDb('erxes-core'),
+  prepare: async () => {
+    loadSigningKeys();
+    await Promise.all([refuseBypassingRole(), joinJobs()]);
+  },
+});
 
-const connect = (stream: () => Duplex) => {
-  loadSigningKeys();
-  configureDb({
-    ...config.data,
-    // The tunnel encrypts the way to Postgres.
-    ssl: false,
-    stream,
-    poolMax: POOL_MAX,
-    applicationName: 'erxes-core',
-    onIdleError: (error) => log.warn({ err: error }, 'idle database connection failed'),
-  });
-};
-
-/** Starts a core that serves requests and runs the jobs the background core sends it. */
-const startServing = async () => {
-  connect(pooled);
-  await joinJobs(QUEUES);
-};
-
-/** What the background core does besides live updates (`backgroundWork`). */
+/** What the background core does besides answering calls (`backgroundWork`). */
 const startWork = async () => {
-  connect(postgres);
-
-  const role = await runtimeRole();
-
-  if (role.bypassesRls) {
-    throw new Error(
-      `the database role "${role.name}" bypasses row level security: tenant isolation is off`,
-    );
-  }
-
+  await refuseBypassingRole();
   await syncPluginSecrets();
-  await startJobs(QUEUES, {
-    work: true,
-    send: async (orgId, name, job) => (await servingCore(coreOfOrg(orgId))).runJob(name, job),
-  });
+  await startJobs(QUEUES, { work: true });
 
   fetchLicense().catch((error: unknown) => {
     log.error({ err: error }, 'could not store the erxes license');
@@ -120,62 +99,54 @@ const startWork = async () => {
 /** How long the longest job may take (`loyalty.daily`): nothing cuts a core off sooner after a deploy. */
 const LONGEST_JOB_MS = 60 * 60_000;
 
-/** Fetches no more jobs, lets the ones in progress end, then disconnects. */
+/** Fetches no more jobs, and lets the ones in progress end. */
 const stopWork = async () => {
   discordGateway().stop();
   await stopJobs(LONGEST_JOB_MS);
-  await closeDb();
 };
 
 /**
  * Starts the one core that works for every organisation, as `src/main.ts` does in Node. It listens
- * for live updates, which the relay sends to the others: they wait for it, so it answers at once.
- * `work` is the rest: it fetches jobs, which each organisation's core runs, or this one those that
- * run `anywhere` (plugins' jobs and events), keeps the schedules and holds the Discord connections. `newHost` makes what each shift of it keeps its state in. A
- * pooler can't pass on the notices it listens for, so it connects to Postgres itself.
+ * for live updates from the start, for the browsers' streams it feeds; `work` is the rest. A pooler
+ * can't pass on the notices it listens for, so it connects to Postgres itself.
  */
-const startBackground = (newHost: () => Host) => {
-  connect(postgres);
-
-  const relay = startRelay();
-
-  liveHub().start({ stream: postgres });
-
-  // It answers people too, while the core they call starts (`awakeCore`).
-  joinJobs(QUEUES).catch((error: unknown) => {
-    log.error({ err: error }, 'the background core can add no jobs for the people it answers');
+const startBackground = async () => {
+  newServer();
+  loadSigningKeys();
+  configureDb(backgroundDb());
+  serverHub().start({ stream: postgres });
+  // Until `startWork`, what it answers adds jobs with this.
+  await joinJobs().catch((error: unknown) => {
+    log.error({ err: error }, 'the background core can add no jobs yet');
   });
 
-  return { relay, work: backgroundWork(server, newHost) };
+  return backgroundWork(server);
 };
 
-/** Ends what `startBackground` started, once its work is over and no core follows it. */
+/** Another background core runs now: browsers' streams end, to open there, and idle agents close. */
+const moveAway = () => serverHub().emit('moved');
+
+/** Ends what `startBackground` started, once its work is over and nobody waits for it. */
 const stopBackground = async () => {
-  await liveHub().stop();
+  moveAway();
+  await serverHub().stop();
   await closeDb();
 };
 
-/** Whether agents run here, or somebody waits here for one that runs in another core. */
-const hasAgents = () => runsAgents() || awaitsAgents();
-
-/** Whether it has work no request waits for: a browser's stream to feed, or an agent. */
-const isBusy = () => liveHub().listenerCount('state') > 0 || hasAgents();
+/** Whether something here goes on after its call: a browser's stream, or an agent. */
+const isBusy = () => hasStreams() || runsAgents() || awaitsAgents();
 
 /** What `Core` calls, loaded with core's modules by its first call. */
 export const server = {
   PORT,
   log,
-  startServing,
   startBackground,
   stopBackground,
   startWork,
   stopWork,
   isBusy,
-  hasAgents,
-  followRelay,
-  liveHub,
-  runJobHere,
-  resumeAgent,
+  moveAway,
+  submitMessage,
   takeMessage,
 };
 

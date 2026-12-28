@@ -1,8 +1,7 @@
 import type { ReadableStream } from 'node:stream/web';
-import { perHost } from '@erxes/core-db';
 import type { FILE_STORAGES, FILE_STORES } from '@erxes/core-db/enums';
 import { config } from '~/config';
-import { bindings } from '~/lib/platform';
+import { bindings, onWorkers } from '~/lib/platform';
 import { cloudflareImages, cloudflareStream } from './cloudflare';
 import { diskStorage } from './diskStorage';
 import { r2Storage } from './r2Storage';
@@ -85,10 +84,23 @@ const DRIVERS: Record<FileStorage, () => Storage> = {
   cloudflare: cloudflareStorage,
 };
 
-const current = perHost((): Storage | null => null);
+const made = new Map<FileStorage, Storage>();
+
+/** A driver, made once in Node. An S3 client keeps promises of the Worker's request that used it. */
+const driverOf = (name: FileStorage) => {
+  if (onWorkers) return DRIVERS[name]();
+
+  const found = made.get(name) ?? DRIVERS[name]();
+
+  made.set(name, found);
+
+  return found;
+};
+
+let chosen: Storage | null = null;
 
 /** The configured driver (FILES_STORAGE): where uploads go. */
-export const storage = (): Storage => current.get() ?? current.set(DRIVERS[config.files.driver]());
+export const storage = (): Storage => chosen ?? driverOf(config.files.driver);
 
 const isServed = (driver: Storage): driver is ServedStorage => 'receive' in driver;
 
@@ -99,15 +111,14 @@ export const servedStorage = () => {
   return isServed(driver) ? driver : null;
 };
 
-/** Tests swap the driver. */
+/** Tests swap the driver; null makes the configured one anew. */
 export const setStorage = (next: Storage | null) => {
-  current.set(next);
+  chosen = next;
+  made.clear();
 };
 
 /** What a stored file needs wherever its bytes are. */
 export type StoredBytes = Pick<Storage, 'downloadUrl' | 'remove' | 'read'>;
-
-const others = perHost(() => new Map<FileStorage, Storage>());
 
 /**
  * Where one file's bytes are (`core_files.storage`), outside an organisation's
@@ -121,9 +132,5 @@ export const storageOf = (name: Exclude<FileStore, 'bucket'> | null): StoredByte
 
   if (name === 'cloudflare_stream') return cloudflareStream;
 
-  const found = others.get().get(name) ?? DRIVERS[name]();
-
-  others.get().set(name, found);
-
-  return found;
+  return driverOf(name);
 };

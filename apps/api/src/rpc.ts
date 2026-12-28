@@ -1,6 +1,5 @@
 import * as contract from '@erxes/core-contract';
 import { coreContract, CORE_API_PREFIX } from '@erxes/core-contract';
-import { perHost } from '@erxes/core-db';
 import { type OpenAPI, OpenAPIGenerator } from '@orpc/openapi';
 import { ZodToJsonSchemaConverter } from '@orpc/zod/zod4';
 import type { RequestHandler } from 'express';
@@ -8,6 +7,7 @@ import { z } from 'zod';
 import { coreRouter } from '~/router';
 import { serveRouter } from '~/http/serveRouter';
 import { sha256 } from '~/lib/crypto';
+import { keptFor } from '~/lib/kept';
 
 /** Serves `/core/v1/*` from the contract (oRPC's OpenAPI handler, plain REST + JSON). */
 export const coreApi = serveRouter(coreRouter);
@@ -122,10 +122,10 @@ export const generateOpenApi = async () => {
   return doc;
 };
 
-const spec = perHost(generateOpenApi);
+const spec = keptFor<Awaited<ReturnType<typeof generateOpenApi>>>();
 
-/** The whole API's document, generated once per server. */
-export const coreOpenApi = spec.get;
+/** The whole API's document, kept once it is generated. */
+export const coreOpenApi = () => spec.read('core', generateOpenApi);
 
 /** The OpenAPI document for plugins and tools (`GET /core/v1/openapi.json`). */
 export const openApiDocument: RequestHandler = async (_req, res) => {

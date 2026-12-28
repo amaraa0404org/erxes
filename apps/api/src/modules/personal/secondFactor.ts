@@ -65,7 +65,7 @@ const recoveryCodeAsMade = (typed: string) => {
 
 /** Checks the app's code or a recovery code with Better Auth, for whoever `headers` names. */
 const check = async (accountId: string, input: Factor, headers: Headers) => {
-  const { api } = auth.get();
+  const { api } = auth();
 
   if (!input.code) {
     const code = recoveryCodeAsMade(input.recoveryCode ?? '');
@@ -145,7 +145,7 @@ const alreadyOn = () => fail('ALREADY_ENABLED', 'Two-factor sign-in is already o
 
 /** As Better Auth keeps what only the server may read. */
 const sealed = async (data: string) =>
-  symmetricEncrypt({ key: (await auth.get().$context).secretConfig, data });
+  symmetricEncrypt({ key: (await auth().$context).secretConfig, data });
 
 /**
  * Starts the setup: a secret for the app, kept as Better Auth keeps its own, which then checks the
@@ -183,7 +183,7 @@ export const setUpFactor = async ({ accountId, email }: Person) => {
 
 /** The recovery codes not used yet; none while the second step is off. */
 const recoveryCodesOf = async (accountId: string) => {
-  const { backupCodes } = await auth.get().api.viewBackupCodes({ body: { userId: accountId } });
+  const { backupCodes } = await auth().api.viewBackupCodes({ body: { userId: accountId } });
 
   return backupCodes;
 };

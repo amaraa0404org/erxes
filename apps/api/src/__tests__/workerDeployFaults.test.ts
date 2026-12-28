@@ -1,124 +1,90 @@
-import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { repeatWhile } from '~/lib/sequence';
 import { useTestDatabase } from './db';
+import { openStream } from './liveStream';
 import { useTwoOrgs } from './support';
 import { useWorkers } from './workers';
 
 const MINUTE_MS = 60_000;
+
+/** What a call may take, also on a busy computer. */
+const SLOWEST_MS = 5000;
 
 /** Core in Cloudflare's own runtime when a deploy, or what knows about deploys, doesn't work. */
 describe('a deploy that goes wrong', { timeout: 120_000 }, () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
-  const { worker, deploy, deploysCore, cron } = useWorkers(t);
+  const { worker, deploy, deploysCore, cron } = useWorkers(t, { deploys: 5, broken: [2] });
 
-  /** Asks core once: how it answered, the deploy whose core did, and how long that took. */
-  const call = async (org?: string, user?: string) => {
-    const headers = worker.headers(await t.token(user, org));
+  /** Asks core once: how it answered, and how long that took. */
+  const call = async () => {
+    const headers = worker.headers(await t.token());
     const from = Date.now();
     const answer = await fetch(worker.url('/core/v1/customers?limit=1'), { headers });
 
     await answer.text();
 
-    return {
-      status: answer.status,
-      deploy: answer.headers.get('x-test-deploy'),
-      ms: Date.now() - from,
-    };
+    return { status: answer.status, ms: Date.now() - from };
   };
 
-  const health = async () => (await fetch(worker.url('/core/health'))).json();
+  /** Opens a browser's stream and answers the deploy whose background core feeds it. */
+  const streamedBy = async () => {
+    const stream = await openStream(
+      worker.url('/core/v1/stream'),
+      worker.headers(await t.token(t.ids.member)),
+    );
 
-  it('gives no call to a deploy that never took over, however long ago it was', async () => {
-    const { deploy: before } = await call();
-    const never = await deploy({ ago: 6 * MINUTE_MS });
+    try {
+      await stream.next('hello');
 
-    expect(await call()).toMatchObject({ status: 200, deploy: before });
-    // Nobody used this one: its core starts now, and Cloudflare has only the new code for it.
-    expect(await call(t.ids.otherOrg, t.ids.otherOwner)).toMatchObject({ status: 200 });
-    expect(await health()).toMatchObject({ running: false });
+      return stream.deploy;
+    } finally {
+      await stream.close();
+    }
+  };
 
-    // Cron calls it: now it takes over.
+  const settles = (deployed: string) =>
+    vi.waitFor(async () => expect(await streamedBy()).toBe(deployed), {
+      timeout: 30_000,
+      interval: 500,
+    });
+
+  it('answers calls itself, and leaves the background to the one before until cron names it', async () => {
+    const before = await streamedBy();
+    const at = await deploy({ ago: 6 * MINUTE_MS });
+
+    expect(await call()).toMatchObject({ status: 200 });
+    expect(await streamedBy()).toBe(before);
+
     await cron();
-    await vi.waitFor(async () => expect(await health()).toMatchObject({ running: true }), {
-      timeout: 30_000,
-      interval: 500,
-    });
-    await vi.waitFor(async () => expect(await call()).toMatchObject({ deploy: never }), {
-      timeout: 30_000,
-      interval: 500,
-    });
+    await settles(at);
   });
 
-  it('doesn’t run while only its background core can start, and the cores before answer', async () => {
-    const { deploy: before } = await call();
-
-    await deploy({ how: 'half-broken' });
-    await cron();
-    // By then it has taken over the jobs.
-    await sleep(8000);
-
-    expect(await health()).toMatchObject({ running: false });
-    expect(await call()).toMatchObject({ status: 200, deploy: before });
+  it('leaves the background to the one before when its own can’t start', async () => {
+    const before = await streamedBy();
 
     await deploy();
-    await cron();
-    await vi.waitFor(async () => expect(await health()).toMatchObject({ running: true }), {
-      timeout: 30_000,
-      interval: 500,
-    });
-  });
+    await cron().catch(() => undefined);
 
-  it('runs when its cores take a second to say how far they are', async () => {
-    await deploy({ how: 'slow' });
-    await cron();
-    await vi.waitFor(async () => expect(await health()).toMatchObject({ running: true }), {
-      timeout: 30_000,
-      interval: 500,
-    });
-  });
+    expect(await call()).toMatchObject({ status: 200 });
+    expect(await streamedBy()).toBe(before);
 
-  it('lets no call wait for a new core that doesn’t say how far it is', async () => {
-    const { deploy: before } = await call();
+    const repaired = await deploy();
 
-    await deploy({ how: 'silent' });
-
-    const answer = await call();
-
-    expect(answer).toMatchObject({ status: 200, deploy: before });
-    expect(answer.ms).toBeLessThan(5000);
-
-    await deploy();
+    await settles(repaired);
   });
 
   it.each(['fails', 'hangs'] as const)(
-    'answers in time while what knows the deploys %s, right after a deploy that lags',
+    'answers in time while what knows the deploys %s',
     async (how) => {
-      await call();
       await deploysCore(how);
-      await deploy({ how: 'lags' });
 
-      const answers: Awaited<ReturnType<typeof call>>[] = [];
-
-      await repeatWhile(12, async () => {
-        answers.push(...(await Promise.all([call(), call(t.ids.otherOrg, t.ids.otherOwner)])));
-        await sleep(300);
-
-        return true;
-      });
-      await deploysCore('answers');
+      const answers = await Promise.all(Array.from({ length: 10 }, call));
 
       expect(answers.filter(({ status }) => status !== 200)).toEqual([]);
-      expect(Math.max(...answers.map(({ ms }) => ms))).toBeLessThan(5000);
-
-      await deploy();
-      await cron();
-      await vi.waitFor(async () => expect(await health()).toMatchObject({ running: true }), {
-        timeout: 30_000,
-        interval: 500,
-      });
+      expect(Math.max(...answers.map(({ ms }) => ms))).toBeLessThan(SLOWEST_MS);
+      await streamedBy();
+      await deploysCore('answers');
     },
   );
 });

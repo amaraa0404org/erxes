@@ -1,7 +1,7 @@
 import { accounts, accountSessions, withAccount } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { forwardCookies, rememberWorkspaces } from '~/http/accountSession';
+import { forwardCookies } from '~/http/accountSession';
 import { config } from '~/config';
 import { forgetMemberSessions } from '~/http/memberSessions';
 import { signJwt, verifyJwt } from '~/lib/signing';
@@ -10,6 +10,7 @@ import { recordPersonalEvent } from './activity';
 import { auth } from './betterAuth';
 import { answered } from './betterAuthErrors';
 import { claimMembers } from './claimMembers';
+import { membershipsOf } from './membership';
 
 export interface Arrival {
   /** The sign-in method they came through; null for a password or an emailed code. */
@@ -32,8 +33,7 @@ const SignedIn = z.object({ token: z.string(), user: z.object({ id: z.string() }
 type Answer = Promise<{ headers: Headers; response: unknown }>;
 
 /** Better Auth's own name for the cookie of a pending second step. */
-const factorCookieName = async () =>
-  (await auth.get().$context).createAuthCookie('two_factor').name;
+const factorCookieName = async () => (await auth().$context).createAuthCookie('two_factor').name;
 
 /**
  * A cookie Better Auth sets: as it goes to the browser, and the value it signed. Set twice in one
@@ -62,7 +62,7 @@ export const arrive = async (
   if (!config.signInServer.home) {
     await claimMembers(accountId, email);
 
-    const workspaces = await rememberWorkspaces(req, res, accountId);
+    const workspaces = await membershipsOf(accountId);
 
     // Whoever used this browser before may have left their own session in one of them.
     await forgetMemberSessions(
@@ -148,7 +148,7 @@ export const enterAs = async (context: CoreContext, accountId: string, arrival: 
     context,
     accountId,
     arrival,
-    await auth.get().api.signInAs({ body: { accountId }, returnHeaders: true }),
+    await auth().api.signInAs({ body: { accountId }, returnHeaders: true }),
   );
 
 /** Whose second step a challenge is; null for a member's challenge, or an expired one. */

@@ -5,7 +5,7 @@ const HEARD_MS = 90_000;
 const SILENT_MS = 3 * 60_000;
 
 /** How long after a deploy its own word counts, without cron's. */
-export const SETTLE_MS = 5 * 60_000;
+const SETTLE_MS = 5 * 60_000;
 
 export interface Running {
   deploy: string;
@@ -15,8 +15,6 @@ export interface Running {
   newest: string;
   /** When cron last named it while its jobs ran. */
   heard: number;
-  /** Its cores that stay awake, as its background core last said. */
-  held: string[];
 }
 
 interface Store {
@@ -31,8 +29,6 @@ export interface Word {
   byCron: boolean;
   /** Whether its jobs run. */
   works: boolean;
-  /** Its cores that stay awake (`Relay.held`). */
-  held: string[];
 }
 
 /** `runs`; `next`: it does once its jobs run; `replaced`: another one does. */
@@ -40,20 +36,15 @@ export type Turn = 'runs' | 'next' | 'replaced';
 
 const KEY = 'running';
 
-/**
- * Which deploy runs, the one before it, the newest that ever ran, whether cron's one works, and
- * which of its cores stay awake.
- */
+/** Which deploy runs, the one before it, the newest that ever ran, and whether cron's one works. */
 export const readDeploys = async (store: Store) => {
   const running = await store.get(KEY);
-  const isHeard = running !== undefined && Date.now() - running.heard < SILENT_MS;
 
   return {
     running: running?.deploy ?? null,
     before: running?.before ?? null,
     newest: running?.newest ?? null,
-    isHeard,
-    held: isHeard ? running.held : [],
+    isHeard: running !== undefined && Date.now() - running.heard < SILENT_MS,
   };
 };
 
@@ -71,13 +62,13 @@ const mayRun = ({ deploy, byCron }: Word, running: Running) => {
 
 /** A deploy's background core says so here every half minute, and hears whether its deploy runs. */
 export const announce = async (store: Store, word: Word): Promise<Turn> => {
-  const { deploy, byCron, works, held } = word;
+  const { deploy, byCron, works } = word;
   const running = await store.get(KEY);
 
   if (running?.deploy === deploy) {
     const heard = byCron && works ? Date.now() : running.heard;
 
-    await store.put(KEY, { ...running, heard, held });
+    await store.put(KEY, { ...running, heard });
 
     return 'runs';
   }
@@ -91,7 +82,6 @@ export const announce = async (store: Store, word: Word): Promise<Turn> => {
     before: running?.deploy ?? null,
     newest: running && isNewer(running.newest, deploy) ? running.newest : deploy,
     heard: Date.now(),
-    held,
   });
 
   return 'runs';

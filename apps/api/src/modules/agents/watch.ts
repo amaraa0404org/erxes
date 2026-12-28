@@ -10,7 +10,7 @@ import { Repeater } from '@repeaterjs/repeater';
 import { isDraining } from '~/lib/lifecycle';
 import { liveHub } from '~/modules/live/hub';
 import type { Agent, AgentScope } from './agent';
-import { holdHere, watchHold } from './host';
+import { holdHere, runsElsewhere, watchHold } from './host';
 import { openHarness } from './openHarness';
 import { StorageBusy } from './storage';
 
@@ -90,9 +90,10 @@ export async function* watchConversation(
   conversationId: ConversationId,
   signal: AbortSignal,
 ): AsyncGenerator<AgentWatchEvent> {
-  const held = isDraining()
-    ? { error: new StorageBusy('The server is shutting down') }
-    : await watchHold(agent, scope).catch((error: unknown) => ({ error }));
+  const held =
+    isDraining() || runsElsewhere()
+      ? { error: new StorageBusy('This server runs no agents') }
+      : await watchHold(agent, scope).catch((error: unknown) => ({ error }));
 
   if ('error' in held) {
     const value = await readView(agent, scope, conversationId);

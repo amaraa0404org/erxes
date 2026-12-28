@@ -1,11 +1,13 @@
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
 import { type Harness, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable';
 import { eq, sql } from 'drizzle-orm';
-import { type Db, perHost, schema, withOrg } from '@erxes/core-db';
+import { type Db, inRequest, schema, withOrg } from '@erxes/core-db';
+import { bindings } from '~/lib/platform';
 import { inOrder, partsOf } from '~/lib/sequence';
+import { serverState } from '~/lib/serverState';
 import { logger } from '~/logger';
 import { WorkspaceClosed } from '~/modules/jobs/jobs';
-import { liveHub, type LiveSignal } from '~/modules/live/hub';
+import { type LiveSignal, serverHub } from '~/modules/live/hub';
 import { requireOpen } from '~/modules/plans/standing';
 import type { Agent, AgentScope } from './agent';
 import { openHarness, storageKeyOf } from './openHarness';
@@ -28,14 +30,22 @@ interface Running {
 }
 
 /** What this server runs, by storage key. It follows stops and changes other servers announce. */
-const running = perHost(() => {
+const runningHere = serverState(() => {
   followSignals();
 
   return new Map<string, Promise<Running>>();
 });
 
+/**
+ * Whether the caller is a Worker's request, which runs no agent: one outlives the request that
+ * started it. The background Durable Object runs them (`submitMessage`).
+ */
+export const runsElsewhere = () => inRequest() && bindings().submitMessage !== undefined;
+
+const running = () => (runsElsewhere() ? new Map<string, Promise<Running>>() : runningHere());
+
 /** Whether a conversation is open on this server. */
-export const runsAgents = () => running.get().size > 0;
+export const runsAgents = () => running().size > 0;
 
 const closeHarness = (storageKey: string, harness: Harness) =>
   harness.close(BACKGROUND_CONTEXT).catch((error: unknown) => {
@@ -44,7 +54,7 @@ const closeHarness = (storageKey: string, harness: Harness) =>
 
 const close = (storageKey: string, entry: Running) => {
   if (!entry.closing) {
-    running.get().delete(storageKey);
+    running().delete(storageKey);
     clearTimeout(entry.idle);
     entry.closing = closeHarness(storageKey, entry.harness);
   }
@@ -97,15 +107,15 @@ const start = (agent: Agent, scope: AgentScope, storageKey: string) => {
       entry.closing ??= Promise.resolve();
       clearTimeout(entry.idle);
 
-      if (running.get().get(storageKey) === started) running.get().delete(storageKey);
+      if (running().get(storageKey) === started) running().delete(storageKey);
     });
 
     return entry;
   });
 
-  running.get().set(storageKey, started);
+  running().set(storageKey, started);
   started.catch(() => {
-    if (running.get().get(storageKey) === started) running.get().delete(storageKey);
+    if (running().get(storageKey) === started) running().delete(storageKey);
   });
 
   return started;
@@ -115,7 +125,7 @@ const inUse = (storageKey: string, entry: Running) =>
   entry.holds > 0 || Boolean(wakeOf(storageKey, entry)?.active);
 
 const current = async (agent: Agent, scope: AgentScope, storageKey: string): Promise<Running> => {
-  const entry = await (running.get().get(storageKey) ?? start(agent, scope, storageKey));
+  const entry = await (running().get(storageKey) ?? start(agent, scope, storageKey));
 
   if (entry.closing) {
     await entry.closing;
@@ -185,8 +195,7 @@ const acquire = async (agent: Agent, scope: AgentScope, kind: 'holds' | 'watcher
 export const holdHere = async (agent: Agent, scope: AgentScope) => {
   const storageKey = storageKeyOf(agent, scope.key);
 
-  const entry = await running
-    .get()
+  const entry = await running()
     .get(storageKey)
     ?.catch(() => null);
 
@@ -223,8 +232,7 @@ export const withHarness = async <T>(
  * asks can open it.
  */
 export const isAtWork = async (storageKey: string) => {
-  const entry = await running
-    .get()
+  const entry = await running()
     .get(storageKey)
     ?.catch(() => null);
 
@@ -238,7 +246,7 @@ export const isAtWork = async (storageKey: string) => {
 };
 
 const stopHere = async (storageKey: string) => {
-  const started = running.get().get(storageKey);
+  const started = running().get(storageKey);
 
   if (!started) return;
 
@@ -255,7 +263,7 @@ const stopHere = async (storageKey: string) => {
 export const stopAgent = async (agent: Agent, scope: AgentScope) => {
   const storageKey = storageKeyOf(agent, scope.key);
 
-  if (running.get().has(storageKey)) {
+  if (running().has(storageKey)) {
     await stopHere(storageKey);
 
     return;
@@ -268,7 +276,7 @@ export const stopAgent = async (agent: Agent, scope: AgentScope) => {
 
 const evictHere = (prefixes: readonly string[]) =>
   Promise.all(
-    [...running.get().entries()]
+    [...running().entries()]
       .filter(([storageKey]) => prefixes.some((prefix) => storageKey.startsWith(prefix)))
       .map(async ([storageKey, started]) => {
         const entry = await started.catch(() => null);
@@ -320,7 +328,7 @@ const closeIfClosed = async (orgId: string, entries: [string, Running][]) => {
 /** Stops what this server runs for closed organisations: `orgId`, or any without it. */
 const stopClosed = async (orgId?: string) => {
   const started = await Promise.all(
-    [...running.get().entries()].map(async ([key, entry]) => ({
+    [...running().entries()].map(async ([key, entry]) => ({
       key,
       entry: await entry.catch(() => null),
     })),
@@ -342,13 +350,13 @@ const stopClosedLogged = (orgId?: string) => {
 };
 
 const followSignals = () => {
-  liveHub().on('resync', () => {
+  serverHub().on('resync', () => {
     void evictLogged(['']);
     stopClosedLogged();
   });
-  liveHub().on('moved', () => void evictLogged(['']));
+  serverHub().on('moved', () => void evictLogged(['']));
 
-  liveHub().on('signal', (signal: LiveSignal) => {
+  serverHub().on('signal', (signal: LiveSignal) => {
     if (signal.k === 'standing') {
       stopClosedLogged(signal.o);
 
@@ -392,8 +400,7 @@ export const removeAgent = async (
 ) => {
   const storageKey = storageKeyOf(agent, scope.key);
 
-  const entry = await running
-    .get()
+  const entry = await running()
     .get(storageKey)
     ?.catch(() => null);
 
@@ -412,7 +419,7 @@ export const removeAgent = async (
 /** Closes every conversation this server runs, at shutdown; their tasks resume elsewhere. */
 export const closeAgents = () =>
   Promise.all(
-    [...running.get().entries()].map(async ([storageKey, started]) =>
+    [...running().entries()].map(async ([storageKey, started]) =>
       close(storageKey, await started).catch(() => undefined),
     ),
   );

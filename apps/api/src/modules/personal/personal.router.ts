@@ -1,7 +1,6 @@
 import { newId, personalNotes as notes, personalThreads, withAccount } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
-import { rememberWorkspaces } from '~/http/accountSession';
-import { type CoreContext, httpOf, unscoped } from '~/orpc';
+import { unscoped } from '~/orpc';
 import { completeAvatarUpload, createAvatarUpload, removeAvatar } from './avatar';
 import { history, listThreads, send } from './conversation';
 import { acceptPendingInvitation, declinePendingInvitation, leaveWorkspace } from './invitations';
@@ -24,16 +23,6 @@ const done = async (task: Promise<unknown>) => {
   return { ok: true as const };
 };
 
-/** For what changes the person's workspaces: the browser's next calls go to the cores of these. */
-const moving = async <T>(context: CoreContext, task: Promise<T>) => {
-  const result = await task;
-  const { req, res } = httpOf(context);
-
-  await rememberWorkspaces(req, res, personOf(context).accountId);
-
-  return result;
-};
-
 const api = unscoped.personal;
 
 export const personalRouter = {
@@ -45,21 +34,15 @@ export const personalRouter = {
     signInWithPasskey(context, input),
   ),
   claim: api.claim.handler(({ context, input }) =>
-    moving(context, claimWorkspaces(personOf(context), input.email, input.code)),
+    claimWorkspaces(personOf(context), input.email, input.code),
   ),
-  unlock: api.unlock.handler(({ context, input }) =>
-    moving(context, unlockWorkspace(personOf(context), input)),
-  ),
+  unlock: api.unlock.handler(({ context, input }) => unlockWorkspace(personOf(context), input)),
   get: api.get.handler(({ context }) => identity(personOf(context))),
   update: api.update.handler(({ context, input }) =>
     done(updateIdentity(personOf(context), input)),
   ),
-  create: api.create.handler(({ context, input }) =>
-    moving(context, createSpace(personOf(context), input)),
-  ),
-  join: api.join.handler(({ context, input }) =>
-    moving(context, joinInvitation(personOf(context), input.token)),
-  ),
+  create: api.create.handler(({ context, input }) => createSpace(personOf(context), input)),
+  join: api.join.handler(({ context, input }) => joinInvitation(personOf(context), input.token)),
   avatarUpload: api.avatarUpload.handler(({ context, input }) =>
     createAvatarUpload(personOf(context), input),
   ),
@@ -69,7 +52,7 @@ export const personalRouter = {
   avatarRemove: api.avatarRemove.handler(({ context }) => removeAvatar(personOf(context))),
   invitations: api.invitations.handler(({ context }) => invitationsFor(personOf(context))),
   acceptInvitation: api.acceptInvitation.handler(({ context, input }) =>
-    moving(context, acceptPendingInvitation(personOf(context), input.organizationId)),
+    acceptPendingInvitation(personOf(context), input.organizationId),
   ),
   declineInvitation: api.declineInvitation.handler(({ context, input }) =>
     done(declinePendingInvitation(personOf(context), input.organizationId)),
@@ -88,16 +71,16 @@ export const personalRouter = {
     removeIn(personOf(context), input),
   ),
   leave: api.leave.handler(({ context, input }) =>
-    done(moving(context, leaveWorkspace(personOf(context), input.organizationId))),
+    done(leaveWorkspace(personOf(context), input.organizationId)),
   ),
   deletion: api.deletion.handler(({ context, input }) =>
     deletionOf(personOf(context), input.organizationId),
   ),
   deleteWorkspace: api.deleteWorkspace.handler(({ context, input }) =>
-    done(moving(context, deleteOwnWorkspace(personOf(context), input))),
+    done(deleteOwnWorkspace(personOf(context), input)),
   ),
   restoreWorkspace: api.restoreWorkspace.handler(({ context, input }) =>
-    done(moving(context, restoreOwnWorkspace(personOf(context), input.organizationId))),
+    done(restoreOwnWorkspace(personOf(context), input.organizationId)),
   ),
   authorize: api.authorize.handler(({ context }) => authorize(personOf(context).accountId)),
   callback: api.callback.handler(({ context, input }) =>

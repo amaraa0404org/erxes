@@ -25,6 +25,10 @@ export const fail = <C extends ErrorCode>(
   ...[data]: undefined extends DataOf<C> ? [data?: DataOf<C>] : [data: DataOf<C>]
 ) => new ORPCError(code, { status: ERRORS[code].status, message, data, defined: true });
 
+/** An error of core's that came as data from another part of it (`submitMessage`). */
+export const passedError = ({ code, ...rest }: ReturnType<ORPCError<string, unknown>['toJSON']>) =>
+  new ORPCError(code, rest);
+
 export const notFound = (what: string) => fail('NOT_FOUND', `${what} not found`);
 
 const lackingSide = (permission: string) => {

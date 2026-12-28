@@ -60,7 +60,7 @@ export const sendAccountCode = async (email: string) => {
 
   if (!(await countCode(email))) return;
 
-  const code = await auth.get().api.createVerificationOTP({ body: { email, type: 'sign-in' } });
+  const code = await auth().api.createVerificationOTP({ body: { email, type: 'sign-in' } });
 
   try {
     await deliverCode(email, code, CODE_MINUTES);
@@ -90,7 +90,7 @@ export const withCode = async <T>(email: string, use: () => Promise<T>) => {
 /** Uses the address's code to prove the mailbox, without signing anyone in. */
 export const useAccountCode = (email: string, code: string) =>
   withCode(email, async () => {
-    const { api, $context } = auth.get();
+    const { api, $context } = auth();
 
     // Checking counts a wrong try and leaves a right code in place, whoever's address it is.
     await api

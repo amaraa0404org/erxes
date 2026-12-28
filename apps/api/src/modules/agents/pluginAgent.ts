@@ -1,4 +1,5 @@
 import {
+  PluginAgentFailed,
   PluginAgentFinished,
   PluginAgentHandedOff,
   PluginAgentSetup,
@@ -165,6 +166,11 @@ export const pluginAgent = (plugin: string, key: string): Agent => {
       });
 
       return servedSetup(made);
+    },
+    failed: (scope, reason, usage) => {
+      const failed = { ...pluginAgentConversation(key, scope), plugin, reason, usage };
+
+      return notifyRun(scope.orgId, 'core.plugin_agent.failed', PluginAgentFailed.parse(failed));
     },
   };
 };

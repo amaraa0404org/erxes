@@ -31,13 +31,13 @@ describe('email provider events', () => {
   beforeAll(() => {
     config.email.events.sendgridKey = sendgridPublicKey;
     config.email.events.sesTopicArns = [TOPIC];
-    snsCertificates.get().set(CERT_URL, Promise.resolve(sns.publicKey));
+    snsCertificates.set(CERT_URL, sns.publicKey);
   });
 
   afterAll(() => {
     config.email.events.sendgridKey = undefined;
     config.email.events.sesTopicArns = [];
-    snsCertificates.get().clear();
+    snsCertificates.clear();
   });
 
   /** Posts SendGrid events as its webhook does: signed over the timestamp and the raw body. */

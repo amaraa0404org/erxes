@@ -10,7 +10,7 @@ import { type Request, type Response, Router } from 'express';
 import { z } from 'zod';
 import { config } from '~/config';
 import { signInMethod } from '~/extensions/extensions';
-import { personOfCookie, rememberWorkspaces } from '~/http/accountSession';
+import { personOfCookie } from '~/http/accountSession';
 import { MAX_SESSION_SECONDS } from '~/http/session';
 import { randomToken } from '~/lib/crypto';
 import { auth } from '../personal/betterAuth';
@@ -102,7 +102,7 @@ const start = async (req: Request, res: Response) => {
 };
 
 /** Joins the workspace they were invited to, once this browser is theirs, and opens it. */
-const join = async (req: Request, res: Response, person: Redeemed, token: string) => {
+const join = async (person: Redeemed, token: string) => {
   const { orgId } = await joinInvitation(
     {
       ...person,
@@ -112,8 +112,6 @@ const join = async (req: Request, res: Response, person: Redeemed, token: string
     token,
   );
 
-  await rememberWorkspaces(req, res, person.accountId);
-
   return `${orgBasePath(orgId)}/`;
 };
 
@@ -121,7 +119,7 @@ const join = async (req: Request, res: Response, person: Redeemed, token: string
 const signIn = async (req: Request, res: Response, person: Redeemed, next: string) => {
   const { accountId, email, method, parentId, startedAt, joined } = person;
 
-  const { headers } = await auth.get().api.carryOn({
+  const { headers } = await auth().api.carryOn({
     body: { accountId, method, parentId, startedAt },
     returnHeaders: true,
   });
@@ -133,7 +131,7 @@ const signIn = async (req: Request, res: Response, person: Redeemed, next: strin
   if (!invitation) return next;
 
   // Their invitation's own page says why, when it didn't work.
-  return join(req, res, person, invitation).catch((error: unknown) => {
+  return join(person, invitation).catch((error: unknown) => {
     req.log.warn({ err: error }, 'an invitation was not accepted');
 
     return next;

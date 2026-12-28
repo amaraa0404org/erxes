@@ -4,23 +4,17 @@ import {
   hook,
   type HookApi,
   ROOT_CONVERSATION_ID,
+  type SettledSubmissionRecord,
   type SubmissionRecord,
   ToolTask,
 } from '@earendil-works/pi-durable';
-import {
-  AGENT_CALLS_MAX,
-  AGENT_RUNS_MAX,
-  AgentCall,
-  type AgentRunUsage,
-  outOfAiCredits,
-} from '@erxes/core-contract';
+import { AGENT_CALLS_MAX, AGENT_RUNS_MAX, AgentCall, outOfAiCredits } from '@erxes/core-contract';
 import { z } from 'zod';
 import { logger } from '~/logger';
 import { Denial, jsonOf } from '~/modules/apiTools/results';
 import { shownModel } from '~/modules/assistant/locked';
 import { sanitizeProviderMessage } from '~/modules/assistant/providers';
-import { answerText, toolCallsOf } from './agent';
-import type { startRun } from './agentRun';
+import { answerText, type RunUsage, toolCallsOf } from './agent';
 import { RUN_ENTRIES_MAX, runEntries } from './blocks';
 import { readAgentStorage } from './storage';
 import { agentTool } from './tool';
@@ -174,8 +168,6 @@ export const modelOf = (entries: readonly EntryRecord[]) => {
 
   return answered ? shownModel(answered) : null;
 };
-
-export type RunUsage = z.output<typeof AgentRunUsage>['usage'];
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 
@@ -365,13 +357,13 @@ const failedRunUsage = async (stored: StoredConversation, settled: SubmissionRec
  * ends without an answer. A run whose server stops hasn't ended: another one goes on with it.
  */
 export const whenUnanswered = (
-  started: Awaited<ReturnType<typeof startRun>>,
+  ended: Promise<SettledSubmissionRecord | undefined>,
   stored: StoredConversation,
   failed: (reason: string, usage: RunUsage) => unknown,
 ) => {
-  void started.wait().then(
+  void ended.then(
     async (settled) =>
-      settled.status === 'done'
+      !settled || settled.status === 'done'
         ? undefined
         : failed(
             runFailureText(settled.reason, settled.detail),

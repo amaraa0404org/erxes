@@ -3,7 +3,6 @@ import { createServer } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
-import { BACKGROUND, coreOfOrg } from '~/worker/route';
 import { adminDb, useTestDatabase } from './db';
 import { openStream } from './liveStream';
 import { useTwoOrgs } from './support';
@@ -19,8 +18,8 @@ const listening = async () => {
   return rows[0]?.count;
 };
 
-/** Cores in Cloudflare's own runtime that get no alarms and no cron any more, only calls. */
-describe('a core that Cloudflare replaced', { timeout: 150_000 }, () => {
+/** A background core in Cloudflare's own runtime that gets no alarms and no cron any more. */
+describe('a background core that Cloudflare replaced', { timeout: 150_000 }, () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
@@ -52,7 +51,7 @@ describe('a core that Cloudflare replaced', { timeout: 150_000 }, () => {
     receiver.close();
   });
 
-  it('ends its streams and, as the background core, its jobs and its LISTEN', async () => {
+  it('ends its streams, its jobs and its LISTEN', async () => {
     const stream = await openStream(
       worker.url('/core/v1/stream'),
       worker.headers(await t.token(t.ids.member)),
@@ -63,7 +62,7 @@ describe('a core that Cloudflare replaced', { timeout: 150_000 }, () => {
     await vi.waitFor(() => expect(jobs.done).toBe(1), { timeout: 30_000 });
     expect(await listening()).toBe(1);
 
-    await Promise.all([replaceCore(coreOfOrg(t.ids.org)), replaceCore(BACKGROUND)]);
+    await replaceCore();
     await stream.ended;
     await vi.waitFor(async () => expect(await listening()).toBe(0), {
       timeout: 60_000,

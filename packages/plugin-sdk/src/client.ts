@@ -9,6 +9,7 @@ import { createORPCClient, ORPCError } from '@orpc/client';
 import type { ContractRouterClient } from '@orpc/contract';
 import { OpenAPILink } from '@orpc/openapi-client/fetch';
 import { z } from 'zod';
+import { keptTokens } from './lib/keptTokens';
 import { pluginCalls } from './pluginCalls';
 
 export type CoreClient = ContractRouterClient<typeof coreContract>;
@@ -92,7 +93,7 @@ const pluginTokens = (
   fetcher: typeof globalThis.fetch,
   base: string,
 ) => {
-  const tokens = new Map<string, Promise<CachedToken>>();
+  const kept = keptTokens<CachedToken>(({ expiresAt }) => expiresAt, RENEW_BEFORE_MS);
 
   const askOnce = (org?: string) =>
     fetcher(`${base}${CORE_API_PREFIX}/plugins/token`, {
@@ -140,37 +141,9 @@ const pluginTokens = (
     return { token: body.access_token, expiresAt: Date.now() + (body.expires_in ?? 900) * 1000 };
   };
 
-  /**
-   * The organisation's (or the deployment's) token, renewed a minute before it
-   * ends. `refused` is a token core just turned down: it is replaced once, for
-   * every call that failed with it at the same time.
-   */
-  return async (org?: string, refused?: string): Promise<string> => {
-    const key = org ?? '';
-    const cached = tokens.get(key);
-
-    if (cached) {
-      const value = await cached.catch(() => null);
-
-      if (value && value.token !== refused && value.expiresAt - Date.now() > RENEW_BEFORE_MS) {
-        return value.token;
-      }
-
-      // Another call is renewing it already.
-      const renewing = tokens.get(key);
-
-      if (renewing && renewing !== cached) return (await renewing).token;
-    }
-
-    const request = requestToken(org);
-
-    tokens.set(key, request);
-    request.catch(() => {
-      if (tokens.get(key) === request) tokens.delete(key);
-    });
-
-    return (await request).token;
-  };
+  /** The organisation's (or the deployment's) token; `refused` is one core just turned down. */
+  return async (org?: string, refused?: string) =>
+    (await kept(org ?? '', () => requestToken(org), refused)).token;
 };
 
 /**

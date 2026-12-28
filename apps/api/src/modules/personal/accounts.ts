@@ -150,7 +150,7 @@ const taken = () =>
 export const createAccount = async (person: NewAccount) => {
   const { email, identity, passwordHash } = person;
   const { fullName, ...parts } = namesOf(person.fullName);
-  const { internalAdapter } = await auth.get().$context;
+  const { internalAdapter } = await auth().$context;
 
   const accountId = await withSystem('create an account', async (tx) => {
     const user = await internalAdapter.createUser(

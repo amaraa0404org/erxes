@@ -1,16 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
-import { readCookies } from '~/http/readCookies';
-import { verifyWorkspacesToken, WORKSPACES_COOKIE } from '~/http/workspacesCookie';
 import { useTestDatabase } from './db';
 import { confirmByCode, signUp } from './people';
 import { eventsOf, PAT_ACME, useWorkspaces } from './workspaces.fixture';
 
 const NARA = { email: 'nara@example.test', fullName: 'Nara Bat', password: 'Personal-pass-1' };
-
-/** The workspaces the routing cookie names; undefined without one core signed. */
-const workspacesIn = (cookies: Record<string, string | undefined>) =>
-  verifyWorkspacesToken(cookies[WORKSPACES_COOKIE] ?? '', [config.auth.signingKey ?? '']);
 
 describe('where a person is signed in', () => {
   useTestDatabase();
@@ -79,38 +73,5 @@ describe('where a person is signed in', () => {
     await confirmByCode(pat.api, PAT_ACME.email);
     await expect(pat.api.personal.endSession({ id })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     expect((await nara.api.personal.get({})).email).toBe(NARA.email);
-  });
-
-  it('tells the browser which workspaces are theirs, until they sign out', async () => {
-    const call = async (path: string, body: Record<string, string>, cookie = '') => {
-      const response = await fetch(t.server.url(`/core/v1${path}`), {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', origin: t.server.url(''), cookie },
-        body: JSON.stringify(body),
-      });
-
-      const cookies = response.headers.getSetCookie().map((set) => set.split(';')[0] ?? '');
-
-      return readCookies(cookies.join('; '));
-    };
-
-    await signUp(t.server.browser().api, NARA);
-
-    const signedIn = await call('/auth/sign-in', NARA);
-
-    expect((await workspacesIn(signedIn))?.orgs).toEqual([]);
-
-    const cookie = Object.entries(signedIn)
-      .map(([name, value]) => `${name}=${value}`)
-      .join('; ');
-
-    const made = await call('/personal/workspace', { name: 'Nara Goods' }, cookie);
-
-    expect((await workspacesIn(made))?.orgs).toHaveLength(1);
-
-    const signedOut = await call('/auth/sign-out', {}, cookie);
-
-    expect(signedOut[WORKSPACES_COOKIE]).toBe('');
-    expect(await workspacesIn(signedOut)).toBeUndefined();
   });
 });

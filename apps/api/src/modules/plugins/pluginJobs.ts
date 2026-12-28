@@ -70,7 +70,6 @@ export const pluginJob = defineJob({
   timeoutSeconds: 60,
   concurrency: 12,
   perGroup: 6,
-  anywhere: true,
   forget: ({ orgId, dedupeKey, payload }) =>
     dedupeKey === scheduledKey(payload.plugin, orgId, payload.name),
   payload: z.object({

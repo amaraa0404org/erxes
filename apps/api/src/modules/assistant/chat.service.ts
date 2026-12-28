@@ -6,6 +6,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { config } from '~/config';
 import { fail, notFound } from '~/http/errors';
+import { afterAnswer } from '~/lib/afterAnswer';
 import { logger } from '~/logger';
 import { startRun } from '~/modules/agents/agentRun';
 import { removeAgent, stopAgent } from '~/modules/agents/host';
@@ -245,9 +246,11 @@ export const sendMessage = async (request: AssistantSendRequest) => {
       .join(' ')
       .trim();
 
-    titleThread(thread, usedBy, key, modelId, prompt).catch((error: unknown) => {
-      log.warn({ err: error, threadId: thread.id }, 'assistant: no title for the thread');
-    });
+    afterAnswer(
+      titleThread(thread, usedBy, key, modelId, prompt).catch((error: unknown) => {
+        log.warn({ err: error, threadId: thread.id }, 'assistant: no title for the thread');
+      }),
+    );
   }
 
   return { threadId: thread.id };

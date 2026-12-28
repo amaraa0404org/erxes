@@ -1,7 +1,11 @@
-import { config } from '~/config';
+import type { DbOptions } from '@erxes/core-db';
 import { env } from 'cloudflare:workers';
+import { config } from '~/config';
+import { logger } from '~/logger';
 import type { TunnelService } from './bindings';
 import { TunnelSocket } from './tunnelSocket';
+
+const log = logger.child({ component: 'database' });
 
 const through = (service: TunnelService) =>
   new TunnelSocket(() => service.connect(new URL(config.data.url).host));
@@ -9,8 +13,35 @@ const through = (service: TunnelService) =>
 /** A connection to Postgres, which this Worker reaches through the tunnel beside it. */
 export const postgres = () => through(env.POSTGRES);
 
+/** The settings of every connection. The tunnel and Hyperdrive encrypt the way to Postgres. */
+const settings = (applicationName: string) => ({
+  ...config.data,
+  ssl: false,
+  applicationName,
+  onIdleError: (error: Error) => log.warn({ err: error }, 'idle database connection failed'),
+});
+
 /**
- * A connection that holds one of Postgres's only while a transaction runs, where the deployment
- * has a pooler; without one, `postgres`.
+ * The background core's connections, straight to Postgres. It may use as many as one organisation's
+ * core and the one that fetched the jobs did.
  */
-export const pooled = () => through(env.POOLER ?? env.POSTGRES);
+export const backgroundDb = (): DbOptions => ({
+  ...settings('erxes-core'),
+  stream: postgres,
+  poolMax: 8,
+});
+
+/** One request's connections: Hyperdrive's, and only where none is bound through the tunnel. */
+export const requestDb = (applicationName: string): DbOptions => {
+  const { HYPERDRIVE, POOLER, POSTGRES } = env;
+
+  if (!HYPERDRIVE)
+    return { ...settings(applicationName), stream: () => through(POOLER ?? POSTGRES) };
+
+  return {
+    ...settings(applicationName),
+    url: HYPERDRIVE.connectionString,
+    stream: () => new TunnelSocket(() => HYPERDRIVE.connect()),
+    hyperdrive: true,
+  };
+};

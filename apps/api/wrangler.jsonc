@@ -13,29 +13,30 @@
   // Reached only through web's binding (apps/web/wrangler.jsonc).
   "workers_dev": false,
   "minify": true,
+  // Runs near Postgres, which most requests ask several times.
+  "placement": { "mode": "smart" },
   "define": { "process.env.NODE_ENV": "\"production\"" },
   "durable_objects": {
     "bindings": [
       { "name": "CORE", "class_name": "Core" },
       { "name": "RUNNER", "class_name": "Runner", "script_name": "erxes-compute" },
     ],
-    // How long the cores of the deploy before may go on with what they began (src/worker/core.ts):
-    // longer than the longest job. Cloudflare's own limit is 5 minutes.
+    // How long the background core of the deploy before may go on with what it began
+    // (src/worker/core.ts): longer than the longest job. Cloudflare's own limit is 5 minutes.
     "code_update_strategy": { "mode": "deferred", "max_delay": 7200 },
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Core"] }],
   // Its domain is set up with `wrangler email sending enable` (deploy/README.md).
   "send_email": [{ "name": "EMAIL" }],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "erxes-files" }],
-  // Postgres through the tunnel: `wrangler vpc service create` prints the id (deploy/README.md).
-  // POOLER, beside it, is for the cores of organisations; without that line they connect to Postgres.
-  "vpc_services": [
-    { "binding": "POSTGRES", "service_id": "01a2a767-77f4-7a21-8773-2a67f2d764d7" },
-    { "binding": "POOLER", "service_id": "01a2b331-4eae-7dd1-8f80-bf7dc4a46fe7" },
-  ],
+  // Postgres for requests: `wrangler hyperdrive create` prints the id (deploy/README.md), and
+  // `pnpm --filter @erxes/api worker:deploy` deploys nothing without one.
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "set-the-id-of-the-hyperdrive-for-core" }],
+  // Postgres for the background core, which listens: through the tunnel (deploy/README.md).
+  "vpc_services": [{ "binding": "POSTGRES", "service_id": "01a2a767-77f4-7a21-8773-2a67f2d764d7" }],
   // What failed in which organisation, counted (src/lib/failures.ts).
   "analytics_engine_datasets": [{ "binding": "FAILURES", "dataset": "erxes_failures" }],
-  // Which deploy this is: each has its own cores (src/worker/cores.ts).
+  // Which deploy this is: each has its own background core (src/worker/cores.ts).
   "version_metadata": { "binding": "VERSION" },
   "triggers": { "crons": ["* * * * *"] },
   "vars": {
@@ -51,7 +52,7 @@
     "CORE_ACCOUNT_REGISTRATION": "true",
     // The addresses workspaces had before; `erxes-web` has the same line (docs/moving-address.md).
     "APP_URLS_RETIRED": "https://{subdomain}.xos.amartuvshin.com",
-    // Where core runs: the region nearest to Postgres (Durable Objects' location hints).
+    // Where the background core runs: the region nearest to Postgres (Durable Objects' location hints).
     "CORE_LOCATION": "apac-ne",
     // Refused "Open as support" links return to the admin console, not erxes.io.
     "SUPPORT_RESULT_URL": "https://admin.amartuvshin.com",

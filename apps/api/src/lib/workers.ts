@@ -1,48 +1,79 @@
-import { perHost } from '@erxes/core-db/host';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { repeatWhile } from './sequence';
 
-/** Lets `atOnce` jobs run and `waiting` more wait their turn. The compute runner uses it too. */
+/**
+ * How long a job holds its place at most. Longer than nearly all take: a Worker's request that is
+ * cut off never gives its place back.
+ */
+const PLACE_MS = 15 * 60_000;
+
+/** How often one that waits looks for a place, and how long after its last look it counts as gone. */
+const LOOK_MS = 20;
+
+const GONE_MS = 5000;
+
+/**
+ * Lets `atOnce` jobs run and `waiting` more wait their turn. The compute runner uses it too. Those
+ * that wait look for a place themselves: a Worker's request can't wake another one.
+ */
 export const workerGate = (atOnce: number, waiting: number) => {
-  const gates = perHost((): { running: number; queue: (() => void)[] } => ({
-    running: 0,
-    queue: [],
-  }));
+  /** Until when each job that runs holds its place. */
+  let places: number[] = [];
+  let queue: { seen: number }[] = [];
 
-  const acquire = (signal: AbortSignal) => {
-    const gate = gates.get();
+  /** Forgets those that were cut off. */
+  const forgetGone = () => {
+    const now = Date.now();
 
-    if (signal.aborted) return Promise.resolve('timed-out' as const);
+    places = places.filter((until) => until > now);
+    queue = queue.filter(({ seen }) => now - seen < GONE_MS);
+  };
 
-    if (gate.running < atOnce) {
-      gate.running += 1;
+  const hasPlace = () => {
+    forgetGone();
 
-      return Promise.resolve('granted' as const);
-    }
+    return places.length < atOnce;
+  };
 
-    if (gate.queue.length >= waiting) return Promise.resolve('full' as const);
+  const take = () => {
+    places.push(Date.now() + PLACE_MS);
 
-    return new Promise<'granted' | 'timed-out'>((resolve) => {
-      const grant = () => {
-        signal.removeEventListener('abort', cancel);
-        resolve('granted');
-      };
+    return 'granted' as const;
+  };
 
-      const cancel = () => {
-        gate.queue.splice(gate.queue.indexOf(grant), 1);
-        resolve('timed-out');
-      };
+  const acquire = async (signal: AbortSignal) => {
+    if (signal.aborted) return 'timed-out' as const;
 
-      gate.queue.push(grant);
-      signal.addEventListener('abort', cancel, { once: true });
+    if (hasPlace() && !queue.length) return take();
+
+    if (queue.length >= waiting + atOnce - places.length) return 'full' as const;
+
+    const turn = { seen: Date.now() };
+
+    queue.push(turn);
+
+    await repeatWhile(Infinity, async () => {
+      await sleep(LOOK_MS, undefined, { signal }).catch(() => undefined);
+      turn.seen = Date.now();
+
+      return !signal.aborted && !(hasPlace() && queue[0] === turn);
     });
+
+    queue = queue.filter((other) => other !== turn);
+
+    return signal.aborted ? ('timed-out' as const) : take();
   };
 
   const release = () => {
-    const gate = gates.get();
-    const next = gate.queue.shift();
-
-    if (next) next();
-    else gate.running -= 1;
+    places.shift();
   };
 
-  return { acquire, release };
+  /** Whether nothing runs or waits, so that the gate may be dropped. */
+  const isIdle = () => {
+    forgetGone();
+
+    return !places.length && !queue.length;
+  };
+
+  return { acquire, release, isIdle };
 };

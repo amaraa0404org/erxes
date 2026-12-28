@@ -1,6 +1,6 @@
 import { type SQL, sql } from 'drizzle-orm';
 import { DatabaseError, type PoolClient, type QueryConfig } from 'pg';
-import { ANSWER_MS, getPool, lossOf } from './client';
+import { ANSWER_MS, getPool, isPipelined, lossOf, statementLimit } from './client';
 import { type Answer, drizzleOn, Level, through, type Way } from './level';
 import type { Transaction } from './types';
 
@@ -84,8 +84,23 @@ const proven = new WeakSet<PoolClient>();
 
 const heard = () => undefined;
 
+/** Sends each statement at once, or after the answer to the one before where they can't travel together. */
+const sender = () => {
+  if (isPipelined()) return (send: () => Answer) => send();
+
+  let before: Promise<unknown> = Promise.resolve();
+
+  return (send: () => Answer) => {
+    const answer = before.then(send);
+
+    before = answer.catch(heard);
+
+    return answer;
+  };
+};
+
 interface Start {
-  /** The statement that says whose rows the transaction sees. It selects `HELD`. */
+  /** The `select` that says whose rows the transaction sees, `HELD` first. */
   enter: SQL;
   begin?: SQL;
   /** How long one statement may take, where that is longer than the pool's limit. */
@@ -106,6 +121,7 @@ const isAfterFailure = (error: unknown) => error instanceof DatabaseError && err
  */
 const lineOn = (client: PoolClient, statementMs?: number) => {
   let failure: Error | undefined;
+  const inOrder = sender();
 
   return through(
     client,
@@ -115,7 +131,7 @@ const lineOn = (client: PoolClient, statementMs?: number) => {
       if (loss) throw loss;
 
       try {
-        return await send();
+        return await inOrder(send);
       } catch (error) {
         if (failure && isAfterFailure(error)) throw failure;
 
@@ -156,7 +172,9 @@ const inTransaction = async <T>(
   const start = async () => {
     // `execute` sends it now, where awaiting the query would send it later.
     const begins = own.execute(begin).execute();
-    const [, entered] = await Promise.all([begins, own.execute<Entered>(enter).execute()]);
+    // For the transaction only: behind a pooler, what a connection starts with isn't kept.
+    const enters = sql`${enter}, set_config('statement_timeout', ${String(statementMs ?? statementLimit())}, true)`;
+    const [, entered] = await Promise.all([begins, own.execute<Entered>(enters).execute()]);
 
     assertHeld(entered);
     proven.add(client);

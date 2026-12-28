@@ -1,8 +1,9 @@
 import {
+  caller,
+  enterScope,
   entitlements,
   type EntitledPlugin,
   organizations,
-  perHost,
   runAs,
   system,
   withOrg,
@@ -12,6 +13,8 @@ import type { Plan } from '@erxes/extension';
 import { eq } from 'drizzle-orm';
 import { planSource } from '~/extensions/extensions';
 import { fail } from '~/http/errors';
+import { afterAnswer } from '~/lib/afterAnswer';
+import { lockKeys } from '~/lib/locks';
 import { oneRow } from '~/lib/rows';
 import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
@@ -30,10 +33,8 @@ const FRESH_MS = 60_000;
 /** How long a request waits for a plan that was never read. */
 const FIRST_READ_MS = 3_000;
 
-const reading = perHost(() => new Map<string, Promise<EntitlementRow | null>>());
-
 /** Drops this process's cached answer (the next request reads the database). */
-export const forgetEntitlements = (orgId: string) => keptPlans.get().delete(orgId);
+export const forgetEntitlements = (orgId: string) => keptPlans().delete(orgId);
 
 const describe = (list: EntitledPlugin[] = []) =>
   list
@@ -58,6 +59,9 @@ const lapsedAfter = (before: EntitlementRow | undefined, answer: Plan, now: Date
 /** Stores the plan, makes installations follow, and audits what changed as the system. */
 const storeAnswer = (orgId: string, name: string, answer: Plan) =>
   withOrg(orgId, async (tx) => {
+    // Two may read the first plan at once: the second one finds nothing changed.
+    await lockKeys(tx, [`plan:${orgId}`]);
+
     const [before] = await tx.select().from(entitlements).for('update').limit(1);
 
     const now = new Date();
@@ -159,23 +163,12 @@ const fetchEntitlements = async (orgId: string) => {
  * back are cleared, installations follow. If it can't be read the stored
  * answer stays in force. Changes are audited as the system.
  */
-export const refreshEntitlements = (orgId: string): Promise<EntitlementRow | null> => {
-  const inFlight = reading.get();
-  const running = inFlight.get(orgId);
+export const refreshEntitlements = async (orgId: string) => {
+  const row = await fetchEntitlements(orgId);
 
-  if (running) return running;
+  keptPlans().set(orgId, { row, at: Date.now() });
 
-  const run = fetchEntitlements(orgId)
-    .then((row) => {
-      keptPlans.get().set(orgId, { row, at: Date.now() });
-
-      return row;
-    })
-    .finally(() => inFlight.delete(orgId));
-
-  inFlight.set(orgId, run);
-
-  return run;
+  return row;
 };
 
 /**
@@ -188,34 +181,44 @@ export const entitlementsOf = async (
   orgId: string,
   firstReadMs = FIRST_READ_MS,
 ): Promise<EntitlementRow | null> => {
-  const hit = keptPlans.get().get(orgId);
+  const hit = keptPlans().get(orgId);
 
   if (hit && Date.now() - hit.at < FRESH_MS) return hit.row;
 
   const row = await storedEntitlements(orgId);
 
   if (!planSource()) {
-    keptPlans.get().set(orgId, { row, at: Date.now() });
+    keptPlans().set(orgId, { row, at: Date.now() });
 
     return row;
   }
 
-  const failed = (error: unknown) => {
-    log.warn({ org: orgId, err: error }, 'plan refresh failed');
+  const refresh = () => {
+    // In transactions of its own: whoever asks may have one open, which must not wait on the source.
+    const fresh = enterScope(caller(), orgId, () => refreshEntitlements(orgId)).catch(
+      (error: unknown) => {
+        log.warn({ org: orgId, err: error }, 'plan refresh failed');
 
-    return row;
+        return row;
+      },
+    );
+
+    // Whoever stops waiting for it, the next request finds what it stored.
+    afterAnswer(fresh);
+
+    return fresh;
   };
 
   if (row?.fetchedAt) {
-    keptPlans.get().set(orgId, { row, at: Date.now() });
+    keptPlans().set(orgId, { row, at: Date.now() });
 
-    if (Date.now() - row.fetchedAt.getTime() > FRESH_MS) refreshEntitlements(orgId).catch(failed);
+    if (Date.now() - row.fetchedAt.getTime() > FRESH_MS) void refresh();
 
     return row;
   }
 
   return Promise.race([
-    refreshEntitlements(orgId).catch(failed),
+    refresh(),
     new Promise<typeof row>((resolve) => setTimeout(() => resolve(row), firstReadMs)),
   ]);
 };

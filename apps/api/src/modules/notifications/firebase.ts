@@ -1,7 +1,7 @@
-import { perHost } from '@erxes/core-db';
 import { JWT } from 'google-auth-library';
 import { z } from 'zod';
 import { config } from '~/config';
+import { keptFor } from '~/lib/kept';
 
 const Account = z.object({
   project_id: z.string().regex(/^[a-z0-9-]+$/),
@@ -13,7 +13,12 @@ const Failure = z.object({
   error: z.object({ details: z.array(z.object({ errorCode: z.string().optional() })) }),
 });
 
-const signedIn = perHost(() => {
+/** Google's tokens last an hour: one is used until five minutes before its end. */
+const EARLY_MS = 5 * 60_000;
+
+const signedIn = keptFor<{ token: string; project: string }>();
+
+const signIn = async () => {
   const account = Account.parse(JSON.parse(config.assistantFirebaseCredentials ?? '{}'));
 
   const client = new JWT({
@@ -23,17 +28,18 @@ const signedIn = perHost(() => {
     scopes: ['https://www.googleapis.com/auth/firebase.messaging'],
   });
 
-  return { account, client };
-});
-
-const credentials = async () => {
-  const { account, client } = signedIn.get();
   const { token } = await client.getAccessToken();
 
   if (!token) throw new Error('Missing Firebase access token');
 
-  return { token, project: account.project_id };
+  const access = { token, project: account.project_id };
+
+  signedIn.set('firebase', access, (client.credentials.expiry_date ?? 0) - Date.now() - EARLY_MS);
+
+  return access;
 };
+
+const credentials = async () => signedIn.get('firebase')?.value ?? (await signIn());
 
 /** Use notification payloads so the OS can display an alert with the app closed.
  * Keep conversation text, questions and record names off the lock screen. */

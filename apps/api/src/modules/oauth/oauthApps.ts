@@ -1,9 +1,10 @@
 import { isLoopbackUrl, OAuthRedirectUris } from '@erxes/core-contract';
-import { newId, oauthClients, perHost, withSystem } from '@erxes/core-db';
+import { newId, oauthClients, withSystem } from '@erxes/core-db';
 import { OAUTH_GRANT_TYPES } from '@erxes/core-db/enums';
 import { and, eq, isNull, lt, sql } from 'drizzle-orm';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
+import { keptFor } from '~/lib/kept';
 import { requestOutbound } from '~/lib/outbound';
 import { logger } from '~/logger';
 
@@ -146,26 +147,19 @@ const readMetadata = async (address: string): Promise<AppClient | ClientRefusal>
   return read;
 };
 
-const documents = perHost(
-  () => new Map<string, { until: number; client: Promise<AppClient | ClientRefusal> }>(),
-);
+const documents = keptFor<AppClient>(METADATA_FRESH_MS);
 
 /** The app a metadata document describes, read at most every 5 minutes; a refusal isn't kept. */
-export const metadataClient = (address: string) => {
-  const kept = documents.get();
-  const known = kept.get(address);
+export const metadataClient = async (address: string) => {
+  const known = documents.get(address);
 
-  if (known && known.until > Date.now()) return known.client;
+  if (known) return known.value;
 
-  const client = readMetadata(address).then((found) => {
-    if ('refused' in found) kept.delete(address);
+  const found = await readMetadata(address);
 
-    return found;
-  });
+  if (!('refused' in found)) documents.set(address, found);
 
-  kept.set(address, { until: Date.now() + METADATA_FRESH_MS, client });
-
-  return client;
+  return found;
 };
 
 /** An app that registered itself. */

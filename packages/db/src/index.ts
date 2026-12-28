@@ -2,8 +2,6 @@ export * from './client';
 
 export * from './enums';
 
-export * from './host';
-
 export * from './integrationEnums';
 
 export * from './ids';

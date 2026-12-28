@@ -1,10 +1,10 @@
 import type { StreamChanged, StreamTopic, StreamTyping } from '@erxes/core-contract';
 import type { LIVE_MODES } from '@erxes/core-db/enums';
-import { perHost } from '@erxes/core-db';
 import type { Request, Response } from 'express';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { onWorkers } from '~/lib/platform';
+import { serverState } from '~/lib/serverState';
 import { type LiveSignal, liveHub } from './hub';
 
 const HEARTBEAT_MS = 25_000;
@@ -16,7 +16,10 @@ const FLUSH_MS = 200;
 /** More distinct topics than this in one flush: tell the browser to refetch everything. */
 const MAX_TOPICS_PER_FLUSH = 100;
 
-const streams = perHost(() => new Map<string, number>());
+const streams = serverState(() => new Map<string, number>());
+
+/** Whether a browser listens here. */
+export const hasStreams = () => streams().size > 0;
 
 /** The data of one stream message (`{}` for `resync`). */
 type StreamData =
@@ -48,7 +51,7 @@ interface Listener {
 }
 
 const countStream = (key: string) => {
-  const openStreams = streams.get();
+  const openStreams = streams();
   const open = openStreams.get(key) ?? 0;
 
   if (open >= config.live.maxStreamsPerUser)

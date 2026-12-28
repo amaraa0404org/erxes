@@ -1,10 +1,11 @@
 import { EventEmitter } from 'node:events';
 import { PersonTopic, StreamTopic } from '@erxes/core-contract';
 import type { Duplex } from 'node:stream';
-import { perHost, sslOptions } from '@erxes/core-db';
+import { inRequest, sslOptions } from '@erxes/core-db';
 import { Client } from 'pg';
 import { z } from 'zod';
 import { config } from '~/config';
+import { serverState } from '~/lib/serverState';
 import { logger } from '~/logger';
 
 const log = logger.child({ component: 'live' });
@@ -68,14 +69,11 @@ interface ListenOptions {
  * One LISTEN connection per API server, shared by every open stream:
  * `signal` for each committed change, `state` when the connection is up or lost, `resync` after a
  * reconnect (notifications sent meanwhile were missed, so clients refetch), `moved` when newer
- * servers took over, and browsers should follow those. On Workers only one core listens; the others
- * get the same from it through `receive`, `setConnected`, `missed` and `setReplaced`
- * (`src/worker/liveRelay.ts`).
+ * servers took over, and browsers should follow those. On Workers the background Durable Object is
+ * the one that listens (`src/worker/core.ts`).
  */
 class LiveHub extends EventEmitter {
   connected = false;
-  /** Newer servers take the calls: this one only finishes what it began. */
-  isReplaced = false;
   private client: Client | null = null;
   private stopped = false;
   private attempt = 0;
@@ -91,17 +89,11 @@ class LiveHub extends EventEmitter {
     void this.connect({ url, stream });
   }
 
-  /** Takes one notification's payload. */
-  receive(payload: string) {
+  private receive(payload: string) {
     const signal = parseSignal(payload);
 
-    if (signal) this.emit('signal', signal, payload);
+    if (signal) this.emit('signal', signal);
     else log.warn({ payload }, 'live updates: unreadable signal');
-  }
-
-  /** Notifications may have been missed: every client refetches. */
-  missed() {
-    this.emit('resync');
   }
 
   private async connect(listen: ListenOptions) {
@@ -134,7 +126,8 @@ class LiveHub extends EventEmitter {
       this.setConnected(true);
       log.info('live updates: listening');
 
-      if (reconnected) this.missed();
+      // Notifications may have been missed: every client refetches.
+      if (reconnected) this.emit('resync');
     } catch (error) {
       log.error({ err: error }, 'live updates: could not listen');
       await client.end().catch(() => undefined);
@@ -155,18 +148,11 @@ class LiveHub extends EventEmitter {
     setTimeout(() => void this.connect(listen), delay).unref();
   }
 
-  setConnected(connected: boolean) {
+  private setConnected(connected: boolean) {
     if (this.connected !== connected) {
       this.connected = connected;
       this.emit('state', connected);
     }
-  }
-
-  /** Newer servers took over, or no longer do. Browsers' streams end, and open again there. */
-  setReplaced(isReplaced: boolean) {
-    this.isReplaced = isReplaced;
-
-    if (isReplaced) this.emit('moved');
   }
 
   async stop() {
@@ -180,7 +166,21 @@ class LiveHub extends EventEmitter {
   }
 }
 
-const hub = perHost(() => new LiveHub().setMaxListeners(0));
+/** What a Worker's request hears: nothing. No listener stays behind when the request ends. */
+class SilentHub extends LiveHub {
+  override on() {
+    return this;
+  }
 
-/** This server's hub. */
-export const liveHub = () => hub.get();
+  override once() {
+    return this;
+  }
+}
+
+const silent = new SilentHub();
+
+/** The hub of the server that listens here, also for what is kept beside requests. */
+export const serverHub = serverState(() => new LiveHub().setMaxListeners(0));
+
+/** The hub for whoever asks: this server's, or a silent one in a Worker's request, which polls. */
+export const liveHub = () => (inRequest() ? silent : serverHub());

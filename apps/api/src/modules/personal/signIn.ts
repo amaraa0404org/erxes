@@ -1,5 +1,5 @@
 import type { coreContract } from '@erxes/core-contract';
-import { accountEvents, perHost, withAccount, withSystem } from '@erxes/core-db';
+import { accountEvents, withAccount, withSystem } from '@erxes/core-db';
 import type { InferContractRouterInputs } from '@orpc/contract';
 import { and, eq, sql } from 'drizzle-orm';
 import { methodClaiming } from '~/extensions/extensions';
@@ -62,11 +62,11 @@ export const assertNotLocked = async (accountId: string) => {
   if ((recent?.failures ?? 0) >= 10) throw lockedOut();
 };
 
-const strangers = perHost(() => fixedWindow({ windowSeconds: 15 * 60, max: 10 }));
+const strangers = fixedWindow({ windowSeconds: 15 * 60, max: 10 });
 
 /** An email with no account locks as one with an account does: the answer never tells which it is. */
 const countStranger = async (email: string) => {
-  if ((await strangers.get()(`password:${sha256(email)}`)) !== null) throw lockedOut();
+  if ((await strangers(`password:${sha256(email)}`)) !== null) throw lockedOut();
 };
 
 /** Signs a person in with their account's password. */
@@ -80,7 +80,7 @@ export const signInWithPassword = async (
   await (known ? assertNotLocked(known.id) : countStranger(email));
 
   const signedIn = await answered(
-    auth.get().api.signInEmail({ body: { email, password: input.password }, returnHeaders: true }),
+    auth().api.signInEmail({ body: { email, password: input.password }, returnHeaders: true }),
   ).catch(async (error: unknown) => {
     if (known && refusalOf(error) === 'INVALID_EMAIL_OR_PASSWORD') {
       await recordPersonalEvent(known.id, 'account.sign_in_failed', { method: 'password' });
@@ -108,7 +108,7 @@ export const verifyCode = async (context: CoreContext, input: Inputs['verify']) 
   const before = await accountByEmail(email);
 
   const signedIn = await withCode(email, () =>
-    auth.get().api.signInEmailOTP({ body: { email, otp: code }, returnHeaders: true }),
+    auth().api.signInEmailOTP({ body: { email, otp: code }, returnHeaders: true }),
   );
 
   const account = await accountByEmail(email);

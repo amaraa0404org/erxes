@@ -1,8 +1,7 @@
 import type { FileBucket } from '~/modules/files/r2Storage';
 import type { ComputeRunner } from '~/compute/bound';
 import type { SendMail } from '~/modules/email/cloudflareMail';
-import type { HandMessage } from '~/modules/agents/agentRun';
-import type { Conversation } from '~/modules/agents/recovery';
+import type { HandMessage, submitMessage } from '~/modules/agents/agentRun';
 
 /** Core runs as a Cloudflare Worker (`src/worker`), not in Node. */
 export const onWorkers = navigator.userAgent === 'Cloudflare-Workers';
@@ -26,8 +25,10 @@ interface Bindings {
   runner?: () => ComputeRunner;
   /** Password hashing, where `node:crypto` has none. */
   argon2id?: Argon2id;
-  /** Resumes a conversation in its organisation's core; false when it can't. */
-  resumeAgent?: (conversation: Conversation) => Promise<boolean>;
+  /** Has a Worker go on with work after its answer (`~/lib/afterAnswer`). */
+  waitUntil?: (work: Promise<unknown>) => void;
+  /** `submitMessage` on the server that runs agents, for a request in one that doesn't. */
+  submitMessage?: typeof submitMessage;
   /** The name this server's leases carry, by which others reach it (`agentServer`). */
   server?: () => string;
   /** Hands messages to the server a lease names; null when nobody can reach it. */

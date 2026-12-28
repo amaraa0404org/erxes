@@ -147,6 +147,10 @@ export default defineConfig({
         test: { ...patient, name: 'lint', include: ['src/**/*.test.ts'], environment: 'node' },
       },
       {
+        root: 'tools',
+        test: { ...patient, name: 'tools', include: ['lint/**/*.test.ts'], environment: 'node' },
+      },
+      {
         root: 'packages/plugin-sdk',
         test: {
           ...patient,

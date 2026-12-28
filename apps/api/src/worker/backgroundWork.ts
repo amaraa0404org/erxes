@@ -1,73 +1,58 @@
-import { type Host, runInHost } from '@erxes/core-db/host';
 import type { Server } from './server';
 
-interface Shift {
-  host: Host;
-  /** Whether it could start. */
-  started: Promise<boolean>;
-}
-
 /**
- * What the background core does besides live updates: jobs, schedules, the Discord connections. It
- * works while its deploy runs. Each shift has connections of its own, so one can start while the
- * one before ends its jobs.
+ * What the background core does while its deploy runs, besides answering calls: jobs, schedules, the
+ * Discord connections. It may be told to begin again while what it did before is still ending.
  */
-export const backgroundWork = (server: Server, newHost: () => Host) => {
-  let shift: Shift | null = null;
+export const backgroundWork = (server: Server) => {
+  let started: Promise<boolean> | null = null;
+  let ending: Promise<void> | null = null;
   let works = false;
-  const ending = new Set<Promise<void>>();
 
   const stop = () => {
-    if (!shift) return;
+    if (!started) return;
 
-    const { host, started } = shift;
+    const begun = started;
 
-    shift = null;
+    started = null;
     works = false;
-
-    const ended = started
-      .then(() => runInHost(host, server.stopWork))
+    ending = begun
+      .then(server.stopWork)
       .catch((error: unknown) => {
         server.log.error({ err: error }, 'the background core could not end its work');
       })
-      .finally(() => ending.delete(ended));
-
-    ending.add(ended);
+      .finally(() => {
+        ending = null;
+      });
   };
 
-  const begin = async (host: Host) => {
+  const begin = async () => {
     try {
-      await runInHost(host, server.startWork);
-      works = shift?.host === host;
+      await server.startWork();
+      works = started !== null;
     } catch (error) {
       server.log.error({ err: error }, 'the background core could not start its work');
-
       // Half started is no use: the next tick starts it anew.
-      if (shift?.host === host) stop();
+      stop();
     }
 
     return works;
   };
 
-  const start = () => {
-    if (!shift) {
-      const host = newHost();
-
-      shift = { host, started: Promise.resolve(false) };
-      shift.started = begin(host);
-    }
-
-    return shift.started;
-  };
-
   return {
-    /** Answers whether it works now. */
-    start,
+    /** Answers whether it works now. It begins once what it did before has ended. */
+    start: () => {
+      if (ending) return Promise.resolve(false);
+
+      started ??= begin();
+
+      return started;
+    },
     /** Takes no new jobs, and ends the ones it runs. */
     stop,
     works: () => works,
-    isStarting: () => shift !== null && !works,
-    isOver: () => !shift && ending.size === 0,
+    isStarting: () => started !== null && !works,
+    isOver: () => !started && !ending,
   };
 };
 

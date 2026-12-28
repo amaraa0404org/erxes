@@ -4,37 +4,73 @@ import { createTestHarness, experimental_readRawConfig } from 'wrangler';
 import { config } from '~/config';
 import { testDatabaseUrl } from './db';
 import { fakeModel } from './fakeModel';
-import { TEST_RUNTIME_ROLE } from './globalSetup';
+import { RUNTIME_PASSWORD, TEST_RUNTIME_ROLE } from './globalSetup';
 import { HR_SECRET } from './plugin';
 import { clientsOf, type useTwoOrgs } from './support';
+import type { TestDeploys } from './workerDeployed';
 
 const api = resolve(import.meta.dirname, '../..');
 
 interface TestDeploy {
-  /**
-   * `lags`: Cloudflare still starts cores on the code of the deploy before. `broken`: its cores
-   * can't start; `half-broken`: only the background one can. `slow` and `silent`: they
-   * say how far they are after a second, or not at all. `sleepy`: a workspace's core takes three
-   * seconds more to start.
-   */
-  how?: 'lags' | 'broken' | 'half-broken' | 'slow' | 'silent' | 'sleepy';
+  /** Cloudflare still starts its background core on the code of the deploy before. */
+  lags?: boolean;
   /** How many milliseconds ago it was. */
   ago?: number;
 }
 
+interface Settings {
+  /** Over the settings core's Worker has here. */
+  vars?: Record<string, string>;
+  /** How many deploys the test makes, the first one too: each is a Worker of its own. */
+  deploys?: number;
+  /** Those of them whose background core can't start. */
+  broken?: number[];
+  /** Without it requests reach Postgres as the background core does. */
+  hasHyperdrive?: boolean;
+}
+
 export const WORKER_MODEL_KEY = 'fake-kimi-key-for-tests-0022';
 
+/** The test's database as Hyperdrive logs in to it: as the runtime role itself. */
+export const hyperdriveTo = (role: string, password: string) => {
+  const database = new URL(testDatabaseUrl());
+
+  database.username = role;
+  database.password = password;
+
+  return [{ binding: 'HYPERDRIVE', id: 'test', localConnectionString: database.href }];
+};
+
+const nameOf = (deploy: number) => (deploy ? `erxes-core-${deploy}` : 'erxes-core');
+
 /** The settings core's Worker deploys with, on the test's entry and database. */
-const coreWorker = (modelUrl: string, vars: Record<string, string>) => {
-  const { vpc_services: _tunnel, ...raw } = experimental_readRawConfig({
-    config: resolve(api, 'wrangler.jsonc'),
-  }).rawConfig;
+const coreWorker = (
+  deploy: number,
+  modelUrl: string,
+  { vars, deploys = 1, broken = [], hasHyperdrive = true }: Settings,
+) => {
+  const {
+    vpc_services: _tunnel,
+    hyperdrive: _production,
+    ...raw
+  } = experimental_readRawConfig({ config: resolve(api, 'wrangler.jsonc') }).rawConfig;
+
+  const others = Array.from({ length: deploys }, (_, index) => ({
+    name: `CORE_${index}`,
+    class_name: 'Core',
+    ...(index === deploy ? {} : { script_name: nameOf(index) }),
+  }));
 
   return {
     ...raw,
+    name: nameOf(deploy),
     main: resolve(import.meta.dirname, 'worker.entry.ts'),
+    durable_objects: { bindings: [...(raw.durable_objects?.bindings ?? []), ...others] },
+    ...(hasHyperdrive ? { hyperdrive: hyperdriveTo(TEST_RUNTIME_ROLE, RUNTIME_PASSWORD) } : {}),
     vars: {
       ...raw.vars,
+      TEST_DEPLOY: String(deploy),
+      TEST_BROKEN: String(broken.includes(deploy)),
       DATA_URL: testDatabaseUrl(),
       DATA_ROLE: TEST_RUNTIME_ROLE,
       CORE_JWT_SECRET: config.auth.jwtSecret,
@@ -51,32 +87,69 @@ const coreWorker = (modelUrl: string, vars: Record<string, string>) => {
   };
 };
 
-/**
- * Core and the compute runner in Cloudflare's own runtime (workerd), on the file's database, with
- * `vars` over the settings core's Worker has here.
- */
-export const useWorkerd = (vars: Record<string, string> = {}) => {
+/** Web's Worker, bound to core's of each deploy. */
+const frontWorker = (deploys: number, compatibilityDate?: string) => ({
+  name: 'front',
+  main: resolve(import.meta.dirname, 'workerFront.entry.ts'),
+  compatibility_date: compatibilityDate,
+  vars: { TEST_DEPLOYS: String(deploys) },
+  services: Array.from({ length: deploys }, (_, index) => ({
+    binding: `DEPLOY_${index}`,
+    service: nameOf(index),
+  })),
+});
+
+/** Core and the compute runner in Cloudflare's own runtime (workerd), on the file's database. */
+export const useWorkerd = (settings: Settings = {}) => {
+  const { deploys = 1 } = settings;
   const harness = createTestHarness();
   const started: { base: string; model?: Awaited<ReturnType<typeof fakeModel>> } = { base: '' };
   const worker = clientsOf(() => started.base);
 
+  // The first deploy settled an hour ago.
+  let told: TestDeploys = {
+    times: [new Date(Date.now() - 60 * 60_000).toISOString()],
+    lags: null,
+    deploysCore: 'answers',
+  };
+
+  const tell = async (next: Partial<TestDeploys>) => {
+    told = { ...told, ...next };
+    await fetch(`${started.base}/__deploys`, { method: 'POST', body: JSON.stringify(told) });
+  };
+
+  /** Cron's call, as each minute. */
+  const cron = () =>
+    harness.getWorker(nameOf(told.times.length - 1)).scheduled({ cron: '* * * * *' });
+
   beforeAll(async () => {
-    started.model = await fakeModel(WORKER_MODEL_KEY);
+    const model = await fakeModel(WORKER_MODEL_KEY);
+
+    const cores = Array.from({ length: deploys }, (_, index) =>
+      coreWorker(index, model.url, settings),
+    );
+
+    started.model = model;
     await harness.update({
       root: api,
       workers: [
-        { config: coreWorker(started.model.url, vars) },
+        { config: frontWorker(deploys, cores[0]?.compatibility_date) },
+        ...cores.map((core) => ({ config: core })),
         { configPath: resolve(api, 'wrangler.compute.jsonc') },
       ],
     });
     started.base = (await harness.listen()).url.origin;
-    await harness.getWorker('erxes-core').scheduled({ cron: '* * * * *' });
+    await tell({});
+    await cron();
   });
 
   afterAll(async () => {
     await harness.close();
     await started.model?.close();
   });
+
+  const askDeploy = async (path: string, of = ''): Promise<unknown> =>
+    (await fetch(`${started.base}${path}?of=${of}`)).json();
 
   return {
     worker,
@@ -85,35 +158,32 @@ export const useWorkerd = (vars: Record<string, string> = {}) => {
 
       return started.model;
     },
-    /** Ends an organisation's core as a crash does (`./worker.entry.ts`). */
-    crash: (orgId: string) => fetch(`${started.base}/__crash?core=org:${orgId}`),
-    /** The same for the core with this role, of the deploy that runs or an older one. */
-    crashCore: (role: string, of?: string) =>
-      fetch(`${started.base}/__crash?core=${role}${of ? `&of=${of}` : ''}`),
-    /** Whether the core with this role has started: asking doesn't start it. */
-    isUp: async (role: string): Promise<unknown> =>
-      (await fetch(`${started.base}/__is-up?core=${role}`)).json(),
-    /** From now on a core gets no alarms, as when Cloudflare started another copy. */
-    replaceCore: (role: string) => fetch(`${started.base}/__replace?core=${role}`),
+    /** Ends the background core as a crash does, of the deploy that runs or an older one. */
+    crash: (of?: string) => askDeploy('/__crash', of),
+    /** Whether the background core has started: asking doesn't start it. */
+    isUp: () => askDeploy('/__is-up'),
+    /** From now on the background core gets no alarms, as when Cloudflare started another copy. */
+    replaceCore: () => askDeploy('/__replace'),
     /** Deploys anew, and answers when that was. */
-    deploy: async ({ how, ago = 0 }: TestDeploy = {}) => {
+    deploy: async ({ lags = false, ago = 0 }: TestDeploy = {}) => {
+      const { times } = told;
       const at = new Date(Date.now() - ago).toISOString();
 
-      await fetch(`${started.base}/__deploy?at=${at}&how=${how ?? ''}`);
+      if (times.length === deploys) throw new Error('the test makes more deploys than it said');
+
+      await tell({ times: [...times, at], lags: lags ? times.length : null });
 
       return at;
     },
     /** What the object that knows the deploys does from now on, when it is asked. */
-    deploysCore: (how: 'answers' | 'fails' | 'hangs') =>
-      fetch(`${started.base}/__deploys-core?how=${how}`),
-    /** Cron's call, as each minute. */
-    cron: () => harness.getWorker('erxes-core').scheduled({ cron: '* * * * *' }),
+    deploysCore: (how: TestDeploys['deploysCore']) => tell({ deploysCore: how }),
+    cron,
   };
 };
 
 /** `useWorkerd`, with clients for the owners of two organisations. */
-export const useWorkers = (t: ReturnType<typeof useTwoOrgs>) => {
-  const workers = useWorkerd();
+export const useWorkers = (t: ReturnType<typeof useTwoOrgs>, settings?: Settings) => {
+  const workers = useWorkerd(settings);
 
   return {
     ...workers,

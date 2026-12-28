@@ -1,14 +1,15 @@
-import { connectionSettings, getPool, perHost, QUEUE_SCHEMA } from '@erxes/core-db';
-import { type JobWithMetadata, PgBoss, systemClock } from 'pg-boss';
+import { connectionSettings, getPool, QUEUE_SCHEMA } from '@erxes/core-db';
+import { PgBoss, systemClock } from 'pg-boss';
 import { config } from '~/config';
 import { countFailure } from '~/lib/failures';
 import { onWorkers } from '~/lib/platform';
 import { logger } from '~/logger';
 import {
-  connection,
   describeError,
   JobData,
   type JobQueue,
+  joined,
+  own,
   queue,
   type RunningJob,
   WorkspaceClosed,
@@ -17,11 +18,7 @@ import {
 const log = logger.child({ component: 'jobs' });
 
 /** The queues this server knows how to work. */
-const queues = perHost(() => new Map<string, JobQueue>());
-
-const register = (list: JobQueue[]) => {
-  for (const item of list) queues.get().set(item.name, item);
-};
+const queues = new Map<string, JobQueue>();
 
 /** Creates the queues (or brings their settings up to date) and their schedules. */
 export const addQueues = async (list: JobQueue[], { schedule }: { schedule: boolean }) => {
@@ -40,7 +37,7 @@ export const addQueues = async (list: JobQueue[], { schedule }: { schedule: bool
   await Promise.all(list.filter(({ options }) => !options.deadLetter).map(add));
   await Promise.all(list.filter(({ options }) => options.deadLetter).map(add));
 
-  register(list);
+  for (const item of list) queues.set(item.name, item);
 
   if (schedule)
     await Promise.all(
@@ -74,7 +71,7 @@ const spare = async (name: string, job: RunningJob, stopped: boolean) => {
 /** Runs one job: its outcome for pg-boss, the error stored as its output (the failures list shows it). */
 const settle = async (name: string, job: RunningJob) => {
   try {
-    const known = queues.get().get(name);
+    const known = queues.get(name);
 
     if (!known) throw new Error(`no queue named ${name} runs here`);
 
@@ -103,33 +100,6 @@ const settle = async (name: string, job: RunningJob) => {
   }
 };
 
-type Outcome = Awaited<ReturnType<typeof settle>>;
-
-/** Runs one job another server fetched, and answers how it ended. */
-export const runJobHere = (name: string, job: RunningJob): Promise<Outcome> => settle(name, job);
-
-/** Hands an organisation's job to the server that runs that organisation (`runJobHere` there). */
-export type SendJob = (orgId: string, name: string, job: RunningJob) => Promise<Outcome>;
-
-const runOn = async (
-  send: SendJob | undefined,
-  name: string,
-  fetched: JobWithMetadata<unknown>,
-) => {
-  const { signal: _signal, ...job } = fetched;
-  const owner = JobData.safeParse(job.data).data?.orgId;
-
-  if (!send || !owner) return settle(name, job);
-
-  try {
-    return await send(owner, name, job);
-  } catch (error) {
-    log.warn({ queue: name, job: job.id, orgId: owner, err: error }, 'a job lost its server');
-
-    return { id: job.id, status: 'failed' as const, output: { message: describeError(error) } };
-  }
-};
-
 /** Jobs one worker fetches together. It fetches again at once after a full batch, of 2 or more. */
 const BATCH = 2;
 
@@ -151,16 +121,15 @@ const workersOf = ({ concurrency, perGroup }: JobQueue) => {
 };
 
 /**
- * Starts the workers of every queue (`workersOf`): each runs what it fetched together (each
- * organisation's through `send`, when given, unless it runs `anywhere`) and settles each on its own. NOTIFY wakes them when a
- * job is added; jobs that come due later (delays, retries) wait for their 5 s poll. `stopWorkers`
- * waits for the jobs in progress.
+ * Starts the workers of every queue (`workersOf`): each runs what it fetched together and settles
+ * each on its own. NOTIFY wakes them when a job is added; jobs that come due later (delays, retries)
+ * wait for their 5 s poll. `stopWorkers` waits for the jobs in progress.
  */
-export const startWorkers = async (send?: SendJob) => {
+export const startWorkers = async () => {
   const boss = queue();
 
   await Promise.all(
-    [...queues.get().values()].map((item) =>
+    [...queues.values()].map((item) =>
       boss.work(
         item.name,
         {
@@ -170,15 +139,14 @@ export const startWorkers = async (send?: SendJob) => {
           burstWhenBatchFull: true,
           notifyPollingIntervalSeconds: 5,
         },
-        (jobs) =>
-          Promise.all(jobs.map((job) => runOn(item.anywhere ? undefined : send, item.name, job))),
+        (jobs) => Promise.all(jobs.map((job) => settle(item.name, job))),
       ),
     ),
   );
 };
 
 export const stopWorkers = () =>
-  Promise.all([...queues.get().keys()].map((name) => queue().offWork(name, { wait: true })));
+  Promise.all([...queues.keys()].map((name) => queue().offWork(name, { wait: true })));
 
 /** `pnpm db:migrate` (runMigrations) installs and upgrades the schema as the owner. */
 const INSTALLED = { schema: QUEUE_SCHEMA, migrate: false } as const;
@@ -191,42 +159,34 @@ const connect = async (boss: PgBoss) => {
   boss.on('warning', (warning) => log.warn({ warning }, 'job queue warning'));
 
   await boss.start();
-  connection.set(boss);
+
+  return boss;
 };
 
 /**
- * For a server beside the one that ran `startJobs`: it adds jobs over core's own pool, and runs
- * those that one sends it. pg-boss repeats nothing here: on Workers a timer keeps a core awake, and
- * paid for, with nobody in it.
+ * For a server that only adds jobs, as each Worker's request does, over core's pool: another one ran
+ * `startJobs`. It is kept once it is ready, and then opens and repeats nothing by itself.
  */
-export const joinJobs = async (list: JobQueue[]) => {
-  const pool = getPool();
-
-  await connect(
+export const joinJobs = async () => {
+  joined.boss ??= await connect(
     new PgBoss({
       ...INSTALLED,
       ...NO_DDL,
-      db: { executeSql: (text, values) => pool.query(text, values) },
+      db: { executeSql: (text, values) => getPool().query(text, values) },
       supervise: false,
       schedule: false,
       registerInstance: false,
       clock: { ...systemClock, setInterval: () => null },
     }),
   );
-  register(list);
 };
-
-interface StartOptions {
-  work: boolean;
-  send?: SendJob;
-}
 
 /**
  * Connects to the queue and creates every queue. `work` also runs them and
  * their schedules (the API server); without it, only enqueueing works
  * (scripts, tests until they settle).
  */
-export const startJobs = async (list: JobQueue[], { work, send }: StartOptions) => {
+export const startJobs = async (list: JobQueue[], { work }: { work: boolean }) => {
   const next = new PgBoss({
     ...connectionSettings(),
     application_name: 'erxes-core-jobs',
@@ -241,10 +201,10 @@ export const startJobs = async (list: JobQueue[], { work, send }: StartOptions) 
     useListenNotify: true,
   });
 
-  await connect(next);
+  own().boss = await connect(next);
   await addQueues(list, { schedule: work });
 
-  if (work) await startWorkers(send);
+  if (work) await startWorkers();
 };
 
 /**
@@ -252,7 +212,7 @@ export const startJobs = async (list: JobQueue[], { work, send }: StartOptions) 
  * The queue stays reachable until then: those jobs still complete and enqueue.
  */
 export const stopJobs = async (timeout = 30_000) => {
-  await connection.get()?.stop({ graceful: true, timeout });
-  connection.clear();
+  await own().boss?.stop({ graceful: true, timeout });
+  own().boss = null;
   queues.clear();
 };

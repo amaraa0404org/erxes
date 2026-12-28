@@ -1,21 +1,22 @@
-import { type Db, entitlements, perHost } from '@erxes/core-db';
+import { type Db, entitlements } from '@erxes/core-db';
 import type { WorkspaceStatus } from '@erxes/extension';
 import { getTableName, type SQL, sql, type Table } from 'drizzle-orm';
+import { serverState } from '~/lib/serverState';
 import { WorkspaceClosed } from '~/modules/jobs/jobs';
-import { type LiveSignal, liveHub } from '~/modules/live/hub';
+import { type LiveSignal, serverHub } from '~/modules/live/hub';
 import type { EntitlementRow } from './access';
 
 /**
  * The plan of each organisation this process served lately (`entitlementsOf`), until it hears that
- * one was opened or closed.
+ * one was opened or closed. Rows only, so requests may share them.
  */
-export const keptPlans = perHost(() => {
+export const keptPlans = serverState(() => {
   const kept = new Map<string, { row: EntitlementRow | null; at: number }>();
 
-  liveHub().on('signal', (signal: LiveSignal) => {
+  serverHub().on('signal', (signal: LiveSignal) => {
     if (signal.k === 'standing') kept.delete(signal.o);
   });
-  liveHub().on('resync', () => kept.clear());
+  serverHub().on('resync', () => kept.clear());
 
   return kept;
 });
@@ -53,7 +54,7 @@ export const requireOpen = async (tx: Db) => {
  * organisation: then what is kept here no longer holds, and this very request reads it again.
  */
 export const heardStanding = (orgId: string, standing: string) => {
-  const kept = keptPlans.get().get(orgId);
+  const kept = keptPlans().get(orgId);
 
-  if (kept && (kept.row?.orgStatus ?? OPEN) !== standing) keptPlans.get().delete(orgId);
+  if (kept && (kept.row?.orgStatus ?? OPEN) !== standing) keptPlans().delete(orgId);
 };

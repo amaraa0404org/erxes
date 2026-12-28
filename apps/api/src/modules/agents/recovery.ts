@@ -1,6 +1,5 @@
 import { schema, withSystem } from '@erxes/core-db';
 import { and, eq, exists, inArray, isNull, lt, or, sql } from 'drizzle-orm';
-import { bindings } from '~/lib/platform';
 import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { openOrg } from '~/modules/plans/standing';
@@ -55,10 +54,10 @@ const unfinished = () =>
   });
 
 /** A stored conversation: `storageKey` is `<agent>:<key>`. */
-export type Conversation = Awaited<ReturnType<typeof unfinished>>[number];
+type Conversation = Awaited<ReturnType<typeof unfinished>>[number];
 
 /** Opens the conversation on this server, which resumes its tasks; it closes again once they are done. */
-export const resumeAgent = async ({ orgId, storageKey }: Conversation) => {
+const resumeAgent = async ({ orgId, storageKey }: Conversation) => {
   const split = storageKey.indexOf(':');
   const agent = split > 0 ? agentByName(storageKey.slice(0, split)) : undefined;
 
@@ -82,19 +81,14 @@ export const resumeAgent = async ({ orgId, storageKey }: Conversation) => {
 };
 
 /**
- * Resumes every conversation a restart or a crash left unfinished: here, or on Workers in its
- * organisation's core. Returns the storage keys it resumed.
+ * Resumes here every conversation a restart or a crash left unfinished. Returns the storage keys it
+ * resumed.
  */
 export const recoverAgents = async () => {
-  const resume = bindings().resumeAgent ?? resumeAgent;
   const resumed: string[] = [];
 
   await inOrder(await unfinished(), async (conversation) => {
-    try {
-      if (await resume(conversation)) resumed.push(conversation.storageKey);
-    } catch (error) {
-      log.warn({ err: error, ...conversation }, 'agents: no core resumed a conversation');
-    }
+    if (await resumeAgent(conversation)) resumed.push(conversation.storageKey);
   });
 
   if (resumed.length)

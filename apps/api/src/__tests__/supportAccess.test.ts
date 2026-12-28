@@ -287,12 +287,7 @@ describe('erxes support visits', { timeout: 300_000 }, () => {
 
       const cookies = signedIn.headers.getSetCookie().map((set) => set.split(';')[0] ?? '');
 
-      expect(cookies).toEqual(
-        expect.arrayContaining([
-          expect.stringMatching(/^erxes_session=./),
-          expect.stringMatching(/^erxes_workspaces=./),
-        ]),
-      );
+      expect(cookies).toEqual([expect.stringMatching(/^erxes_session=./)]);
 
       const response = await fetch(
         t.url(`/core/v1/support-login?workspace=acme&token=${await link({ staff: 'staff07' })}`),

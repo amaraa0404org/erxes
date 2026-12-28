@@ -1,9 +1,10 @@
-import { getPool, perHost, rateLimits } from '@erxes/core-db';
+import { getPool, rateLimits } from '@erxes/core-db';
 import { getTableName } from 'drizzle-orm';
 import type { NextFunction, Request, Response } from 'express';
 import ipaddr from 'ipaddr.js';
 import { RateLimiterPostgres, RateLimiterRes } from 'rate-limiter-flexible';
 import { fail } from '~/http/errors';
+import { afterAnswer } from '~/lib/afterAnswer';
 import { sha256 } from '~/lib/crypto';
 import { logger } from '~/logger';
 import { portalClaimsOfCall } from '~/modules/customerAuth/portalCalls';
@@ -54,13 +55,13 @@ export const fixedWindow = (options: Window) => countOn(limiterOf(options));
  * 429 TOO_MANY_REQUESTS once one of the windows is used up.
  */
 export const personLimit = (what: string, windows: Window[]) => {
-  const counters = perHost(() => windows.map((window) => fixedWindow(window)));
+  const counters = windows.map((window) => fixedWindow(window));
 
   return async (accountId: string) => {
     const waits = await Promise.all(
-      counters
-        .get()
-        .map((count, index) => count(`${what}:${windows[index]?.windowSeconds}:${accountId}`)),
+      counters.map((count, index) =>
+        count(`${what}:${windows[index]?.windowSeconds}:${accountId}`),
+      ),
     );
 
     const wait = Math.max(...waits.map((seconds) => seconds ?? 0));
@@ -101,9 +102,11 @@ const rateLimit = (
       res.once('finish', () => {
         if (res.statusCode >= 400) return;
 
-        limiter.reward(key).catch((error: unknown) => {
-          logger.error({ err: error }, 'a right sign-in stays counted as a guess');
-        });
+        afterAnswer(
+          limiter.reward(key).catch((error: unknown) => {
+            logger.error({ err: error }, 'a right sign-in stays counted as a guess');
+          }),
+        );
       });
     }
 

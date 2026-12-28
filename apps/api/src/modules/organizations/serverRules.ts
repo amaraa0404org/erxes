@@ -1,10 +1,11 @@
-import { type Db, db, perHost, serverRules, workspaceOverrides } from '@erxes/core-db';
+import { type Db, db, serverRules, workspaceOverrides } from '@erxes/core-db';
 import type { ServerRules } from '@erxes/extension';
 import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { config } from '~/config';
 import { planSource } from '~/extensions/extensions';
 import { fail } from '~/http/errors';
+import { keptFor } from '~/lib/kept';
 import { logger } from '~/logger';
 
 const log = logger.child({ component: 'rules' });
@@ -23,23 +24,18 @@ const KEEP_MS = 30_000;
 
 type Row = typeof serverRules.$inferSelect;
 
-const kept = perHost((): { row: Row | undefined; until: number } | null => null);
+const kept = keptFor<Row | undefined>(KEEP_MS);
 
 /** Drops what this process read, so its next call reads the database. */
-export const forgetServerRules = () => kept.clear();
+export const forgetServerRules = kept.clear;
 
-const storedRules = async () => {
-  const last = kept.get();
+const storedRules = () =>
+  kept.read(RULES, async () => {
+    // No row level security: any scope reads it, and so does none.
+    const [row] = await db().select().from(serverRules).where(eq(serverRules.id, RULES)).limit(1);
 
-  if (last && last.until > Date.now()) return last.row;
-
-  // No row level security: any scope reads it, and so does none.
-  const [row] = await db().select().from(serverRules).where(eq(serverRules.id, RULES)).limit(1);
-
-  kept.set({ row, until: Date.now() + KEEP_MS });
-
-  return row;
-};
+    return row;
+  });
 
 /** The rules in force: each as set here, else as the server's settings say. */
 export const currentServerRules = async (): Promise<ServerRules> => {

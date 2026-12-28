@@ -82,7 +82,7 @@ export const exceptions = [
       '**/{tsdown,playwright}.config.ts',
       'apps/web/rsbuild{,.sign-in}.config.ts',
       'apps/web/worker/index.ts',
-      'apps/api/src/{worker/index,worker/signIn/index,compute/worker,__tests__/worker.entry,__tests__/signInWorker.entry}.ts',
+      'apps/api/src/{worker/index,worker/signIn/index,compute/worker,__tests__/worker.entry,__tests__/workerFront.entry}.ts',
       'packages/db/drizzle.config.ts',
       'tools/lint/core.ts',
       'packages/lint/src/{shadcn,*/index}.ts',
@@ -121,6 +121,23 @@ export const exceptions = [
       'max-lines': 'off',
       'max-lines-per-function': 'off',
     },
+  },
+  {
+    // The background Durable Object feeds browsers' streams until core has a Worker for live
+    // updates. Every other request is the plain Worker's.
+    files: ['apps/api/src/worker/core.ts'],
+    rules: { 'core/no-http-object': 'off' },
+  },
+  {
+    // The agents a server runs, in Node or the background Durable Object: requests in a plain
+    // Worker hand theirs over (`submitMessage`).
+    files: ['apps/api/src/modules/agents/host.ts'],
+    rules: { 'core/no-kept-promise': 'off' },
+  },
+  {
+    // Tests run in Node, where one pool serves them all.
+    files: ['apps/api/src/__tests__/**'],
+    rules: { 'core/no-kept-promise': 'off', 'core/no-module-pool': 'off' },
   },
   {
     // erxes-ui's public API: one export statement per module, and nothing else. It can't be
