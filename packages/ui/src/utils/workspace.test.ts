@@ -157,6 +157,21 @@ describe('a page under /o/<orgId>/', () => {
     expect(createStore().get((await pageAt('/o/org-a/tms')).width)).toBe(420);
   });
 
+  it('keeps how somebody arranged a screen before that became a view, until they arrange it anew', async () => {
+    local.setItem('erxes:o:org-a:pms:list-width', '420');
+
+    const a = await pageAt('/o/org-a/pms');
+
+    expect(createStore().get(a.width)).toBe(420);
+    a.forgetPerson({ orgIds: ['org-a'], account: true });
+    expect(createStore().get((await pageAt('/o/org-a/pms')).width)).toBe(420);
+
+    local.setItem('erxes:o:org-b:pms:list-width', '420');
+    local.setItem('erxes:o:org-b:view:pms:list-width', '360');
+    expect(createStore().get((await pageAt('/o/org-b/pms')).width)).toBe(360);
+    expect(local.getItem('erxes:o:org-b:pms:list-width')).toBeNull();
+  });
+
   it('keeps what is there for whose it is, in any of their organisations, and for nobody else', async () => {
     const saraa = [
       { orgId: 'org-a', userId: 'saraa-in-a' },

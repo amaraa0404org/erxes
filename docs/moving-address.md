@@ -43,7 +43,8 @@ Unset, nothing of this is there.
 | A name nobody has                     | The page of a workspace that isn't there                      |
 
 The first visit takes along the theme, language, columns, filters, open tabs and unsent messages of
-that browser. Later ones change nothing: what the person has at the new address stays.
+that browser, and what plugins keep there. Later ones change nothing: what the person has at the new
+address stays.
 
 The way over is a ticket that works once, for a minute, in the browser that asked for it. Who signed
 out at one address is signed out at both.
