@@ -19,7 +19,8 @@ import {
 import { routeFor } from '~/modules/email/email';
 import { NO_MAILBOX, NoMailbox } from '~/modules/email/noMailbox';
 import { sendingRoom } from '~/modules/email/ramp';
-import { defineJob, describeError } from '~/modules/jobs/jobs';
+import { defineJob } from '~/modules/jobs/jobs';
+import { describeError } from '~/modules/jobs/queues';
 import { requireOpen } from '~/modules/plans/standing';
 import { deliverSms } from '~/modules/sms/sms';
 import {

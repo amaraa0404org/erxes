@@ -15,7 +15,7 @@ import { subscriptionSync } from '~/modules/integrations/subscriptionSync';
 import { workspaceDeletionJob } from '~/modules/organizations/deletion';
 import { resealSchedule } from '~/modules/secrets/vault';
 import { licenseSchedule } from '~/modules/license/activation';
-import { loyaltyDaily } from '~/modules/loyalty/daily';
+import { loyaltyDaily, loyaltyOrgDaily } from '~/modules/loyalty/daily';
 import { tierRecheckJob } from '~/modules/loyalty/tiers';
 import { advanceJob, aiCallJob, callJob, slowCallJob } from '~/modules/automations/engine';
 import { broadcastRepeat } from '~/modules/broadcasts/repeating';
@@ -87,6 +87,7 @@ export const JOBS = [
   resealSchedule,
   licenseSchedule,
   loyaltyDaily,
+  loyaltyOrgDaily,
   tierRecheckJob,
   subscriptionSync,
   workspaceDeletionJob,

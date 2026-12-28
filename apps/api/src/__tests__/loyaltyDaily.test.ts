@@ -1,65 +1,14 @@
 import { monthsLater } from '@erxes/core-contract';
-import { events, loyaltyBalances, loyaltyEntries, newId } from '@erxes/core-db';
+import { events, loyaltyBalances, loyaltyEntries } from '@erxes/core-db';
 import { and, eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { runDaily } from '~/modules/loyalty/daily';
 import { adminDb, useTestDatabase } from './db';
+import { countOf, expiredEarns } from './loyaltyDaily.fixture';
 import { settle } from './settle';
 import { useTwoOrgs } from './support';
 
 const DAY = 24 * 60 * 60_000;
-
-/** Rows of the organisation's table, by a filter of the loyalty columns. */
-const countOf = async (
-  table: typeof loyaltyEntries | typeof loyaltyBalances,
-  where: ReturnType<typeof and>,
-) =>
-  (
-    await adminDb()
-      .select({ rows: sql<number>`count(*)`.mapWith(Number) })
-      .from(table)
-      .where(where)
-  )[0]?.rows ?? 0;
-
-/**
- * `owners` balances of the programme, each with an earn of `points` that expired a day ago,
- * written as the ledger keeps them (more than one batch of the job).
- */
-const expiredEarns = async (org: string, programId: string, owners: number, points: number) => {
-  const created = new Date(Date.now() - 40 * DAY);
-  const ownerIds = Array.from({ length: owners }, () => newId());
-
-  await adminDb()
-    .insert(loyaltyEntries)
-    .values(
-      ownerIds.map((ownerId) => ({
-        id: newId(),
-        orgId: org,
-        programId,
-        ownerType: 'customer' as const,
-        ownerId,
-        kind: 'earn' as const,
-        amount: points,
-        expiresAt: new Date(Date.now() - DAY),
-        source: 'hr',
-        dedupeKey: `seed:${ownerId}`,
-        createdAt: created,
-      })),
-    );
-  await adminDb()
-    .insert(loyaltyBalances)
-    .values(
-      ownerIds.map((ownerId) => ({
-        orgId: org,
-        programId,
-        ownerType: 'customer' as const,
-        ownerId,
-        balance: points,
-        earnedLifetime: points,
-        lastActivityAt: created,
-      })),
-    );
-};
 
 describe('the daily loyalty job', { timeout: 300_000 }, () => {
   useTestDatabase();

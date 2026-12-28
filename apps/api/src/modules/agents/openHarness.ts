@@ -4,13 +4,13 @@ import { withOrg } from '@erxes/core-db';
 import { config } from '~/config';
 import { logger } from '~/logger';
 import { requireOpen } from '~/modules/plans/standing';
-import { type Agent, type AgentScope, READ_ONLY_SETUP } from './agent';
+import { type Agent, type AgentScope, type NamedAgent, READ_ONLY_SETUP } from './agent';
 import { openAgentStorage } from './storage';
 import { usageHook } from './usage';
 
 const log = logger.child({ component: 'agents' });
 
-export const storageKeyOf = (agent: Agent, key: string) => `${agent.name}:${key}`;
+export const storageKeyOf = (agent: NamedAgent, key: string) => `${agent.name}:${key}`;
 
 /** Opens the conversation's Harness; unless `readOnly`, on this server's lease of its storage. */
 export const openHarness = async (agent: Agent, scope: AgentScope, readOnly: boolean) => {

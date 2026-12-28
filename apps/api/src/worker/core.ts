@@ -22,12 +22,13 @@ interface Started {
 const OTHER_CODE = 'the background core starts anew on the code of its deploy';
 
 /**
- * The background core: what outlives a request. It runs jobs and schedules, listens for live
- * updates and feeds browsers' streams, and runs the agents, which plain requests hand messages
- * (`submitMessage`). Every other request is answered by the Worker itself (`index.ts`).
+ * The background core: what outlives a request. It listens for live updates and feeds
+ * browsers' streams, keeps Discord's connection, and runs the agents, which plain requests and jobs
+ * hand messages (`submitMessage`). Every other request is answered by the Worker itself
+ * (`index.ts`), and jobs run in `JobWorker`.
  *
- * Every deploy has its own (`backgroundCore`): the one before takes no new jobs once the new one
- * has taken over, and ends once what it began is done. One more object, `deploys`, only remembers
+ * Every deploy has its own (`backgroundCore`): the one before ends once the new one has taken over
+ * and what it began is done. One more object, `deploys`, only remembers
  * which deploy runs.
  */
 export class Core extends DurableObject {
@@ -82,8 +83,8 @@ export class Core extends DurableObject {
 
   /**
    * Runs `fn` for a call from outside, and ticks at once. Cloudflare allows 16 calls in a chain and
-   * counts this core's own from the newest one it got: a plugin's job that calls back here would
-   * put the next jobs' calls deeper each time. An alarm starts a new chain.
+   * counts this core's own from the newest one it got: an agent whose tool calls back here would
+   * put its next calls deeper each time. An alarm starts a new chain.
    */
   private answer<T>(fn: (server: Server) => T | Promise<T>) {
     return this.run(async ({ server }) => {
@@ -136,7 +137,7 @@ export class Core extends DurableObject {
   }
 
   /**
-   * The background core's tick. It works while its deploy runs. After that it ends its jobs, waits
+   * The background core's tick. It works while its deploy runs. After that it takes no new work, waits
    * for the agents that work in it, and then stops.
    */
   private async work(byCron: boolean) {
@@ -210,6 +211,11 @@ export class Core extends DurableObject {
     }
 
     return this.answer((server) => server.submitMessage(...args));
+  }
+
+  /** Resumes the agents a crash cut off, whose conversations are free since (`agents.recover`). */
+  recoverAgents() {
+    return this.answer((server) => server.recoverAgents());
   }
 
   /** Takes a message for a conversation an agent works in here (`takeMessage`). */

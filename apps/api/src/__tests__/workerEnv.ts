@@ -8,6 +8,9 @@ import { type TestDeploys, ToldDeploys } from './workerDeployed';
 /** `TEST_DEPLOY`: which deploy's Worker this is. Each deploy of a test is one, with its own isolates. */
 const bound = z.looseObject({ TEST_DEPLOY: z.coerce.number(), TEST_BROKEN: z.string() }).parse(env);
 
+/** Which of the test's deploys this Worker is, from 0. */
+export const DEPLOY = bound.TEST_DEPLOY;
+
 export const isBroken = bound.TEST_BROKEN === 'true';
 
 /** What the test did so far; the front (`./workerFront.entry.ts`) tells every deploy's Worker. */

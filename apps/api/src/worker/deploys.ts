@@ -13,7 +13,7 @@ export interface Running {
   before: string | null;
   /** The newest that ever ran. */
   newest: string;
-  /** When cron last named it while its jobs ran. */
+  /** When cron last named it while it worked. */
   heard: number;
 }
 
@@ -27,11 +27,11 @@ export interface Word {
   deploy: string;
   /** Whether cron called it: cron calls only the deploy that is live. */
   byCron: boolean;
-  /** Whether its jobs run. */
+  /** Whether its work has started. */
   works: boolean;
 }
 
-/** `runs`; `next`: it does once its jobs run; `replaced`: another one does. */
+/** `runs`; `next`: it does once its work has started; `replaced`: another one does. */
 export type Turn = 'runs' | 'next' | 'replaced';
 
 const KEY = 'running';

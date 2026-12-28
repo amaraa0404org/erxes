@@ -6,7 +6,8 @@ import { planSource } from '~/extensions/extensions';
 import { postOutbound } from '~/lib/outbound';
 import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
-import { defineSchedule, describeError } from '~/modules/jobs/jobs';
+import { defineSchedule } from '~/modules/jobs/jobs';
+import { describeError } from '~/modules/jobs/queues';
 import { forgetStoredLicense, verifyLicense } from './license';
 
 const log = logger.child({ component: 'license' });

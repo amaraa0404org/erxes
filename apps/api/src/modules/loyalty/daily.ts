@@ -1,4 +1,4 @@
-import { pointsToExpire, tierFor } from '@erxes/core-contract';
+import { LoyaltyOwnerType, pointsToExpire, tierFor } from '@erxes/core-contract';
 import {
   type Db,
   loyaltyBalances,
@@ -9,9 +9,10 @@ import {
   withSystem,
 } from '@erxes/core-db';
 import { and, asc, eq, exists, getTableColumns, gt, isNotNull, lte, or, sql } from 'drizzle-orm';
-import { inOrder, repeatWhile } from '~/lib/sequence';
+import { z } from 'zod';
+import { budgetOf, inOrder, partsOf, repeatWhile } from '~/lib/sequence';
 import { logger } from '~/logger';
-import { defineSchedule } from '~/modules/jobs/jobs';
+import { defineJob, defineSchedule } from '~/modules/jobs/jobs';
 import { openOrg } from '~/modules/plans/standing';
 import { type BalanceRow, rowKey, saveBalances } from './balances';
 import { type EntryRow, publishChanged } from './changes';
@@ -19,13 +20,19 @@ import { expirySums } from './expiry';
 import { programsById } from './programRows';
 import { BATCH, windowEarned } from './tiers';
 
-// The one daily job: points past their date expire (one `expire` entry per owner and programme,
+// The daily run: points past their date expire (one `expire` entry per owner and programme,
 // none on a second run), and tiers a window decides move as earnings fall out of it. Archived
 // programmes too. No lots: the formula reads the entries (`./expiry`).
 
 const log = logger.child({ component: 'loyalty' });
 
-type RowKey = Pick<BalanceRow, 'programId' | 'ownerType' | 'ownerId'>;
+const RowKey = z.object({
+  ownerType: LoyaltyOwnerType,
+  ownerId: z.string(),
+  programId: z.string(),
+});
+
+type RowKey = z.infer<typeof RowKey>;
 
 /**
  * The next `BATCH` balances after `after` the run looks at, locked in the key's order: those
@@ -167,22 +174,29 @@ const dailyBatch = async (tx: Db, now: Date, after: RowKey | null) => {
 
   const last = rows.at(-1);
 
-  return rows.length === BATCH && last ? last : null;
+  return rows.length === BATCH && last
+    ? { ownerType: last.ownerType, ownerId: last.ownerId, programId: last.programId }
+    : null;
 };
 
-/**
- * The daily run at `now`, for every open organisation with loyalty programmes, a batch of balances
- * per transaction. One organisation that fails is logged and doesn't stop the rest.
- */
-export const runDaily = async (now: Date) => {
-  const orgs = await withSystem('loyalty: daily', (tx) =>
+/** Every open organisation with loyalty programmes. */
+const orgsWithLoyalty = async () => {
+  const rows = await withSystem('loyalty: daily', (tx) =>
     tx
       .selectDistinct({ orgId: loyaltyPrograms.orgId })
       .from(loyaltyPrograms)
       .where(openOrg(loyaltyPrograms)),
   );
 
-  await inOrder(orgs, async ({ orgId }) => {
+  return rows.map(({ orgId }) => orgId);
+};
+
+/**
+ * The daily run at `now` in one go, for every open organisation, a batch of balances per
+ * transaction. One organisation that fails is logged and doesn't stop the rest.
+ */
+export const runDaily = async (now: Date) => {
+  await inOrder(await orgsWithLoyalty(), async (orgId) => {
     let after: RowKey | null = null;
 
     try {
@@ -197,10 +211,65 @@ export const runDaily = async (now: Date) => {
   });
 };
 
+/** What one job does of an organisation's run: 2,000 balances, or less when they take long. */
+const BUDGET = { rounds: 4, ms: 20_000 };
+
+/**
+ * An organisation's daily run at `now`, from the balance after `after` on: a few batches, and the
+ * rest in a job of its own. Its last batch, its end and that next job are saved together, so each
+ * balance is looked at once and none is left out.
+ */
+export const loyaltyOrgDaily = defineJob({
+  queue: 'loyalty.daily.org',
+  payload: z.object({ now: z.coerce.date(), after: RowKey.nullable() }),
+  handle: async ({ orgId, payload, dedupeKey, finish }) => {
+    const { now } = payload;
+    const budget = budgetOf(BUDGET);
+    let { after } = payload;
+
+    await repeatWhile(BUDGET.rounds, () =>
+      withOrg(orgId, async (tx) => {
+        after = await dailyBatch(tx, now, after);
+
+        if (after && budget.goesOn()) return true;
+
+        await finish(tx);
+
+        if (after)
+          await loyaltyOrgDaily.enqueue(tx, {
+            orgId,
+            payload: { now: now.toISOString(), after },
+            // Free again, as this job ended just before.
+            dedupeKey: dedupeKey ?? orgId,
+          });
+
+        return false;
+      }),
+    );
+  },
+});
+
+/** How many organisations' jobs are added in one statement. */
+const ADDED = 1000;
+
+/** Starts the day's run in every open organisation that isn't at an earlier one still. */
+const startDaily = async () => {
+  const now = new Date().toISOString();
+  const orgs = await orgsWithLoyalty();
+
+  await inOrder(partsOf(orgs, ADDED), (part) =>
+    withSystem('loyalty: daily', (tx) =>
+      loyaltyOrgDaily.enqueueAll(
+        tx,
+        part.map((orgId) => ({ orgId, payload: { now, after: null }, dedupeKey: orgId })),
+      ),
+    ),
+  );
+};
+
 /** Every day: expiry, and tiers a window decides. */
 export const loyaltyDaily = defineSchedule({
   queue: 'loyalty.daily',
   cron: '10 1 * * *',
-  timeoutSeconds: 3600,
-  run: () => runDaily(new Date()),
+  run: startDaily,
 });

@@ -83,8 +83,9 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
   wrangler hyperdrive create erxes-core --service-id <postgres-service> --database erxes \
     --user erxes_app --password <password> --caching-disabled --origin-connection-limit 40
   ```
-  The background core connects to Postgres itself, through `POSTGRES`, for `LISTEN`: up to 14
-  connections, and as many again for up to two hours after a deploy.
+  The background core and the doorbell connect to Postgres themselves, through `POSTGRES`, for
+  `LISTEN`: up to 9 connections for the first, as many again for up to two hours after a deploy, and 7
+  for the second. Deleting a workspace takes one more.
 - **Files**: `wrangler r2 bucket create erxes-files`.
 - **Email**: `wrangler email sending enable <domain>`, then in `apps/api/wrangler.jsonc` a
   `send_email` binding named `EMAIL`, `EMAIL_DRIVER=cloudflare` and an `EMAIL_FROM` on that domain.
@@ -99,6 +100,11 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
   holds `DATA_URL` (as `erxes_app`, any host name), `CORE_JWT_SECRET`, `CORE_ENCRYPTION_KEY`,
   `CORE_SIGNING_KEY` and `CORE_PLUGIN_KEYS`. It deploys `compute` first. Finish the first-run setup
   before web gets a public address: until then anyone can.
+- **Doorbell**: claims core's jobs and has core's Worker run them; without it no job runs. Put the id of
+  the Postgres service in `apps/api/wrangler.doorbell.jsonc`, and core's `CORE_LOCATION`: jobs run
+  where it does. After core, `pnpm --filter @erxes/api worker:deploy:doorbell --secrets-file <file>`. The
+  file holds only `DATA_URL`, as core's. It ends well once jobs are claimed, and else puts the version
+  before back.
 - **Web**: `wrangler r2 bucket create erxes-web-builds`, then
   `wrangler r2 bucket lifecycle add erxes-web-builds old-builds --expire-days 30`: tabs that stay open
   through a deploy get their build's scripts from it, for that long. Then
@@ -117,19 +123,23 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
   and `--caching-disabled`.
 - Starting a plugin takes more than the 10 ms of CPU the free Workers plan gives a request.
 - **Again**: deploy at any time. The new version answers requests at once. Its background core takes over
-  the jobs, live updates and agents within a minute, and the one before finishes what it began, for up
-  to two hours. A migration must suit the running code too: it is applied before the deploy.
+  live updates and agents within a minute, and the one before finishes what it began, for up to two
+  hours. The doorbell has jobs run by the new version at once and works its queues within half a minute:
+  deploy it again only when `apps/api/src/worker/doorbell` or `src/modules/jobs/queues.ts` changed. Jobs
+  that run while it is deployed are tried again once their queue's time is over. A migration must suit the running code too: it is applied before the deploy.
 - **A core that can't answer** undoes itself: `worker:deploy` waits until `/core/health` at web's address
   says `running` for the new version: it loaded and reached Postgres. After a minute it puts core and
   `compute` back, says why and fails; people get errors until then. When somebody else has deployed
   since, it leaves theirs alone. `--only-core` leaves `compute` as it is.
 - **Going back** later: `wrangler rollback <version>` in `apps/api`, whose `wrangler.jsonc` gives the
-  background core its time. The older version does the jobs again within three minutes, and keeps them.
+  background core its time. The older version works again within three minutes, and keeps at it.
+  One from before the doorbell runs the jobs itself, and the doorbell then claims none.
   To a version without `/core/health`, add `--durable-objects-code-update-mode immediate`: it doesn't
   know about deploys, and the newer background core would go on beside it. The sign-in server can't go
   back to a version that ran in a Durable Object: deploy that code again instead.
 - **Watch `/core/health`**: it answers 503 when requests can't reach Postgres. A background core that
-  can't start shows in the log (`a core could not start`), not here.
+  can't start shows in the log (`a core could not start`), not here. The doorbell's own `/health`, on
+  the address `worker:deploy:doorbell` prints, answers 503 while no jobs are claimed.
 - **Logs**: read the stored ones (Observability in Cloudflare's dashboard). `wrangler tail` and the
   dashboard's live view count as a code update, once when they start and once when they stop: two hours
   after each, the background core that ran then starts anew. `worker:deploy` listens only when the new

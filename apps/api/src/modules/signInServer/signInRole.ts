@@ -1,3 +1,4 @@
+import { checkedRole } from '@erxes/core-db';
 import { escapeIdentifier, escapeLiteral } from 'pg';
 import { APPS_SQL, END_APP_SQL } from '../personal/appsSql';
 
@@ -22,11 +23,7 @@ const FUNCTIONS = [
  * `roleName` is the login.
  */
 export const signInRoleSql = (roleName: string, password?: string) => {
-  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(roleName)) {
-    throw new Error(`Invalid role name ${JSON.stringify(roleName)}`);
-  }
-
-  const role = escapeIdentifier(roleName);
+  const role = escapeIdentifier(checkedRole(roleName));
 
   return `
     DO $role$ BEGIN

@@ -16,15 +16,8 @@ import { sha256 } from '~/lib/crypto';
 import { lateSince } from '~/lib/lateness';
 import { traced } from '~/logger';
 import { openOrg } from '~/modules/plans/standing';
-import {
-  defineJob,
-  describeError,
-  inTransaction,
-  type JobQueue,
-  queue,
-  queueOptions,
-  type RunningJob,
-} from '~/modules/jobs/jobs';
+import { defineJob, inTransaction, type JobQueue, queue, queueOptions } from '~/modules/jobs/jobs';
+import { describeError, type RunningJob } from '~/modules/jobs/queues';
 import { installedManifest, itsVersion } from './installedVersion';
 import { activeInstallation, deliverToPlugin, installedWhere } from './pluginDelivery';
 import { askWhoIsDue } from './pluginJobQuestion';

@@ -16,7 +16,7 @@ import { and, count, eq, gt, isNotNull, lte, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
 import { extensions } from '~/extensions/extensions';
-import { inOrder, repeatWhile } from '~/lib/sequence';
+import { budgetOf, inOrder, repeatWhile } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { asMember } from '~/modules/auth/account.service';
@@ -45,8 +45,8 @@ export const lastMoment = async () => {
   ) at time zone ${organizations.timezone}`;
 };
 
-/** 500 files a round: 100 000 files an attempt; a larger workspace finishes on the next one. */
-const FILE_ROUNDS = 200;
+/** What one job deletes of a workspace's files, 500 a round; the rest is left to the next one. */
+const FILES_BUDGET = { rounds: 4, ms: 20_000 };
 
 /**
  * A plugin's request that was under way can write after the removal, as plugins' tables have no
@@ -65,7 +65,10 @@ const isWorkspace = (orgId: string) => eq(organizations.id, orgId);
 
 const deletionKey = (orgId: string) => `saas.workspace.delete:${orgId}`;
 
-/** Stored files first: their bytes go before the rows that name them. */
+/**
+ * Deletes stored files, whose bytes go before the rows that name them, and answers whether some are
+ * left for another job. Throws when none could be deleted: then trying again later may help.
+ */
 const purgeFiles = async (orgId: string) => {
   await withOrg(orgId, (tx) =>
     tx
@@ -77,7 +80,16 @@ const purgeFiles = async (orgId: string) => {
       ),
   );
 
-  await repeatWhile(FILE_ROUNDS, async () => (await purgeDeletedFiles(0, orgId)) > 0);
+  const budget = budgetOf(FILES_BUDGET);
+  let deleted = 0;
+
+  await repeatWhile(FILES_BUDGET.rounds, async () => {
+    const round = await purgeDeletedFiles(0, orgId);
+
+    deleted += round;
+
+    return round > 0 && budget.goesOn();
+  });
 
   const [left] = await withOrg(orgId, (tx) =>
     tx
@@ -87,10 +99,17 @@ const purgeFiles = async (orgId: string) => {
       .where(isWorkspace(orgId)),
   );
 
-  if (left?.files) throw new Error(`${left.files} stored files are not deleted yet`);
+  if (left?.files && !deleted) throw new Error(`${left.files} stored files are not deleted yet`);
+
+  return Boolean(left?.files);
 };
 
-const purgeWorkspace = async (orgId: string, late: boolean): Promise<void> => {
+/** `goOn` leaves the rest to another job, when one can't delete all its files. */
+const purgeWorkspace = async (
+  orgId: string,
+  late: boolean,
+  goOn: () => Promise<void>,
+): Promise<void> => {
   // Only a workspace still deleted and due: restored or deleted again later is a no-op.
   // Restoring needs `purge_at` in the future, so once it is due, nothing can restore it; one that
   // is being restored this moment is waited for.
@@ -107,7 +126,7 @@ const purgeWorkspace = async (orgId: string, late: boolean): Promise<void> => {
 
   if (org && !org.due) return;
 
-  await purgeFiles(orgId);
+  if (await purgeFiles(orgId)) return goOn();
 
   const purge = async (tx: Transaction) => {
     const result = await tx.execute<{ rows: number }>(
@@ -145,10 +164,22 @@ const purgeWorkspace = async (orgId: string, late: boolean): Promise<void> => {
 export const workspaceDeletionJob = defineJob({
   queue: 'saas.workspace.delete',
   payload: z.object({ late: z.boolean().default(false) }),
-  timeoutSeconds: 3600,
+  // Its files, then the one statement that takes up to `PURGE_MS`.
+  timeoutSeconds: PURGE_MS / 1000 + 300,
   concurrency: 1,
   whileClosed: 'a deleted workspace is closed, and this removes it',
-  handle: ({ orgId, payload }) => purgeWorkspace(orgId, payload.late),
+  handle: ({ orgId, payload, dedupeKey, finish }) =>
+    purgeWorkspace(orgId, payload.late, () =>
+      withOrg(orgId, async (tx) => {
+        await finish(tx);
+        // Under the same key, which is free again: this job ended just before.
+        await workspaceDeletionJob.enqueue(tx, {
+          orgId,
+          payload,
+          dedupeKey: dedupeKey ?? undefined,
+        });
+      }),
+    ),
 });
 
 /** An owner who deletes or restores their own workspace; none of them, and it is the server's. */
