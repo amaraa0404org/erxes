@@ -383,6 +383,8 @@ export const PLUGIN_SCOPES = [
   'payments:write',
   'products:read',
   'products:write',
+  /** Answer whoever calls its `publicPaths`: for a plugin an extension keeps, closed without it. */
+  'public:answer',
   'secrets:write',
   'sms:write',
   'timelines:write',

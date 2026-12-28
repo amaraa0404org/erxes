@@ -23,8 +23,8 @@ import { assertNotReserved, giveUsername } from './usernames';
 const signInAgain = () => fail('UNAUTHORIZED', 'Sign in again');
 
 /** The person's profile, as their account keeps it. */
-export const profileOf = async (person: Person) => {
-  const [row] = await withAccount(person.accountId, (tx) =>
+export const profileOf = async ({ accountId }: Pick<Person, 'accountId'>) => {
+  const [row] = await withAccount(accountId, (tx) =>
     tx
       .select({ ...getTableColumns(accounts), password: accountIdentities })
       .from(accounts)

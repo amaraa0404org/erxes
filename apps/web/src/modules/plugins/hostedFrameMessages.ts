@@ -36,6 +36,8 @@ const MAX_TOAST = 200;
 
 /** What a frame says: it comes from a stranger, so anything else is dropped. */
 export const FromFrame = z.discriminatedUnion('type', [
+  // Its page shows only now: a frame may open it some time after it has loaded itself.
+  z.object({ type: z.literal('opened') }),
   z.object({ type: z.literal('session'), id: z.number() }),
   z.object({ type: z.literal('navigate'), page: z.string() }),
   // Whether its page keeps to the top bar's branch, each time that changes.
