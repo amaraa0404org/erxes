@@ -22,13 +22,22 @@ const settings = (applicationName: string) => ({
 });
 
 /**
- * The background core's connections, straight to Postgres. It may use as many as one organisation's
- * core and the one that fetched the jobs did.
+ * The background core's connections, straight to Postgres: for its agents, and beside them the one
+ * that listens (`serverHub`).
  */
 export const backgroundDb = (): DbOptions => ({
   ...settings('erxes-core'),
   stream: postgres,
   poolMax: 8,
+});
+
+/**
+ * One job's connections: as a request's, and one straight to Postgres for a statement that takes
+ * minutes (`withLongConnection`).
+ */
+export const jobDb = (): DbOptions => ({
+  ...requestDb('erxes-jobs'),
+  direct: { ...settings('erxes-jobs-long'), stream: postgres, poolMax: 1 },
 });
 
 /** One request's connections: Hyperdrive's, and only where none is bound through the tunnel. */

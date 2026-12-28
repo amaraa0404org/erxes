@@ -25,6 +25,10 @@ interface Settings {
   deploys?: number;
   /** Those of them whose background core can't start. */
   broken?: number[];
+  /** Those of them whose settings core refuses: neither its requests nor its jobs can start. */
+  refused?: number[];
+  /** Over the settings the doorbell's Worker has here. */
+  doorbellVars?: Record<string, string>;
   /** Without it requests reach Postgres as the background core does. */
   hasHyperdrive?: boolean;
 }
@@ -47,7 +51,7 @@ const nameOf = (deploy: number) => (deploy ? `erxes-core-${deploy}` : 'erxes-cor
 const coreWorker = (
   deploy: number,
   modelUrl: string,
-  { vars, deploys = 1, broken = [], hasHyperdrive = true }: Settings,
+  { vars, deploys = 1, broken = [], refused = [], hasHyperdrive = true }: Settings,
 ) => {
   const {
     vpc_services: _tunnel,
@@ -74,7 +78,7 @@ const coreWorker = (
       DATA_URL: testDatabaseUrl(),
       DATA_ROLE: TEST_RUNTIME_ROLE,
       CORE_JWT_SECRET: config.auth.jwtSecret,
-      CORE_SIGNING_KEY: config.auth.signingKey ?? '',
+      CORE_SIGNING_KEY: refused.includes(deploy) ? 'no key' : (config.auth.signingKey ?? ''),
       CORE_PLUGIN_KEYS: `hr:${HR_SECRET}`,
       ASSISTANT_KIMI_URL: modelUrl,
       LOG_LEVEL: 'silent',
@@ -87,19 +91,48 @@ const coreWorker = (
   };
 };
 
+/** The settings the doorbell's Worker deploys with, on the test's entry and database. */
+const doorbellWorker = ({ deploys = 1, doorbellVars }: Settings) => {
+  const { vpc_services: _tunnel, ...raw } = experimental_readRawConfig({
+    config: resolve(api, 'wrangler.doorbell.jsonc'),
+  }).rawConfig;
+
+  return {
+    ...raw,
+    main: resolve(import.meta.dirname, 'doorbell.entry.ts'),
+    // Core's Worker as the settings bind it, of each deploy.
+    services: (raw.services ?? []).flatMap((service) =>
+      Array.from({ length: deploys }, (_, index) => ({
+        ...service,
+        binding: `${service.binding}_${index}`,
+        service: nameOf(index),
+      })),
+    ),
+    vars: {
+      ...raw.vars,
+      DATA_URL: testDatabaseUrl(),
+      DATA_ROLE: TEST_RUNTIME_ROLE,
+      ...doorbellVars,
+    },
+  };
+};
+
 /** Web's Worker, bound to core's of each deploy. */
 const frontWorker = (deploys: number, compatibilityDate?: string) => ({
   name: 'front',
   main: resolve(import.meta.dirname, 'workerFront.entry.ts'),
   compatibility_date: compatibilityDate,
   vars: { TEST_DEPLOYS: String(deploys) },
-  services: Array.from({ length: deploys }, (_, index) => ({
-    binding: `DEPLOY_${index}`,
-    service: nameOf(index),
-  })),
+  services: [
+    ...Array.from({ length: deploys }, (_, index) => ({
+      binding: `DEPLOY_${index}`,
+      service: nameOf(index),
+    })),
+    { binding: 'DOORBELL', service: 'erxes-doorbell' },
+  ],
 });
 
-/** Core and the compute runner in Cloudflare's own runtime (workerd), on the file's database. */
+/** Core, the doorbell and the compute runner in Cloudflare's own runtime (workerd), on the file's database. */
 export const useWorkerd = (settings: Settings = {}) => {
   const { deploys = 1 } = settings;
   const harness = createTestHarness();
@@ -118,9 +151,14 @@ export const useWorkerd = (settings: Settings = {}) => {
     await fetch(`${started.base}/__deploys`, { method: 'POST', body: JSON.stringify(told) });
   };
 
-  /** Cron's call, as each minute. */
-  const cron = () =>
-    harness.getWorker(nameOf(told.times.length - 1)).scheduled({ cron: '* * * * *' });
+  /** Cron's calls, as each minute: core's, and the doorbell's. */
+  const cron = async () => {
+    const names = [nameOf(told.times.length - 1), 'erxes-doorbell'];
+
+    await Promise.all(
+      names.map((name) => harness.getWorker(name).scheduled({ cron: '* * * * *' })),
+    );
+  };
 
   beforeAll(async () => {
     const model = await fakeModel(WORKER_MODEL_KEY);
@@ -135,6 +173,7 @@ export const useWorkerd = (settings: Settings = {}) => {
       workers: [
         { config: frontWorker(deploys, cores[0]?.compatibility_date) },
         ...cores.map((core) => ({ config: core })),
+        { config: doorbellWorker(settings) },
         { configPath: resolve(api, 'wrangler.compute.jsonc') },
       ],
     });
@@ -164,6 +203,10 @@ export const useWorkerd = (settings: Settings = {}) => {
     isUp: () => askDeploy('/__is-up'),
     /** From now on the background core gets no alarms, as when Cloudflare started another copy. */
     replaceCore: () => askDeploy('/__replace'),
+    /** What the doorbell's Worker says of itself. */
+    doorbell: () => askDeploy('/__doorbell/health'),
+    /** From now on the doorbell gets no alarms and no cron, as `replaceCore`. */
+    replaceDoorbell: () => askDeploy('/__doorbell/__replace'),
     /** Deploys anew, and answers when that was. */
     deploy: async ({ lags = false, ago = 0 }: TestDeploy = {}) => {
       const { times } = told;

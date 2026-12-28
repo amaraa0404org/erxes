@@ -9,7 +9,7 @@ import { logger } from '~/logger';
 import { WorkspaceClosed } from '~/modules/jobs/jobs';
 import { type LiveSignal, serverHub } from '~/modules/live/hub';
 import { requireOpen } from '~/modules/plans/standing';
-import type { Agent, AgentScope } from './agent';
+import type { Agent, AgentScope, NamedAgent } from './agent';
 import { openHarness, storageKeyOf } from './openHarness';
 import { discardWorkspaceFiles } from './workspace/workspaceDoc';
 
@@ -260,7 +260,7 @@ const stopHere = async (storageKey: string) => {
  * Stops the root conversation's run, here or on the server that runs it. What the run wrote stays.
  * Call it outside a transaction: the run writes on connections of its own.
  */
-export const stopAgent = async (agent: Agent, scope: AgentScope) => {
+export const stopAgent = async (agent: NamedAgent, scope: AgentScope) => {
   const storageKey = storageKeyOf(agent, scope.key);
 
   if (running().has(storageKey)) {

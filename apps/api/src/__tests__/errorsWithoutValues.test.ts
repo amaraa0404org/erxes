@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import pino from 'pino';
 import { describe, expect, it } from 'vite-plus/test';
 import { loggerOptions } from '~/logger';
-import { describeError } from '~/modules/jobs/jobs';
+import { describeError } from '~/modules/jobs/queues';
 import { useTestDatabase } from './db';
 import { useTwoOrgs } from './support';
 

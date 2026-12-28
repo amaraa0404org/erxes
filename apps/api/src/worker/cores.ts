@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { env } from 'cloudflare:workers';
 
-/** The core that runs what outlives a request: jobs, schedules, live updates, agents. */
+/** The core that runs what outlives a request: live updates, Discord, agents. */
 export const BACKGROUND = 'background';
 
 /** Between a core's deploy and its role in its name. */

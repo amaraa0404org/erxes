@@ -6,7 +6,9 @@ import {
   holdRequestPool,
   perRequest,
   rootDb,
+  type Transaction,
   withOrg,
+  withSystem,
 } from '@erxes/core-db';
 import { sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
@@ -60,6 +62,10 @@ const connections = async (applicationName: string) => {
   return rows[0]?.count;
 };
 
+/** The name of the connection a transaction runs on. */
+const nameOf = (tx: Transaction) =>
+  tx.execute<{ name: string }>(sql`select current_setting('application_name') as name`);
+
 /** What one Worker's request does with the database, and what it leaves behind. */
 describe('the connections of a request', () => {
   useTestDatabase();
@@ -98,6 +104,32 @@ describe('the connections of a request', () => {
       await expect(look(t.ids.org)).resolves.toMatchObject({ limit: '15s' });
       await endRequestPool();
     }, asRuntime('request-ends'));
+  });
+
+  it('go past the pooler for a statement that may take minutes, and end after it', async () => {
+    const direct = {
+      url: testDatabaseUrl(),
+      role: TEST_RUNTIME_ROLE,
+      applicationName: 'request-direct',
+      poolMax: 1,
+    };
+
+    await perRequest(
+      async () => {
+        const [short, long] = [
+          await withSystem('test', nameOf),
+          await withSystem('test', nameOf, { statementMs: 120_000 }),
+        ];
+
+        expect([short.rows[0]?.name, long.rows[0]?.name]).toEqual([
+          'request-pooled',
+          'request-direct',
+        ]);
+        await vi.waitFor(async () => expect(await connections('request-direct')).toBe(0));
+        await endRequestPool();
+      },
+      { ...asRuntime('request-pooled'), direct },
+    );
   });
 
   it('may break without breaking the request beside it', async () => {

@@ -31,6 +31,24 @@ export const repeatWhile = async (rounds: number, round: () => Promise<boolean>)
 };
 
 /**
+ * How much one run of a long job does before it leaves the rest to another (its own next job): a
+ * Worker has little CPU time and few calls for each, and starts anew at any deploy.
+ */
+export const budgetOf = ({ rounds, ms }: { rounds: number; ms: number }) => {
+  const until = Date.now() + ms;
+  let left = rounds;
+
+  return {
+    /** Counts a round that is done, and answers whether another may begin. */
+    goesOn: () => {
+      left -= 1;
+
+      return left > 0 && Date.now() < until;
+    },
+  };
+};
+
+/**
  * Runs `remove` (a `delete … limit batch`) until it removes fewer than `batch`
  * rows, at most `rounds` times, so a long backlog never becomes one huge
  * delete. Returns how many rows it removed.

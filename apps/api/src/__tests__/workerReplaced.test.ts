@@ -8,22 +8,22 @@ import { openStream } from './liveStream';
 import { useTwoOrgs } from './support';
 import { useWorkers } from './workers';
 
-/** How many background cores listen for live updates. */
-const listening = async () => {
+/** How many connections there are of this name. */
+const connections = async (name: string) => {
   const { rows } = await adminDb().execute<{ count: number }>(sql`
     select count(*)::int as count from pg_stat_activity
-    where datname = current_database() and application_name = 'erxes-core-live'
+    where datname = current_database() and application_name = ${name}
   `);
 
   return rows[0]?.count;
 };
 
-/** A background core in Cloudflare's own runtime that gets no alarms and no cron any more. */
-describe('a background core that Cloudflare replaced', { timeout: 150_000 }, () => {
+/** A background core and a doorbell in Cloudflare's own runtime that get no alarms and no cron any more. */
+describe('an object that Cloudflare replaced', { timeout: 150_000 }, () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
-  const { worker, owner, replaceCore } = useWorkers(t);
+  const { worker, owner, replaceCore, replaceDoorbell } = useWorkers(t);
   const jobs = { done: 0 };
 
   const receiver = createServer((req, res) => {
@@ -51,7 +51,7 @@ describe('a background core that Cloudflare replaced', { timeout: 150_000 }, () 
     receiver.close();
   });
 
-  it('ends its streams, its jobs and its LISTEN', async () => {
+  it('ends its streams, its LISTEN and its claims', async () => {
     const stream = await openStream(
       worker.url('/core/v1/stream'),
       worker.headers(await t.token(t.ids.member)),
@@ -60,14 +60,17 @@ describe('a background core that Cloudflare replaced', { timeout: 150_000 }, () 
     await stream.next('hello');
     await owner().companies.create({ primaryName: 'Before' });
     await vi.waitFor(() => expect(jobs.done).toBe(1), { timeout: 30_000 });
-    expect(await listening()).toBe(1);
+    expect(await connections('erxes-core-live')).toBe(1);
+    expect(await connections('erxes-doorbell')).toBeGreaterThan(1);
 
-    await replaceCore();
+    await Promise.all([replaceCore(), replaceDoorbell()]);
     await stream.ended;
-    await vi.waitFor(async () => expect(await listening()).toBe(0), {
-      timeout: 60_000,
-      interval: 500,
-    });
+
+    for (const name of ['erxes-core-live', 'erxes-doorbell'])
+      await vi.waitFor(async () => expect(await connections(name)).toBe(0), {
+        timeout: 60_000,
+        interval: 500,
+      });
 
     await owner().companies.create({ primaryName: 'After' });
     await sleep(5000);

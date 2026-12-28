@@ -21,7 +21,7 @@ const config: KnipConfig = {
     },
     // Entries from package.json (main, exports), rsbuild.config.ts and tsdown.config.ts count too.
     'apps/api': {
-      // knip reads wrangler.jsonc, but not wrangler.compute.jsonc, wrangler.sign-in.jsonc or worker.test.ts's settings.
+      // knip reads wrangler.jsonc, but not wrangler.compute.jsonc, wrangler.sign-in.jsonc, wrangler.doorbell.jsonc or worker.test.ts's settings.
       // `__tests__/extensions` are what an ERXES_EXTENSIONS setting names: core loads them by path.
       entry: [
         'scripts/*.ts',
@@ -30,7 +30,9 @@ const config: KnipConfig = {
         'src/compute/worker.ts',
         'src/signIn.ts',
         'src/worker/signIn/index.ts',
+        'src/worker/doorbell/index.ts',
         'src/__tests__/worker.entry.ts',
+        'src/__tests__/doorbell.entry.ts',
         'src/__tests__/workerFront.entry.ts',
         'src/__tests__/signInServer.entry.ts',
       ],

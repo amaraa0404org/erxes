@@ -6,7 +6,6 @@ import { logger } from '~/logger';
 import { askAgentRun } from '~/modules/agents/agentRun';
 import { stopAgent } from '~/modules/agents/host';
 import { employeeLink } from '~/modules/agents/links';
-import { agentNamed } from '~/modules/agents/names';
 import { refuseRun } from '~/modules/agents/usage';
 import { modelKey, withServedModel } from './connections.service';
 import { ASSISTANT_AGENT } from './names';
@@ -16,9 +15,12 @@ import { madeArtifacts } from './tools/createArtifact';
 
 const log = logger.child({ component: 'assistant' });
 
+/** By its name: a job asks for the answer, and may run where no agent does. */
+const ASSISTANT = { name: ASSISTANT_AGENT };
+
 const stopReply = (orgId: string, threadId: string) => {
   afterAnswer(
-    stopAgent(agentNamed(ASSISTANT_AGENT), { orgId, key: threadId }).catch((error: unknown) => {
+    stopAgent(ASSISTANT, { orgId, key: threadId }).catch((error: unknown) => {
       log.warn({ err: error, threadId }, 'assistant: could not stop an AI employee');
     }),
   );
@@ -88,7 +90,7 @@ export const askTeamAgent = async (
   task.signal?.addEventListener('abort', stop, { once: true });
 
   const { reply, run } = await askAgentRun(
-    agentNamed(ASSISTANT_AGENT),
+    ASSISTANT,
     { orgId, key: threadId },
     {
       type: 'input',

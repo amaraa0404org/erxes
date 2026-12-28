@@ -1,12 +1,12 @@
 import type { JobRetry } from '@erxes/core-contract';
 import { type Db, inRequest, newId, type Transaction, withOrg } from '@erxes/core-db';
-import { withoutValues } from '@erxes/plugin-sdk/logger';
 import { sql } from 'drizzle-orm';
-import { fromDrizzle, type JobWithMetadata, type PgBoss, type Queue } from 'pg-boss';
+import { fromDrizzle, type PgBoss, type Queue } from 'pg-boss';
 import { z } from 'zod';
 import { lateSince, withLateness } from '~/lib/lateness';
 import { serverState } from '~/lib/serverState';
 import { traced } from '~/logger';
+import type { QueueSpec, RunningJob } from './queues';
 
 /**
  * Background work runs on pg-boss (schema `core_queue`, installed by
@@ -36,28 +36,8 @@ export const inTransaction = (client: Pick<Db, 'execute'>) => ({ db: fromDrizzle
 /** 30 s, 1 min, 2 min … up to 6 hours: about four hours over 8 attempts. */
 const DEFAULT_RETRY: JobRetry = { attempts: 8, delay: 30, maxDelay: 6 * 3600 };
 
-/** A job as it runs: pg-boss's, without the signal, which can't go to another server. */
-export type RunningJob = Omit<JobWithMetadata<unknown>, 'signal'>;
-
 /** A queue and what works it: what `startJobs` creates, schedules and runs. */
-export interface JobQueue {
-  name: string;
-  options: Omit<Queue, 'name'>;
-  /**
-   * How many jobs of this queue run at once; where many organisations share the server, twice as
-   * many, and one organisation's half that number. A queue of one waits for the next poll after each
-   * job, so a queue that can back up wants at least 2.
-   */
-  concurrency: number;
-  /**
-   * How many of one group (`group` on the job) run at once on one server, each queue's
-   * `concurrency` then being its workers. Default: as above.
-   */
-  perGroup?: number;
-  /** A cron schedule (UTC) that adds a job each time it comes due. */
-  cron?: string;
-  /** Why its jobs run in a closed organisation too (`Definition.whileClosed`). */
-  whileClosed?: string;
+export interface JobQueue extends QueueSpec {
   /** Throws to fail the attempt. */
   run: (job: RunningJob) => Promise<void>;
 }
@@ -115,7 +95,7 @@ type Definition<P> = Handler<P> & {
    * organisation opens (`core_hold_job`, drizzle/0234_closed_means_stopped.sql).
    */
   whileClosed?: string;
-  /** One group's share of it (`JobQueue`). */
+  /** One group's share of it (`QueueSpec`). */
   perGroup?: number;
   /** A job whose row goes as soon as it succeeds, instead of staying 7 days. A failed one stays. */
   forget?: (job: Job<P>) => boolean;
@@ -176,27 +156,6 @@ export const enqueueJobs = async (client: Pick<Db, 'execute'>, inputs: EnqueueIn
 /** Adds one job; its id, or null when its `dedupeKey` is taken. */
 export const enqueueJob = async (client: Pick<Db, 'execute'>, input: EnqueueInput) =>
   (await enqueueJobs(client, [input]))[0] ?? null;
-
-/**
- * An error's message and up to three of its causes (Drizzle's "Failed query" hides why), without
- * the values of a statement that failed: it is stored and shown.
- */
-export const describeError = (error: unknown) => {
-  const parts: string[] = [];
-  let current = withoutValues(error);
-
-  for (let depth = 0; current && depth < 4; depth += 1) {
-    if (current instanceof Error) {
-      parts.push(current.message);
-      current = current.cause;
-    } else {
-      parts.push(typeof current === 'string' ? current : JSON.stringify(current));
-      current = undefined;
-    }
-  }
-
-  return parts.join(' — ').slice(0, 2000);
-};
 
 /** What pg-boss stored for a failed attempt: the error we threw, serialized. */
 const StoredError = z.object({ message: z.string() });

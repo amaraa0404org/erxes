@@ -123,22 +123,34 @@ automation webhooks). Code that only one deployment needs is an extension (`src/
   doesn't wait for goes to `afterAnswer` (`src/lib/afterAnswer.ts`): it has 30 seconds, on the
   request's connections.
 - What outlives a request runs in one Durable Object, the background core (`Core`,
-  `src/worker/core.ts`): jobs and schedules, Postgres's notices (`LISTEN`, so it connects to Postgres
-  itself), Discord, agents. A request hands it messages for agents (`submitMessage`,
+  `src/worker/core.ts`): Postgres's notices (`LISTEN`, so it connects to Postgres itself), Discord,
+  agents. A request or a job hands it messages for agents (`submitMessage`,
   `src/modules/agents/agentRun.ts`). What that server has open is kept with `serverState`
   (`src/lib/serverState.ts`), which Node's one server uses too.
+- The doorbell (`src/worker/doorbell`), a small Worker with one Durable Object, claims jobs and runs
+  the schedules, and hands each job to core's `JobWorker` (`src/worker/index.ts`, a plain Worker's
+  entrypoint). It asks core for the queues, so a new job needs no deploy of it. It imports nothing
+  of core's but `src/modules/jobs/queues.ts` and small files of `@erxes/core-db`, which import no
+  settings, logger or database client. A Worker that dies in a job, or throws, fails that attempt at once.
+- A job on Workers can keep nothing open, as a request: no agent, stream or timer outlives it. Work that
+  needs the background core goes there through `bindings()` (`recoverAgents`).
+- A job on Workers has a request's connections and CPU time (30 s). One that can grow does a bounded
+  part (`budgetOf`, `src/lib/sequence.ts`), then ends itself with `finish(tx)` and adds the rest
+  under its own key in the same transaction (`loyaltyOrgDaily`). Hyperdrive ends a statement after
+  60 s: `withSystem` with `statementMs` goes straight to Postgres.
 - Until core has a Worker for live updates, the background core also feeds browsers' streams: the
   three paths `isStream` names in `src/worker/index.ts`. No other HTTP goes to a Durable Object
   (`core/no-http-object`).
 - Every deploy has its own background core (`backgroundCore`, `src/worker/cores.ts`). The one before
-  takes no new jobs once the new one runs, and ends what it began. So for a while two servers run, as
+  ends once the new one runs and what it began is done. So for a while two servers run, as
   in Node: what they must agree on is in Postgres, and one tells the other with a notice
   (`core_live`). A message for a conversation an agent still works in goes to the server that holds it.
 - What only Workers have (the bucket, the compute runner) comes from `bindings()`
   (`src/lib/platform.ts`). Code that must differ asks `onWorkers`.
 - Calls to outside servers go through `src/lib/outbound.ts`, which has a transport for each.
-- `worker.test.ts` and `signInWorker.test.ts` run them in Cloudflare's own runtime, the
-  `workerDeploy*` tests through deploys, each a Worker of its own (`src/__tests__/workers.ts`).
+- `worker.test.ts`, `doorbellWorker.test.ts` and `signInWorker.test.ts` run them in Cloudflare's own
+  runtime, the `workerDeploy*` tests through deploys, each a Worker of its own
+  (`src/__tests__/workers.ts`). `workerJobs.ts` has queues that break their Worker.
 - Workers' `node:crypto` has no `argon2`, and importing it by name stops the Worker from loading:
   `src/worker/argon2.ts` stands in.
 

@@ -55,6 +55,9 @@ export interface Agent {
   failed?: (scope: AgentScope, reason: string, usage: RunUsage) => Promise<unknown>;
 }
 
+/** All a server needs of an agent that another one runs (`runsElsewhere`). */
+export type NamedAgent = Pick<Agent, 'name'>;
+
 const MADE_PREFIX = 'agent.';
 
 /** The name an agent an admin made runs under: `agent.<id>`. */

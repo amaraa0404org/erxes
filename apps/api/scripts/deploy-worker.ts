@@ -17,7 +17,7 @@ import { z } from 'zod';
 import { repeatWhile } from '~/lib/sequence';
 import { FAILED_START } from '~/worker/failedStart';
 import { runCli, say } from './cli';
-import { liveVersion, requireHyperdrive, run } from './wrangler';
+import { deploy, liveVersion, requireHyperdrive, rollBack, run, works } from './wrangler';
 
 const { values } = parseArgs({
   options: {
@@ -41,8 +41,6 @@ const ASK_EVERY_MS = 2000;
 const COMPUTE = { name: 'erxes-compute', config: 'wrangler.compute.jsonc' };
 
 const Config = z.object({ name: z.string(), vars: z.object({ APP_URL: z.url() }) });
-
-const Health = z.object({ running: z.boolean(), version: z.string() });
 
 const SourceMap = z.looseObject({ sourcesContent: z.unknown() });
 
@@ -77,38 +75,21 @@ const buildCore = (folder: string) => {
 
 /** Deploys, and answers which version that made. */
 const deployCore = () => {
-  const folder = mkdtempSync(join(tmpdir(), 'erxes-core-deploy-'));
-  const output = join(folder, 'output.ndjson');
+  const folder = mkdtempSync(join(tmpdir(), 'erxes-core-build-'));
   const secrets = values['secrets-file'];
 
   try {
-    run(
-      'wrangler',
-      [
-        'deploy',
-        buildCore(join(folder, 'built')),
-        '-c',
-        values.config,
-        // It is built and minified already.
-        '--no-bundle',
-        '--minify=false',
-        '--upload-source-maps',
-        // As typed where pnpm was started, which runs this in apps/api.
-        ...(secrets ? ['--secrets-file', resolve(process.env.INIT_CWD ?? '.', secrets)] : []),
-      ],
-      { WRANGLER_OUTPUT_FILE_PATH: output },
-    );
-
-    const Deployed = z.object({ type: z.literal('deploy'), version_id: z.string() });
-
-    const [deployed] = readFileSync(output, 'utf8')
-      .split('\n')
-      .filter(Boolean)
-      .flatMap((line) => Deployed.safeParse(JSON.parse(line)).data ?? []);
-
-    if (!deployed) throw new Error('wrangler did not say which version it deployed');
-
-    return deployed.version_id;
+    return deploy([
+      buildCore(folder),
+      '-c',
+      values.config,
+      // It is built and minified already.
+      '--no-bundle',
+      '--minify=false',
+      '--upload-source-maps',
+      // As typed where pnpm was started, which runs this in apps/api.
+      ...(secrets ? ['--secrets-file', resolve(process.env.INIT_CWD ?? '.', secrets)] : []),
+    ]).version;
   } finally {
     rmSync(folder, { recursive: true });
   }
@@ -155,21 +136,6 @@ const listenForFailures = (name: string) => {
   return { stop: () => tail.kill(), reasons: () => [...reasons] };
 };
 
-const works = async (address: string, version: string) => {
-  try {
-    const answer = await fetch(new URL('/core/health', address), {
-      signal: AbortSignal.timeout(10_000),
-    });
-
-    const health = Health.safeParse(await answer.json());
-
-    return health.success && health.data.running && health.data.version === version;
-  } catch {
-    // Not reached, or not core's answer: it doesn't work yet.
-    return false;
-  }
-};
-
 /** Whether the version works before the time is over, and what the log says when it is slow. */
 const waitUntilWorks = async (name: string, address: string, version: string) => {
   const since = Date.now();
@@ -177,7 +143,7 @@ const waitUntilWorks = async (name: string, address: string, version: string) =>
 
   try {
     await repeatWhile(LONGEST_MS / ASK_EVERY_MS, async () => {
-      last.works = await works(address, version);
+      last.works = await works(new URL('/core/health', address), version);
 
       const waited = Date.now() - since;
 
@@ -195,18 +161,6 @@ const waitUntilWorks = async (name: string, address: string, version: string) =>
 
   return { works: last.works, reasons: last.log?.reasons() ?? [] };
 };
-
-/** With its settings file, so running cores get as long to end their work as after a deploy. */
-const rollBack = (config: string, version: string) =>
-  run('wrangler', [
-    'rollback',
-    version,
-    '-c',
-    config,
-    '--yes',
-    '--message',
-    'the version after it did not work',
-  ]);
 
 /** Deploys `compute` and core: both, or neither. */
 const deployBoth = (name: string, before: string | null) => {

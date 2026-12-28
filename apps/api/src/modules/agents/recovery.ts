@@ -1,9 +1,10 @@
 import { schema, withSystem } from '@erxes/core-db';
 import { and, eq, exists, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { inOrder } from '~/lib/sequence';
+import { bindings } from '~/lib/platform';
 import { logger } from '~/logger';
 import { openOrg } from '~/modules/plans/standing';
-import { withHarness } from './host';
+import { runsElsewhere, withHarness } from './host';
 import { agentByName } from './names';
 import { StorageBusy } from './storage';
 
@@ -80,11 +81,8 @@ const resumeAgent = async ({ orgId, storageKey }: Conversation) => {
   }
 };
 
-/**
- * Resumes here every conversation a restart or a crash left unfinished. Returns the storage keys it
- * resumed.
- */
-export const recoverAgents = async () => {
+/** Resumes here every conversation a restart or a crash left unfinished. */
+const recoverHere = async () => {
   const resumed: string[] = [];
 
   await inOrder(await unfinished(), async (conversation) => {
@@ -96,3 +94,10 @@ export const recoverAgents = async () => {
 
   return resumed;
 };
+
+/**
+ * Resumes unfinished conversations where agents run: a job of a Worker has the background core do
+ * it, as an agent would end with the job. Returns the storage keys it resumed.
+ */
+export const recoverAgents = async (): Promise<string[]> =>
+  runsElsewhere() ? ((await bindings().recoverAgents?.()) ?? []) : recoverHere();

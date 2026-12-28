@@ -11,10 +11,12 @@
     "./appearanceEnums": "./src/appearanceEnums.ts",
     "./assistantEnums": "./src/assistantEnums.ts",
     "./automationDefinition": "./src/automationDefinition.ts",
+    "./databaseRole": "./src/databaseRole.ts",
     "./dataExtensionEnums": "./src/dataExtensionEnums.ts",
     "./emailEnums": "./src/emailEnums.ts",
     "./enums": "./src/enums.ts",
     "./integrationEnums": "./src/integrationEnums.ts",
+    "./queueSchema": "./src/queueSchema.ts",
     "./schema": "./src/schema/index.ts"
   },
   "scripts": {

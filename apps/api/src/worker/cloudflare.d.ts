@@ -3,7 +3,7 @@
 declare module 'cloudflare:workers' {
   import type { CoreEnv } from '~/worker/bindings';
 
-  interface DurableObjectState {
+  export interface DurableObjectState {
     readonly id: { readonly name?: string };
     readonly storage: {
       get: <T>(key: string) => Promise<T | undefined>;
@@ -19,6 +19,13 @@ declare module 'cloudflare:workers' {
     constructor(ctx: DurableObjectState, env: unknown);
     fetch(request: Request): Promise<Response>;
     protected readonly ctx: DurableObjectState;
+  }
+
+  /** A class of a Worker's that another Worker is bound to: its methods are what that one calls. */
+  export class WorkerEntrypoint {
+    constructor(ctx: unknown, env: unknown);
+    /** `abort` ends the call, as running out of memory or time does. */
+    protected readonly ctx: { abort: (reason?: string) => void };
   }
 
   /** The Worker's bindings, as wrangler.jsonc names them. */

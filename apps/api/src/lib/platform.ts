@@ -2,6 +2,7 @@ import type { FileBucket } from '~/modules/files/r2Storage';
 import type { ComputeRunner } from '~/compute/bound';
 import type { SendMail } from '~/modules/email/cloudflareMail';
 import type { HandMessage, submitMessage } from '~/modules/agents/agentRun';
+import type { recoverAgents } from '~/modules/agents/recovery';
 
 /** Core runs as a Cloudflare Worker (`src/worker`), not in Node. */
 export const onWorkers = navigator.userAgent === 'Cloudflare-Workers';
@@ -29,6 +30,8 @@ interface Bindings {
   waitUntil?: (work: Promise<unknown>) => void;
   /** `submitMessage` on the server that runs agents, for a request in one that doesn't. */
   submitMessage?: typeof submitMessage;
+  /** `recoverAgents` there. */
+  recoverAgents?: typeof recoverAgents;
   /** The name this server's leases carry, by which others reach it (`agentServer`). */
   server?: () => string;
   /** Hands messages to the server a lease names; null when nobody can reach it. */

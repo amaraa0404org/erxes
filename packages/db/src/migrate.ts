@@ -6,14 +6,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { PgBoss } from 'pg-boss';
 import { connectionSettings, getPool, openPool } from './client';
+import { QUEUE_SCHEMA } from './queueSchema';
 import * as schema from './schema';
 import type { Database, Transaction } from './types';
-
-/**
- * The job queue's schema: pg-boss's tables (`apps/api/src/modules/jobs`).
- * They have no `org_id`; a job carries its organisation in its data.
- */
-export const QUEUE_SCHEMA = 'core_queue';
 
 /** Installs or upgrades pg-boss's schema, in its own transactions under its own advisory lock. */
 const migrateQueue = async () => {

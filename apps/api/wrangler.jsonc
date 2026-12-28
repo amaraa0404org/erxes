@@ -22,7 +22,7 @@
       { "name": "RUNNER", "class_name": "Runner", "script_name": "erxes-compute" },
     ],
     // How long the background core of the deploy before may go on with what it began
-    // (src/worker/core.ts): longer than the longest job. Cloudflare's own limit is 5 minutes.
+    // (src/worker/core.ts): longer than an agent takes. Cloudflare's own limit is 5 minutes.
     "code_update_strategy": { "mode": "deferred", "max_delay": 7200 },
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Core"] }],

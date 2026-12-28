@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Duplex } from 'node:stream';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool, type PoolClient, type PoolConfig, types } from 'pg';
+import { checkedRole } from './databaseRole';
 import * as schema from './schema';
 import { openScope } from './scope';
 import type { Database, Db } from './types';
@@ -36,6 +37,11 @@ export interface DbOptions {
    * scope throws), and each statement waits for the one before (`openPool`).
    */
   hyperdrive?: boolean;
+  /**
+   * How to reach Postgres past the pooler, for a statement that takes longer than it allows
+   * (`withLongConnection`): Hyperdrive ends one after 60 s.
+   */
+  direct?: DbOptions;
   poolMax?: number;
   statementTimeoutMs?: number;
   applicationName?: string;
@@ -70,12 +76,6 @@ const configured = () => {
 };
 
 const DEFAULT_SYSTEM_ROLE = 'erxes_core_system';
-
-const checkedRole = (role: string) => {
-  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(role)) throw new Error(`invalid role name: ${role}`);
-
-  return role;
-};
 
 /** The role system work acts as, as an SQL identifier. */
 export const systemRole = () => checkedRole(configured().systemRole ?? DEFAULT_SYSTEM_ROLE);
@@ -273,4 +273,21 @@ export const holdRequestPool = () => {
 
     if (!request.holds) await endPool(request);
   };
+};
+
+/** Runs work with statements that take minutes: past the pooler, where the request's has a limit. */
+export const withLongConnection = <T>(run: () => Promise<T>) => {
+  const direct = requests.getStore()?.options?.direct;
+
+  if (!direct) return run();
+
+  return perRequest(async () => {
+    const letGo = holdRequestPool();
+
+    try {
+      return await run();
+    } finally {
+      await letGo();
+    }
+  }, direct);
 };

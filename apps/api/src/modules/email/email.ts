@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { config } from '~/config';
 import { logger } from '~/logger';
 import { lateSince, MISSED } from '~/lib/lateness';
-import { defineJob, describeError, type Job } from '~/modules/jobs/jobs';
+import { defineJob, type Job } from '~/modules/jobs/jobs';
+import { describeError } from '~/modules/jobs/queues';
 import {
   AttachmentMissing,
   attachmentsOf,

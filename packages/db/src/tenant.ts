@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { rootDb, systemRole } from './client';
+import { rootDb, systemRole, withLongConnection } from './client';
+import { WHO_AM_I } from './databaseRole';
 import {
   assertHeld,
   type Entered,
@@ -189,9 +190,12 @@ export const withSystem = async <T>(
   const who = callerFor(reason);
 
   // core_grant_runtime lets the runtime role take it.
-  return transact({ enter: enterSystem(), ...long }, (tx) =>
-    scopeStorage.run({ caller: who, tx, orgId: null }, () => fn(tx)),
-  );
+  const run = () =>
+    transact({ enter: enterSystem(), ...long }, (tx) =>
+      scopeStorage.run({ caller: who, tx, orgId: null }, () => fn(tx)),
+    );
+
+  return long ? withLongConnection(run) : run();
 };
 
 /** `withSystem` for one statement, in one trip to Postgres (`readInOrg`). */
@@ -320,15 +324,9 @@ export const requestOrgId = () => {
  * row level security (a superuser or BYPASSRLS): every scope would throw.
  */
 export const runtimeRole = async () => {
-  const result = await rootDb().execute<{ name: string; bypass: boolean; superuser: boolean }>(sql`
-    select current_user as name, r.rolbypassrls as bypass, r.rolsuper as superuser
-    from pg_roles r where r.rolname = current_user
-  `);
+  const { rows } = await rootDb().execute<{ name: string; bypassesRls: boolean }>(
+    sql.raw(WHO_AM_I),
+  );
 
-  const row = result.rows[0];
-
-  return {
-    name: row?.name ?? 'unknown',
-    bypassesRls: Boolean(row?.bypass) || Boolean(row?.superuser),
-  };
+  return rows[0] ?? { name: 'unknown', bypassesRls: false };
 };

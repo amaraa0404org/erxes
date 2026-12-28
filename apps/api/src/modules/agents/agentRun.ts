@@ -14,7 +14,7 @@ import { fixedWindow } from '~/http/rateLimit';
 import { bindings } from '~/lib/platform';
 import { serverState } from '~/lib/serverState';
 import { requireOpen } from '~/modules/plans/standing';
-import type { Agent, AgentScope } from './agent';
+import type { Agent, AgentScope, NamedAgent } from './agent';
 import { runEntries, shownBlocks } from './blocks';
 import { isAtWork, runsElsewhere, withHarness } from './host';
 import { agentNamed } from './names';
@@ -193,11 +193,13 @@ const submitFar = async (message: AgentMessage, waits: boolean) => {
  * Submits the message where its conversation is, so one during an answer waits its turn there.
  * Rejects with `StorageBusy` when that server can't be reached.
  */
-const submit = (agent: Agent, message: AgentMessage, waits: boolean) =>
-  runsElsewhere() ? submitFar(message, waits) : submitNear(agent, message, waits);
+const submit = (message: AgentMessage, waits: boolean) =>
+  runsElsewhere()
+    ? submitFar(message, waits)
+    : submitNear(agentNamed(message.agent), message, waits);
 
-const answered = async (agent: Agent, message: AgentMessage) => {
-  const outcome = await submit(agent, message, true);
+const answered = async (message: AgentMessage) => {
+  const outcome = await submit(message, true);
 
   if (!outcome) throw new Error('a message ended without an outcome');
 
@@ -205,7 +207,7 @@ const answered = async (agent: Agent, message: AgentMessage) => {
 };
 
 const messageFor = (
-  agent: Agent,
+  agent: NamedAgent,
   scope: AgentScope,
   { requestId = newId(), ...input }: InputSubmissionDraft,
   change?: Change,
@@ -221,7 +223,7 @@ const messageFor = (
  * is applied to its agent. `wait` answers how it ended.
  */
 export const startRun = async (
-  agent: Agent,
+  agent: NamedAgent,
   scope: AgentScope,
   input: InputSubmissionDraft,
   change?: Change,
@@ -230,10 +232,10 @@ export const startRun = async (
 
   const message = messageFor(agent, scope, input, change);
 
-  await submit(agent, message, false);
+  await submit(message, false);
 
   return {
-    wait: async () => (await answered(agent, messageFor(agent, scope, message.input))).settled,
+    wait: async () => (await answered(messageFor(agent, scope, message.input))).settled,
   };
 };
 
@@ -242,14 +244,14 @@ export const startRun = async (
  * handed off and the run's entries; 502 `AGENT_RUN_FAILED` says why it gave none.
  */
 export const askAgentRun = async (
-  agent: Agent,
+  agent: NamedAgent,
   scope: AgentScope,
   input: InputSubmissionDraft,
   change?: Change,
 ) => {
   await countRun(scope.orgId);
 
-  const { settled, run } = await answered(agent, messageFor(agent, scope, input, change));
+  const { settled, run } = await answered(messageFor(agent, scope, input, change));
 
   if (settled.status !== 'done') {
     await withOrg(scope.orgId, requireOpen);
@@ -275,7 +277,7 @@ export const askAgentRun = async (
 
 /** `askAgentRun`'s answer, with what the agent showed, the model and why it handed off. */
 export const askAgent = (
-  agent: Agent,
+  agent: NamedAgent,
   scope: AgentScope,
   input: InputSubmissionDraft,
   change?: Change,

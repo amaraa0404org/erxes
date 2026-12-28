@@ -1,5 +1,7 @@
 export * from './client';
 
+export * from './databaseRole';
+
 export * from './enums';
 
 export * from './integrationEnums';
@@ -7,6 +9,8 @@ export * from './integrationEnums';
 export * from './ids';
 
 export * from './migrate';
+
+export * from './queueSchema';
 
 export * from './scope';
 
