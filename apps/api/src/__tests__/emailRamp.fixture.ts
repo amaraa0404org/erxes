@@ -57,14 +57,14 @@ export const useEmailRamp = () => {
       });
   };
 
-  /** Synthetic sent emails in Acme's log, as the provider's events left them. */
-  const logged = (count: number, status: Status) =>
+  /** Synthetic sent emails in the log, Acme's unless told, as the provider's events left them. */
+  const logged = (count: number, status: Status, orgId = t.ids.org) =>
     adminDb()
       .insert(emailDeliveries)
       .values(
         Array.from({ length: count }, (_, index) => ({
           id: newId(),
-          orgId: t.ids.org,
+          orgId,
           source: 'broadcast' as const,
           to: `${status}-${index}@log.mn`,
           subject: 'Logged',

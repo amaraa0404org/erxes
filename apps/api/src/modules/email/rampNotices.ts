@@ -1,6 +1,6 @@
 import type { EMAIL_NOTIFICATION_KINDS } from '@erxes/core-contract';
 import { type Db, emailRamps, emailSettings, runAs, system, users } from '@erxes/core-db';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, or } from 'drizzle-orm';
 import { config } from '~/config';
 import { orgTimezone } from '~/lib/orgTime';
 import { defineJob } from '~/modules/jobs/jobs';
@@ -93,22 +93,27 @@ export const noticeResumed = (client: Db, reason: string) =>
     'caller',
   );
 
+/** An organisation's own SendGrid or SES without the key (or topic) its events are checked with. */
+export const missesEventsKey = or(
+  and(eq(emailSettings.provider, 'sendgrid'), eq(emailSettings.eventsKey, '')),
+  and(eq(emailSettings.provider, 'ses'), eq(emailSettings.eventsTopicArn, '')),
+);
+
 /**
- * A self-hosted organisation sends through its own SendGrid or SES without
- * the key (or topic) its events are checked with, so erxes refuses them and
- * counts no bounce. Told once, when an event is refused or the evaluation
+ * A self-hosted organisation whose provider's events erxes refuses
+ * (`missesEventsKey`): it counts no bounce. Told once, when an event is refused or the evaluation
  * sees it; saving a key, or removing the settings, clears the claim.
  */
 export const noticeMissingEventsKey = async (client: Db) => {
   if (config.email.managed) return;
 
-  const [own] = await client.select().from(emailSettings).limit(1);
+  const [own] = await client
+    .select({ provider: emailSettings.provider })
+    .from(emailSettings)
+    .where(missesEventsKey)
+    .limit(1);
 
-  const missing =
-    (own?.provider === 'sendgrid' && !own.eventsKey) ||
-    (own?.provider === 'ses' && !own.eventsTopicArn);
-
-  if (!own || !missing) return;
+  if (!own) return;
 
   await rampOf(client);
 

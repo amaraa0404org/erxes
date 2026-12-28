@@ -1,6 +1,6 @@
-import { emailRamps, emailSettings, newId, users, withOrg } from '@erxes/core-db';
-import { eq } from 'drizzle-orm';
+import { emailSettings, newId, users, withOrg } from '@erxes/core-db';
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
+import { rampSchedule } from '~/modules/email/rampEvaluation';
 import { saveSecret } from '~/modules/secrets/vault';
 import { adminDb, useTestDatabase } from './db';
 import { useEmailRamp } from './emailRamp.fixture';
@@ -72,13 +72,16 @@ describe('email sending notices', { timeout: 240_000 }, () => {
   });
 
   it('tells admins once when their own SendGrid’s events are refused for want of a key', async () => {
-    await withOrg(t.ids.org, async (tx) => {
-      await tx.insert(emailSettings).values({
-        provider: 'sendgrid',
-        fromEmail: 'news@acme.mn',
-        secretId: await saveSecret(tx, 'SG.key'),
+    const ownSendGrid = () =>
+      withOrg(t.ids.org, async (tx) => {
+        await tx.insert(emailSettings).values({
+          provider: 'sendgrid',
+          fromEmail: 'news@acme.mn',
+          secretId: await saveSecret(tx, 'SG.key'),
+        });
       });
-    });
+
+    await ownSendGrid();
 
     const post = () =>
       fetch(t.url(`/core/v1/email/events/sendgrid/${t.ids.org}`), {
@@ -102,14 +105,14 @@ describe('email sending notices', { timeout: 240_000 }, () => {
     expect(await noticesOf(t.member(), 'core.email.events_refused')).toEqual([]);
     expect(await noticesOf(t.other(), 'core.email.events_refused')).toEqual([]);
 
-    // Back to the server's sending: a key missing later is told anew.
+    // Back to the server's sending: a key missing later is told anew, before any event comes.
     await t.owner().emails.removeSettings({});
+    await rampSchedule.queues[0]?.run();
+    expect(await noticesOf(t.owner(), 'core.email.events_refused')).toHaveLength(1);
 
-    const [ramp] = await adminDb()
-      .select({ eventsNoticeAt: emailRamps.eventsNoticeAt })
-      .from(emailRamps)
-      .where(eq(emailRamps.orgId, t.ids.org));
-
-    expect(ramp?.eventsNoticeAt).toBeNull();
+    await ownSendGrid();
+    await rampSchedule.queues[0]?.run();
+    await rampSchedule.queues[0]?.run();
+    expect(await noticesOf(t.owner(), 'core.email.events_refused')).toHaveLength(2);
   });
 });

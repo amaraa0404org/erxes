@@ -327,7 +327,12 @@ export class Core extends DurableObject {
       const { relay, work } = started.background;
 
       const say = () =>
-        deploysCore().announce({ deploy: this.deploy, byCron, works: work.works() });
+        deploysCore().announce({
+          deploy: this.deploy,
+          byCron,
+          works: work.works(),
+          held: relay.held(),
+        });
 
       let turn = await say();
 
@@ -399,13 +404,6 @@ export class Core extends DurableObject {
   async wakeUp(until: number) {
     this.awake.extend(until);
     await this.serve(() => null);
-  }
-
-  /** The cores somebody or something in them keeps awake: only the background core knows. */
-  async heldCores() {
-    const background = this.hasOwnCode ? (await this.started)?.background : null;
-
-    return background?.relay.held() ?? [];
   }
 
   /** Sends a core live updates for a while: only the background core can. */

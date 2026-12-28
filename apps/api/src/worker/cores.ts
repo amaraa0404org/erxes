@@ -54,7 +54,7 @@ export const coreNamed = (role: string, deploy = own.get().deploy) =>
 export const deploysCore = () => objectNamed('deploys');
 
 /** Which deploys there are; null when nobody says so in time. */
-const askDeploys = () =>
+export const askDeploys = () =>
   Promise.race([
     deploysCore()
       .deploys()

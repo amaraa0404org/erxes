@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { coreOfOrg } from '~/worker/route';
 import { adminDb, useTestDatabase } from './db';
+import { HR_SECRET } from './plugin';
 import { pluginApi } from './pluginApi';
 import { useTwoOrgs } from './support';
 import { useWorkers } from './workers';
@@ -50,12 +51,21 @@ describe('plugins and a core that sleeps', { timeout: 150_000 }, () => {
       { timeout: 130_000, interval: 500 },
     );
 
-    // The background core answers until the public one has started.
-    expect(await pluginCall()).toMatch(/\/(?:public:\d+|background)$/);
-    await vi.waitFor(async () => expect(await pluginCall()).toContain('/public:'), {
-      timeout: 20_000,
-      interval: 500,
+    const token = await fetch(worker.url('/core/v1/plugins/token'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        grant_type: 'client_credentials',
+        client_id: 'hr',
+        client_secret: HR_SECRET,
+        org: t.ids.org,
+      }),
     });
+
+    // Not the background core, though it is up and the public one has yet to start.
+    expect(token.ok).toBe(true);
+    expect(token.headers.get('x-test-core')).toContain('/public:');
+    expect(await pluginCall()).toContain('/public:');
     expect(await isAwake()).toBe(false);
   });
 
@@ -67,7 +77,7 @@ describe('plugins and a core that sleeps', { timeout: 150_000 }, () => {
 
     expect(closed.status).toBe(503);
     expect(closed.headers.get('retry-after')).toBe('3600');
-    expect(closed.headers.get('x-test-core')).toMatch(/\/(?:public:\d+|background)$/);
+    expect(closed.headers.get('x-test-core')).toContain('/public:');
     expect(await isAwake()).toBe(false);
     await adminDb().delete(entitlements).where(eq(entitlements.orgId, t.ids.org));
   });
