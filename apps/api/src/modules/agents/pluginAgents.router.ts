@@ -1,4 +1,4 @@
-import { type PluginAgentConversation, PluginAgentFailed } from '@erxes/core-contract';
+import type { PluginAgentConversation } from '@erxes/core-contract';
 import { caller, type Db, requestOrgId, withOrg } from '@erxes/core-db';
 import { can } from '~/http/access';
 import { memberOf } from '~/http/members';
@@ -6,14 +6,13 @@ import { fail, notFound } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { unscoped } from '~/orpc';
 import { pluginAgentName } from './agent';
-import { notifyRun } from './agents.service';
 import { askAgent, startRun } from './agentRun';
 import { removeAgent } from './host';
 import { storageKeyOf } from './openHarness';
 import { agentNamed } from './names';
 import { openThread } from '~/modules/assistant/threads.service';
 import { declaredAgent, pluginAgentScopeKey, pluginInput, threadMember } from './pluginAgentScope';
-import { conversationRuns, whenUnanswered } from './runs';
+import { conversationRuns } from './runs';
 import { busy } from './storage';
 
 /** The calling plugin's agent and one conversation's scope, once its manifest declares it (else 404). */
@@ -62,7 +61,7 @@ const messageOf = async ({ text, forUserId, shown, ...conversation }: Message) =
     inMemberChat: member !== null,
   });
 
-  return { ...found, conversation, input };
+  return { ...found, input };
 };
 
 /** A plugin runs its own agents (the manifest's `agents`, scope `agents:run`). */
@@ -104,23 +103,13 @@ export const pluginAgentsRouter = {
   }),
   pluginSubmit: unscoped.agents.pluginSubmit.handler(async ({ input }) => {
     const { requestId, whenBusy, ...message } = input;
-    const { plugin, agent, scope, conversation, input: draft } = await messageOf(message);
+    const { agent, scope, input: draft } = await messageOf(message);
 
-    const submission = await startRun(agent, scope, {
+    await startRun(agent, scope, {
       ...draft,
       ...(requestId ? { requestId } : {}),
       ...(whenBusy ? { whenBusy } : {}),
     }).catch(busy);
-
-    const stored = { orgId: scope.orgId, storageKey: storageKeyOf(agent, scope.key) };
-
-    whenUnanswered(submission, stored, (reason, usage) =>
-      notifyRun(
-        scope.orgId,
-        'core.plugin_agent.failed',
-        PluginAgentFailed.parse({ ...conversation, plugin, reason, usage }),
-      ),
-    );
 
     return { ok: true as const };
   }),

@@ -1,6 +1,12 @@
 // Rules tied to core's own layout: its value lists in packages/db/src/enums.ts, its
 // procedures' ACCESS policies and its addresses in apps/web/src/lib/paths.ts. What plugins share is in @erxes/lint (packages/lint).
 import { defineRule, eslintCompatPlugin, type ESTree } from 'vite-plus/lint/plugins';
+import {
+  noHostStateRule,
+  noHttpObjectRule,
+  noKeptPromiseRule,
+  noModulePoolRule,
+} from './requests.ts';
 
 /** `[...] as const` and `[...] satisfies T` are still the array. */
 const unwrap = (node: ESTree.Node): ESTree.Node =>
@@ -242,7 +248,11 @@ const corePlugin = eslintCompatPlugin({
   meta: { name: 'core' },
   rules: {
     'route-docs': routeDocsRule,
+    'no-host-state': noHostStateRule,
+    'no-http-object': noHttpObjectRule,
     'no-inline-enum': noInlineEnumRule,
+    'no-kept-promise': noKeptPromiseRule,
+    'no-module-pool': noModulePoolRule,
     'no-service-permission': noServicePermissionRule,
     'no-string-link': noStringLinkRule,
   },

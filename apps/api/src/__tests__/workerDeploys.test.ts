@@ -21,7 +21,7 @@ describe('a deploy', { timeout: 120_000 }, () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
-  const { worker, owner, model, deploy } = useWorkers(t);
+  const { worker, owner, model, deploy, cron, crash } = useWorkers(t, { deploys: 7 });
 
   const jobs = { started: [] as string[], ended: 0 };
 
@@ -93,9 +93,6 @@ describe('a deploy', { timeout: 120_000 }, () => {
       },
     };
   };
-
-  /** What `/core/health` says of the deploy that runs. */
-  const health = async () => (await fetch(worker.url('/core/health'))).json();
 
   const listen = async () =>
     openStream(worker.url('/core/v1/stream'), worker.headers(await t.token(t.ids.member)));
@@ -198,6 +195,7 @@ describe('a deploy', { timeout: 120_000 }, () => {
 
     await before.next('hello');
     await deploy();
+    await cron();
 
     const first = await owner().customers.create({ firstName: 'Said during the deploy' });
 
@@ -218,13 +216,22 @@ describe('a deploy', { timeout: 120_000 }, () => {
     }
   });
 
-  it('leaves the calls to the old cores while new ones start on the old code', async () => {
+  it('is what answers at once, also while its background core starts on the old code', async () => {
     const calling = keepCalling('lagging');
+    const version = `version of ${await deploy({ lags: true })}`;
 
-    await deploy({ how: 'lags' });
-    await sleep(5000);
+    expect(await (await fetch(worker.url('/core/health'))).json()).toEqual({
+      running: true,
+      version,
+    });
+    await sleep(4000);
+
+    const lagging = await listen();
+
+    await lagging.next('hello');
     await deploy();
-    await sleep(5000);
+    await cron();
+    await lagging.ended;
 
     const { failed, slowest, writes, names } = await calling.stop();
 
@@ -233,30 +240,27 @@ describe('a deploy', { timeout: 120_000 }, () => {
     expect(new Set(names).size).toBe(writes);
   });
 
-  it('goes on with the old cores when the new ones can’t start, until one that can', async () => {
-    const calling = keepCalling('broken');
+  it('ends a browser’s stream when the background core that feeds it crashes', async () => {
+    const stream = await listen();
 
-    await sleep(1500);
-    await deploy({ how: 'broken' });
-    await sleep(4000);
-    // As the front sees it once a deploy has settled: it asks nothing first.
-    await deploy({ how: 'broken', ago: 6 * 60_000 });
-    await sleep(4000);
-    expect(await health()).toMatchObject({ running: false });
+    await stream.next('hello');
 
-    const version = `version of ${await deploy()}`;
+    const [cut] = await Promise.all([
+      Promise.allSettled([stream.ended]),
+      crash(stream.deploy ?? ''),
+    ]);
 
-    await vi.waitFor(async () => expect(await health()).toEqual({ running: true, version }), {
-      timeout: 30_000,
-      interval: 500,
+    expect(cut).toMatchObject([{ status: 'rejected', reason: { message: 'terminated' } }]);
+
+    const next = await vi.waitFor(async () => {
+      const opened = await listen();
+
+      await opened.next('hello');
+
+      return opened;
     });
 
-    const { failed, slowest, writes, names } = await calling.stop();
-
-    expect(failed).toEqual([]);
-    expect(slowest).toBeLessThan(SLOWEST_MS);
-    expect(names).toHaveLength(writes);
-    expect(new Set(names).size).toBe(writes);
+    await next.close();
   });
 
   it('lets a new message into a conversation the old core still has open', async () => {

@@ -1,4 +1,4 @@
-import { type Db, fileBuckets, perHost, secrets } from '@erxes/core-db';
+import { type Db, fileBuckets, secrets } from '@erxes/core-db';
 import { eq, getTableColumns } from 'drizzle-orm';
 import { config } from '~/config';
 import { openSecret, type WithSecret } from '~/modules/secrets/vault';
@@ -45,19 +45,21 @@ export const s3SettingsOf = (
 /** Where a bucket is: two settings with the same place hold the same files. */
 export const placeOf = (bucket: BucketAddress) => `${bucket.endpoint} ${bucket.bucket}`;
 
-const drivers = perHost(() => new Map<string, { version: number; storage: Storage }>());
+const drivers = new Map<string, { version: number; storage: Storage }>();
 
-/** The bucket's driver, made once per saved version of its settings. */
+/**
+ * The bucket's driver, made once per saved version of its settings. Never on Workers, which have no
+ * disk (`bucketAllowed`), so requests may share it.
+ */
 const bucketStorage = (row: BucketRow) => {
   const version = row.updatedAt.getTime();
-  const made = drivers.get();
-  const found = made.get(row.orgId);
+  const found = drivers.get(row.orgId);
 
   if (found?.version === version) return found.storage;
 
   const next = s3Storage(s3SettingsOf(row, openSecret(row.secret)));
 
-  made.set(row.orgId, { version, storage: next });
+  drivers.set(row.orgId, { version, storage: next });
 
   return next;
 };

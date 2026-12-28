@@ -6,4 +6,5 @@ export const coreRules = {
   // An automation branch step's `then` arm is a stored list of steps (the definition
   // format in the contract and the database), never a function.
   'unicorn/no-thenable': 'off',
+  'core/no-host-state': 'error',
 } satisfies OxlintConfig['rules'];

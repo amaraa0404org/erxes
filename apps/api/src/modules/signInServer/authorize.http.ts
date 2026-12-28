@@ -178,7 +178,7 @@ const bridge = async (req: Request, res: Response) => {
   if (person) {
     const { accountId, method, startedAt, parentId: sessionId } = person;
 
-    const { headers, response } = await auth.get().api.carryOn({
+    const { headers, response } = await auth().api.carryOn({
       body: { accountId, method, startedAt, parentId: null },
       returnHeaders: true,
     });

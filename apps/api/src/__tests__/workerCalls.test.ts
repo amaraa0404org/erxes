@@ -10,7 +10,7 @@ describe('calls on Cloudflare Workers', { timeout: 120_000 }, () => {
 
   const t = useTwoOrgs();
   const kit = useLiveKit();
-  const { worker } = useWorkerd(kit.settings);
+  const { worker } = useWorkerd({ vars: kit.settings, hasHyperdrive: false });
   const owner = () => worker.client({ user: t.ids.owner, org: t.ids.org });
   const member = () => worker.client({ user: t.ids.member, org: t.ids.org });
 

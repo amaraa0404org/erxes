@@ -2,7 +2,7 @@ import { config } from '~/config';
 import { logger } from '~/logger';
 import { loggedEmails } from './email';
 import { hasNoMailbox } from './noMailbox';
-import { serverTransport } from './transport';
+import { sendThrough, serverTransport } from './transport';
 
 const log = logger.child({ component: 'server email' });
 
@@ -31,5 +31,5 @@ export const sendFromServer = async (email: {
     return;
   }
 
-  await transport.sendMail({ from: config.email.from, ...email });
+  await sendThrough(transport, { from: config.email.from, ...email });
 };

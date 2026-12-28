@@ -2,13 +2,9 @@ import { accountSessions, withAccount } from '@erxes/core-db';
 import { and, eq, gt } from 'drizzle-orm';
 import type { Request, Response } from 'express';
 import { config } from '~/config';
-import { sessionCookieOptions } from '~/http/cookies';
 import { readCookies } from '~/http/readCookies';
 import { MAX_SESSION_SECONDS } from '~/http/session';
-import { WORKSPACES_COOKIE, WORKSPACES_TOKEN } from '~/http/workspacesCookie';
-import { signJwt } from '~/lib/signing';
 import { auth } from '~/modules/personal/betterAuth';
-import { membershipsOf } from '~/modules/personal/membership';
 import { endFamily, ownApp, renewParent } from '~/modules/personal/sessionFamily';
 
 /** The person a browser is signed in as, on a server many organisations share. */
@@ -39,9 +35,6 @@ declare global {
   }
 }
 
-/** Most workspaces a cookie names: a browser keeps 4 KB. */
-const ORGS_MAX = 50;
-
 /** What Better Auth needs of a request: its cookies. */
 export const sessionHeaders = (req: Request) => new Headers({ cookie: req.headers.cookie ?? '' });
 
@@ -49,35 +42,12 @@ export const sessionHeaders = (req: Request) => new Headers({ cookie: req.header
 export const forwardCookies = (res: Response, headers: Headers) =>
   headers.getSetCookie().forEach((cookie) => res.append('set-cookie', cookie));
 
-/** Tells the browser's next calls which cores serve this person's workspaces. */
-export const rememberWorkspaces = async (req: Request, res: Response, accountId: string) => {
-  const workspaces = await membershipsOf(accountId);
-
-  const token = await signJwt(
-    { orgs: workspaces.slice(0, ORGS_MAX).map((row) => row.orgId) },
-    {
-      ...WORKSPACES_TOKEN,
-      subject: accountId,
-      expiresInSeconds: config.auth.sessionHours * 3600,
-    },
-  );
-
-  res.cookie(WORKSPACES_COOKIE, token, sessionCookieOptions(req));
-
-  return workspaces;
-};
-
-/** This browser's calls no longer say which workspaces a person has. */
-const forgetWorkspaces = (req: Request, res: Response) => {
-  res.clearCookie(WORKSPACES_COOKIE, { ...sessionCookieOptions(req), maxAge: undefined });
-};
-
 const readSession = async (req: Request, disableRefresh: boolean) => {
   // Most calls carry another kind of cookie or none: no need to ask.
   if (!config.auth.multiOrg || !readCookies(req.headers.cookie)[config.auth.accountCookie])
     return null;
 
-  const { headers, response } = await auth.get().api.getSession({
+  const { headers, response } = await auth().api.getSession({
     headers: sessionHeaders(req),
     query: { disableRefresh },
     returnHeaders: true,
@@ -127,8 +97,6 @@ export const personAtWork = async (req: Request, res: Response) => {
     if (parentId) {
       await withAccount(accountId, (tx) => renewParent(tx, parentId, read.expiresAt));
     }
-
-    await rememberWorkspaces(req, res, accountId);
   }
 
   return read.person;
@@ -156,10 +124,10 @@ export const endAccountSession = async (req: Request, res: Response) => {
     await withAccount(person.accountId, (tx) => endFamily(tx, person.accountId, person.sessionId));
   }
 
-  const { headers } = await auth
-    .get()
-    .api.signOut({ headers: sessionHeaders(req), returnHeaders: true });
+  const { headers } = await auth().api.signOut({
+    headers: sessionHeaders(req),
+    returnHeaders: true,
+  });
 
   forwardCookies(res, headers);
-  forgetWorkspaces(req, res);
 };

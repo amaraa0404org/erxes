@@ -23,6 +23,12 @@ Drizzle schema, client and migrator for core's tables. Schema changes follow `.a
   (`src/level.ts`), so a savepoint's work must not wait for a statement asked outside it. A connection whose role
   bypasses row level security (the owner, a superuser) gets no scope: it throws before `fn` runs.
   Migrations need none, so they run as the owner.
+- `src/client.ts` has the connections. A process has one pool; a Worker's request (`perRequest`) has
+  its own of at most 5, which end once its answer and the work after it have let go of them
+  (`holdRequestPool`). Through Hyperdrive (`hyperdrive: true`), a
+  transaction pooler, nothing is set for longer than a transaction: the login is the runtime role
+  itself, every transaction sets its `statement_timeout`, and statements wait for the answer before
+  them instead of travelling together (`pipeline`).
 - A person's own rows (`docs/personal-accounts.md`) take `accountIdColumn()` from `src/table.ts`
   and the forced `core_account` policy, and are read in `withAccount(accountId, fn)`, which sees
   no organisation's rows. `withOrg` and `withSystem` inside it throw.

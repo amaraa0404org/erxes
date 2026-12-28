@@ -1,33 +1,27 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { config } from '~/config';
-import { WORKSPACES_COOKIE, WORKSPACES_TOKEN } from '~/http/workspacesCookie';
-import { signJwt } from '~/lib/signing';
 import { useTestDatabase } from './db';
 import { notify } from './inbox.fixture';
 import { heard, openStream } from './liveStream';
 import { useWorkerd } from './workers';
 import { useWorkspaces } from './workspaces.fixture';
 
-/** Each workspace has a core of its own, and the person's stream is in neither. */
 describe('a person’s live updates on Cloudflare Workers', () => {
   useTestDatabase();
 
   const t = useWorkspaces();
-  const { worker } = useWorkerd({ CORE_MULTI_ORG: 'true', APP_URL: config.app.url });
 
-  it('come from the cores of both their workspaces', { timeout: 60_000 }, async () => {
+  const { worker } = useWorkerd({
+    vars: { CORE_MULTI_ORG: 'true', APP_URL: config.app.url },
+  });
+
+  it('come from both their workspaces', { timeout: 60_000 }, async () => {
     const [atAcme = ''] = await notify(t.ids.acme, t.ids.patAcme, 'At Acme');
     const [atGlobex = ''] = await notify(t.ids.globex, t.ids.patGlobex, 'At Globex');
     const pat = await t.patEverywhere();
 
-    // What a browser has beside its session: which workspaces the route may send a call to.
-    const workspaces = await signJwt(
-      { orgs: [t.ids.acme, t.ids.globex] },
-      { ...WORKSPACES_TOKEN, subject: 'pat', expiresInSeconds: 60 },
-    );
-
     const stream = await openStream(worker.url('/core/v1/personal/stream'), {
-      cookie: `${pat.cookie()}; ${WORKSPACES_COOKIE}=${workspaces}`,
+      cookie: pat.cookie(),
       referer: worker.url(`/o/${t.ids.acme}/inbox`),
     });
 
@@ -48,5 +42,29 @@ describe('a person’s live updates on Cloudflare Workers', () => {
     } finally {
       await stream.close();
     }
+  });
+
+  it('and their session reach the workspace a page is in, with no other cookie', async () => {
+    const pat = await t.patEverywhere();
+
+    const meAt = async (org: string) => {
+      const answer = await fetch(worker.url('/core/v1/auth/me'), {
+        headers: { cookie: pat.cookie(), 'x-erxes-org': org },
+      });
+
+      return {
+        status: answer.status,
+        cookies: answer.headers.getSetCookie(),
+        me: await answer.json(),
+      };
+    };
+
+    expect(pat.cookie()).toMatch(/^erxes_session=[^;]+$/);
+    // Both at once: each request is its own workspace's.
+    expect(await Promise.all([meAt(t.ids.acme), meAt(t.ids.globex)])).toMatchObject([
+      { status: 200, cookies: [], me: { user: { id: t.ids.patAcme } } },
+      { status: 200, cookies: [], me: { user: { id: t.ids.patGlobex } } },
+    ]);
+    expect(await meAt(t.ids.initech)).toMatchObject({ status: 403 });
   });
 });

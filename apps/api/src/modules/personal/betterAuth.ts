@@ -7,7 +7,6 @@ import {
   accountTwoFactors,
   accountVerifications,
   newId,
-  perHost,
   readAsSystem,
   type Transaction,
   withSystem,
@@ -35,7 +34,7 @@ import { ownApp } from './sessionFamily';
 
 /**
  * Better Auth keeps people's accounts: their password, emailed codes, sessions and second factor.
- * Core calls it on the server only (`auth.get().api`); its own HTTP routes are not mounted, so
+ * Core calls it on the server only (`auth().api`); its own HTTP routes are not mounted, so
  * every way in goes through the contract, its limits and its cross-site check.
  */
 
@@ -270,7 +269,7 @@ const sessions = () =>
     updateAge: RENEW_AFTER_SECONDS,
   }) satisfies BetterAuthOptions['session'];
 
-export const auth = perHost(() =>
+const makeAuth = () =>
   betterAuth({
     appName: 'erxes',
     baseURL: config.app.url,
@@ -346,5 +345,26 @@ export const auth = perHost(() =>
       cookies: { session_token: { name: config.auth.accountCookie } },
       database: { generateId: () => newId() },
     },
-  }),
-);
+  });
+
+let made: ReturnType<typeof makeAuth> | null = null;
+
+/**
+ * Better Auth on core's tables. It prepares itself as it is made, and every call waits for that: one
+ * is kept once it is ready, so no request waits for what another one began.
+ */
+export const auth = () => {
+  if (made) return made;
+
+  const next = makeAuth();
+
+  const keep = async () => {
+    await next.$context;
+    made = next;
+  };
+
+  // Whoever calls it hears why.
+  keep().catch(() => undefined);
+
+  return next;
+};

@@ -2,9 +2,8 @@
  * Puts `compute` and core live on Cloudflare (`wrangler.jsonc`):
  *   pnpm --filter @erxes/api worker:deploy [--secrets-file <file>] [--only-core]
  *
- * It ends well once the new core works (`/core/health`). One that doesn't in time goes back to the
- * version before, and so does `compute`: the command says why and fails. Until then the cores of the
- * version before answer. When somebody else has deployed since, it changes nothing any more.
+ * It ends well once the new core answers requests, its database too (`/core/health`). One that doesn't
+ * in time goes back to the version before, and so does `compute`: the command says why and fails. When somebody else has deployed since, it changes nothing any more.
  * WORKER_EXTENSIONS names the module with this installation's extensions.
  */
 import { spawn } from 'node:child_process';
@@ -18,7 +17,7 @@ import { z } from 'zod';
 import { repeatWhile } from '~/lib/sequence';
 import { FAILED_START } from '~/worker/failedStart';
 import { runCli, say } from './cli';
-import { liveVersion, run } from './wrangler';
+import { liveVersion, requireHyperdrive, run } from './wrangler';
 
 const { values } = parseArgs({
   options: {
@@ -28,14 +27,14 @@ const { values } = parseArgs({
   },
 });
 
-/** Cron calls the new core within a minute; Cloudflare may start it on the old code once before. */
-const LONGEST_MS = 150_000;
+/** A good core answers within seconds, and people get errors from one that doesn't. */
+const LONGEST_MS = 60_000;
 
 /**
  * Longer than a good core takes. Cloudflare counts listening to the log as a code update, when it
  * starts and when it stops: once `max_delay` is over, each core that ran then would start anew.
  */
-const LISTEN_AFTER_MS = 45_000;
+const LISTEN_AFTER_MS = 20_000;
 
 const ASK_EVERY_MS = 2000;
 
@@ -231,6 +230,8 @@ const main = async () => {
   const { name, vars } = Config.parse(
     experimental_readRawConfig({ config: values.config }).rawConfig,
   );
+
+  requireHyperdrive(values.config);
 
   const before = liveVersion(name);
   const { version, computeBefore } = deployBoth(name, before);

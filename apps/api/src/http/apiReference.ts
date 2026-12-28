@@ -1,6 +1,6 @@
-import { perHost } from '@erxes/core-db';
 import type { OpenAPI } from '@orpc/openapi';
 import type { RequestHandler } from 'express';
+import { keptFor } from '~/lib/kept';
 import { coreOpenApi, dropUnreferenced } from '~/rpc';
 import { SESSION_COOKIE } from './readCookies';
 import { ACCESS } from './policies';
@@ -132,15 +132,11 @@ const buildReference = async (audience: ApiAudience): Promise<OpenAPI.Document> 
   return doc;
 };
 
-const references = perHost(() => new Map<ApiAudience, Promise<OpenAPI.Document>>());
+const references = keptFor<OpenAPI.Document>();
 
 /** The OpenAPI document of what `audience` can call (`GET /core/v1/openapi/<audience>.json`). */
 export const apiReference =
   (audience: ApiAudience): RequestHandler =>
   async (_req, res) => {
-    const kept = references.get();
-    const reference = kept.get(audience) ?? buildReference(audience);
-
-    kept.set(audience, reference);
-    res.json(await reference);
+    res.json(await references.read(audience, () => buildReference(audience)));
   };

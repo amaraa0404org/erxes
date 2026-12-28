@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { experimental_readRawConfig } from 'wrangler';
 import { z } from 'zod';
 
 /** How core's Workers are built: its packages' builds for Workers, else Node's. */
@@ -17,6 +18,19 @@ export const run = (command: string, args: string[], env: Record<string, string>
   if (error) throw error;
 
   if (status !== 0) throw new Error(`${command} ${args[0] ?? ''} failed`);
+};
+
+const WithHyperdrive = z.object({
+  hyperdrive: z.tuple([z.object({ id: z.string().regex(/^[0-9a-f]{32}$/) })]),
+});
+
+/** Throws unless the Worker's settings name the Hyperdrive its requests reach Postgres through. */
+export const requireHyperdrive = (config: string) => {
+  if (WithHyperdrive.safeParse(experimental_readRawConfig({ config }).rawConfig).success) return;
+
+  throw new Error(
+    `Nothing was deployed. Put the id of a Hyperdrive in ${config}: deploy/README.md says how to make one.`,
+  );
 };
 
 /** Cloudflare's code for a Worker that was never deployed. */

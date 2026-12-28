@@ -1,24 +1,24 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { createTestHarness, experimental_readRawConfig } from 'wrangler';
 import { config } from '~/config';
-import { testDatabaseUrl, useTestDatabase } from './db';
-import { TEST_SIGN_IN_ROLE } from './globalSetup';
+import { useTestDatabase } from './db';
+import { SIGN_IN_PASSWORD, TEST_SIGN_IN_ROLE } from './globalSetup';
 import { verifyEmail } from './people';
+import { hyperdriveTo } from './workers';
 import { PAT_ACME, useWorkspaces } from './workspaces.fixture';
 
 const api = resolve(import.meta.dirname, '../..');
 
-/** Which start of the server answers a person's browser. */
-const serverFor = async (base: string) => {
-  const answer = await fetch(`${base}/core/v1/personal/me`, {
-    headers: { 'sec-fetch-site': 'same-origin' },
-  });
+/** Asks who is signed in and goes before the answer. */
+const leave = async (base: string) => {
+  const left = new AbortController();
+  const asked = fetch(`${base}/core/v1/personal/me`, { signal: left.signal });
 
-  return answer.headers.get('x-test-server');
+  setTimeout(() => left.abort(), 5);
+  await asked.catch(() => undefined);
 };
 
 /** The sign-in server in Cloudflare's own runtime (workerd), on this file's database. */
@@ -30,14 +30,10 @@ describe('the sign-in server on Cloudflare Workers', { timeout: 120_000 }, () =>
   const started = { base: '', pages: '' };
 
   beforeAll(async () => {
-    const { vpc_services: _tunnel, ...raw } = experimental_readRawConfig({
+    const raw = experimental_readRawConfig({
       config: resolve(api, 'wrangler.sign-in.jsonc'),
     }).rawConfig;
 
-    const database = new URL(testDatabaseUrl());
-
-    database.username = TEST_SIGN_IN_ROLE;
-    database.password = 'sign-in-pass';
     started.pages = await mkdtemp(join(tmpdir(), 'sign-in-pages-'));
     await writeFile(join(started.pages, 'index.html'), '<title>the page</title>');
 
@@ -47,11 +43,12 @@ describe('the sign-in server on Cloudflare Workers', { timeout: 120_000 }, () =>
         {
           config: {
             ...raw,
-            main: resolve(import.meta.dirname, 'signInWorker.entry.ts'),
+            hyperdrive: hyperdriveTo(TEST_SIGN_IN_ROLE, SIGN_IN_PASSWORD),
             assets: { ...raw.assets, directory: started.pages },
             vars: {
               ...raw.vars,
-              DATA_URL: database.href,
+              // Its requests go through Hyperdrive, whose login is the server's own role.
+              DATA_URL: 'postgres://nobody@127.0.0.1:1/none',
               CORE_JWT_SECRET: config.auth.jwtSecret,
               CORE_SIGNING_KEY: config.auth.signingKey ?? '',
               LOG_LEVEL: 'silent',
@@ -120,13 +117,18 @@ describe('the sign-in server on Cloudflare Workers', { timeout: 120_000 }, () =>
     expect(answer.headers.get('location')).toMatch(/\/\/id\.example\/authorize\?app=portal$/);
   });
 
-  it('stays awake for a person who comes back', async () => {
-    const first = await serverFor(started.base);
+  it('goes on answering when callers leave before their answer', async () => {
+    await Promise.all(Array.from({ length: 20 }, () => leave(started.base)));
 
-    expect(first).toBeTruthy();
-    // Its connections close after 30 seconds, and Cloudflare stops it 10 seconds later.
-    await sleep(50_000);
-    expect(await serverFor(started.base)).toBe(first);
+    const statuses = await Promise.all(
+      Array.from({ length: 20 }, async () => {
+        const answer = await fetch(`${started.base}/core/v1/personal/me`);
+
+        return answer.status;
+      }),
+    );
+
+    expect(new Set(statuses)).toEqual(new Set([401]));
   });
 
   it('counts tries by the address Cloudflare names, whatever the caller says', async () => {

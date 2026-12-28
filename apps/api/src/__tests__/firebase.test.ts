@@ -4,6 +4,8 @@ import { sendAssistantPush } from '~/modules/notifications/firebase';
 
 vi.mock('google-auth-library', () => ({
   JWT: class {
+    credentials = { expiry_date: Date.now() + 3_600_000 };
+
     async getAccessToken() {
       return { token: 'test-access' };
     }

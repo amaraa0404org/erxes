@@ -1,4 +1,4 @@
-import { AgentFinished, AgentHandedOff } from '@erxes/core-contract';
+import { AgentFailed, AgentFinished, AgentHandedOff } from '@erxes/core-contract';
 import { withOrg } from '@erxes/core-db';
 import { type Agent, madeAgentName } from './agent';
 import { agentSetup, servedSetup } from './agentSetup';
@@ -48,4 +48,13 @@ export const madeAgent = (id: string): Agent => ({
         });
       }),
     ),
+  failed: async (scope, reason, usage) => {
+    const chat = await withOrg(scope.orgId, (tx) => chatOf(tx, id, scope.key));
+
+    if (!chat) return;
+
+    const failed = { agentId: id, plugin: chat.plugin, key: scope.key, reason, usage };
+
+    await notifyRun(scope.orgId, 'core.agent.failed', AgentFailed.parse(failed));
+  },
 });

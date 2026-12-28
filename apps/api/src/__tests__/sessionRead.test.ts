@@ -15,7 +15,7 @@ describe('reading who a session is', () => {
     await adminDb().update(accountSessions).set({ method: 'google', confirmedAt: new Date() });
 
     const [session] = await adminDb().select().from(accountSessions);
-    const { adapter } = await auth.get().$context;
+    const { adapter } = await auth().$context;
 
     const read = (operator: 'eq' | 'in') =>
       adapter.findOne({
@@ -40,7 +40,7 @@ describe('reading who a session is', () => {
   });
 
   it('knows no session by a token that is not there', async () => {
-    const { adapter } = await auth.get().$context;
+    const { adapter } = await auth().$context;
 
     expect(
       await adapter.findOne({

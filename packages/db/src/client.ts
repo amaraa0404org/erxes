@@ -1,7 +1,7 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Duplex } from 'node:stream';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool, type PoolClient, type PoolConfig, types } from 'pg';
-import { perHost } from './host';
 import * as schema from './schema';
 import { openScope } from './scope';
 import type { Database, Db } from './types';
@@ -30,6 +30,12 @@ export interface DbOptions {
   systemRole?: string;
   /** Makes each connection's socket, where Postgres isn't reached at the address in `url`. */
   stream?: () => Duplex;
+  /**
+   * `url` is Cloudflare Hyperdrive's. It lends a connection to Postgres for one transaction, so
+   * nothing is set for longer: `role` is left out (the login is the runtime role itself, or every
+   * scope throws), and each statement waits for the one before (`openPool`).
+   */
+  hyperdrive?: boolean;
   poolMax?: number;
   statementTimeoutMs?: number;
   applicationName?: string;
@@ -43,11 +49,24 @@ export const sslOptions = (value: Pick<DbOptions, 'ssl' | 'sslCa' | 'sslInsecure
     ? { rejectUnauthorized: !value.sslInsecure, ...(value.sslCa ? { ca: value.sslCa } : {}) }
     : undefined;
 
-const options = perHost((): DbOptions | null => null);
+interface Request {
+  options: DbOptions | null;
+  /** Its own connections, open from its first query until nothing holds them. */
+  pool: Pool | null;
+  /** How much still needs them: its answer, and work that goes on after it. */
+  holds: number;
+}
 
-/** Called once at startup (and by tests) before `db()` is used. */
-export const configureDb = (next: DbOptions) => {
-  options.set(next);
+const requests = new AsyncLocalStorage<Request>();
+
+let processOptions: DbOptions | null = null;
+
+const configured = () => {
+  const current = requests.getStore()?.options ?? processOptions;
+
+  if (!current) throw new Error('configureDb() must run before the database is used');
+
+  return current;
 };
 
 const DEFAULT_SYSTEM_ROLE = 'erxes_core_system';
@@ -59,22 +78,17 @@ const checkedRole = (role: string) => {
 };
 
 /** The role system work acts as, as an SQL identifier. */
-export const systemRole = () => checkedRole(options.get()?.systemRole ?? DEFAULT_SYSTEM_ROLE);
+export const systemRole = () => checkedRole(configured().systemRole ?? DEFAULT_SYSTEM_ROLE);
 
-const configured = () => {
-  const current = options.get();
-
-  if (!current) throw new Error('configureDb() must run before the database is used');
-
-  return current;
-};
+/** How long one statement may take. Every transaction sets it for itself (`transact`). */
+export const statementLimit = () => configured().statementTimeoutMs ?? 15_000;
 
 /**
  * How to connect, for core's pool and the job queue's (`QUEUE_SCHEMA`): the
  * same server, TLS and role.
  */
 export const connectionSettings = () => {
-  const { url, role, stream, applicationName, ...tls } = configured();
+  const { url, role, stream, applicationName, hyperdrive, ...tls } = configured();
 
   return {
     connectionString: url,
@@ -83,9 +97,12 @@ export const connectionSettings = () => {
     ...(stream ? { stream } : {}),
     // Set when the connection starts: a role that can't be taken refuses the
     // connection instead of leaving it acting as the login (which may bypass RLS).
-    ...(role ? { options: `-c role=${checkedRole(role)}` } : {}),
+    ...(role && !hyperdrive ? { options: `-c role=${checkedRole(role)}` } : {}),
   };
 };
+
+/** Whether a connection takes statements before it has answered the ones it got (`openPool`). */
+export const isPipelined = () => !configured().hyperdrive;
 
 /**
  * How much longer than its statement may take an answer is waited for. Postgres ends a slow
@@ -99,20 +116,24 @@ const losses = new WeakMap<PoolClient, Error>();
 
 export const lossOf = (client: PoolClient) => losses.get(client);
 
-/** A pool of connections, with `changes` to core's settings; whoever opens it ends it. */
+/**
+ * A pool of connections, with `changes` to core's settings; whoever opens it ends it. Statements go
+ * out as they are asked for, in order, without waiting for the answers before them, but not through
+ * Hyperdrive: Cloudflare doesn't say it takes several transactions' worth of them at once.
+ */
 export const openPool = (changes: PoolConfig = {}) => {
-  const { poolMax, statementTimeoutMs = 15_000, onIdleError } = configured();
+  const { poolMax, onIdleError, hyperdrive } = configured();
+  const limit = statementLimit();
 
   const pool = new Pool({
     ...connectionSettings(),
-    // Statements go out as they are asked for, in order, without waiting for the answers before them.
-    pipeline: true,
+    pipeline: isPipelined(),
     max: poolMax ?? 10,
     idleTimeoutMillis: 30_000,
     // With every connection taken, a call fails instead of waiting for ever.
     connectionTimeoutMillis: 15_000,
-    statement_timeout: statementTimeoutMs,
-    query_timeout: statementTimeoutMs + ANSWER_MS,
+    ...(hyperdrive ? {} : { statement_timeout: limit }),
+    query_timeout: limit + ANSWER_MS,
     ...changes,
   });
 
@@ -131,19 +152,59 @@ export const openPool = (changes: PoolConfig = {}) => {
   return pool;
 };
 
-const connected = perHost((): { pool: Pool; database: Database } | null => null);
+/** A Worker holds six connections at once, and calls out need one. */
+const MAX_PER_REQUEST = 5;
+
+type Connected = Parameters<Pool['connect']>[0];
+
+/**
+ * The pool core queries. A Worker's request may not use a socket another request opened, so inside
+ * `perRequest` it connects through a small pool of that request's own, and Hyperdrive keeps the
+ * connections to Postgres. Anywhere else (Node, the background Durable Object, scripts, tests) it
+ * is one pool, open until `closeDb`.
+ */
+class RequestPool extends Pool {
+  private shared: Pool | null = null;
+
+  private own() {
+    const request = requests.getStore();
+
+    if (!request) return (this.shared ??= openPool());
+
+    request.pool ??= openPool({
+      max: Math.min(configured().poolMax ?? MAX_PER_REQUEST, MAX_PER_REQUEST),
+    });
+
+    return request.pool;
+  }
+
+  /** `query` connects through this too. */
+  override connect(): Promise<PoolClient>;
+  override connect(callback: Connected): void;
+  override connect(callback?: Connected) {
+    return callback ? this.own().connect(callback) : this.own().connect();
+  }
+
+  /** Lets go of the shared connections, and answers with the pool they are in. */
+  release() {
+    const { shared } = this;
+
+    this.shared = null;
+
+    return shared;
+  }
+}
+
+let connected: { pool: RequestPool; database: Database } | null = null;
 
 const connection = () => {
-  const open = connected.get();
+  if (connected) return connected;
 
-  if (open) return open;
+  const pool = new RequestPool();
 
-  const pool = openPool();
-  const next = { pool, database: drizzle(pool, { schema, casing: 'snake_case' }) };
+  connected = { pool, database: drizzle(pool, { schema, casing: 'snake_case' }) };
 
-  connected.set(next);
-
-  return next;
+  return connected;
 };
 
 export const getPool = (): Pool => connection().pool;
@@ -159,9 +220,57 @@ export const rootDb = (): Database => connection().database;
  */
 export const db = (): Db => openScope()?.tx ?? rootDb();
 
-export const closeDb = async () => {
-  const current = connected.get();
+/**
+ * Called once at startup (and by tests) before `db()` is used. It forgets the connections made
+ * before: a Durable Object that starts anew in the same process can neither use nor end them.
+ */
+export const configureDb = (next: DbOptions) => {
+  processOptions = next;
+  connected?.pool.release();
+};
 
-  connected.clear();
-  await current?.pool.end();
+export const closeDb = async () => {
+  await connected?.pool.release()?.end();
+};
+
+/**
+ * Runs one Worker's request with connections of its own, made with `options` (else those of
+ * `configureDb`). They end once everything that held them (`holdRequestPool`) has let go.
+ */
+export const perRequest = <T>(run: () => Promise<T>, options: DbOptions | null = null) =>
+  requests.run({ options, pool: null, holds: 0 }, run);
+
+/** Whether a Worker's request runs, which may keep nothing open for the next one. */
+export const inRequest = () => requests.getStore() !== undefined;
+
+const endPool = async (request: Request) => {
+  const { pool } = request;
+
+  request.pool = null;
+  await pool?.end();
+};
+
+/** Ends the request's connections, those in use once they are given back. Later work opens new ones. */
+export const endRequestPool = async () => {
+  const request = requests.getStore();
+
+  if (request) await endPool(request);
+};
+
+/**
+ * Keeps the request's connections open until the function it answers with is called, once. The last
+ * to let go ends them, also when it began to hold them after everything before had let go.
+ */
+export const holdRequestPool = () => {
+  const request = requests.getStore();
+
+  if (request) request.holds += 1;
+
+  return async () => {
+    if (!request) return;
+
+    request.holds -= 1;
+
+    if (!request.holds) await endPool(request);
+  };
 };

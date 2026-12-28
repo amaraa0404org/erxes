@@ -74,31 +74,17 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
   wrangler vpc service create erxes-postgres --type tcp --tcp-port 5432 --app-protocol postgresql \
     --ipv4 <postgres> --tunnel-id <id>
   ```
-- **Pooler** (optional): every open organisation has a core with up to 4 connections of its own. Above a
-  few dozen, run PgBouncer for core alone on Postgres's network and bind it as `POOLER` beside
-  `POSTGRES`; without that line cores connect to Postgres. The background core always does, for `LISTEN`.
+- **Hyperdrive** lends requests their connections to Postgres. Create one for core and, with sign-in at
+  its own address, one for that, and put each id in its `wrangler*.jsonc`; `worker:deploy` stops without
+  one. The login must be the runtime role itself (`erxes_app`; for sign-in the role
+  `pnpm db:sign-in-role` makes): Hyperdrive takes no other role after it logs in, and core refuses one
+  that bypasses row level security. A saved answer could be old, so `--caching-disabled`.
   ```sh
-  wrangler vpc service create erxes-core-pooler --type tcp --tcp-port 6432 --ipv4 <pooler> --tunnel-id <id>
+  wrangler hyperdrive create erxes-core --service-id <postgres-service> --database erxes \
+    --user erxes_app --password <password> --caching-disabled --origin-connection-limit 40
   ```
-  `auth_file` holds the runtime role alone, with its password hash from `pg_authid`. Stop it with
-  `SIGINT` (`stop_signal` in Compose), which lets open transactions finish; on `SIGTERM` it waits for
-  every core to leave.
-  ```ini
-  [databases]
-  erxes = host=<postgres> connect_query='set statement_timeout = 15000'
-  [pgbouncer]
-  listen_addr = 0.0.0.0
-  auth_type = scram-sha-256
-  auth_file = /etc/pgbouncer/userlist.txt
-  pool_mode = transaction
-  default_pool_size = 40
-  max_db_connections = 40
-  max_client_conn = 2000
-  query_wait_timeout = 60
-  idle_transaction_timeout = 300
-  server_login_retry = 1
-  ignore_startup_parameters = extra_float_digits,statement_timeout
-  ```
+  The background core connects to Postgres itself, through `POSTGRES`, for `LISTEN`: up to 14
+  connections, and as many again for up to two hours after a deploy.
 - **Files**: `wrangler r2 bucket create erxes-files`.
 - **Email**: `wrangler email sending enable <domain>`, then in `apps/api/wrangler.jsonc` a
   `send_email` binding named `EMAIL`, `EMAIL_DRIVER=cloudflare` and an `EMAIL_FROM` on that domain.
@@ -107,7 +93,8 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
   `erxes_failures`: the organisation (`index1`), the procedure, route or queue (`blob1`) and the code
   (`blob2`). Turn Analytics Engine on once in the dashboard, or take the binding `FAILURES` out.
 - **Core**: set `APP_URL` in `apps/api/wrangler.jsonc`, and `CORE_LOCATION` to the region nearest to
-  Postgres (a request makes 10 to 30 calls to it, so distance is what makes it slow). Run `pnpm db:migrate` from a computer that
+  Postgres, where the background core starts. Smart Placement moves requests there by itself. Run
+  `pnpm db:migrate` from a computer that
   reaches Postgres, then `pnpm --filter @erxes/api worker:deploy --secrets-file <file>`. The file
   holds `DATA_URL` (as `erxes_app`, any host name), `CORE_JWT_SECRET`, `CORE_ENCRYPTION_KEY`,
   `CORE_SIGNING_KEY` and `CORE_PLUGIN_KEYS`. It deploys `compute` first. Finish the first-run setup
@@ -126,28 +113,27 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
   when one is wrong. Then `wrangler secret put SIGN_IN_URL --name erxes-core` turns it
   on, and `wrangler secret delete` off.
 - **Workspaces had addresses of their own before**: [Moving to a new address](../docs/moving-address.md).
-- **Plugins**: each plugin's `README.md`. Hyperdrive reaches Postgres through its VPC service, with
-  one configuration per plugin role. Create it with `--caching-disabled`: a saved answer could be
-  old, or another organisation's.
+- **Plugins**: each plugin's `README.md`. Each has a Hyperdrive of its own, with the plugin's role
+  and `--caching-disabled`.
 - Starting a plugin takes more than the 10 ms of CPU the free Workers plan gives a request.
-- **Again**: deploy at any time. Each deploy of core starts its own cores, takes calls once those are
-  ready (up to half a minute), and lets the old ones finish what they began, for up to two hours. For
-  that time both have connections to Postgres. A migration must suit the running code too: it is
-  applied before the deploy.
-- **A core that can't start** undoes itself: `worker:deploy` waits until `/core/health` at web's address
-  says `running` for the new version: its background core and one that serves people have started. After
-  two and a half minutes it puts core and `compute` back, says why and fails. When somebody else has
-  deployed since, it leaves theirs alone. Until then the cores before answer the organisations they served already; one nobody
-  used gets errors. `--only-core` leaves `compute` as it is.
-- **Going back** later: `wrangler rollback <version>` in `apps/api`, whose `wrangler.jsonc` gives running
-  cores their time. The older version does the jobs again within three minutes, and keeps them.
+- **Again**: deploy at any time. The new version answers requests at once. Its background core takes over
+  the jobs, live updates and agents within a minute, and the one before finishes what it began, for up
+  to two hours. A migration must suit the running code too: it is applied before the deploy.
+- **A core that can't answer** undoes itself: `worker:deploy` waits until `/core/health` at web's address
+  says `running` for the new version: it loaded and reached Postgres. After a minute it puts core and
+  `compute` back, says why and fails; people get errors until then. When somebody else has deployed
+  since, it leaves theirs alone. `--only-core` leaves `compute` as it is.
+- **Going back** later: `wrangler rollback <version>` in `apps/api`, whose `wrangler.jsonc` gives the
+  background core its time. The older version does the jobs again within three minutes, and keeps them.
   To a version without `/core/health`, add `--durable-objects-code-update-mode immediate`: it doesn't
-  know about deploys, and the newer background core would go on beside it.
-- **Watch `/core/health`**: it answers 503 once the live core has said nothing for three minutes.
+  know about deploys, and the newer background core would go on beside it. The sign-in server can't go
+  back to a version that ran in a Durable Object: deploy that code again instead.
+- **Watch `/core/health`**: it answers 503 when requests can't reach Postgres. A background core that
+  can't start shows in the log (`a core could not start`), not here.
 - **Logs**: read the stored ones (Observability in Cloudflare's dashboard). `wrangler tail` and the
   dashboard's live view count as a code update, once when they start and once when they stop: two hours
-  after each, every core that ran then starts anew. `worker:deploy` listens only to a core that hasn't
-  started within 45 seconds.
+  after each, the background core that ran then starts anew. `worker:deploy` listens only when the new
+  version hasn't answered within 20 seconds.
 
 ## Updating
 

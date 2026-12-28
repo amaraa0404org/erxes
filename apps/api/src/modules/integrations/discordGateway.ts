@@ -1,7 +1,8 @@
-import { integrationSubscriptions, perHost, withOrg, withSystem } from '@erxes/core-db';
+import { integrationSubscriptions, withOrg, withSystem } from '@erxes/core-db';
 import { and, eq, gt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { sha256 } from '~/lib/crypto';
+import { serverState } from '~/lib/serverState';
 import { logger } from '~/logger';
 import type { AppEvent } from '@erxes/plugin-sdk/integrations';
 import { openOrg } from '~/modules/plans/standing';
@@ -270,7 +271,5 @@ class DiscordGateway {
   }
 }
 
-const gateway = perHost(() => new DiscordGateway());
-
 /** This server's gateway sessions. */
-export const discordGateway = () => gateway.get();
+export const discordGateway = serverState(() => new DiscordGateway());

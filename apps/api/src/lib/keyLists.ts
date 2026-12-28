@@ -1,5 +1,3 @@
-/** Settings that hold several keys. They need no other setting, so the Worker's route reads them too. */
-
 /** Secrets set as one text, with commas, spaces or lines between them. */
 export const secretsIn = (text = '') => text.split(/[\s,]+/).filter(Boolean);
 

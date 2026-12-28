@@ -10,8 +10,13 @@ import { signInRoleSql } from '../modules/signInServer/signInRole';
  */
 export const TEST_RUNTIME_ROLE = 'erxes_core_test_runtime';
 
+/** Its login, which Hyperdrive uses: the tests' other connections take the role after they log in. */
+export const RUNTIME_PASSWORD = 'runtime-pass';
+
 /** The sign-in server's own role (`pnpm db:sign-in-role`), as production makes it. */
 export const TEST_SIGN_IN_ROLE = 'erxes_core_test_sign_in';
+
+export const SIGN_IN_PASSWORD = 'sign-in-pass';
 
 /** The Postgres server the API tests run on. Without it the run fails, it never skips. */
 export const testServerUrl = () => {
@@ -86,7 +91,10 @@ export const setup = async (project: TestProject) => {
       `
         DO $$ BEGIN
           IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${TEST_RUNTIME_ROLE}') THEN
-            CREATE ROLE ${TEST_RUNTIME_ROLE} NOLOGIN NOBYPASSRLS NOSUPERUSER;
+            CREATE ROLE ${TEST_RUNTIME_ROLE} NOBYPASSRLS NOSUPERUSER;
+          END IF;
+          IF NOT (SELECT rolcanlogin FROM pg_roles WHERE rolname = '${TEST_RUNTIME_ROLE}') THEN
+            ALTER ROLE ${TEST_RUNTIME_ROLE} LOGIN PASSWORD '${RUNTIME_PASSWORD}';
           END IF;
         END $$;
         GRANT ${TEST_RUNTIME_ROLE} TO current_user;
@@ -99,7 +107,7 @@ export const setup = async (project: TestProject) => {
     await runMigrations({});
     await closeDb();
     await admin(databaseUrl(url, template), `SELECT core_grant_runtime('${TEST_RUNTIME_ROLE}')`);
-    await admin(databaseUrl(url, template), signInRoleSql(TEST_SIGN_IN_ROLE, 'sign-in-pass'));
+    await admin(databaseUrl(url, template), signInRoleSql(TEST_SIGN_IN_ROLE, SIGN_IN_PASSWORD));
   }
 
   return async () => {

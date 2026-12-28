@@ -1,7 +1,7 @@
-import { perHost } from '@erxes/core-db';
 import { SNS_MESSAGE_TYPES, SNS_SIGNATURE_VERSIONS } from '@erxes/core-db/emailEnums';
 import { z } from 'zod';
 import { createPublicKey, type KeyObject, verify } from '~/lib/crypto';
+import { keptFor } from '~/lib/kept';
 import { requestOutbound } from '~/lib/outbound';
 import type { DeliveryEvent } from './apply';
 
@@ -35,7 +35,7 @@ export type SnsMessage = z.infer<typeof SnsMessage>;
  * SNS's signing certificates by address, kept for the process's life (AWS
  * rotates them under new addresses). Read once, from `sns.<region>.amazonaws.com` only.
  */
-export const snsCertificates = perHost(() => new Map<string, Promise<KeyObject>>());
+export const snsCertificates = keptFor<KeyObject>();
 
 const fetchCertificate = async (url: string) => {
   const answer = await requestOutbound(url, {
@@ -49,23 +49,6 @@ const fetchCertificate = async (url: string) => {
   if (answer.status !== 200) throw new Error(`SNS certificate ${url} answered ${answer.status}`);
 
   return createPublicKey(answer.body.toString('utf8'));
-};
-
-const certificate = (url: string) => {
-  const certificates = snsCertificates.get();
-  const kept = certificates.get(url);
-
-  if (kept) return kept;
-
-  // A failed read is forgotten, so the next message reads it again.
-  const read = fetchCertificate(url).catch((error: unknown) => {
-    certificates.delete(url);
-    throw error;
-  });
-
-  certificates.set(url, read);
-
-  return read;
 };
 
 /** The fields SNS signs, in its order, each as `name\nvalue\n`. */
@@ -94,7 +77,8 @@ const signedText = (message: SnsMessage) => {
 
 /** SNS's signature (RSA, SHA-1 for version 1, SHA-256 for 2) against its certificate. */
 export const isSnsSignature = async (message: SnsMessage) => {
-  const key = await certificate(message.SigningCertURL);
+  const address = message.SigningCertURL;
+  const key = await snsCertificates.read(address, () => fetchCertificate(address));
 
   try {
     return verify(

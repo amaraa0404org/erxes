@@ -1,7 +1,7 @@
-import { type Db, emailSettings, perHost, secrets, withOrg } from '@erxes/core-db';
+import { type Db, emailSettings, secrets, withOrg } from '@erxes/core-db';
 import type { EMAIL_DELIVERY_PROVIDERS } from '@erxes/core-db/emailEnums';
 import { eq } from 'drizzle-orm';
-import { createTransport, type Transporter } from 'nodemailer';
+import { createTransport, type SendMailOptions, type Transporter } from 'nodemailer';
 import { config } from '~/config';
 import { hmacSha256Bytes } from '~/lib/crypto';
 import { bindings } from '~/lib/platform';
@@ -27,9 +27,8 @@ export const serverProvider = (): DeliveryProvider => {
   return /^email-smtp\.[a-z0-9-]+\.amazonaws\.com$/.test(host) ? 'ses' : 'smtp';
 };
 
-const serverTransports = perHost(() => new Map<string, Transporter>());
-
-const makeServerTransport = () => {
+/** How the server itself sends email; null where nothing is set up, or it only logs. */
+export const serverTransport = () => {
   if (config.email.driver === 'smtp') {
     return config.email.smtpUrl ? createTransport(config.email.smtpUrl) : null;
   }
@@ -39,15 +38,16 @@ const makeServerTransport = () => {
   return config.email.driver === 'cloudflare' && sendMail ? cloudflareMail(sendMail) : null;
 };
 
-/** How the server itself sends email; null where nothing is set up, or it only logs. */
-export const serverTransport = () => {
-  const kept = serverTransports.get();
-  const key = `${config.email.driver} ${config.email.smtpUrl}`;
-  const transport = kept.get(key) ?? makeServerTransport();
-
-  if (transport) kept.set(key, transport);
-
-  return transport;
+/**
+ * Sends one email and lets its connection go. No transport outlives the email it is made for: on
+ * Workers the next request can't use a connection this one opened.
+ */
+export const sendThrough = async (transport: Transporter, mail: SendMailOptions) => {
+  try {
+    await transport.sendMail(mail);
+  } finally {
+    transport.close();
+  }
 };
 
 /** Amazon SES's SMTP password for an IAM secret access key (AWS's published derivation, version 4). */
@@ -117,37 +117,6 @@ export const transportFor = async (settings: MailServer, secret: string) => {
   });
 };
 
-/** A transport stays for 10 minutes, or until the settings change, then the address is looked up again. */
-const KEEP_MS = 10 * 60_000;
-
-const transports = perHost(
-  () => new Map<string, { version: string; until: number; transport: Transporter }>(),
-);
-
-/**
- * The transport kept under `key` (the organisation's settings, or a connection) while its
- * `version` (when it was last changed) stays, else a new one to `server`.
- */
-export const keptTransport = async (
-  key: string,
-  version: string,
-  server: MailServer,
-  secret: string,
-) => {
-  const kept = transports.get();
-  const cached = kept.get(key);
-
-  if (cached?.version === version && cached.until > Date.now()) return cached.transport;
-
-  cached?.transport.close();
-
-  const transport = await transportFor(server, secret);
-
-  kept.set(key, { version, until: Date.now() + KEEP_MS, transport });
-
-  return transport;
-};
-
 /** The organisation's own settings and their sealed secret; null: it sends through the server's. */
 export const ownSettingsAndSecret = async (client: Db) => {
   const [found] = await client
@@ -165,14 +134,7 @@ export const orgTransport = async (orgId: string) => {
 
   if (!found) return null;
 
-  const { settings } = found;
+  const { settings, secret } = found;
 
-  const transport = await keptTransport(
-    `org:${orgId}`,
-    settings.updatedAt.toISOString(),
-    settings,
-    openSecret(found.secret),
-  );
-
-  return { settings, transport };
+  return { settings, transport: await transportFor(settings, openSecret(secret)) };
 };

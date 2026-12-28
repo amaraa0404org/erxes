@@ -5,6 +5,8 @@ import type {
   Extension,
   HarnessSettings,
 } from '@earendil-works/pi-durable';
+import type { AgentRunUsage } from '@erxes/core-contract';
+import type { z } from 'zod';
 import { modelsFor } from '~/modules/assistant/providers';
 
 /** One conversation of an agent: its organisation, and the key the agent names it by, such as a thread id. */
@@ -12,6 +14,8 @@ export interface AgentScope {
   orgId: string;
   key: string;
 }
+
+export type RunUsage = z.output<typeof AgentRunUsage>['usage'];
 
 export type UsedBy =
   | { source: 'assistant'; userId: string }
@@ -47,6 +51,8 @@ export const READ_ONLY_SETUP: Omit<AgentSetup, 'usedBy' | 'extensions'> & { exte
 export interface Agent {
   name: string;
   setup(scope: AgentScope): Promise<AgentSetup>;
+  /** Hears why a run nobody waits for ended without an answer, and the tokens it used. */
+  failed?: (scope: AgentScope, reason: string, usage: RunUsage) => Promise<unknown>;
 }
 
 const MADE_PREFIX = 'agent.';

@@ -1,16 +1,9 @@
-import { AgentFailed, type coreContract } from '@erxes/core-contract';
+import type { coreContract } from '@erxes/core-contract';
 import { db, requestOrgId, withOrg } from '@erxes/core-db';
 import type { InferContractRouterInputs } from '@orpc/contract';
 import { sessionMember } from '~/modules/apiKeys/apiKeys.service';
 import { audited, recordOf, scoped, unscoped } from '~/orpc';
-import {
-  agentDetails,
-  agentOrThrow,
-  createAgent,
-  listAgents,
-  notifyRun,
-  updateAgent,
-} from './agents.service';
+import { agentDetails, agentOrThrow, createAgent, listAgents, updateAgent } from './agents.service';
 import { madeAgentName } from './agent';
 import { conversationsOf, openChat, restartConversation, tryKey } from './agentChats.service';
 import {
@@ -27,41 +20,31 @@ import { askAgent, startRun } from './agentRun';
 import { removeAgent as removeConversation, stopAgent } from './host';
 import { storageKeyOf } from './openHarness';
 import { agentNamed } from './names';
-import { conversationRuns, type RunUsage, whenUnanswered } from './runs';
+import { conversationRuns } from './runs';
 import { busy } from './storage';
 import { refuseRun } from './usage';
 
 type Submit = InferContractRouterInputs<typeof coreContract>['agents']['submit'];
 
-/** A plugin's message into one conversation of an agent; the run goes on after this returns. */
+/**
+ * A plugin's message into one conversation of an agent. The run goes on after this returns, and
+ * tells the plugin how it ended (`madeAgent`).
+ */
 const submitToAgent = async ({ id, key, customerId, text, requestId }: Submit) => {
   const orgId = requestOrgId();
 
   await refuseRun(orgId, await withOrg(orgId, (tx) => agentOrThrow(tx, id)));
 
-  const chat = await withOrg(orgId, (tx) =>
-    openChat(tx, { agentId: id, key, customerId: customerId ?? null }),
-  );
+  await withOrg(orgId, (tx) => openChat(tx, { agentId: id, key, customerId: customerId ?? null }));
 
   const scope = { orgId, key };
   const agent = agentNamed(madeAgentName(id));
 
-  const submission = await startRun(agent, scope, {
+  await startRun(agent, scope, {
     type: 'input',
     content: text,
     ...(requestId ? { requestId } : {}),
   }).catch(busy);
-
-  // An answer reaches the plugin from the run (madeAgent); a run that ends without one, from here.
-  const failed = async (reason: string, usage: RunUsage) => {
-    await notifyRun(
-      orgId,
-      'core.agent.failed',
-      AgentFailed.parse({ agentId: id, plugin: chat.plugin, key, reason, usage }),
-    );
-  };
-
-  whenUnanswered(submission, { orgId, storageKey: storageKeyOf(agent, key) }, failed);
 
   return { ok: true as const };
 };

@@ -34,7 +34,7 @@ const Question = z.object({
   cookie: z.string(),
 });
 
-const cookieName = async () => (await auth.get().$context).createAuthCookie('passkey').name;
+const cookieName = async () => (await auth().$context).createAuthCookie('passkey').name;
 
 /** Signed in, a question is one session's: nobody else's answer to it counts. */
 const subjectOf = (purpose: Purpose, person?: Person) =>
@@ -71,7 +71,7 @@ const assertPasskeys = () => {
 export const askPasskey = async () => {
   assertPasskeys();
 
-  const { api } = auth.get();
+  const { api } = auth();
 
   return asQuestion(
     await api.generatePasskeyAuthenticationOptions({ headers: new Headers(), returnHeaders: true }),
@@ -82,7 +82,7 @@ export const askPasskey = async () => {
 /** Checks what the device signed. Better Auth starts a session of the passkey's owner with it. */
 const check = async (cookie: string, answer: Inputs['signInWithPasskey']['answer']) => {
   const { headers, response } = await answered(
-    auth.get().api.verifyPasskeyAuthentication({
+    auth().api.verifyPasskeyAuthentication({
       body: { response: { ...answer, clientExtensionResults: {} } },
       headers: new Headers({ cookie }),
       returnHeaders: true,
@@ -121,7 +121,7 @@ export const askOwnPasskey = async (context: CoreContext) => {
   assertPasskeys();
 
   return asQuestion(
-    await auth.get().api.generatePasskeyAuthenticationOptions({
+    await auth().api.generatePasskeyAuthenticationOptions({
       headers: sessionHeaders(httpOf(context).req),
       returnHeaders: true,
     }),
@@ -162,7 +162,7 @@ export const setUpPasskey = async (context: CoreContext, person: Person) => {
 
   return asQuestion(
     await answered(
-      auth.get().api.generatePasskeyRegistrationOptions({
+      auth().api.generatePasskeyRegistrationOptions({
         headers: sessionHeaders(httpOf(context).req),
         returnHeaders: true,
       }),
@@ -186,7 +186,7 @@ export const addPasskey = async (
   const transports = answer.response.transports?.filter(isTransport);
 
   const made = await answered(
-    auth.get().api.verifyPasskeyRegistration({
+    auth().api.verifyPasskeyRegistration({
       body: { name, response: { ...answer, response: { ...answer.response, transports } } },
       headers: new Headers({ cookie: `${session}; ${cookie}` }),
     }),

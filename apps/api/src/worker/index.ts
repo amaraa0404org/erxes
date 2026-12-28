@@ -1,48 +1,46 @@
-import { patternsIn } from '@erxes/core-contract/oldAddresses';
 import { env } from 'cloudflare:workers';
-import { pemKeysIn, secretsIn } from '~/lib/keyLists';
-import { awakeCore } from './awakeCore';
-import { answersCalls, coreNamed, deploysCore, isSettled } from './cores';
-import { BACKGROUND, coreFor, type RouteSettings } from './route';
+import { backgroundCore, backgroundName, objectNamed } from './cores';
+import { httpWorker } from './httpWorker';
 
 export { Core } from './core';
 
-const SETTINGS: RouteSettings = {
-  jwtSecrets: [env.CORE_JWT_SECRET, ...secretsIn(env.CORE_JWT_SECRETS_RETIRED)],
-  signingKeys: [env.CORE_SIGNING_KEY, env.CORE_SIGNING_KEYS_RETIRED].flatMap(pemKeysIn),
-  oldUrls: patternsIn(env.APP_URLS_RETIRED),
-};
+const http = httpWorker(async () => (await import('./server')).app);
 
 /**
- * `/core/health`: 503 once the deployed core has said nothing for three minutes. Few people would
- * notice at first, because the cores before it go on (`Core.fetch`). `running`: whether the version
- * that answers has taken over and answers people's calls. Once it has settled only the first is
- * asked: whoever watches this address would keep a public core awake.
+ * The answers that stay open and tell what the background core hears or runs. It feeds them until
+ * core has a Worker for live updates (apps/api/AGENTS.md). By their exact paths: an app
+ * that asks for `text/event-stream`, as MCP clients do, is answered here like any other.
  */
+const isStream = (path: string) =>
+  path === '/core/v1/stream' ||
+  path === '/core/v1/personal/stream' ||
+  /^\/core\/v1\/assistant\/threads\/[^/]+\/watch$/.test(path);
+
+/** `/core/health`: whether this version answers requests, its database too. */
 const health = async () => {
-  const deploy = env.VERSION.timestamp;
-  const { running, isHeard } = await deploysCore().deploys();
-  const isRunning = running === deploy && (isSettled(deploy) || (await answersCalls(deploy)));
+  const running = await http.isRunning();
 
   return Response.json(
-    { running: isRunning, version: env.VERSION.id },
-    { status: isHeard ? 200 : 503, headers: { 'Cache-Control': 'no-store' } },
+    { running, version: env.VERSION.id },
+    { status: running ? 200 : 503, headers: { 'Cache-Control': 'no-store' } },
   );
 };
 
 /**
- * Core on Cloudflare Workers. Each request goes to one of core's Durable Objects (`coreFor`), and
- * each of those is a server as `src/main.ts` starts one in Node. It has no address of its own:
- * web's Worker is bound to it (apps/web/wrangler.jsonc).
+ * Core on Cloudflare Workers: the app `src/main.ts` serves in Node, answered by the Worker itself.
+ * What outlives a request runs in the background core (`Core`). It has no address of its own: web's
+ * Worker is bound to it (apps/web/wrangler.jsonc).
  */
 export default {
-  fetch: async (request: Request) => {
-    if (new URL(request.url).pathname === '/core/health') return health();
+  fetch: async (request: Request, bindings: unknown, context: unknown) => {
+    const { pathname } = new URL(request.url);
 
-    const core = await awakeCore(request, await coreFor(request, SETTINGS));
+    if (pathname === '/core/health') return health();
 
-    return core.fetch(request);
+    if (isStream(pathname)) return (await backgroundCore()).fetch(request);
+
+    return http.fetch(request, bindings, context);
   },
   /** Starts the background core after a crash or a deploy; its alarm keeps it running. */
-  scheduled: () => coreNamed(BACKGROUND, env.VERSION.timestamp).wake(),
+  scheduled: () => objectNamed(backgroundName()).wake(),
 };

@@ -1,6 +1,7 @@
 import type { InputSubmissionDraft } from '@earendil-works/pi-durable';
 import { assistantThreads, type Db, enterScope, newId, withOrg } from '@erxes/core-db';
 import { fail } from '~/http/errors';
+import { afterAnswer } from '~/lib/afterAnswer';
 import { logger } from '~/logger';
 import { askAgentRun } from '~/modules/agents/agentRun';
 import { stopAgent } from '~/modules/agents/host';
@@ -16,9 +17,11 @@ import { madeArtifacts } from './tools/createArtifact';
 const log = logger.child({ component: 'assistant' });
 
 const stopReply = (orgId: string, threadId: string) => {
-  stopAgent(agentNamed(ASSISTANT_AGENT), { orgId, key: threadId }).catch((error: unknown) => {
-    log.warn({ err: error, threadId }, 'assistant: could not stop an AI employee');
-  });
+  afterAnswer(
+    stopAgent(agentNamed(ASSISTANT_AGENT), { orgId, key: threadId }).catch((error: unknown) => {
+      log.warn({ err: error, threadId }, 'assistant: could not stop an AI employee');
+    }),
+  );
 };
 
 export const askTeamAgent = async (

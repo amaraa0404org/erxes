@@ -113,28 +113,32 @@ automation webhooks). Code that only one deployment needs is an extension (`src/
 
 `src/main.ts` starts core in Node, `src/worker/index.ts` on Workers; both run the same app.
 
-- There, core is Durable Objects (`src/worker/core.ts`): one per organisation, a few for calls
-  without a session (`coreFor`, `src/worker/route.ts`), and `background`, which takes jobs off the
-  queue, runs schedules and hears Postgres's notices, then passes each to its organisation's core.
-  Jobs marked `anywhere` (deliveries to plugins) it runs itself, so they wake nobody.
-- Every deploy has its own cores (`servingCore`, `src/worker/cores.ts`). A call goes to the new one
-  once it has started on the new code, and to the old one until then; the old ones end what they
-  began: calls, jobs, agents. So for a while two servers run one organisation, as in Node: what they
-  must agree on is in Postgres, and one tells the other with a notice (`core_live`). A message for a
-  conversation an agent still works in goes to the core that holds it (`submit`, `src/modules/agents/agentRun.ts`).
-- An organisation's core sleeps when nobody is there: two hours after a person's last call
-  (`src/worker/awake.ts`), or about a minute after anything else woke it. It is paid for while awake,
-  and a repeating timer or an open connection keeps it so: nothing there may hold one without work.
-  While it starts, the background core answers what a person only reads. A plugin's calls go to a
-  public core unless it is awake anyway (`awakeCore`, `src/worker/awakeCore.ts`), and never to the
-  background core: Cloudflare allows 16 calls in a chain and would count its next jobs from there.
-- Several can share one process. State a module keeps goes in `perHost` (`@erxes/core-db`), one per
-  core, never in a plain module variable; a constant or a cache of pure results may.
+- There a plain Worker answers requests: `src/worker/index.ts` hands each to the Express app
+  (`serveApp`, `src/worker/serveApp.ts`). The sign-in server is one too (`src/worker/signIn`), with no
+  Durable Object and only its own modules.
+- Nothing a request opened outlives it: a socket, a timer or a promise another request waits for
+  hangs. Each request has database connections of its own (`perRequest`, `@erxes/core-db`), through
+  Hyperdrive. A module keeps finished values only, with `keptFor` (`src/lib/kept.ts`); lint fails a
+  kept promise or pool (`core/no-kept-promise`, `core/no-module-pool`). Work a request begins and
+  doesn't wait for goes to `afterAnswer` (`src/lib/afterAnswer.ts`): it has 30 seconds, on the
+  request's connections.
+- What outlives a request runs in one Durable Object, the background core (`Core`,
+  `src/worker/core.ts`): jobs and schedules, Postgres's notices (`LISTEN`, so it connects to Postgres
+  itself), Discord, agents. A request hands it messages for agents (`submitMessage`,
+  `src/modules/agents/agentRun.ts`). What that server has open is kept with `serverState`
+  (`src/lib/serverState.ts`), which Node's one server uses too.
+- Until core has a Worker for live updates, the background core also feeds browsers' streams: the
+  three paths `isStream` names in `src/worker/index.ts`. No other HTTP goes to a Durable Object
+  (`core/no-http-object`).
+- Every deploy has its own background core (`backgroundCore`, `src/worker/cores.ts`). The one before
+  takes no new jobs once the new one runs, and ends what it began. So for a while two servers run, as
+  in Node: what they must agree on is in Postgres, and one tells the other with a notice
+  (`core_live`). A message for a conversation an agent still works in goes to the server that holds it.
 - What only Workers have (the bucket, the compute runner) comes from `bindings()`
   (`src/lib/platform.ts`). Code that must differ asks `onWorkers`.
 - Calls to outside servers go through `src/lib/outbound.ts`, which has a transport for each.
-- `worker.test.ts` runs both Workers in Cloudflare's own runtime, the `workerDeploy*`
-  tests through deploys, `workerSleep` and `workerPlugins` through sleep.
+- `worker.test.ts` and `signInWorker.test.ts` run them in Cloudflare's own runtime, the
+  `workerDeploy*` tests through deploys, each a Worker of its own (`src/__tests__/workers.ts`).
 - Workers' `node:crypto` has no `argon2`, and importing it by name stops the Worker from loading:
   `src/worker/argon2.ts` stands in.
 

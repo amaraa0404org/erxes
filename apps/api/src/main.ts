@@ -1,12 +1,13 @@
 // Already loaded by `node --import` (see the file), which is what lets it patch http, express and pg.
 import { stopTracing } from '~/instrumentation';
-import { blockedIndexFunctions, closeDb, configureDb, runtimeRole } from '@erxes/core-db';
+import { blockedIndexFunctions, closeDb, configureDb } from '@erxes/core-db';
 import { createApp } from '~/app';
 import { config } from '~/config';
 import { useExtensions } from '~/extensions/extensions';
 import { extensionJobs } from '~/extensions/jobs';
 import { loadExtensions } from '~/extensions/loadExtensions';
 import { migrateAsOwner } from '~/lib/migrateDb';
+import { refuseBypassingRole } from '~/lib/runtimeRole';
 import { stopServing } from '~/lib/shutdown';
 import { loadSigningKeys } from '~/lib/signing';
 import { recoverAgents } from '~/modules/agents/recovery';
@@ -40,15 +41,7 @@ const start = async () => {
     onIdleError: (error) => log.warn({ err: error }, 'database connection failed'),
   });
 
-  // Tenant isolation relies on row level security: a role that bypasses it
-  // (superuser, BYPASSRLS) turns it off, so it is refused.
-  const role = await runtimeRole();
-
-  if (role.bypassesRls) {
-    throw new Error(
-      `the database role "${role.name}" bypasses row level security: tenant isolation is off. Set DATA_ROLE and DATA_RUNTIME_ROLE to a runtime role (.env.example), or DATA_URL to its login (pnpm db:grant <role>).`,
-    );
-  }
+  await refuseBypassingRole();
 
   const blocked = await blockedIndexFunctions();
 

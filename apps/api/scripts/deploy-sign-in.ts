@@ -11,7 +11,7 @@ import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { signInEnv } from '~/envSignIn';
 import { runCli } from './cli';
-import { run } from './wrangler';
+import { requireHyperdrive, run } from './wrangler';
 
 const { values } = parseArgs({ options: { 'secrets-file': { type: 'string' } } });
 
@@ -28,6 +28,8 @@ const check = (file: string) => {
   throw new Error(`Nothing was deployed. ${file} can't be used:\n  ${problems.join('\n  ')}`);
 };
 
+const CONFIG = 'wrangler.sign-in.jsonc';
+
 const main = async () => {
   const given = values['secrets-file'];
 
@@ -38,8 +40,9 @@ const main = async () => {
   const file = resolve(process.env.INIT_CWD ?? '.', given);
 
   check(file);
+  requireHyperdrive(CONFIG);
   run('pnpm', ['--filter', '@erxes/web', 'build:sign-in']);
-  run('wrangler', ['deploy', '-c', 'wrangler.sign-in.jsonc', '--secrets-file', file]);
+  run('wrangler', ['deploy', '-c', CONFIG, '--secrets-file', file]);
 };
 
 runCli(main);

@@ -174,9 +174,11 @@ const streamReply = async (res: ServerResponse, reply: Answer, calls: number) =>
   res.end('data: [DONE]\n\n');
 };
 
-const jsonReply = (res: ServerResponse, reply: Answer) => {
+const jsonReply = async (res: ServerResponse, reply: Answer) => {
   const text = 'text' in reply ? reply.text : '';
   const { prompt = 1, completion = 1 } = reply.tokens ?? {};
+
+  if (reply.delayMs) await sleep(reply.delayMs);
 
   res.writeHead(200, { 'content-type': 'application/json' }).end(
     JSON.stringify({
@@ -222,6 +224,7 @@ export const fakeModel = async (
   const state: {
     script: Script;
     titles: Titles;
+    titleMs: number;
     models: string[];
     owners: Record<string, string>;
     names: Record<string, string>;
@@ -229,6 +232,7 @@ export const fakeModel = async (
   } = {
     script: () => ({ text: 'Hello there' }),
     titles: firstWords,
+    titleMs: 0,
     models: ['kimi-k3', 'kimi-embedding-v1'],
     owners: {},
     names: {},
@@ -279,7 +283,7 @@ export const fakeModel = async (
       requests.push(request);
 
       const reply = isTitleRequest(request)
-        ? { text: titleOf(request, state.titles), tokens: TITLE_TOKENS }
+        ? { text: titleOf(request, state.titles), tokens: TITLE_TOKENS, delayMs: state.titleMs }
         : state.script(request);
 
       if ('status' in reply) {
@@ -287,7 +291,7 @@ export const fakeModel = async (
           .writeHead(reply.status, { 'content-type': 'application/json' })
           .end(JSON.stringify({ error: { message: reply.error, ...reply.details } }));
       } else if (request.stream) void streamReply(res, reply, requests.length);
-      else jsonReply(res, reply);
+      else void jsonReply(res, reply);
     });
   }).listen(port);
 
@@ -310,8 +314,10 @@ export const fakeModel = async (
     script: (next: Script) => {
       state.script = next;
     },
-    titles: (next: Titles) => {
+    /** What titles it answers with, and how long each takes. */
+    titles: (next: Titles, ms = 0) => {
       state.titles = next;
+      state.titleMs = ms;
     },
     models: (
       ids: string[],

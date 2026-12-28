@@ -44,7 +44,7 @@ describe('AI agents on Cloudflare Workers', { timeout: 60_000 }, () => {
     const threadId = await ask();
 
     await follow(owner(), threadId, (view) => liveText(view).includes('w9'));
-    await crash(t.ids.org);
+    await crash();
     await leaseRunsOut(threadId);
 
     // The panel watches again each time the stream ends, as a browser does.

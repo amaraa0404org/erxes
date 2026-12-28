@@ -83,6 +83,20 @@ export const areas = [
     },
   },
   {
+    // What may run in a plain Worker, where nothing a request opened outlives it.
+    files: [
+      'apps/api/src/**',
+      'packages/db/src/**',
+      'packages/integrations/src/**',
+      'packages/plugin-sdk/src/**',
+    ],
+    rules: {
+      'core/no-http-object': 'error',
+      'core/no-kept-promise': 'error',
+      'core/no-module-pool': 'error',
+    },
+  },
+  {
     // A route's summary is a short title; its rules and error codes go in description, required too.
     files: ['packages/contract/src/**'],
     rules: { 'core/route-docs': 'error' },

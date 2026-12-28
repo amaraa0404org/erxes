@@ -1,10 +1,11 @@
 import type { JobRetry } from '@erxes/core-contract';
-import { type Db, newId, perHost, type Transaction, withOrg } from '@erxes/core-db';
+import { type Db, inRequest, newId, type Transaction, withOrg } from '@erxes/core-db';
 import { withoutValues } from '@erxes/plugin-sdk/logger';
 import { sql } from 'drizzle-orm';
 import { fromDrizzle, type JobWithMetadata, type PgBoss, type Queue } from 'pg-boss';
 import { z } from 'zod';
 import { lateSince, withLateness } from '~/lib/lateness';
+import { serverState } from '~/lib/serverState';
 import { traced } from '~/logger';
 
 /**
@@ -15,11 +16,14 @@ import { traced } from '~/logger';
  * in `withOrg(orgId, ...)`. Jobs are added in the caller's transaction, so a
  * rollback drops them.
  */
-/** The connection to it, which `startJobs` or `joinJobs` (`./runner.ts`) makes. */
-export const connection = perHost((): PgBoss | null => null);
+/** This server's own, with its connections, which `startJobs` (`./runner.ts`) makes. */
+export const own = serverState((): { boss: PgBoss | null } => ({ boss: null }));
+
+/** One that only adds jobs, over the pool of whoever asks (`joinJobs`), so requests share it. */
+export const joined: { boss: PgBoss | null } = { boss: null };
 
 export const queue = () => {
-  const boss = connection.get();
+  const boss = inRequest() ? (joined.boss ?? own().boss) : (own().boss ?? joined.boss);
 
   if (!boss) throw new Error('startJobs() must run before jobs are queued');
 
@@ -50,11 +54,6 @@ export interface JobQueue {
    * `concurrency` then being its workers. Default: as above.
    */
   perGroup?: number;
-  /**
-   * It needs nothing its organisation's server keeps in memory, so the server that fetched it runs
-   * it, and the other sleeps on.
-   */
-  anywhere?: boolean;
   /** A cron schedule (UTC) that adds a job each time it comes due. */
   cron?: string;
   /** Why its jobs run in a closed organisation too (`Definition.whileClosed`). */
@@ -118,8 +117,6 @@ type Definition<P> = Handler<P> & {
   whileClosed?: string;
   /** One group's share of it (`JobQueue`). */
   perGroup?: number;
-  /** `JobQueue`'s: it only reads the database and calls out. */
-  anywhere?: boolean;
   /** A job whose row goes as soon as it succeeds, instead of staying 7 days. A failed one stays. */
   forget?: (job: Job<P>) => boolean;
   /** After the last attempt failed, in the organisation's transaction (pg-boss's dead letter queue). */
@@ -341,7 +338,6 @@ export const defineJob = <S extends z.ZodType<Record<string, unknown>, Record<st
       concurrency: definition.concurrency ?? 2,
       whileClosed,
       perGroup: definition.perGroup,
-      anywhere: definition.anywhere,
       run: (raw: RunningJob) => started(name, raw, () => handle(raw)),
     },
   ];

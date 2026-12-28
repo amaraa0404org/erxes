@@ -2,6 +2,7 @@ import { type Db, mcpServers, withOrg } from '@erxes/core-db';
 import type { Client } from '@modelcontextprotocol/client';
 import { eq, sql } from 'drizzle-orm';
 import { notFound } from '~/http/errors';
+import { workerGate } from '~/lib/workers';
 import { authHeaders, readSealed, type Sealed, saveSealed, type ServerRow } from './credentials';
 import { refreshTokens } from './oauth';
 import { McpAuthError, McpReachError, withClient } from './remote';
@@ -80,24 +81,25 @@ const endpointOf = ({ row, sealed }: Loaded) => ({
 
 const CALLS_PER_ORG = 5;
 
-const inFlight = new Map<string, number>();
+/** Of the organisations that have calls running. */
+const gates = new Map<string, ReturnType<typeof workerGate>>();
 
 const held = async <T>(orgId: string, run: () => Promise<T>) => {
-  const calls = inFlight.get(orgId) ?? 0;
+  const gate = gates.get(orgId) ?? workerGate(CALLS_PER_ORG, 0);
 
-  if (calls >= CALLS_PER_ORG) {
+  gates.set(orgId, gate);
+
+  if ((await gate.acquire(new AbortController().signal)) !== 'granted') {
     throw new McpReachError('Too many MCP tool calls at once; try again shortly');
   }
-
-  inFlight.set(orgId, calls + 1);
 
   try {
     return await run();
   } finally {
-    const left = (inFlight.get(orgId) ?? 1) - 1;
+    gate.release();
 
-    if (left > 0) inFlight.set(orgId, left);
-    else inFlight.delete(orgId);
+    // One made since the gate was dropped is another's.
+    if (gate.isIdle() && gates.get(orgId) === gate) gates.delete(orgId);
   }
 };
 

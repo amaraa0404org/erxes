@@ -1,4 +1,3 @@
-import { perHost } from '@erxes/core-db';
 import {
   CUSTOMER_TOKEN_SCHEME,
   PEOPLE_ONLY_EXTENSION,
@@ -7,6 +6,7 @@ import {
   READS_EXTENSION,
 } from '@erxes/core-contract';
 import { z } from 'zod';
+import { keptFor } from '~/lib/kept';
 import { requestOutbound } from '~/lib/outbound';
 import { logger } from '~/logger';
 import type { InstalledPlugin } from './plugins';
@@ -259,34 +259,26 @@ const read = async ({ plugin, audience, apiUrl, address }: Source): Promise<Plug
   );
 };
 
-const documents = perHost(
-  () => new Map<string, { until: number; procedures: Promise<PluginProcedure[]> }>(),
-);
+const documents = keptFor<PluginProcedure[]>(FRESH_MS);
 
-const proceduresOf = (
+const proceduresOf = async (
   { name: plugin, apiUrl, docs }: InstalledPlugin,
   audience: PluginAudience,
 ) => {
   const doc = docs[audience];
 
-  if (!apiUrl || !doc) return Promise.resolve([]);
+  if (!apiUrl || !doc) return [];
 
   const address = `${trimmed(apiUrl)}${doc}`;
-  const kept = documents.get();
-  const known = kept.get(address);
 
-  if (known && known.until > Date.now()) return known.procedures;
-
-  const procedures = read({ plugin, audience, apiUrl, address }).catch((error: unknown) => {
+  try {
+    return await documents.read(address, () => read({ plugin, audience, apiUrl, address }));
+  } catch (error) {
     log.warn({ err: error, plugin, address }, 'a plugin API document could not be read');
-    kept.set(address, { until: Date.now() + RETRY_MS, procedures: Promise.resolve([]) });
+    documents.set(address, [], RETRY_MS);
 
     return [];
-  });
-
-  kept.set(address, { until: Date.now() + FRESH_MS, procedures });
-
-  return procedures;
+  }
 };
 
 /** The routes of each plugin's API document for `audience`, read at most every 5 minutes. */
