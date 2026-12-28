@@ -1,9 +1,19 @@
-import { dataTables } from '@erxes/core-db';
+import { activities, dataTables } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { purgeDeletedRecords } from '~/modules/dataExtensions/recycleBin';
 import { adminDb, useTestDatabase } from './db';
 import { useTwoOrgs } from './support';
+
+/** The projects whose value history is kept, every organisation's. */
+const remembered = async () => {
+  const rows = await adminDb()
+    .selectDistinct({ id: activities.targetId })
+    .from(activities)
+    .where(eq(activities.targetType, 'custom.project'));
+
+  return rows.map(({ id }) => id).toSorted();
+};
 
 describe('Data Extensions: the recycle bin empties itself', () => {
   useTestDatabase();
@@ -41,10 +51,11 @@ describe('Data Extensions: the recycle bin empties itself', () => {
     return recent.id;
   };
 
-  it('deletes every organisation’s records binned 30 days ago, and keeps the rest', async () => {
+  it('deletes every organisation’s records binned 30 days ago with their history, and keeps the rest', async () => {
     const acme = await binTwo(t.owner(), t.ids.org);
     const globex = await binTwo(t.other(), t.ids.otherOrg);
 
+    expect(await remembered()).toHaveLength(4);
     expect(await purgeDeletedRecords()).toBe(2);
 
     const left = async (client: ReturnType<typeof t.owner>) =>
@@ -54,6 +65,7 @@ describe('Data Extensions: the recycle bin empties itself', () => {
 
     expect(await left(t.owner())).toEqual([acme]);
     expect(await left(t.other())).toEqual([globex]);
+    expect(await remembered()).toEqual([acme, globex].toSorted());
     // Nothing more to do on the next run.
     expect(await purgeDeletedRecords()).toBe(0);
   });

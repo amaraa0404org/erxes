@@ -1,6 +1,17 @@
 import type { CursorQuery, MarkReadInput, Notification } from '@erxes/core-contract';
-import { caller, type Db, notifications } from '@erxes/core-db';
-import { and, count, eq, inArray, isNotNull, isNull, like, sql } from 'drizzle-orm';
+import { caller, type Db, notifications, users } from '@erxes/core-db';
+import {
+  and,
+  count,
+  eq,
+  getTableColumns,
+  inArray,
+  isNotNull,
+  isNull,
+  like,
+  sql,
+} from 'drizzle-orm';
+import { alias, type PgColumn } from 'drizzle-orm/pg-core';
 import { notFound } from '~/http/errors';
 import { unique } from '~/lib/contacts';
 import { keysetPage } from '~/lib/keyset';
@@ -33,6 +44,22 @@ export const matching = ({ unread, source, priority, kind }: Filters) =>
     kind ? kindFilter(kind) : undefined,
   );
 
+const actors = alias(users, 'notification_actors');
+
+/**
+ * The team member each is from. Whoever got it reads the name, whatever their role shows of the
+ * team: asked for apart, a role that hides the team is refused, and the bell with it.
+ */
+export const actorOf = {
+  table: actors,
+  columns: {
+    actorName: sql<string | null>`coalesce(nullif(${actors.fullName}, ''), ${actors.email})`,
+    actorAvatarUrl: actors.avatarUrl,
+  },
+  on: ({ actorType, actorId }: Record<'actorType' | 'actorId', PgColumn>) =>
+    and(eq(actorType, 'user'), eq(actors.id, actorId)),
+};
+
 /** The member's notifications, newest first; with `countCap`, counted up to that many. */
 export const listNotifications = async (
   client: Db,
@@ -52,8 +79,9 @@ export const listNotifications = async (
     query,
     (where, orderBy, limit) =>
       client
-        .select()
+        .select({ ...getTableColumns(notifications), ...actorOf.columns })
         .from(notifications)
+        .leftJoin(actorOf.table, actorOf.on(notifications))
         .where(where)
         .orderBy(...orderBy)
         .limit(limit),

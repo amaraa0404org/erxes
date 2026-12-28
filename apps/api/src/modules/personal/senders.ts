@@ -1,6 +1,6 @@
 import { NotificationText } from '@erxes/core-contract';
 import type { LANGUAGES } from '@erxes/core-db/enums';
-import { type Db, type notifications, plugins, users } from '@erxes/core-db';
+import { type Db, type notifications, plugins } from '@erxes/core-db';
 import { inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { unique } from '~/lib/contacts';
@@ -62,24 +62,17 @@ const said = (
 };
 
 /**
- * Each notification with who and what sent it, and a plugin's in the person's `language` when it
- * came with a translation (`data.text`). Works across workspaces: ids are nobody else's.
+ * Each notification with the plugin that sent it, whose text is in the person's `language` when it
+ * came with a translation (`data.text`).
  */
-export const withSenders = async (client: Db, rows: NotificationRow[], language?: Language) => {
+export const withPlugins = async <Row extends NotificationRow>(
+  client: Db,
+  rows: Row[],
+  language?: Language,
+) => {
   const texts = new Map(
     rows.map((row) => [row.id, NotificationText.safeParse(row.data['text']).data]),
   );
-
-  const actorIds = unique(rows.map((row) => (row.actorType === 'user' ? row.actorId : null)));
-
-  const actors = actorIds.length
-    ? await client
-        .select({ id: users.id, fullName: users.fullName, avatarUrl: users.avatarUrl })
-        .from(users)
-        .where(inArray(users.id, actorIds))
-    : [];
-
-  const actorOf = new Map(actors.map((actor) => [actor.id, actor]));
 
   const pluginOf = await pluginsNamed(
     client,
@@ -88,7 +81,6 @@ export const withSenders = async (client: Db, rows: NotificationRow[], language?
   );
 
   return rows.map((row) => {
-    const actor = row.actorType === 'user' ? actorOf.get(row.actorId ?? '') : undefined;
     const plugin = pluginOf.get(row.source);
     const text = texts.get(row.id);
     const words = plugin?.words ?? {};
@@ -97,8 +89,6 @@ export const withSenders = async (client: Db, rows: NotificationRow[], language?
       ...row,
       title: said(words, text?.title, text?.values ?? {}) ?? row.title,
       body: said(words, text?.body, text?.values ?? {}) ?? row.body,
-      actorName: actor?.fullName ?? null,
-      actorAvatarUrl: actor?.avatarUrl ?? null,
       pluginName: row.source === 'core' ? null : (plugin?.title ?? row.source),
       pluginIcon: plugin?.icon ?? null,
     };

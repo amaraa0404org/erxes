@@ -16,6 +16,12 @@ export const inOrder = <T>(items: Iterable<T>, run: (item: T, index: number) => 
     await run(item, index);
   }, Promise.resolve());
 
+/** The items in parts of at most `size`, in their order. */
+export const partsOf = <T>(items: readonly T[], size: number) =>
+  Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
+    items.slice(index * size, (index + 1) * size),
+  );
+
 /**
  * Runs `round` again while it returns true, at most `rounds` times: batched
  * deletes and paged reads that stop when a batch comes back short.

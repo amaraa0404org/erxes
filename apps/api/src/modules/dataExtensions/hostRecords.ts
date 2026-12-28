@@ -10,14 +10,13 @@ import {
   withSystem,
 } from '@erxes/core-db';
 import { textArray } from '@erxes/plugin-sdk/filter';
-import { and, eq, type SQL, sql } from 'drizzle-orm';
-import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
+import { and, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { inOrder } from '~/lib/sequence';
 import { assertRecordRight, findRecordType } from '~/modules/recordTypes/recordTypes.service';
 import { columnsOf, holdsLink, linkColumn, pluginOf } from './columns';
-import { fieldsOf, qualified, tableOf } from './definitions';
-import { removeOrphanHistory } from './valueHistory';
+import { type DataFieldRow, fieldsOf, qualified, tableIn, tableOf } from './definitions';
+import { type DueRows, withDueRows } from './dueRows';
 
 /**
  * Values and links once a record is gone: core's merged records hand theirs to the one kept,
@@ -26,23 +25,15 @@ import { removeOrphanHistory } from './valueHistory';
  * records hold are the plugin's to change.
  */
 
-/** Which record ids a cleanup is about, as a test on an id column. */
-type Gone = (id: SQL) => SQL;
-
-const byIds =
-  (ids: string[]): Gone =>
-  (id) =>
-    sql`${id} = any(${textArray(ids)})`;
-
-/** Relation fields, of any record type, that link to `recordType`'s records. */
-const linksTo = (client: Db, recordType: string) =>
+/** Relation fields, of any record type, that link to these record types' records. */
+const linksTo = (client: Db, recordTypes: string[]) =>
   client
     .select()
     .from(dataFields)
     .where(
       and(
         eq(dataFields.type, 'relation'),
-        sql`${dataFields.relation} ->> 'targetRecordType' = ${recordType}`,
+        inArray(sql`${dataFields.relation} ->> 'targetRecordType'`, recordTypes),
       ),
     );
 
@@ -51,6 +42,21 @@ const pairColumns = (side: 'source' | 'inverse') =>
   side === 'source'
     ? { theirs: sql`target_id`, mine: sql`source_id` }
     : { theirs: sql`source_id`, mine: sql`target_id` };
+
+type LinkPlace = { pairs: string; columns: ReturnType<typeof pairColumns> } | { column: SQL };
+
+/**
+ * Where core keeps a relation field's links: a many-to-many's pairs in their own table, others in
+ * a column of the field's record type. Null when the other side holds them.
+ */
+const linkOf = ({ relation, column, recordType }: DataFieldRow): LinkPlace | null => {
+  if (relation?.pairsTable)
+    return { pairs: relation.pairsTable, columns: pairColumns(relation.side) };
+
+  return relation && column && holdsLink(recordType, relation) && !pluginOf(recordType)
+    ? { column: sql`${sql.identifier(linkColumn(column))}` }
+    : null;
+};
 
 /**
  * Runs `pairs` for each many-to-many to `recordType`, and `column` for each link column that
@@ -62,26 +68,26 @@ const eachLink = async (
   pairs: (table: SQL, columns: ReturnType<typeof pairColumns>) => Promise<unknown>,
   column: (table: SQL, link: SQL) => Promise<unknown>,
 ) => {
-  const fields = await linksTo(client, recordType);
+  await inOrder(await linksTo(client, [recordType]), async (field) => {
+    const link = linkOf(field);
 
-  await inOrder(fields, async ({ relation, column: name, recordType: from }) => {
-    if (!relation) return;
+    if (!link) return;
 
-    if (relation.pairsTable) {
-      await pairs(qualified(relation.pairsTable), pairColumns(relation.side));
+    if ('pairs' in link) {
+      await pairs(qualified(link.pairs), link.columns);
 
       return;
     }
 
-    const core = holdsLink(from, relation) && name && !pluginOf(from);
-    const table = core ? await tableOf(client, from) : null;
+    const table = await tableOf(client, field.recordType);
 
-    if (table && name) await column(qualified(table), sql`${sql.identifier(linkColumn(name))}`);
+    if (table) await column(qualified(table), link.column);
   });
 };
 
-/** Clears the links core keeps to the records `gone` names: how many links and pairs went. */
-const clearLinks = async (client: Db, recordType: string, gone: Gone) => {
+/** Clears the links core keeps to these records: how many links and pairs went. */
+const clearLinks = async (client: Db, recordType: string, ids: string[]) => {
+  const gone = sql`= any(${textArray(ids)})`;
   let cleared = 0;
 
   const count = (result: { rowCount: number | null }) => {
@@ -92,19 +98,12 @@ const clearLinks = async (client: Db, recordType: string, gone: Gone) => {
     client,
     recordType,
     async (table, { theirs }) =>
-      count(await client.execute(sql`delete from ${table} where ${gone(theirs)}`)),
+      count(await client.execute(sql`delete from ${table} where ${theirs} ${gone}`)),
     async (table, link) =>
-      count(await client.execute(sql`update ${table} set ${link} = null where ${gone(link)}`)),
+      count(await client.execute(sql`update ${table} set ${link} = null where ${link} ${gone}`)),
   );
 
   return cleared;
-};
-
-const removeRows = async (client: Db, recordType: string, gone: Gone) => {
-  const table = await tableOf(client, recordType);
-
-  if (table)
-    await client.execute(sql`delete from ${qualified(table)} where ${gone(sql`record_id`)}`);
 };
 
 /**
@@ -126,7 +125,7 @@ export const removePluginRecords = async (
 
   assertRecordRight(recordType, 'update');
 
-  return { removed: await clearLinks(client, input.recordType, byIds(input.recordIds)) };
+  return { removed: await clearLinks(client, input.recordType, input.recordIds) };
 };
 
 /**
@@ -183,48 +182,91 @@ export const mergeHostValues = async (
   );
 };
 
-/** Core's record types, the table their records are in, and their recycle bin's type. */
-const CORE_RECORDS: Record<string, { table: PgTable; id: PgColumn; binned: string | null }> = {
-  'core.customer': { table: customers, id: customers.id, binned: 'customer' },
-  'core.company': { table: companies, id: companies.id, binned: 'company' },
-  'core.product': { table: products, id: products.id, binned: null },
+interface CoreRecords {
+  table: typeof customers | typeof companies | typeof products;
+  /** Their type in the recycle bin; null when they have none. */
+  binned: 'customer' | 'company' | null;
+}
+
+const CORE_RECORDS: Record<string, CoreRecords> = {
+  'core.customer': { table: customers, binned: 'customer' },
+  'core.company': { table: companies, binned: 'company' },
+  'core.product': { table: products, binned: null },
 };
 
-/** Core records deleted for good: not in their table, nor in the recycle bin. */
-const goneFromCore =
-  ({ table, id, binned }: (typeof CORE_RECORDS)[string]): Gone =>
-  (recordId) =>
-    sql`not exists (select 1 from ${table} where ${id} = ${recordId})${
-      binned
-        ? sql` and not exists (select 1 from ${trash} where ${trash.recordType} = ${binned} and ${trash.recordId} = ${recordId})`
-        : sql``
-    }`;
-
 /**
- * Housekeeping, each organisation that uses Data Extensions: values and links of core records
- * deleted for good, and the value history of custom records purged. Each organisation commits
- * on its own, so the job holds one organisation's locks at a time: one transaction over all of
- * them would fill Postgres's lock table and fail other organisations' requests.
+ * Whether row `r` names, in `id`, a core record deleted for good: not in its table, nor in the
+ * recycle bin. Asked of many organisations at once, so it is looked for in the row's own.
  */
-export const sweepRemovedRecords = async () => {
-  const tables = await withSystem('cleanup: data extension values of removed records', (tx) =>
-    tx
-      .select({ orgId: dataTables.orgId, recordType: dataTables.recordType, kind: dataTables.kind })
-      .from(dataTables),
+const goneFromCore = ({ table, binned }: CoreRecords, id: SQL) =>
+  sql`not exists (select 1 from ${table} where ${table.orgId} = r.org_id and ${table.id} = ${id})${
+    binned
+      ? sql` and not exists (select 1 from ${trash} where ${trash.orgId} = r.org_id and ${trash.recordType} = ${binned} and ${trash.recordId} = ${id})`
+      : sql``
+  }`;
+
+/** What outlived core's records in one table: its rows, or with `link` what that column holds. */
+interface Leftovers extends DueRows {
+  link?: SQL;
+}
+
+const SWEEP = 'cleanup: data extension values of removed records';
+
+/** The tables that may hold values of core's records or links to them, every organisation's. */
+const leftoversIn = async (tx: Db): Promise<Leftovers[]> => {
+  const tables = await tx.select().from(dataTables);
+  const links = await linksTo(tx, Object.keys(CORE_RECORDS));
+
+  const nameOf = new Map(
+    tables.map(({ orgId, recordType, tableName }) => [`${orgId} ${recordType}`, tableName]),
   );
 
-  const orgs = [...new Set(tables.map((table) => table.orgId))];
+  const values = tables.flatMap(({ orgId, recordType, tableName }) => {
+    const core = CORE_RECORDS[recordType];
 
-  await inOrder(orgs, (orgId) =>
-    withOrg(orgId, async (tx) => {
-      await inOrder(Object.entries(CORE_RECORDS), async ([recordType, core]) => {
-        await removeRows(tx, recordType, goneFromCore(core));
-        await clearLinks(tx, recordType, goneFromCore(core));
-      });
+    return core
+      ? [{ orgId, table: tableIn(orgId, tableName), where: goneFromCore(core, sql`r.record_id`) }]
+      : [];
+  });
 
-      const objects = tables.filter((table) => table.orgId === orgId && table.kind === 'object');
+  const held = links.flatMap((field) => {
+    const { orgId, relation, recordType } = field;
+    const core = CORE_RECORDS[relation?.targetRecordType ?? ''];
+    const link = linkOf(field);
 
-      await inOrder(objects, ({ recordType }) => removeOrphanHistory(tx, recordType));
-    }),
+    if (!core || !link) return [];
+
+    if ('pairs' in link) {
+      const where = goneFromCore(core, sql`r.${link.columns.theirs}`);
+
+      return [{ orgId, table: tableIn(orgId, link.pairs), where }];
+    }
+
+    const name = nameOf.get(`${orgId} ${recordType}`);
+    const id = sql`r.${link.column}`;
+    const where = sql`${id} is not null and ${goneFromCore(core, id)}`;
+
+    return name ? [{ orgId, table: tableIn(orgId, name), where, link: link.column }] : [];
+  });
+
+  return [...values, ...held];
+};
+
+/**
+ * Housekeeping, every organisation's: values and links of core records deleted for good. Each
+ * table commits on its own, so the job holds one organisation's locks at a time: one transaction
+ * over all of them would fill Postgres's lock table and fail other organisations' requests.
+ */
+export const sweepRemovedRecords = async () => {
+  const leftovers = await withSystem(SWEEP, leftoversIn);
+
+  await inOrder(await withDueRows(SWEEP, leftovers), ({ orgId, table, where, link }) =>
+    withOrg(orgId, (tx) =>
+      tx.execute(
+        link
+          ? sql`update ${table} r set ${link} = null where ${where}`
+          : sql`delete from ${table} r where ${where}`,
+      ),
+    ),
   );
 };

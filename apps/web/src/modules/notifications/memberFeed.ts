@@ -5,10 +5,9 @@ import {
   type PersonalNotification,
   UNREAD_MAX,
 } from '@erxes/core-contract';
-import { memberQueries, orpc } from '@erxes/core-contract/client';
+import { orpc } from '@erxes/core-contract/client';
 import { NotificationText } from '@erxes/core-contract/pluginTranslations';
 import type { QueryClient } from '@tanstack/react-query';
-import { memberName } from 'erxes-ui';
 import type { i18n as I18n } from 'i18next';
 import { liveOptions } from '~/lib/live';
 import { pluginLabel } from '~/lib/members';
@@ -68,34 +67,24 @@ const saidBy = ({ source, title, body, data }: Notification, i18n: I18n) => {
   return { title: say(text.data.title), body: text.data.body ? say(text.data.body) : body };
 };
 
-/** The rows with who and what sent them, as an account's feed has them from the server. */
-const withSenders = async (
+/** The rows with the plugins that sent them, as an account's feed has them from the server. */
+const withPlugins = async (
   reader: Reader,
   orgId: string,
   rows: Notification[],
 ): Promise<PersonalNotification[]> => {
-  const senders = rows.flatMap((row) =>
-    row.actorType === 'user' && row.actorId ? [row.actorId] : [],
-  );
-
-  const [people, pluginOf] = await Promise.all([
-    senders.length
-      ? reader.client.query(memberQueries.byIds([...new Set(senders)].toSorted()))
-      : { data: [] },
-    // Without one there is nothing to wait for.
-    rows.some(({ source }) => source !== CORE_INBOX) ? pluginsIn(reader) : null,
-  ]);
+  // Without one there is nothing to wait for.
+  const pluginOf = rows.some(({ source }) => source !== CORE_INBOX)
+    ? await pluginsIn(reader)
+    : null;
 
   return rows.map((row) => {
-    const actor = people.data.find(({ id }) => row.actorType === 'user' && id === row.actorId);
     const plugin = row.source === CORE_INBOX ? null : pluginOf?.(row.source);
 
     return {
       ...row,
       ...saidBy(row, reader.i18n),
       orgId,
-      actorName: actor ? memberName(actor) : null,
-      actorAvatarUrl: actor?.avatarUrl ?? null,
       pluginName: plugin?.name ?? null,
       pluginIcon: plugin?.icon ?? null,
     };
@@ -128,7 +117,7 @@ const readInbox = async (reader: Reader, here: Here | null, show: Show) => {
         name: here?.name ?? '',
         logoUrl: here?.logoUrl ?? null,
         unread: unreadOf(count),
-        notifications: await withSenders(reader, orgId, page.data),
+        notifications: await withPlugins(reader, orgId, page.data),
       },
     ],
     invitations: [],
@@ -180,7 +169,7 @@ export const memberFeed = (reader: Reader, here: Here | null): Feed => {
       queryFn: async ({ pageParam }) => {
         const page = await list.call({ ...pageParam, ...filtersOf(show), source });
 
-        return { ...page, data: await withSenders(reader, here?.orgId ?? '', page.data) };
+        return { ...page, data: await withPlugins(reader, here?.orgId ?? '', page.data) };
       },
     }),
     sources: () => ({

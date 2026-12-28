@@ -2,7 +2,7 @@ import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
 import { type Harness, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable';
 import { eq, sql } from 'drizzle-orm';
 import { type Db, perHost, schema, withOrg } from '@erxes/core-db';
-import { inOrder } from '~/lib/sequence';
+import { inOrder, partsOf } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { WorkspaceClosed } from '~/modules/jobs/jobs';
 import { liveHub, type LiveSignal } from '~/modules/live/hub';
@@ -293,11 +293,7 @@ export const evictConversations = async (client: Db, orgId: string, prefixes: st
   // Not awaited: closing one writes on a connection of its own while `client` holds another.
   void evictLogged(prefixes);
 
-  const chunks = Array.from({ length: Math.ceil(prefixes.length / EVICT_CHUNK) }, (_, index) =>
-    prefixes.slice(index * EVICT_CHUNK, (index + 1) * EVICT_CHUNK),
-  );
-
-  await inOrder(chunks, (chunk) => {
+  await inOrder(partsOf(prefixes, EVICT_CHUNK), (chunk) => {
     const signal = JSON.stringify({ o: orgId, k: 'agent-evict', s: chunk });
 
     return client.execute(sql`select pg_notify('core_live', ${signal})`);
