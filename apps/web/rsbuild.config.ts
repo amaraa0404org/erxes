@@ -82,9 +82,10 @@ export default defineConfig({
   },
   server: {
     port: Number(WEB_PORT) || 3500,
-    // X-Forwarded-Host tells the API the address the browser used, as nginx's Host does.
+    // X-Forwarded-Host tells the API the address the browser used, as nginx's Host does. A
+    // WebSocket gets none here, so Host stays the browser's.
     proxy: {
-      '/core': { target: API_URL, xfwd: true },
+      '/core': { target: API_URL, xfwd: true, ws: true, changeOrigin: false },
       // OAuth discovery for MCP clients, at the root as in production (deploy/nginx.conf.template).
       '/.well-known/oauth-': { target: API_URL, xfwd: true },
     },

@@ -114,7 +114,7 @@ feature, it belongs in that plugin.
    │   identity · customers · products · payments · automations · events · audit
    │
    ├── events (transactional outbox) ──► webhooks · automations · timeline · plugins
-   ├── jobs (pg-boss) · live updates (Server-Sent Events)
+   ├── jobs (pg-boss) · live updates (WebSocket)
    ▼
  PostgreSQL  core_* tables, forced row level security per organisation
    ▲

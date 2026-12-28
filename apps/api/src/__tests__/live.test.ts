@@ -1,5 +1,4 @@
 import { assistantThreads, newId } from '@erxes/core-db';
-import { LIVE_MODES } from '@erxes/core-db/enums';
 import {
   afterAll,
   afterEach,
@@ -10,17 +9,14 @@ import {
   it,
   vi,
 } from 'vite-plus/test';
-import { z } from 'zod';
 import { signAccessToken } from '~/http/session';
 import { startWorkers, stopWorkers } from '~/modules/jobs/runner';
 import { liveHub } from '~/modules/live/hub';
 import { audienceOf, say } from './broadcasts.fixture';
 import { adminDb, useTestDatabase } from './db';
-import { aMinuteLater, heard, of, openStream, startLive } from './liveStream';
+import { aMinuteLater, heard, of, openEvents, openStream, startLive } from './liveStream';
 import { settle } from './settle';
 import { useTwoOrgs } from './support';
-
-const Hello = z.object({ mode: z.enum(LIVE_MODES) });
 
 describe('live updates (/core/v1/stream)', () => {
   useTestDatabase();
@@ -39,8 +35,8 @@ describe('live updates (/core/v1/stream)', () => {
     const owner = await stream();
     const other = await stream(t.ids.otherOwner, t.ids.otherOrg);
 
-    expect(member.status).toBe(200);
-    expect(Hello.parse(JSON.parse((await member.next('hello')).data))).toEqual({ mode: 'live' });
+    expect(member.status).toBe(101);
+    expect((await member.next('hello')).data).toMatchObject({ mode: 'live', resync: true });
 
     await t.hr().notifications.create({
       userIds: [t.ids.member],
@@ -214,18 +210,23 @@ describe('live updates (/core/v1/stream)', () => {
       await t.member().auth.signOutOthers({});
       await aMinuteLater();
 
-      expect(JSON.parse((await open.next('bye')).data)).toEqual({ reason: 'session-ended' });
+      expect((await open.next('bye')).data).toEqual({ reason: 'session-ended' });
       await open.close();
     });
   });
 
-  it('limits open streams per member', async () => {
-    const streams = await Promise.all(Array.from({ length: 10 }, () => stream(t.ids.member)));
-    const extra = await stream(t.ids.member);
+  it('tells apps that chat as a member the same as events', async () => {
+    const events = await openEvents(
+      t.url('/core/v1/stream'),
+      t.headers(await t.token(t.ids.member)),
+    );
 
-    expect(streams.map((each) => each.status)).toEqual(Array.from({ length: 10 }, () => 200));
-    expect(extra.status).toBe(429);
+    expect(events).toMatchObject({ status: 200, type: 'text/event-stream; charset=utf-8' });
+    expect((await events.next('hello')).data).toMatchObject({ mode: 'live' });
 
-    await Promise.all([...streams, extra].map((each) => each.close()));
+    const customer = await t.owner().customers.create({ firstName: 'As events' });
+
+    await events.hears(`timeline:customer:${customer.id}`);
+    await events.close();
   });
 });

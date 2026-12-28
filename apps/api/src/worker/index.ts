@@ -1,8 +1,10 @@
 import { env, WorkerEntrypoint } from 'cloudflare:workers';
 import type { JobsService, RunningJob } from '~/modules/jobs/queues';
+import type { Guest } from '~/modules/live/guests';
 import { backgroundCore, backgroundName, objectNamed } from './cores';
 import { loaded } from './failedStart';
 import { httpWorker } from './httpWorker';
+import type { GuestChecks } from './live/rooms';
 
 export { Core } from './core';
 
@@ -30,14 +32,17 @@ export class JobWorker extends WorkerEntrypoint implements JobsService {
 }
 
 /**
- * The answers that stay open and tell what the background core hears or runs. It feeds them until
- * core has a Worker for live updates (apps/api/AGENTS.md). By their exact paths: an app
- * that asks for `text/event-stream`, as MCP clients do, is answered here like any other.
+ * Says whether those who listen to live updates still may, for the rooms they are in (`./live`):
+ * only a Worker bound to this entrypoint reaches it.
  */
-const isStream = (path: string) =>
-  path === '/core/v1/stream' ||
-  path === '/core/v1/personal/stream' ||
-  /^\/core\/v1\/assistant\/threads\/[^/]+\/watch$/.test(path);
+export class LiveAuth extends WorkerEntrypoint implements GuestChecks {
+  async recheck(guests: Guest[]) {
+    return (await loaded(() => import('./liveAuth'))).recheckGuests(guests);
+  }
+}
+
+/** The answer that stays open and tells what an agent in the background core does. */
+const isWatch = (path: string) => /^\/core\/v1\/assistant\/threads\/[^/]+\/watch$/.test(path);
 
 /** `/core/health`: whether this version answers requests, its database too. */
 const health = async () => {
@@ -51,8 +56,8 @@ const health = async () => {
 
 /**
  * Core on Cloudflare Workers: the app `src/main.ts` serves in Node, answered by the Worker itself.
- * Its jobs run in `JobWorker`; what else outlives a request runs in the background core (`Core`). It
- * has no address of its own: web's Worker is bound to it (apps/web/wrangler.jsonc).
+ * Its jobs run in `JobWorker`, browsers listen in `erxes-live` (`./liveStreams.ts`), and what else
+ * outlives a request runs in the background core (`Core`). It has no address of its own: web's Worker is bound to it (apps/web/wrangler.jsonc).
  */
 export default {
   fetch: async (request: Request, bindings: unknown, context: unknown) => {
@@ -60,7 +65,7 @@ export default {
 
     if (pathname === '/core/health') return health();
 
-    if (isStream(pathname)) return (await backgroundCore()).fetch(request);
+    if (isWatch(pathname)) return (await backgroundCore()).fetch(request);
 
     return http.fetch(request, bindings, context);
   },

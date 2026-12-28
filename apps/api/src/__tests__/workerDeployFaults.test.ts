@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { useTestDatabase } from './db';
-import { openStream } from './liveStream';
 import { useTwoOrgs } from './support';
 import { useWorkers } from './workers';
 
@@ -14,7 +13,11 @@ describe('a deploy that goes wrong', { timeout: 120_000 }, () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
-  const { worker, deploy, deploysCore, cron } = useWorkers(t, { deploys: 5, broken: [2] });
+
+  const { worker, deploy, deploysCore, cron, background } = useWorkers(t, {
+    deploys: 5,
+    broken: [2],
+  });
 
   /** Asks core once: how it answered, and how long that took. */
   const call = async () => {
@@ -27,47 +30,31 @@ describe('a deploy that goes wrong', { timeout: 120_000 }, () => {
     return { status: answer.status, ms: Date.now() - from };
   };
 
-  /** Opens a browser's stream and answers the deploy whose background core feeds it. */
-  const streamedBy = async () => {
-    const stream = await openStream(
-      worker.url('/core/v1/stream'),
-      worker.headers(await t.token(t.ids.member)),
-    );
-
-    try {
-      await stream.next('hello');
-
-      return stream.deploy;
-    } finally {
-      await stream.close();
-    }
-  };
-
   const settles = (deployed: string) =>
-    vi.waitFor(async () => expect(await streamedBy()).toBe(deployed), {
+    vi.waitFor(async () => expect(await background()).toBe(deployed), {
       timeout: 30_000,
       interval: 500,
     });
 
   it('answers calls itself, and leaves the background to the one before until cron names it', async () => {
-    const before = await streamedBy();
+    const before = await background();
     const at = await deploy({ ago: 6 * MINUTE_MS });
 
     expect(await call()).toMatchObject({ status: 200 });
-    expect(await streamedBy()).toBe(before);
+    expect(await background()).toBe(before);
 
     await cron();
     await settles(at);
   });
 
   it('leaves the background to the one before when its own can’t start', async () => {
-    const before = await streamedBy();
+    const before = await background();
 
     await deploy();
     await cron().catch(() => undefined);
 
     expect(await call()).toMatchObject({ status: 200 });
-    expect(await streamedBy()).toBe(before);
+    expect(await background()).toBe(before);
 
     const repaired = await deploy();
 
@@ -83,7 +70,7 @@ describe('a deploy that goes wrong', { timeout: 120_000 }, () => {
 
       expect(answers.filter(({ status }) => status !== 200)).toEqual([]);
       expect(Math.max(...answers.map(({ ms }) => ms))).toBeLessThan(SLOWEST_MS);
-      await streamedBy();
+      expect(await background()).not.toBeNull();
       await deploysCore('answers');
     },
   );

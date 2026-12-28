@@ -2,6 +2,7 @@ import type { EmailMessage } from 'cloudflare:email';
 import type { ComputeRunner } from '~/compute/bound';
 import type { FileBucket } from '~/modules/files/r2Storage';
 import type { Core } from './core';
+import type { LiveRooms } from './live/rooms';
 
 /** A TCP connection a Worker opened. */
 export interface TunnelConnection {
@@ -31,6 +32,8 @@ export interface CoreEnv {
   CORE_LOCATION?: string;
   /** `src/compute/worker.ts`, in a Worker of its own. */
   RUNNER: { newUniqueId: () => WeakKey; get: (id: WeakKey) => ComputeRunner };
+  /** The rooms browsers listen in (`./live`), in a Worker of their own. */
+  LIVE: LiveRooms;
   /** Postgres for requests (deploy/README.md). Tests without one go through the tunnel. */
   HYPERDRIVE?: Hyperdrive;
   /** Postgres itself, for the background core: it listens, which no pooler passes on. */

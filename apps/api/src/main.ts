@@ -15,6 +15,7 @@ import { startJobs } from '~/modules/jobs/runner';
 import { JOBS } from '~/modules/jobs/registry';
 import { fetchLicense } from '~/modules/license/activation';
 import { liveHub } from '~/modules/live/hub';
+import { serverOf } from '~/modules/live/webSockets';
 import { discordGateway } from '~/modules/integrations/discordGateway';
 import { syncPluginSecrets } from '~/modules/plugins/plugins.service';
 import { logger } from '~/logger';
@@ -61,7 +62,7 @@ const start = async () => {
     log.error({ err: error }, 'could not store the erxes license');
   });
 
-  const server = createApp().listen({ port: config.port, host: config.bindHost }, () => {
+  const server = serverOf(createApp()).listen({ port: config.port, host: config.bindHost }, () => {
     log.info({ port: config.port, tracing: Boolean(config.otel.endpoint) }, 'api ready');
   });
 

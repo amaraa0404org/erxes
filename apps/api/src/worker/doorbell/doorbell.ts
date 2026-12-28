@@ -2,10 +2,13 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { DurableObject, type DurableObjectState } from 'cloudflare:workers';
 import { withoutValues } from '@erxes/plugin-sdk/logger';
 import type { PgBoss } from 'pg-boss';
+import type { Known } from '~/modules/live/recent';
+import { roomNamed, type RoomWatcher } from '../live/rooms';
 import { TICK_MS, tickWatch } from '../tick';
 import type { DoorbellEnv } from './bindings';
 import { callsOf } from './calls';
 import { dispatcher } from './dispatch';
+import { fanOut } from './fanOut';
 import { log } from './log';
 import { listenLive, queueOf, refuseBypassingRole } from './postgres';
 import { queueWorkers } from './workers';
@@ -26,28 +29,39 @@ interface Started {
 
 /**
  * The one object that stays connected to Postgres on Workers: it hears when a job is added, claims
- * it and has core's Worker run it (`JobWorker`), and hears what `core_live` announces. It runs no
- * job and holds no code of core's, so it is small and a job that breaks its Worker leaves it be.
+ * it and has core's Worker run it (`JobWorker`), and hears what `core_live` announces, which it
+ * passes on to the rooms that browsers listen in (`Live`). It runs no job and holds no code of
+ * core's, so it is small and a job that breaks its Worker leaves it be.
  *
  * An alarm keeps it running, and cron starts it after a crash or a deploy.
  */
-export class Doorbell extends DurableObject {
+export class Doorbell extends DurableObject implements RoomWatcher {
   private started: Started | null = null;
   /** The look at Postgres and core's Worker that is under way. */
   private looking: Promise<void> | null = null;
   /** Whether another copy runs instead, as far as this one knows (`end`). */
   private ended = false;
-  /** Live updates heard since it started. */
-  private heard = 0;
+  /** Until when it waits before it tries again; 0 while it works. */
+  private retryAt = 0;
   /** Notices that it ticks no more. */
   private readonly nextTick = tickWatch();
   private readonly calls = callsOf(() => this.tickIn(0));
+  /** The browsers' rooms, which hear what it hears. */
+  private readonly rooms: ReturnType<typeof fanOut>;
 
   constructor(
     ctx: DurableObjectState,
     private readonly bound: DoorbellEnv,
   ) {
     super(ctx, bound);
+
+    const { LIVE, CORE_LOCATION } = bound;
+
+    this.rooms = fanOut({
+      storage: ctx.storage.kv,
+      roomNamed: (name) => roomNamed({ LIVE, CORE_LOCATION }, name),
+      calls: this.calls,
+    });
   }
 
   /** Asks for a tick from background work, which waits for nothing. An ended copy asks for none. */
@@ -67,12 +81,16 @@ export class Doorbell extends DurableObject {
       await boss.start();
       await refuseBypassingRole(boss);
 
-      live = await listenLive(boss, {
-        // `core_live` has no listener outside `Core` yet: the count shows that it is heard.
-        signal: () => {
-          this.heard += 1;
+      live = await listenLive(this.bound, {
+        signal: this.rooms.hear,
+        listening: () => {
+          log.info(this.rooms.counts(), 'listens for live updates');
+          this.rooms.begin();
         },
-        listening: () => log.info({}, 'listens for live updates'),
+        lost: (error) => {
+          log.error({ err: error }, 'hears no live updates: browsers poll');
+          this.rooms.lose();
+        },
       });
 
       if (this.ended) throw new Error('another copy took its place while it started');
@@ -81,6 +99,7 @@ export class Doorbell extends DurableObject {
 
       return { boss, live, workers: queueWorkers(boss, this.bound.JOBS, run) };
     } catch (error) {
+      this.rooms.end();
       await live?.close().catch(() => undefined);
       await boss.stop({ graceful: false }).catch(() => undefined);
 
@@ -92,6 +111,7 @@ export class Doorbell extends DurableObject {
     try {
       this.started ??= await this.start();
       await this.started.workers.follow();
+      this.retryAt = 0;
     } catch (error) {
       if (this.ended) {
         log.info({ err: error }, 'a replaced doorbell stopped starting');
@@ -101,6 +121,7 @@ export class Doorbell extends DurableObject {
 
       log.error({ err: error }, 'the doorbell can claim no jobs now');
       await this.started?.workers.pause();
+      this.retryAt = Date.now() + RETRY_MS;
       this.tickIn(RETRY_MS);
     }
   }
@@ -130,6 +151,7 @@ export class Doorbell extends DurableObject {
     this.started = null;
     // Calls that wait would hold up the queue's end until their jobs' time is over.
     this.calls.stop();
+    this.rooms.end();
 
     if (!started) return;
 
@@ -150,6 +172,22 @@ export class Doorbell extends DurableObject {
     await this.tick();
   }
 
+  async watchRoom(name: string, keys: string[], known: Known | null) {
+    const watched = this.rooms.watch(name, keys, known);
+
+    const isIdle = !this.ended && !this.started && !this.looking;
+
+    // A room may be the first to need it after a deploy or a crash: all are told once it listens.
+    if (watched.mode === 'polling' && isIdle && Date.now() >= this.retryAt)
+      await this.ctx.storage.setAlarm(Date.now());
+
+    return watched;
+  }
+
+  async unwatchRoom(name: string) {
+    this.rooms.unwatch(name);
+  }
+
   /** Whether it claims jobs and Postgres answers it. It starts for the question. */
   async health() {
     const waits = new AbortController();
@@ -160,7 +198,7 @@ export class Doorbell extends DurableObject {
         await this.looking;
       }
 
-      const { started, heard } = this;
+      const { started } = this;
       const version = started?.workers.version() ?? null;
 
       const answer = await Promise.race([
@@ -168,7 +206,7 @@ export class Doorbell extends DurableObject {
         sleep(ANSWER_MS, null, { signal: waits.signal }),
       ]);
 
-      return { running: Boolean(version && answer), jobs: version, heard };
+      return { running: Boolean(version && answer), jobs: version, ...this.rooms.counts() };
     } catch (error) {
       // Cloudflare stores what a call throws.
       throw withoutValues(error);

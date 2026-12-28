@@ -1,14 +1,7 @@
 import type { Request } from 'express';
 
-/**
- * A cookie-signed change must come from erxes' own pages: browsers send the
- * cookie on cross-site requests too. Bearer-token calls are not affected.
- */
-export const isCrossSiteWrite = (req: Request) => {
-  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
-    return false;
-  }
-
+/** Whether a browser sent it from another site's page. */
+export const isCrossSite = (req: Request) => {
   const site = req.headers['sec-fetch-site'];
 
   if (site) {
@@ -17,5 +10,16 @@ export const isCrossSiteWrite = (req: Request) => {
 
   const origin = req.headers.origin;
 
-  return Boolean(origin) && origin !== `${req.protocol}://${req.get('host')}`;
+  // Chrome says no site with a WebSocket, whose scheme some proxies pass on as ws or wss.
+  const scheme = req.protocol.replace(/^ws/, 'http');
+
+  // The host the browser used: behind web's Worker, only X-Forwarded-Host says it.
+  return Boolean(origin) && origin !== `${scheme}://${req.host}`;
 };
+
+/**
+ * A cookie-signed change must come from erxes' own pages: browsers send the
+ * cookie on cross-site requests too. Bearer-token calls are not affected.
+ */
+export const isCrossSiteWrite = (req: Request) =>
+  !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && isCrossSite(req);

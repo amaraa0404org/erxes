@@ -16,8 +16,9 @@ chain: at runtime they pass `coreRoutes` (`routes.json`) to `OpenAPILink` and im
   z.enums a UI lists, `RoleKey`, `NewPassword`. A value a UI imports goes here, or in another module
   with no table import (`common.ts`, `money.ts`).
 - `src/common.ts` has `Id`, `IdList`, `CursorQuery`, `cursorPageOf`, `isoDate`. `src/events.ts`
-  has the event schemas plugins publish. The `/core/v1/stream` messages are Server-Sent Events
-  outside the router: `StreamTopic` and `StreamChanged` in `src/stream.ts` name what changed. A table
+  has the event schemas plugins publish. `/core/v1/stream` is outside the router: a
+  WebSocket (`src/liveSocket.ts` has its pings and close codes), or Server-Sent Events for apps that
+  chat as a member. `StreamMessage` in `src/stream.ts` is what either tells, `StreamTopic` what changed. A table
   trigger sends a topic with `core_live_topic`, `apps/api/src/modules/live/stream.http.ts` passes
   it on, and a web query that shows it lists it with `liveOptions` (`apps/web/src/lib/live.ts`).
   `/core/v1/personal/stream` does the same for the signed-in person, across their workspaces

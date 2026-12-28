@@ -1,26 +1,34 @@
-import { CORE_API_PREFIX, StreamChanged, StreamTyping, LiveMode } from '@erxes/core-contract';
+import {
+  CORE_API_PREFIX,
+  LIVE_PING,
+  LIVE_PONG,
+  LIVE_REOPEN,
+  LiveMode,
+  StreamChanged,
+  StreamMessage,
+  StreamTyping,
+} from '@erxes/core-contract';
 import { scopeCoreAddress } from '@erxes/core-contract/client';
 import { jsonOf } from 'erxes-ui';
 import { z } from 'zod';
 
 /**
- * Live updates from core's streams, Server-Sent Events: the organisation's
+ * Live updates from core's streams, WebSockets: the organisation's
  * (`GET /core/v1/stream`) and the signed-in person's (`GET /core/v1/personal/stream`).
  *
  * One stream per browser, not per tab: tabs elect a leader with Web Locks;
- * the leader holds the EventSource and relays every message to the other tabs
+ * the leader holds the WebSocket and relays every message to the other tabs
  * over a BroadcastChannel. When the leader tab closes, its lock is released and
- * another tab takes over. (Browsers allow ~6 connections per site over HTTP/1.1;
- * a stream per tab would use them up.)
+ * another tab takes over.
  *
  * Messages are signals, not data: `changed { topics }` and `resync`. Queries
- * refetch through the normal API. While the stream can't push
- * (`mode: polling`, offline, reconnecting) queries fall back to polling.
+ * refetch through the normal API. A stream opened anew says until when the
+ * browser heard everything, and core tells what changed since. While the stream
+ * can't push (`mode: polling`, offline) queries fall back to polling.
  */
 
 /** What the tab holding the stream tells the others: still connecting, or the stream's mode. */
 const liveMode = z.union([z.literal('connecting'), LiveMode]);
-const hello = z.object({ mode: LiveMode });
 
 const liveMessage = z.discriminatedUnion('event', [
   z.object({ event: z.literal('changed'), data: StreamChanged }),
@@ -41,13 +49,25 @@ export type LiveMessage = z.infer<typeof liveMessage>;
 
 type Wire = z.infer<typeof wire>;
 
-/** An SSE event's JSON payload, or null (logged) when it isn't the expected shape. */
-const readEvent = <T>(event: MessageEvent<unknown>, schema: z.ZodType<T>) => {
-  const parsed = jsonOf(schema).safeParse(event.data);
+/** Keeps proxies from closing a quiet stream, and shows when it broke. */
+const PING_MS = 25_000;
+
+/** How long a ping's answer may take, or a new stream's hello. */
+const ANSWER_MS = 10_000;
+
+/** Browsers whose streams end together come back over this long. */
+const SPREAD_MS = 3000;
+
+/** How long a stream may take to come, or to come back, before queries poll. */
+const REOPEN_MS = 10_000;
+
+/** A message of core's, or null (logged) when it isn't the expected shape. */
+const readMessage = (data: unknown) => {
+  const parsed = jsonOf(StreamMessage).safeParse(data);
 
   if (parsed.success) return parsed.data;
 
-  console.warn(`Ignored a malformed "${event.type}" live event`, parsed.error.issues);
+  console.warn('Ignored a malformed live message', parsed.error.issues);
 
   return null;
 };
@@ -86,7 +106,15 @@ export class LiveClient {
   private readonly modeListeners = new Set<() => void>();
   private readonly listeners = new Set<(message: LiveMessage) => void>();
   private channel: BroadcastChannel | null = null;
-  private source: EventSource | null = null;
+  private socket: WebSocket | null = null;
+  /** Ends what the open stream runs beside it. */
+  private release: (() => void) | null = null;
+  /**
+   * Until when this browser knows everything, by core's clock: never later than what core had told
+   * by then, as a message may wait while the page sleeps. `run` names the server that told it; null
+   * for a time any server can go on from.
+   */
+  private known: { until: number; run: string | null } | null = null;
   private releaseLock: (() => void) | null = null;
   private lockRequest: AbortController | null = null;
   private users = 0;
@@ -95,12 +123,14 @@ export class LiveClient {
   private synced = false;
   private retries = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Has queries poll when no stream is back in time. */
+  private pollTimer: ReturnType<typeof setTimeout> | null = null;
 
   getMode = () => this.mode;
 
   /** Back online (laptop woke, Wi-Fi back): reconnect now, not after the backoff. */
   private onOnline = () => {
-    if (!this.leading || this.source) return;
+    if (!this.leading || this.socket) return;
 
     if (this.retryTimer) clearTimeout(this.retryTimer);
     this.retryTimer = null;
@@ -122,7 +152,7 @@ export class LiveClient {
 
       this.setMode(message.data, false);
     } else if (message.event === 'mode?') {
-      if (this.source) this.post({ event: 'mode', data: this.mode });
+      if (this.socket) this.post({ event: 'mode', data: this.mode });
     } else this.deliver(message, false);
   };
 
@@ -208,6 +238,11 @@ export class LiveClient {
       .catch(() => undefined);
   }
 
+  /** This tab has read everything by itself, at `at` by core's clock. */
+  knowUntil(at: number) {
+    this.known = { until: at, run: null };
+  }
+
   private lead() {
     if (this.users === 0) return;
 
@@ -215,60 +250,170 @@ export class LiveClient {
     this.open();
   }
 
+  private get address() {
+    const address = new URL(this.streamUrl, window.location.href);
+
+    address.protocol = address.protocol.replace('http', 'ws');
+
+    if (this.known) {
+      address.searchParams.set('since', String(this.known.until));
+
+      if (this.known.run) address.searchParams.set('run', this.known.run);
+    }
+
+    return address;
+  }
+
+  /** Asks core for a sign of life now and then; `lost` when none comes. */
+  private keepUp(socket: WebSocket, lost: () => void) {
+    let answer: ReturnType<typeof setTimeout> | null = null;
+    /** When the pings without an answer were sent, by the page's clock that never jumps. */
+    const sent: number[] = [];
+
+    const pings = setInterval(() => {
+      if (socket.readyState !== WebSocket.OPEN) return;
+
+      socket.send(LIVE_PING);
+      sent.push(performance.now());
+      answer ??= setTimeout(lost, ANSWER_MS);
+    }, PING_MS);
+
+    const answered = () => {
+      if (answer) clearTimeout(answer);
+      answer = null;
+    };
+
+    return {
+      answered,
+      /** When the ping was sent that a pong answers. */
+      pinged: () => sent.shift(),
+      stop: () => {
+        clearInterval(pings);
+        answered();
+      },
+    };
+  }
+
   /**
-   * Opens the stream. EventSource retries dropped connections itself, but gives
-   * up for good after an HTTP error (a 502 while the API restarts, a 401), so a
-   * closed stream is reopened here: 1 s, 2 s, 4 s … up to 30 s, with jitter.
+   * Opens the stream. One that ends is opened again within 3 s, then after 2 s, 4 s … up to 30 s,
+   * with jitter: core restarts, the network drops, a laptop sleeps.
    */
   private open() {
-    if (this.source || !this.leading || this.users === 0) return;
+    if (this.socket || !this.leading || this.users === 0) return;
 
-    const source = new EventSource(this.streamUrl, { withCredentials: true });
+    const socket = new WebSocket(this.address);
 
-    this.source = source;
-    source.addEventListener('hello', (event) => {
-      const data = readEvent(event, hello);
+    const lost = () => {
+      if (this.socket !== socket) return;
 
-      if (!data) return;
+      this.close();
+      this.pollSoon();
+      this.scheduleReopen();
+    };
+
+    // One that never says hello, connected or not, is as good as none.
+    const silent = setTimeout(lost, ANSWER_MS);
+
+    this.pollSoon();
+
+    /** The server on this socket: what its clock showed when the page's showed `asOf`, or before. */
+    let server: { run: string; at: number; asOf: number } | null = null;
+
+    const { answered, pinged, stop } = this.keepUp(socket, lost);
+
+    /** All that core told before the ping was there before its answer. */
+    const hearPong = () => {
+      const at = pinged();
+
+      if (server && at !== undefined)
+        this.known = { until: server.at + at - server.asOf, run: server.run };
+    };
+
+    this.socket = socket;
+    this.release = () => {
+      clearTimeout(silent);
+      stop();
+    };
+
+    socket.addEventListener('message', ({ data }: MessageEvent<unknown>) => {
+      if (this.socket !== socket) return;
+
+      answered();
+
+      if (data === LIVE_PONG) {
+        hearPong();
+
+        return;
+      }
+
+      const message = readMessage(data);
+
+      if (message?.event === 'hello') {
+        const { mode, at, run } = message.data;
+
+        clearTimeout(silent);
+        // One that hears nothing itself can't say until when this browser knows everything.
+        server = mode === 'live' ? { run, at, asOf: performance.now() } : null;
+        this.known = server && { until: at, run };
+      }
+
+      if (message) this.receive(message);
+    });
+    socket.addEventListener('close', ({ code, reason }) => {
+      if (this.socket !== socket) return;
+
+      const until = Number(reason);
+
+      // Core told everything until then: any server can go on from there.
+      if (code === LIVE_REOPEN && server && until > 0) this.known = { until, run: null };
+
+      lost();
+    });
+  }
+
+  private receive(message: StreamMessage) {
+    if (message.event === 'hello') {
+      const { mode, resync } = message.data;
 
       this.retries = 0;
-      // Connected (again): whatever happened meanwhile is fetched now.
-      this.deliver({ event: 'resync' }, true);
-      this.setMode(data.mode, true);
-    });
-    source.addEventListener('changed', (event) => {
-      const data = readEvent(event, StreamChanged);
+      this.stopPollTimer();
+      // Told everything since this tab last read it all, or told now to read it again.
+      this.synced = true;
 
-      if (data) this.deliver({ event: 'changed', data }, true);
-    });
-    source.addEventListener('typing', (event) => {
-      const data = readEvent(event, StreamTyping);
+      if (resync) this.deliver({ event: 'resync' }, true);
 
-      if (data) this.deliver({ event: 'typing', data }, true);
-    });
-    source.addEventListener('resync', () => this.deliver({ event: 'resync' }, true));
-    source.addEventListener('bye', () => {
+      this.setMode(mode, true);
+    } else if (message.event === 'bye') {
       // The session ended; the app's own 401 handling takes it from here.
       this.leading = false;
-      source.close();
-      this.source = null;
+      this.close();
       this.setMode('polling', true);
-    });
-    source.addEventListener('error', () => {
-      // Poll until the stream is back.
-      this.setMode('polling', true);
+    } else this.deliver(message, true);
+  }
 
-      if (source.readyState === EventSource.CLOSED) {
-        this.source = null;
-        this.scheduleReopen();
-      }
-    });
+  private close() {
+    this.release?.();
+    this.release = null;
+    this.socket?.close();
+    this.socket = null;
+  }
+
+  private pollSoon() {
+    this.pollTimer ??= setTimeout(() => this.setMode('polling', true), REOPEN_MS);
+  }
+
+  private stopPollTimer() {
+    if (this.pollTimer) clearTimeout(this.pollTimer);
+    this.pollTimer = null;
   }
 
   private scheduleReopen() {
     if (this.retryTimer || !this.leading) return;
 
-    const delay = Math.min(30_000, 1000 * 2 ** this.retries) * (0.75 + Math.random() / 2);
+    const delay =
+      this.retries === 0
+        ? Math.random() * SPREAD_MS
+        : Math.min(30_000, 1000 * 2 ** this.retries) * (0.75 + Math.random() / 2);
 
     this.retries += 1;
     this.retryTimer = setTimeout(() => {
@@ -288,8 +433,9 @@ export class LiveClient {
 
     if (this.retryTimer) clearTimeout(this.retryTimer);
     this.retryTimer = null;
-    this.source?.close();
-    this.source = null;
+    this.stopPollTimer();
+    this.close();
+    this.known = null;
     this.lockRequest?.abort();
     this.lockRequest = null;
     this.releaseLock?.();

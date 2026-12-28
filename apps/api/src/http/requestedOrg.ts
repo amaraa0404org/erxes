@@ -8,7 +8,7 @@ export const workspaceUnavailable = () =>
 
 /**
  * The organisation a request asks to act in: `X-Erxes-Org`, or `erxesOrg` in the query where a
- * header can't be set (EventSource, file links). Both, differing, or a repeated query: refused.
+ * header can't be set (WebSocket, file links). Both, differing, or a repeated query: refused.
  */
 export const requestedOrg = (req: Request) => {
   const query: unknown = req.query.erxesOrg;

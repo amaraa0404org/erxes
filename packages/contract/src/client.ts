@@ -21,7 +21,7 @@ export const workspaceOrgId: string | null = orgOfPath(globalThis.location?.path
 const CORE_ADDRESS = /^\/core\//;
 
 /**
- * A core address the browser opens itself (`<img src>`, a download link, an EventSource), with
+ * A core address the browser opens itself (`<img src>`, a download link, a WebSocket), with
  * `erxesOrg` added for `orgId` so it reaches the same organisation as this page's calls. Other
  * addresses and those that already name one pass as they are.
  */

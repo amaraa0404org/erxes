@@ -4,6 +4,7 @@ import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { act, createElement, Fragment } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vite-plus/test';
+import { FakeSocket } from '~/lib/__tests__/fakeSocket';
 import { useLiveUpdates } from '~/lib/live';
 import { queryClient } from '~/lib/queryClient';
 import { isSignedOut, useSessionQuery } from '~/modules/auth/session';
@@ -62,24 +63,6 @@ const answer = async (input: Request | string, init?: RequestInit) => {
 
 const refusal = (status: number, code: string) => () =>
   Response.json({ defined: true, code, status, message: code, data: {} }, { status });
-
-class Stream extends EventTarget {
-  static last: Stream | undefined;
-  readyState = 1;
-
-  constructor() {
-    super();
-    Stream.last = this;
-  }
-
-  hello() {
-    this.dispatchEvent(new MessageEvent('hello', { data: JSON.stringify({ mode: 'live' }) }));
-  }
-
-  close() {
-    this.readyState = 2;
-  }
-}
 
 const Parts = () => {
   useLiveUpdates();
@@ -150,7 +133,7 @@ beforeAll(() => {
 beforeEach(() => {
   startAnswers = () => Response.json({ ...core, pluginSession: SESSION });
   vi.stubGlobal('fetch', answer);
-  vi.stubGlobal('EventSource', Stream);
+  vi.stubGlobal('WebSocket', FakeSocket);
   vi.stubGlobal('BroadcastChannel', undefined);
 });
 
@@ -232,6 +215,17 @@ it('asks by itself for a part the start left out', async () => {
   expect(paths()).toEqual([START, '/core/v1/license']);
 });
 
+it('asks for nothing twice when the live stream goes on from the start’s answer', async () => {
+  startAnswers = () => Response.json({ ...core, at: 1234 });
+  await open('/o/acme/tms');
+
+  expect(FakeSocket.current().url).toContain('since=1234');
+  FakeSocket.current().hello(false);
+
+  await shows('contacts.view Pat tms');
+  expect(paths()).toEqual([START]);
+});
+
 it('shows what changed between the start’s answer and the live stream', async () => {
   await open('/o/acme/tms');
   expect(paths()).toEqual([START]);
@@ -246,7 +240,7 @@ it('shows what changed between the start’s answer and the live stream', async 
     return answer(input, init);
   });
 
-  Stream.last?.hello();
+  FakeSocket.current().hello();
 
   await shows('none Pat');
   expect(paths()).toEqual([START, '/core/v1/plan']);

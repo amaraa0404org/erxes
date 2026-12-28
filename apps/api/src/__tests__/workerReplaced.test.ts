@@ -4,7 +4,6 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { adminDb, useTestDatabase } from './db';
-import { openStream } from './liveStream';
 import { useTwoOrgs } from './support';
 import { useWorkers } from './workers';
 
@@ -23,7 +22,7 @@ describe('an object that Cloudflare replaced', { timeout: 150_000 }, () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
-  const { worker, owner, replaceCore, replaceDoorbell } = useWorkers(t);
+  const { owner, replaceCore, replaceDoorbell } = useWorkers(t);
   const jobs = { done: 0 };
 
   const receiver = createServer((req, res) => {
@@ -51,26 +50,23 @@ describe('an object that Cloudflare replaced', { timeout: 150_000 }, () => {
     receiver.close();
   });
 
-  it('ends its streams, its LISTEN and its claims', async () => {
-    const stream = await openStream(
-      worker.url('/core/v1/stream'),
-      worker.headers(await t.token(t.ids.member)),
-    );
-
-    await stream.next('hello');
+  it('ends its LISTEN and its claims', async () => {
     await owner().companies.create({ primaryName: 'Before' });
     await vi.waitFor(() => expect(jobs.done).toBe(1), { timeout: 30_000 });
     expect(await connections('erxes-core-live')).toBe(1);
     expect(await connections('erxes-doorbell')).toBeGreaterThan(1);
 
     await Promise.all([replaceCore(), replaceDoorbell()]);
-    await stream.ended;
 
-    for (const name of ['erxes-core-live', 'erxes-doorbell'])
-      await vi.waitFor(async () => expect(await connections(name)).toBe(0), {
-        timeout: 60_000,
-        interval: 500,
-      });
+    // Each ends 75 s after its last tick.
+    await Promise.all(
+      ['erxes-core-live', 'erxes-doorbell'].map((name) =>
+        vi.waitFor(async () => expect(await connections(name)).toBe(0), {
+          timeout: 90_000,
+          interval: 500,
+        }),
+      ),
+    );
 
     await owner().companies.create({ primaryName: 'After' });
     await sleep(5000);

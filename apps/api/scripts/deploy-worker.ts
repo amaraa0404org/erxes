@@ -17,7 +17,7 @@ import { z } from 'zod';
 import { repeatWhile } from '~/lib/sequence';
 import { FAILED_START } from '~/worker/failedStart';
 import { runCli, say } from './cli';
-import { deploy, liveVersion, requireHyperdrive, rollBack, run, works } from './wrangler';
+import { deploy, LIVE, liveVersion, requireHyperdrive, rollBack, run, works } from './wrangler';
 
 const { values } = parseArgs({
   options: {
@@ -186,6 +186,13 @@ const main = async () => {
   );
 
   requireHyperdrive(values.config);
+
+  if (!liveVersion(LIVE.name)) {
+    say(
+      `${LIVE.name} is not there yet, and core is bound to it: until worker:deploy:live browsers poll.`,
+    );
+    run('wrangler', ['deploy', '-c', LIVE.firstConfig]);
+  }
 
   const before = liveVersion(name);
   const { version, computeBefore } = deployBoth(name, before);

@@ -152,7 +152,7 @@ export const ownWorkspaces = async (tx: Transaction, accountId: string) => {
 };
 
 /** The sign-in method an extension wants for this workspace, when it isn't the one they used. */
-export const missingSignIn = async (person: Person, orgId: string) => {
+export const missingSignIn = async (person: Pick<Person, 'email' | 'method'>, orgId: string) => {
   const { email, method } = person;
 
   const required = await inTurn(extensions(), ({ workspaces }) =>

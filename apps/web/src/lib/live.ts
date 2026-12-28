@@ -19,6 +19,9 @@ const live = new LiveClient(workspaceStream(workspaceOrgId));
 /** Its share of the signed-in person's, whatever organisation the tab is in. */
 const person = new LiveClient(PERSON_STREAM);
 
+/** The page has just read everything, at `at` by core's clock: its streams go on from there. */
+export const knowUntil = (at: number) => [live, person].forEach((stream) => stream.knowUntil(at));
+
 const useMode = (stream: LiveClient) =>
   useSyncExternalStore(stream.subscribeMode, stream.getMode, stream.getMode);
 

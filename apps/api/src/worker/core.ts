@@ -22,10 +22,11 @@ interface Started {
 const OTHER_CODE = 'the background core starts anew on the code of its deploy';
 
 /**
- * The background core: what outlives a request. It listens for live updates and feeds
- * browsers' streams, keeps Discord's connection, and runs the agents, which plain requests and jobs
- * hand messages (`submitMessage`). Every other request is answered by the Worker itself
- * (`index.ts`), and jobs run in `JobWorker`.
+ * The background core: what outlives a request. It keeps Discord's connection and runs the agents,
+ * which plain requests and jobs hand messages (`submitMessage`). It listens for the notices that
+ * stop or move them, and tells browsers what one does (`isWatch`, `index.ts`). Every other request
+ * is answered by the Worker itself, jobs run in `JobWorker`, and browsers' live updates come from
+ * `erxes-live`.
  *
  * Every deploy has its own (`backgroundCore`): the one before ends once the new one has taken over
  * and what it began is done. One more object, `deploys`, only remembers
@@ -94,7 +95,7 @@ export class Core extends DurableObject {
     });
   }
 
-  /** Answers a browser's stream (`isStream`): the only requests that come here. */
+  /** Tells a browser what an agent does (`isWatch`): the only requests that come here. */
   override async fetch(request: Request) {
     if (!this.hasOwnCode) {
       this.stopSoon();
@@ -170,7 +171,7 @@ export class Core extends DurableObject {
       if (turn !== 'replaced') return false;
 
       work.stop();
-      // Each time: a browser may have opened a stream here since.
+      // Each time: an agent may have opened here since.
       server.moveAway();
 
       if (server.isBusy() || !work.isOver()) return false;

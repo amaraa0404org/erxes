@@ -18,6 +18,7 @@
     "openapi": "tsx scripts/openapi.ts",
     "worker:deploy": "tsx scripts/deploy-worker.ts",
     "worker:deploy:doorbell": "tsx scripts/deploy-doorbell.ts",
+    "worker:deploy:live": "tsx scripts/deploy-live.ts",
     "worker:deploy:sign-in": "tsx scripts/deploy-sign-in.ts"
   },
   "dependencies": {

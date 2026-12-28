@@ -6,12 +6,17 @@ import { type TestDeploys, ToldDeploys } from './workerDeployed';
 
 const Service = z.custom<{ fetch: (request: Request) => Promise<Response> }>();
 
-const bound = z.looseObject({ TEST_DEPLOYS: z.coerce.number(), DOORBELL: Service }).parse(env);
+const bound = z
+  .looseObject({ TEST_DEPLOYS: z.coerce.number(), DOORBELL: Service, LIVE: Service })
+  .parse(env);
 
 const workerOf = (index: number) => Service.parse(bound[`DEPLOY_${index}`]);
 
-/** What goes to the doorbell's Worker, which has an address of its own on Cloudflare. */
-const DOORBELL = '/__doorbell';
+/** What goes to the Workers that web's isn't bound to on Cloudflare. */
+const BEHIND = new Map([
+  ['/__doorbell', bound.DOORBELL],
+  ['/__live', bound.LIVE],
+]);
 
 let deploys: TestDeploys | null = null;
 
@@ -37,19 +42,29 @@ export default {
 
     if (pathname === '/__deploys') return tell(ToldDeploys.parse(await request.json()));
 
-    if (pathname.startsWith(DOORBELL))
-      return bound.DOORBELL.fetch(
-        new Request(new URL(pathname.slice(DOORBELL.length), request.url), request),
-      );
+    const [prefix = ''] = pathname.match(/^\/__[a-z]+(?=\/)/) ?? [];
+    const behind = BEHIND.get(prefix);
+
+    if (behind) {
+      const to = new URL(request.url);
+
+      to.pathname = pathname.slice(prefix.length);
+
+      return behind.fetch(new Request(to, request));
+    }
 
     if (!deploys) return new Response('nothing is deployed', { status: 503 });
 
     const { times } = deploys;
     const runs = times.length - 1;
     const asked = times.indexOf(searchParams.get('of') ?? '');
-    const answer = await workerOf(asked < 0 ? runs : asked).fetch(request);
 
-    if (answer.headers.has('x-test-deploy')) return answer;
+    // As web's own Worker: core hears when the browser leaves.
+    const answer = await workerOf(asked < 0 ? runs : asked).fetch(
+      new Request(request, { signal: request.signal }),
+    );
+
+    if (answer.status === 101 || answer.headers.has('x-test-deploy')) return answer;
 
     // The background core names its own deploy, which may be the one before.
     const named = new Response(answer.body, answer);

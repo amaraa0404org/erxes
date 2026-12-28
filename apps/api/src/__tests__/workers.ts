@@ -117,6 +117,12 @@ const doorbellWorker = ({ deploys = 1, doorbellVars }: Settings) => {
   };
 };
 
+/** The settings the Worker of browsers' rooms deploys with, on the test's entry. */
+const liveWorker = () => ({
+  ...experimental_readRawConfig({ config: resolve(api, 'wrangler.live.jsonc') }).rawConfig,
+  main: resolve(import.meta.dirname, 'live.entry.ts'),
+});
+
 /** Web's Worker, bound to core's of each deploy. */
 const frontWorker = (deploys: number, compatibilityDate?: string) => ({
   name: 'front',
@@ -129,10 +135,11 @@ const frontWorker = (deploys: number, compatibilityDate?: string) => ({
       service: nameOf(index),
     })),
     { binding: 'DOORBELL', service: 'erxes-doorbell' },
+    { binding: 'LIVE', service: 'erxes-live' },
   ],
 });
 
-/** Core, the doorbell and the compute runner in Cloudflare's own runtime (workerd), on the file's database. */
+/** Core, the doorbell, browsers' rooms and the compute runner in Cloudflare's own runtime (workerd), on the file's database. */
 export const useWorkerd = (settings: Settings = {}) => {
   const { deploys = 1 } = settings;
   const harness = createTestHarness();
@@ -174,6 +181,7 @@ export const useWorkerd = (settings: Settings = {}) => {
         { config: frontWorker(deploys, cores[0]?.compatibility_date) },
         ...cores.map((core) => ({ config: core })),
         { config: doorbellWorker(settings) },
+        { config: liveWorker() },
         { configPath: resolve(api, 'wrangler.compute.jsonc') },
       ],
     });
@@ -201,12 +209,33 @@ export const useWorkerd = (settings: Settings = {}) => {
     crash: (of?: string) => askDeploy('/__crash', of),
     /** Whether the background core has started: asking doesn't start it. */
     isUp: () => askDeploy('/__is-up'),
+    /** When the deploy was whose background core answers; null while it starts. */
+    background: async () => {
+      // It has no cookie: 401 is core's own answer.
+      const answer = await fetch(`${started.base}/core/v1/assistant/threads/none/watch`);
+
+      await answer.text();
+
+      return answer.status === 401 ? answer.headers.get('x-test-deploy') : null;
+    },
+    /** Asks a room of `erxes-live` what `./live.entry.ts` answers. */
+    room: async (
+      name: string,
+      ask: 'begun' | 'check' | 'crash' | 'kept' | 'next-check',
+      ahead = 0,
+    ): Promise<unknown> => {
+      const query = new URLSearchParams({ room: name, ahead: String(ahead) });
+
+      return (await fetch(`${started.base}/__live/${ask}?${query.toString()}`)).json();
+    },
     /** From now on the background core gets no alarms, as when Cloudflare started another copy. */
     replaceCore: () => askDeploy('/__replace'),
     /** What the doorbell's Worker says of itself. */
     doorbell: () => askDeploy('/__doorbell/health'),
     /** From now on the doorbell gets no alarms and no cron, as `replaceCore`. */
     replaceDoorbell: () => askDeploy('/__doorbell/__replace'),
+    /** Ends the doorbell as a crash does. */
+    crashDoorbell: () => askDeploy('/__doorbell/__crash'),
     /** Deploys anew, and answers when that was. */
     deploy: async ({ lags = false, ago = 0 }: TestDeploy = {}) => {
       const { times } = told;

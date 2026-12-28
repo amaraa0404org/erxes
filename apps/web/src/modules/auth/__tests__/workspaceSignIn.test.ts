@@ -2,6 +2,7 @@
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { FakeSocket } from '~/lib/__tests__/fakeSocket';
 import type { queryClient as Client } from '~/lib/queryClient';
 
 const PAGE = '/o/gobi/contacts?status=new';
@@ -26,14 +27,6 @@ const list = (orgIds: string[], personal: boolean) => ({
     signIn: null,
   })),
 });
-
-/** A live stream that never says anything. */
-class SilentStream extends EventTarget {
-  readyState = 1;
-  close = () => {
-    this.readyState = 2;
-  };
-}
 
 /** What core answers a call by its path; each test says what differs. */
 const ANSWERS: Record<string, () => Response> = {
@@ -80,7 +73,7 @@ beforeEach(() => {
   core = ANSWERS;
   sent = [];
   window.history.replaceState(null, '', PAGE);
-  vi.stubGlobal('EventSource', SilentStream);
+  vi.stubGlobal('WebSocket', FakeSocket);
   vi.stubGlobal('BroadcastChannel', undefined);
 
   vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {

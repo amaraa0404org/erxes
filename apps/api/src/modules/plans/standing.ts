@@ -3,7 +3,8 @@ import type { WorkspaceStatus } from '@erxes/extension';
 import { getTableName, type SQL, sql, type Table } from 'drizzle-orm';
 import { serverState } from '~/lib/serverState';
 import { WorkspaceClosed } from '~/modules/jobs/jobs';
-import { type LiveSignal, serverHub } from '~/modules/live/hub';
+import { serverHub } from '~/modules/live/hub';
+import type { LiveSignal } from '~/modules/live/signals';
 import type { EntitlementRow } from './access';
 
 /**
@@ -48,6 +49,9 @@ export const requireOpen = async (tx: Db) => {
 
   if (rows.length) throw new WorkspaceClosed();
 };
+
+/** What `standingNow` read, as a yes or no. */
+export const isOpen = (standing: string) => standing === OPEN;
 
 /**
  * Takes what `standingNow` read. Another process may have closed, deleted or reopened the

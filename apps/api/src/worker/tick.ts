@@ -6,9 +6,8 @@ const REPLACED_MS = 2.5 * TICK_MS;
 
 /**
  * Cloudflare may start another copy of a core, after a deploy or on another machine, and leave the
- * old one running while it has something open. Alarms, calls and live updates reach only the new
- * one: without its next tick the old one ends its streams, which browsers open there, or, as the
- * background core, its work.
+ * old one running while it has something open. Alarms and calls reach only the new one: without its
+ * next tick the old one ends its work.
  */
 export const tickWatch = () => {
   let timer: NodeJS.Timeout | undefined;

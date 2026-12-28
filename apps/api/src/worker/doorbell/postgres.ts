@@ -1,30 +1,32 @@
 import { checkedRole, WHO_AM_I } from '@erxes/core-db/databaseRole';
 import { PgBoss } from 'pg-boss';
 import { QUEUE_SETTINGS } from '~/modules/jobs/queues';
+import { type Hears, openEar } from '~/modules/live/ear';
 import { TunnelSocket } from '../tunnelSocket';
 import type { DoorbellEnv } from './bindings';
 import { log } from './log';
 
-/**
- * The queue, over connections straight to Postgres through the tunnel, which encrypts them. It
- * claims jobs, runs the schedules, and retries or gives up on jobs whose time is over.
- */
-export const queueOf = ({
-  POSTGRES,
-  DATA_URL,
-  DATA_ROLE,
-}: Pick<DoorbellEnv, 'POSTGRES' | 'DATA_URL' | 'DATA_ROLE'>) => {
+type Reached = Pick<DoorbellEnv, 'POSTGRES' | 'DATA_URL' | 'DATA_ROLE'>;
+
+/** A connection straight to Postgres through the tunnel, which encrypts it. */
+const connectionOf = ({ POSTGRES, DATA_URL, DATA_ROLE }: Reached) => {
   const { host } = new URL(DATA_URL);
 
-  // pg-boss hands these to pg as they are; its own types don't name `stream`.
-  const connection = {
+  return {
     connectionString: DATA_URL,
     ssl: false,
     stream: () => new TunnelSocket(() => POSTGRES.connect(host)),
     ...(DATA_ROLE ? { options: `-c role=${checkedRole(DATA_ROLE)}` } : {}),
     application_name: 'erxes-doorbell',
-    max: 5,
   };
+};
+
+/**
+ * The queue: it claims jobs, runs the schedules, and retries or gives up on jobs whose time is over.
+ */
+export const queueOf = (bound: Reached) => {
+  // pg-boss hands these to pg as they are; its own types don't name `stream`.
+  const connection = { ...connectionOf(bound), max: 5 };
 
   const boss = new PgBoss({
     ...connection,
@@ -56,18 +58,29 @@ export const refuseBypassingRole = async (boss: PgBoss) => {
     );
 };
 
-interface Heard {
-  /** What a committed change announces (`core_live_topic`), as Postgres sent it. */
-  signal: (payload: string) => void;
-  /** It listens, at first or again: what was said before was missed. */
-  listening: () => void;
-}
+/** Hears core's live updates (`openEar`). It fails when it can't listen at first. */
+export const listenLive = async (bound: Reached, { signal, listening, lost }: Hears) => {
+  const first = Promise.withResolvers<void>();
 
-/** Hears core's live updates, on a connection of its own that opens again when it is lost. */
-export const listenLive = async (boss: PgBoss, { signal, listening }: Heard) => {
-  const db = boss.getDb();
+  const ear = openEar(connectionOf(bound), {
+    signal,
+    listening: () => {
+      listening();
+      first.resolve();
+    },
+    lost: (error) => {
+      lost(error);
+      first.reject(error);
+    },
+  });
 
-  if (!db.listen) throw new Error('the queue has no connection that can listen');
+  try {
+    await first.promise;
+  } catch (error) {
+    await ear.close();
 
-  return db.listen('core_live', signal, listening);
+    throw error;
+  }
+
+  return ear;
 };
