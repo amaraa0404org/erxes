@@ -49,6 +49,8 @@
     // Anyone may sign up and make a workspace (docs/personal-accounts.md).
     "CORE_MULTI_ORG": "true",
     "CORE_ACCOUNT_REGISTRATION": "true",
+    // The addresses workspaces had before; `erxes-web` has the same line (docs/moving-address.md).
+    "APP_URLS_RETIRED": "https://{subdomain}.xos.amartuvshin.com",
     // Where core runs: the region nearest to Postgres (Durable Objects' location hints).
     "CORE_LOCATION": "apac-ne",
     // Refused "Open as support" links return to the admin console, not erxes.io.
