@@ -49,19 +49,23 @@ describe('a workspace’s old address', () => {
       'erxes:tabs:open': '["contacts","products"]',
       'erxes:tabs:last': '{"contacts":"/contacts/customers"}',
       'sales:board': '"b1"',
+      'sales.held.["till 1"]': '[{"total":"171000"}]',
       'erxes:account:members': 'somebody',
       'erxes:stale-build:x': '1',
-      plain: 'other',
     });
 
     expect(settings.views).toEqual([
       ['erxes:ui:theme', '"dark"'],
       [`${at}:view:table:prefs:customers`, '{"columns":["name"]}'],
     ]);
+    // A plugin's are there by its own name too, for one that reads the browser's storage itself.
     expect(settings.own.map(([name]) => name)).toEqual([
       `${at}:tabs`,
       `${at}:chat:draft:c1`,
       `${at}:sales:board`,
+      'sales:board',
+      `${at}:sales.held.["till 1"]`,
+      'sales.held.["till 1"]',
     ]);
     expect(JSON.parse(settings.own[0]?.[1] ?? '')).toEqual({
       owner: '',

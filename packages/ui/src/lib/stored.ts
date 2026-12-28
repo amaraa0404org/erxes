@@ -44,6 +44,23 @@ const VIEW = /^erxes:(?:ui:|(?:o:[^:]+:)?view:)/;
 
 const viewKey = (key: string) => `erxes:view:${key.replace(/^erxes:/, '')}`;
 
+/** What was kept under `key` before it became a view goes on as one. */
+const becomeView = (storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>, key: string) => {
+  const before = workspaceStorageKey(key);
+  const now = workspaceStorageKey(viewKey(key));
+  const value = storage.getItem(before);
+
+  if (value === null) return;
+
+  try {
+    if (storage.getItem(now) === null) storage.setItem(now, value);
+
+    storage.removeItem(before);
+  } catch {
+    // Full storage: it stays where it is.
+  }
+};
+
 /** A value this page holds that is no view: the name it is kept by, and what empties it. */
 interface Own {
   key: () => string;
@@ -74,7 +91,11 @@ export const stored = <T>({ key, schema, initial, session, view }: StoredOptions
     name,
     initial,
     {
-      getItem: (at) => valid(json.getItem(workspaceStorageKey(at), initial)),
+      getItem: (at) => {
+        if (view) becomeView(browserStorage(session)(), key);
+
+        return valid(json.getItem(workspaceStorageKey(at), initial));
+      },
       setItem: (at, value) => {
         if (ended && !stays) return;
 

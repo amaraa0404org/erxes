@@ -44,9 +44,6 @@ const NOT_MOVED = [
   'erxes:ui:moved:',
 ];
 
-/** `erxes:<area>:<name>`, or a plugin's `<plugin>:<name>`. */
-const KEY = /^[\w-]+(?::[\w.:-]+)+$/;
-
 const isView = (name: string) => VIEWS.some((view) => name === view || name.startsWith(`${view}:`));
 
 const TABS = { open: 'erxes:tabs:open', last: 'erxes:tabs:last' };
@@ -79,7 +76,7 @@ export const movedSettings = (orgId: string, kept: Record<string, string>): Move
   const moved: MovedSettings = { views: [], own: tabsOf(orgId, kept) };
 
   for (const [key, value] of Object.entries(kept)) {
-    if (!KEY.test(key) || NOT_MOVED.some((prefix) => key.startsWith(prefix))) continue;
+    if (NOT_MOVED.some((prefix) => key.startsWith(prefix))) continue;
 
     const name = key.replace(/^erxes:/, '');
 
@@ -87,6 +84,9 @@ export const movedSettings = (orgId: string, kept: Record<string, string>): Move
     else if (isView(name))
       moved.views.push([`erxes:o:${orgId}:view:${name.replace(/^view:/, '')}`, value]);
     else moved.own.push([`erxes:o:${orgId}:${name}`, value]);
+
+    // A plugin that reads the browser's storage itself, past `stored`, finds it by its own name.
+    if (name === key) moved.own.push([key, value]);
   }
 
   return moved;
