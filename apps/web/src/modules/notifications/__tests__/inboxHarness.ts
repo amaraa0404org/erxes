@@ -134,6 +134,9 @@ const answer = async (request: Request) => {
       return Response.json({ count: own.filter(({ readAt }) => !readAt).length, bySource: {} });
     case '/notifications/settings':
       return Response.json({ groups: [], email: false, browser: core.browser });
+    // As for a member whose role hides the team.
+    case '/users':
+      return Response.json({ code: 'FORBIDDEN' }, { status: 403 });
     case '/plugins':
       await core.pluginsReady;
 

@@ -17,27 +17,33 @@ export const Notification = createSelectSchema(notifications, {
   data: z.record(z.string(), z.unknown()),
   readAt: isoDate,
   createdAt: isoDate,
-}).pick({
-  id: true,
-  /** `core` or the plugin that sent it. */
-  source: true,
-  kind: true,
-  title: true,
-  body: true,
-  link: true,
-  /** Details to show when opened; core's `*.updated` kinds carry `{ changes: { field: [before, after] } }`. */
-  data: true,
-  priority: true,
-  /** The plugin's own record it is about. */
-  entityType: true,
-  entityId: true,
-  /** Who it is from: a team member (`actorId` = user id), a plugin (its name) or `system`. */
-  actorType: true,
-  actorId: true,
-  /** Null while unread. */
-  readAt: true,
-  createdAt: true,
-});
+})
+  .pick({
+    id: true,
+    /** `core` or the plugin that sent it. */
+    source: true,
+    kind: true,
+    title: true,
+    body: true,
+    link: true,
+    /** Details to show when opened; core's `*.updated` kinds carry `{ changes: { field: [before, after] } }`. */
+    data: true,
+    priority: true,
+    /** The plugin's own record it is about. */
+    entityType: true,
+    entityId: true,
+    /** Who it is from: a team member (`actorId` = user id), a plugin (its name) or `system`. */
+    actorType: true,
+    actorId: true,
+    /** Null while unread. */
+    readAt: true,
+    createdAt: true,
+  })
+  .extend({
+    /** The team member it is from, also for a reader who may not see the team; null when a plugin or erxes sent it. */
+    actorName: z.string().nullable(),
+    actorAvatarUrl: z.string().nullable(),
+  });
 
 export type Notification = z.infer<typeof Notification>;
 

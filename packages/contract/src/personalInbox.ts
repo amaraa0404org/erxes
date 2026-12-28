@@ -8,12 +8,9 @@ import { PendingInvitation } from './personalAccount';
 
 const Unread = z.int().max(UNREAD_MAX);
 
-/** A notification of one of the person's workspaces, with who and what sent it. */
+/** A notification of one of the person's workspaces, with the plugin that sent it. */
 export const PersonalNotification = Notification.extend({
   orgId: Id,
-  /** The team member it is from; null when a plugin or erxes sent it. */
-  actorName: z.string().nullable(),
-  actorAvatarUrl: z.string().nullable(),
   /** The plugin whose inbox it is in, and its icon's name; null for erxes' own. */
   pluginName: z.string().nullable(),
   pluginIcon: z.string().nullable(),

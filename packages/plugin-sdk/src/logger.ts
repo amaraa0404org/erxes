@@ -150,7 +150,10 @@ const cleaned = (error: Error, depth: number): { error: Error; said: Said[] } =>
   const copy = new Error(safe, cause === undefined ? undefined : { cause });
   const kind: unknown = Object.getPrototypeOf(error);
 
-  if (kind instanceof Object) Object.setPrototypeOf(copy, kind);
+  // A call that timed out or was aborted throws a `DOMException`: its class reads the name from
+  // inside the error, which a copy lacks, so whoever reads the copy's name would get an error.
+  if (error instanceof DOMException) copy.name = error.name;
+  else if (kind instanceof Object) Object.setPrototypeOf(copy, kind);
 
   Object.assign(copy, Object.fromEntries(facts));
   copy.stack = error.stack === undefined ? undefined : without(error.stack);

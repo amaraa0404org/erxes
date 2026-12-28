@@ -53,8 +53,8 @@ const rows = () =>
 
 const bell = () => document.querySelector('button[aria-label^="Notifications"]');
 
-const open = async () => {
-  const shown = await mount(createElement(NotificationsBell), { personal: true });
+const open = async (personal = true) => {
+  const shown = await mount(createElement(NotificationsBell), { personal });
 
   await press(bell()?.getAttribute('aria-label') ?? '');
   await vi.waitFor(() => expect(dialog().querySelector('[role="tab"]')).toBeTruthy());
@@ -129,6 +129,16 @@ describe('the bell of a person in several workspaces', () => {
 
     await vi.waitFor(() => expect(dialog().textContent).toContain('No notifications'));
     expect(dialog().textContent).not.toContain('Quiet Co');
+  });
+});
+
+describe('the bell of a member without an account', () => {
+  it('says who sent each, also when their role hides the team', async () => {
+    core.workspaces = [inboxOf('lake', 'Lake House', [about('Moved to Won')])];
+    await open(false);
+
+    await vi.waitFor(() => expect(rows()).toEqual(['Moved to Won']));
+    expect(dialog().querySelector('article')?.textContent).toContain('Batzorig');
   });
 });
 

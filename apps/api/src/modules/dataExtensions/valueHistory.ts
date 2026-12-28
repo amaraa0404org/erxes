@@ -1,13 +1,13 @@
 import { type CursorQuery, DataExtensionValueChange } from '@erxes/core-contract';
 import { activities, type Db, users } from '@erxes/core-db';
-import { and, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, inArray, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { keysetPage } from '~/lib/keyset';
 import { recordActivity } from '~/modules/activities/record';
 import { assertRecordRight, findRecordType } from '~/modules/recordTypes/recordTypes.service';
 import { fail } from '~/http/errors';
 import { isComputed, pluginOf } from './columns';
-import { type DataFieldRow, fieldsById, qualified, tableOf } from './definitions';
+import { type DataFieldRow, fieldsById } from './definitions';
 import { canViewField, fieldsRuled } from './fieldAccess';
 import { assertRecordsExist } from './references';
 
@@ -73,30 +73,18 @@ export const recordChanges = async (
   });
 };
 
-/** Value history entries of a record type's records: these ones, or all with `ids` left out. */
-const historyOf = (recordType: string, ids?: string[]) =>
+/** Value history entries of the records whose ids are `ids`: a value or a query. */
+const historyOf = (recordType: string, ids: SQL) =>
   and(
     eq(activities.targetType, targetOf(recordType)),
-    ids ? inArray(activities.targetId, ids) : undefined,
+    sql`${activities.targetId} in (${ids})`,
     eq(activities.source, 'core'),
     inArray(activities.type, Object.values(KINDS)),
   );
 
-/** Removes the value history of a custom object's records no longer in its table (purged). */
-export const removeOrphanHistory = async (client: Db, recordType: string) => {
-  const table = await tableOf(client, recordType);
-
-  if (!table) return;
-
-  await client
-    .delete(activities)
-    .where(
-      and(
-        historyOf(recordType),
-        sql`not exists (select 1 from ${qualified(table)} r where r.id = ${activities.targetId})`,
-      ),
-    );
-};
+/** The statement that removes the value history of the records `ids` gives, for one that deletes them. */
+export const historyRemoval = (recordType: string, ids: SQL) =>
+  sql`delete from ${activities} where ${historyOf(recordType, ids)}`;
 
 /** The changes the caller may see: none to a field they can't, or to one that's gone when fields are ruled for them. */
 const visibleChanges = async (client: Db, entries: { data: Record<string, unknown> }[]) => {
@@ -156,7 +144,7 @@ export const listHistory = async (
       table: activities,
       id: activities.id,
       createdAt: activities.occurredAt,
-      scope: historyOf(input.recordType, [input.recordId]),
+      scope: historyOf(input.recordType, sql`${input.recordId}`),
     },
     undefined,
     input,

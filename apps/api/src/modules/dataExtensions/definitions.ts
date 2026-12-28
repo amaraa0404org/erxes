@@ -93,9 +93,12 @@ export const fieldsById = (client: Db, ids: string[]) =>
 /** A table alias in a query, as SQL. */
 export const alias = (name: string) => sql`${sql.identifier(name)}`;
 
-/** A table in the organisation's schema, quoted for SQL: `"data_<org>"."obj_project"`. */
-export const qualified = (table: string) =>
-  sql`${sql.identifier(schemaOf(requestOrgId()))}.${sql.identifier(table)}`;
+/** A table in an organisation's schema, quoted for SQL: `"data_<org>"."obj_project"`. */
+export const tableIn = (orgId: string, table: string) =>
+  sql`${sql.identifier(schemaOf(orgId))}.${sql.identifier(table)}`;
+
+/** `tableIn` the scope's organisation. */
+export const qualified = (table: string) => tableIn(requestOrgId(), table);
 
 /** Where a record type's values are kept, or null before its first field. */
 export const tableOf = async (client: Db, recordType: string) => {

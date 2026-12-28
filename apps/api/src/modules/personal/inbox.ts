@@ -14,6 +14,7 @@ import { workspaceUnavailable } from '~/http/requestedOrg';
 import type { InputsOf } from '~/lib/inputs';
 import { newestFirst } from '~/lib/keyset';
 import {
+  actorOf,
   listNotifications,
   markRead,
   matching,
@@ -22,7 +23,7 @@ import {
 } from '~/modules/notifications/inbox.service';
 import { invitationsFor } from './invitationList';
 import { memberIn, openNow } from './openNow';
-import { type Language, pluginsNamed, withSenders } from './senders';
+import { type Language, pluginsNamed, withPlugins } from './senders';
 import type { Person } from './session';
 
 type Inputs = InputsOf<'personal'>;
@@ -52,9 +53,10 @@ const newestOf = async (tx: Transaction, memberIds: string[], filters: Filters) 
     .as('newest');
 
   const rows = await tx
-    .select(newest._.selectedFields)
+    .select({ ...newest._.selectedFields, ...actorOf.columns })
     .from(users)
     .innerJoinLateral(newest, sql`true`)
+    .leftJoin(actorOf.table, actorOf.on(newest))
     .where(inArray(users.id, memberIds))
     .orderBy(...newestFirst(newest.createdAt, newest.id));
 
@@ -74,7 +76,7 @@ export const inboxOf = async (person: Person, { language, ...filters }: Inputs['
       .limit(1);
 
     const unread = await unreadOf(tx, memberIds);
-    const rows = await withSenders(tx, await newestOf(tx, memberIds, filters), language);
+    const rows = await withPlugins(tx, await newestOf(tx, memberIds, filters), language);
 
     return {
       workspaces: open.map((row) => ({
@@ -99,7 +101,7 @@ export const notificationsIn = async (
     runAs(member, async () => {
       const page = await listNotifications(tx, query, UNREAD_MAX);
 
-      return { ...page, data: await withSenders(tx, page.data, language) };
+      return { ...page, data: await withPlugins(tx, page.data, language) };
     }),
   );
 };

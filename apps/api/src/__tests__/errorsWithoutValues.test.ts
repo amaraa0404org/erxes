@@ -96,6 +96,17 @@ describe('a statement that failed, written down', () => {
     expect(describeError(error)).toContain('round and round');
   });
 
+  it('writes down a call that timed out, alone or as a cause', () => {
+    // What `AbortSignal.timeout` ends a call with.
+    const error = new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+
+    for (const thrown of [error, new Error('The till did not answer', { cause: error })])
+      expect(written(thrown).join('')).toContain('aborted due to timeout');
+
+    expect(JSON.parse(written(error)[0] ?? '')).toMatchObject({ err: { name: 'TimeoutError' } });
+    expect(describeError(error)).toContain('aborted due to timeout');
+  });
+
   it('keeps the constraint, the code and a job’s reason', async () => {
     const error = await failure(statements['a value twice']);
 

@@ -101,6 +101,8 @@ describe('notifications', () => {
       link: `/contacts/customers/${created.id}`,
       actorType: 'user',
       actorId: t.ids.owner,
+      actorName: 'owner@acme.mn',
+      actorAvatarUrl: null,
     });
 
     // Making yourself owner doesn't notify you.
@@ -248,5 +250,18 @@ describe('notifications', () => {
     const deleted = await t.member().notifications.list({ kind: 'core.customer.deleted' });
 
     expect(deleted.data[0]).toMatchObject({ body: 'Watched', link: null });
+  });
+
+  it('says who sent each to a member whose role hides the team', async () => {
+    const till = await t.owner().roles.create({ name: 'Till', permissions: ['contacts.view'] });
+
+    await t.owner().users.update({ id: t.ids.member, role: till.key });
+    await expect(t.member().users.list({ ids: t.ids.owner })).rejects.toMatchObject({
+      status: 403,
+    });
+
+    const { data } = await t.member().notifications.list({ kind: 'core.customer.deleted' });
+
+    expect(data[0]).toMatchObject({ actorId: t.ids.owner, actorName: 'owner@acme.mn' });
   });
 });
