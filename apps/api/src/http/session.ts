@@ -1,14 +1,14 @@
 import type { Request, Response } from 'express';
 import { SignJWT } from 'jose';
 import { newId } from '@erxes/core-db';
+import { jwtSecrets } from '~/lib/coreKey';
 import { sha256 } from '~/lib/crypto';
 import { config } from '~/config';
 import { type AccessClaims, AUDIENCE, verifyAccessToken } from '~/http/accessToken';
-import { sessionCookieOptions } from '~/http/cookies';
-import { SESSION_COOKIE } from '~/http/readCookies';
+import { keepMemberSession } from '~/http/memberSessions';
 
 /**
- * Member sign-in: an HS256 token in an HttpOnly cookie. It lasts
+ * Member sign-in: an HS256 token in an HttpOnly cookie (`memberCookies.ts`). It lasts
  * `CORE_SESSION_HOURS` from the member's last request, renewed while they
  * work, and never longer than MAX_SESSION_SECONDS from the sign-in itself.
  * Core reads the member's status and session version on every request, so
@@ -56,7 +56,7 @@ export const signAccessToken = (userId: string, orgId: string, options: SignOpti
 
 /** The claims of a valid member token; null for an expired, forged or foreign one. */
 export const accessClaimsOf = async (token: string) => {
-  const claims = await verifyAccessToken(token, config.auth.jwtSecret);
+  const claims = await verifyAccessToken(token, jwtSecrets());
 
   // Continue an existing cookie under the same identifier through every renewal.
   return claims ? { ...claims, sid: claims.sid ?? sha256(token) } : null;
@@ -79,7 +79,7 @@ export const startSession = async (req: Request, res: Response, session: Session
     signedInAt: session.signedInAt,
   });
 
-  res.cookie(SESSION_COOKIE, token, sessionCookieOptions(req));
+  await keepMemberSession(req, res, { orgId: session.orgId, token });
 };
 
 /** Unix seconds when a sign-in ends for good, however often its cookie is renewed. */

@@ -85,6 +85,7 @@ export const asPersonOfTwo = async (page: Page, home: string) => {
 
   await pretendAnswer(page, 'workspaces', () => ({
     personal: true,
+    scoped: true,
     homeOrgId: home,
     organizations,
   }));

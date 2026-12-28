@@ -1,8 +1,8 @@
 /**
- * Applied migrations never change: fails when a migration that exists at the
- * base commit was edited, renamed or deleted, or when the journal no longer
- * lists it first-to-last in the same order. New migrations are fine when each
- * is later than the one before: a database skips one that is older than its last.
+ * Applied migrations never change: fails when the text of a migration at the base commit is gone,
+ * or runs in another order than it did. A database knows a migration by its text's hash
+ * (src/migrate.ts), so one may get another number where two branches meet, and new ones may
+ * stand between the old. Each is later than the one before, so drizzle-kit and the journal agree.
  *   pnpm db:check-applied <base ref>
  */
 import { execFileSync } from 'node:child_process';
@@ -34,14 +34,32 @@ const journal = (ref: string) => {
   }
 };
 
-/** SQL files changed since `base` other than by being added. */
-const changedFiles = (base: string) =>
-  git('diff', '--name-status', base, 'HEAD', '--', `${DIR}/*.sql`)
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => line.split('\t'))
-    .filter(([status]) => !status?.startsWith('A'))
-    .map((parts) => parts.join(' '));
+/** The migrations at a commit in the order they run, each with its file's hash. */
+const texts = (ref: string) => {
+  const blobs = new Map(
+    git('ls-tree', '-r', ref, '--', `${DIR}/`)
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => line.split(/\s+/))
+      .map(([, , blob = '', path = '']) => [path, blob]),
+  );
+
+  return journal(ref).map(({ tag }) => ({ tag, blob: blobs.get(`${DIR}/${tag}.sql`) }));
+};
+
+/** The migrations of `before` whose text `after` doesn't have, or not in the same order. */
+const lost = (before: ReturnType<typeof texts>, after: ReturnType<typeof texts>) => {
+  let from = 0;
+
+  return before.flatMap(({ tag, blob }) => {
+    const at = after.findIndex((entry, index) => index >= from && entry.blob === blob);
+
+    if (at < 0) return [tag];
+    from = at + 1;
+
+    return [];
+  });
+};
 
 /** Migrations that aren't later than every one before them. */
 const tooOld = (entries: ReturnType<typeof journal>) =>
@@ -61,7 +79,7 @@ const check = (base: string | undefined) => {
   const old = tooOld(after);
 
   if (old.length) {
-    fail('Older than a migration before it, so databases skip it. Generate it again:', old);
+    fail('Not later than the migration before it. Generate it again:', old);
 
     return;
   }
@@ -78,19 +96,14 @@ const check = (base: string | undefined) => {
     return;
   }
 
-  const before = journal(base);
-
-  const problems = [
-    ...changedFiles(base),
-    ...before.flatMap(({ tag, when }, index) =>
-      after[index]?.tag === tag && after[index].when === when
-        ? []
-        : [`journal: ${tag} is no longer entry ${index} with its time`],
-    ),
-  ];
+  const before = texts(base);
+  const problems = lost(before, texts('HEAD'));
 
   if (problems.length) {
-    fail('Applied migrations were changed. Add a new migration instead:', problems);
+    fail(
+      'Applied migrations were changed, or run in another order. Add a new migration instead:',
+      problems,
+    );
 
     return;
   }

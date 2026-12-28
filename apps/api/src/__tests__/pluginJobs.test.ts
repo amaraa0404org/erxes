@@ -36,6 +36,16 @@ const JOBS: Jobs = [
   { name: 'sla.check', cron: '*/5 * * * *' },
 ];
 
+/** What pg-boss's cron pass sends when `sla.check` comes due. */
+const occurrence = async () => {
+  await queue().send(
+    'plugin.cron',
+    { plugin: 'hr', name: 'sla.check' },
+    { singletonKey: 'hr/sla.check' },
+  );
+  await settle();
+};
+
 /** Jobs core queued and how pg-boss works them; the `hr` plugin's API receives them. */
 describe('plugin jobs', { timeout: 240_000 }, () => {
   useTestDatabase();
@@ -130,24 +140,6 @@ describe('plugin jobs', { timeout: 240_000 }, () => {
     await expect(
       verifyCoreJob(request?.authorization, request?.raw ?? '', { ...options, plugin: 'ecom' }),
     ).rejects.toThrow(/"aud"/);
-  });
-
-  it("counts jobs made in the database in their organisation's share of the workers", async () => {
-    await asHr((tx) => enqueueJob(tx, { orgId: t.ids.org, name: 'mail.sync' }));
-    await t.owner().customers.create({ firstName: 'Grouped' });
-
-    const { rows } = await adminDb().execute(sql`
-      select distinct split_part(name, '.', 1) as made, group_id = data->>'orgId' as grouped
-      from core_queue.job where name = 'plugin.job' or (name like 'event.%' and name not like '%.dead')
-      order by made
-    `);
-
-    expect(rows).toEqual([
-      { made: 'event', grouped: true },
-      { made: 'plugin', grouped: true },
-    ]);
-    await settle();
-    api.jobs.length = 0;
   });
 
   it('refuses a name the manifest does not declare, an organisation without the plugin, and any role but a plugin', async () => {
@@ -295,9 +287,9 @@ describe('plugin jobs', { timeout: 240_000 }, () => {
     `);
 
     expect(rows).toEqual([
-      { minute: 0, started: 50, first: -1 },
-      { minute: 1, started: 50, first: -1 },
-      { minute: 2, started: 21, first: -1 },
+      { minute: 0, started: 50, first: -1000 },
+      { minute: 1, started: 50, first: -1000 },
+      { minute: 2, started: 21, first: -1000 },
     ]);
 
     await adminDb().execute(
@@ -328,8 +320,30 @@ describe('plugin jobs', { timeout: 240_000 }, () => {
       code: 'INVALID_SCHEDULE',
     });
 
+    // A run that succeeded leaves no row.
+    expect(await jobRow(api.jobs[0]?.jobId)).toBeUndefined();
+
     // Without the cron, the schedule goes.
     await register(JOBS.filter((job) => job.name !== 'sla.check'));
     expect(await queue().getSchedules('plugin.cron')).toEqual([]);
+  });
+
+  it('keeps one unfinished run of a schedule, which the next occurrence retries at once', async () => {
+    await register(JOBS);
+    api.jobs.length = 0;
+
+    api.jobAnswers.push(500);
+    await occurrence();
+    await occurrence();
+
+    const [first, second] = api.jobs;
+
+    // The same job, without waiting out its backoff, and no second one beside it.
+    expect(api.jobs.map((job) => job.attempt)).toEqual([1, 2]);
+    expect(second?.jobId).toBe(first?.jobId);
+
+    await occurrence();
+    expect(api.jobs).toHaveLength(3);
+    expect(api.jobs[2]?.jobId).not.toBe(first?.jobId);
   });
 });

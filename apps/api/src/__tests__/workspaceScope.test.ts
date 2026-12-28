@@ -167,8 +167,9 @@ describe('working in one of my workspaces (X-Erxes-Org)', () => {
       personal: false,
       organizations: [{ orgId: t.ids.acme, userId: t.ids.patAcme }],
     });
+    // Signed out there: Globex has its own sign-in for them.
     await expect(pat.inOrg(t.ids.globex).auth.me({})).rejects.toMatchObject({
-      code: 'WORKSPACE_UNAVAILABLE',
+      code: 'UNAUTHORIZED',
     });
     await expect(pat.api.personal.get({})).rejects.toMatchObject({ status: 401 });
   });

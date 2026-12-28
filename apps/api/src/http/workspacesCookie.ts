@@ -11,6 +11,6 @@ export const WORKSPACES_TOKEN = { typ: 'erxes-workspaces+jwt', audience: 'erxes-
 
 const WorkspacesClaims = z.object({ sub: z.string().min(1), orgs: z.array(z.string()) });
 
-/** The claims of that cookie signed with core's `signingKey` (PEM); undefined for any other. */
-export const verifyWorkspacesToken = (token: string, signingKey: string) =>
-  readSigned(token, signingKey, WORKSPACES_TOKEN, WorkspacesClaims);
+/** The claims of that cookie signed with one of core's keys (PEM); undefined for any other. */
+export const verifyWorkspacesToken = (token: string, signingKeys: string[]) =>
+  readSigned(token, signingKeys, WORKSPACES_TOKEN, WorkspacesClaims);

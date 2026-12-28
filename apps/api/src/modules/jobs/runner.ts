@@ -136,22 +136,18 @@ const BATCH = 2;
 /**
  * How a queue is worked. Several workers with small batches, so a slow job holds up one other at
  * most. Where many organisations share the server, one that queues thousands of jobs leaves workers
- * for the rest.
+ * for the rest; so does any group with a share of its own (`perGroup`).
  */
 const workersOf = ({ concurrency, perGroup }: JobQueue) => {
   if (concurrency < BATCH) return { batchSize: 1, localConcurrency: 1 };
 
-  return config.auth.multiOrg
+  return config.auth.multiOrg || perGroup
     ? {
         batchSize: BATCH,
         localConcurrency: concurrency,
         localGroupConcurrency: perGroup ?? Math.ceil(concurrency / 2),
       }
-    : {
-        batchSize: BATCH,
-        localConcurrency: Math.ceil(concurrency / BATCH),
-        ...(perGroup && { localGroupConcurrency: perGroup }),
-      };
+    : { batchSize: BATCH, localConcurrency: Math.ceil(concurrency / BATCH) };
 };
 
 /**

@@ -13,7 +13,14 @@ import { matchStep, newTotpSecret, otpauthUri } from './totp';
 
 const CHALLENGE_TYP = 'erxes-2fa-challenge+jwt';
 
-const ChallengeClaims = z.object({ org: z.string(), sub: z.string() });
+const ChallengeClaims = z.object({
+  org: z.string(),
+  sub: z.string(),
+  /** The organisation they switched from, for the audit log; none after a password. */
+  from: z.string().optional(),
+  /** The role the switch was allowed for: one changed since signs in with the password. */
+  role: z.string().optional(),
+});
 
 const hashCode = (code: string) => sha256(code.replace(/[\s-]/g, '').toLowerCase());
 
@@ -139,21 +146,27 @@ export const regenerateRecoveryCodes = async (client: Db) => {
   return { recoveryCodes };
 };
 
-/** After a correct password: a 5-minute challenge for the second step instead of a session. */
-export const twoFactorChallenge = (orgId: string, userId: string) =>
+/** After a correct password, or a switch: a 5-minute challenge instead of a session. */
+export const twoFactorChallenge = (
+  orgId: string,
+  userId: string,
+  switched?: { from: string; role: string },
+) =>
   signJwt(
-    { org: orgId },
+    { org: orgId, ...switched },
     { typ: CHALLENGE_TYP, audience: 'erxes-core', subject: userId, expiresInSeconds: 300 },
   );
 
 /**
  * The member's authenticator code (each works once) or a recovery code (each works once).
- * Failures count toward the sign-in lockout.
+ * Failures count toward the sign-in lockout. A switch between organisations names the `role` its
+ * challenge was made for, which must still be the member's.
  */
 export const checkSecondStep = async (
   orgId: string,
   userId: string,
   input: { code?: string; recoveryCode?: string },
+  role?: string,
 ) => {
   // The password step's lockout covers this step too, so a challenge can't be guessed at.
   await assertNotLockedOut(orgId, userId);
@@ -169,6 +182,9 @@ export const checkSecondStep = async (
 
     if (!member || member.status !== 'active' || !member.totpSecretId)
       throw fail('UNAUTHORIZED', 'Sign in to continue');
+
+    if (role && role !== member.role)
+      throw fail('CHALLENGE_EXPIRED', 'Sign in again: your role here has changed');
 
     if (input.code) {
       const step = matchStep(await readSecret(tx, member.totpSecretId), input.code);
@@ -236,7 +252,9 @@ export const completeTwoFactor = async (
     throw fail('CHALLENGE_EXPIRED', 'Sign in again: the second step took too long');
   }
 
-  return checkSecondStep(challenge.org, challenge.sub, input);
+  const member = await checkSecondStep(challenge.org, challenge.sub, input, challenge.role);
+
+  return { ...member, from: challenge.from };
 };
 
 /** Lockout per account, across replicas: 10 failed sign-in steps in 15 minutes. */

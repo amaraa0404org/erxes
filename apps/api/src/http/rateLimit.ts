@@ -5,14 +5,16 @@ import ipaddr from 'ipaddr.js';
 import { RateLimiterPostgres, RateLimiterRes } from 'rate-limiter-flexible';
 import { fail } from '~/http/errors';
 import { sha256 } from '~/lib/crypto';
+import { logger } from '~/logger';
 import { portalClaimsOfCall } from '~/modules/customerAuth/portalCalls';
 
-/**
- * A fixed-window count per key in `core_rate_limits`, so every replica shares one count. Counts
- * one for `key` and resolves to null, or to the seconds until the window ends when `max` is used up.
- */
-export const fixedWindow = (options: { windowSeconds: number; max: number }) => {
-  const limiter = new RateLimiterPostgres({
+interface Window {
+  windowSeconds: number;
+  max: number;
+}
+
+const limiterOf = (options: Window) =>
+  new RateLimiterPostgres({
     // The limiter names its statements; a transaction pooler (Supabase 6543)
     // can't keep named statements, so they go to the pool unnamed.
     storeClient: {
@@ -29,24 +31,29 @@ export const fixedWindow = (options: { windowSeconds: number; max: number }) => 
     duration: options.windowSeconds,
   });
 
-  return async (key: string) => {
-    try {
-      await limiter.consume(key);
+const countOn = (limiter: ReturnType<typeof limiterOf>) => async (key: string) => {
+  try {
+    await limiter.consume(key);
 
-      return null;
-    } catch (rejection) {
-      if (!(rejection instanceof RateLimiterRes)) throw rejection;
+    return null;
+  } catch (rejection) {
+    if (!(rejection instanceof RateLimiterRes)) throw rejection;
 
-      return Math.ceil(rejection.msBeforeNext / 1000);
-    }
-  };
+    return Math.ceil(rejection.msBeforeNext / 1000);
+  }
 };
+
+/**
+ * A fixed-window count per key in `core_rate_limits`, so every replica shares one count. Counts
+ * one for `key` and resolves to null, or to the seconds until the window ends when `max` is used up.
+ */
+export const fixedWindow = (options: Window) => countOn(limiterOf(options));
 
 /**
  * Counts what one person does (by their account, whichever workspace they do it in) and answers
  * 429 TOO_MANY_REQUESTS once one of the windows is used up.
  */
-export const personLimit = (what: string, windows: { windowSeconds: number; max: number }[]) => {
+export const personLimit = (what: string, windows: Window[]) => {
   const counters = perHost(() => windows.map((window) => fixedWindow(window)));
 
   return async (accountId: string) => {
@@ -66,14 +73,16 @@ export const personLimit = (what: string, windows: { windowSeconds: number; max:
 
 /**
  * A fixed-window limit per key, a first line against floods from one address.
- * (Per-account sign-in lockout is in the database too.)
+ * (Per-account sign-in lockout is in the database too.) A guess that was right doesn't count.
  */
-const rateLimit = (options: {
-  windowSeconds: number;
-  max: number;
-  key: (req: Request) => string | null | Promise<string | null>;
-}) => {
-  const count = fixedWindow(options);
+const rateLimit = (
+  options: Window & {
+    key: (req: Request) => string | null | Promise<string | null>;
+    isGuess?: (req: Request) => boolean;
+  },
+) => {
+  const limiter = limiterOf(options);
+  const count = countOn(limiter);
 
   return async (req: Request, res: Response, next: NextFunction) => {
     const key = await options.key(req);
@@ -85,6 +94,17 @@ const rateLimit = (options: {
     if (retryAfter !== null) {
       res.set('Retry-After', String(retryAfter));
       throw fail('TOO_MANY_REQUESTS', `Too many attempts: try again in ${retryAfter} seconds`);
+    }
+
+    // Counted until then, so guesses sent at once are all counted.
+    if (options.isGuess?.(req)) {
+      res.once('finish', () => {
+        if (res.statusCode >= 400) return;
+
+        limiter.reward(key).catch((error: unknown) => {
+          logger.error({ err: error }, 'a right sign-in stays counted as a guess');
+        });
+      });
     }
 
     return next();
@@ -150,19 +170,48 @@ const appLimits = () => ({
   }),
 });
 
+/** Where a code or a link is emailed to whom the caller names: no guess, so every call counts. */
+const EMAILING = new Set(['/core/v1/personal/start', '/core/v1/auth/password-reset']);
+
 /** What people do to sign in. */
 const signInLimits = () => ({
-  /** Sign-in and first-run setup: 20 a minute per address. */
-  signIn: rateLimit({
-    windowSeconds: 60,
-    max: 20,
-    key: (req) => (req.method === 'POST' ? `auth:${ip(req)}` : null),
-  }),
-  /** Sign-in through another service, both ways: 60 a minute per address. */
+  /**
+   * Sign-in and first-run setup, per address: 120 a minute, and 300 in 15 minutes that were wrong
+   * or email somebody. So an office signs in together, and nobody guesses more than 20 a minute.
+   */
+  signIn: [
+    rateLimit({
+      windowSeconds: 60,
+      max: 120,
+      key: (req) => (req.method === 'POST' ? `sign-in:${ip(req)}` : null),
+    }),
+    rateLimit({
+      windowSeconds: 15 * 60,
+      max: 300,
+      key: (req) => (req.method === 'POST' ? `sign-in-guess:${ip(req)}` : null),
+      isGuess: (req) => !EMAILING.has(req.baseUrl),
+    }),
+  ],
+  /**
+   * Sign-in through another service or the sign-in server, both ways: 600 a minute per address (an
+   * office, up to five calls each). Nothing can be guessed there.
+   */
   signInMethod: rateLimit({
     windowSeconds: 60,
-    max: 60,
+    max: 600,
     key: (req) => `sign-in-method:${ip(req)}`,
+  }),
+  /** Pages opened at a workspace's old address, two calls each: 600 a minute per address (an office). */
+  arrive: rateLimit({
+    windowSeconds: 60,
+    max: 600,
+    key: (req) => `arrive:${ip(req)}`,
+  }),
+  /** Links that open another of a member's organisations: 60 a minute per address (an office). */
+  organizationSwitch: rateLimit({
+    windowSeconds: 60,
+    max: 60,
+    key: (req) => `organization-switch:${ip(req)}`,
   }),
 });
 
@@ -187,6 +236,13 @@ const portalLimits = () => ({
     max: 10,
     key: async (req) =>
       req.method === 'POST' ? `portal-contact:${await portalVisitor(req)}` : null,
+  }),
+  /** Pictures customers upload: 10 a minute per visitor. */
+  customerPicture: rateLimit({
+    windowSeconds: 60,
+    max: 10,
+    key: async (req) =>
+      req.method === 'POST' ? `customer-picture:${await portalVisitor(req)}` : null,
   }),
 });
 

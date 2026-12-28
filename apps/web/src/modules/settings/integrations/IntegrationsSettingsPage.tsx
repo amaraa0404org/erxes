@@ -104,7 +104,7 @@ const Integrations = () => {
 export const IntegrationsSettingsPage = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations' });
   const can = useCan();
-  const orgOnly = useWorkspaces()?.personal === true;
+  const orgOnly = useWorkspaces()?.scoped === true;
   const mcp = orgOnly ? can('assistant.manage') : can('assistant.chat');
 
   if (!useMayOpenIntegrations()) return <Navigate to={paths.settings.root} replace />;

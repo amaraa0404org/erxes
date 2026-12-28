@@ -4,13 +4,12 @@ import express, { type Request, type RequestHandler, Router } from 'express';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
 import { forwardedHeaders, SANDBOXED_ANSWER } from '~/http/forwarded';
-import { safeEqual } from '~/lib/crypto';
 import { publishCoreEvents } from '~/modules/events/events.service';
 import { requireOpenDoor, standingOf } from '~/modules/plans/doors';
 import { publishedEvents } from './apps';
 import { type AppEvent, type Delivery, DeliveryRefused } from '@erxes/plugin-sdk/integrations';
 import { connectionOn, delivered, subscriptionState } from './subscriptionState';
-import { hookSignature } from './subscriptionSync';
+import { isHookSignature } from './subscriptionSync';
 
 const MAX_HOOK_BYTES = '1mb';
 
@@ -21,7 +20,7 @@ const noHook = () => fail('NOT_FOUND', 'No such webhook');
 const ownerOf = async (req: Request) => {
   const params = Params.safeParse(req.params);
 
-  if (!params.success || !safeEqual(params.data.sig, hookSignature(params.data.id))) throw noHook();
+  if (!params.success || !isHookSignature(params.data.id, params.data.sig)) throw noHook();
 
   const { id } = params.data;
 

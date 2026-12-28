@@ -50,8 +50,9 @@ export const entitlements = pgTable(
 );
 
 /**
- * Ids of single-use signed links already used (erxes support's): a second use is refused. Rows go
- * once the link would have expired anyway. Deployment-wide (no organisation): no row level security.
+ * Ids of what a signature alone no longer opens: single-use links already used (erxes support's)
+ * and members' sessions signed out. Rows go once theirs would have expired anyway. Deployment-wide
+ * (no organisation): no row level security.
  */
 export const usedTokens = pgTable('used_tokens', {
   jti: text().primaryKey(),

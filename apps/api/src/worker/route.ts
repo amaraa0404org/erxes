@@ -1,6 +1,8 @@
+import { subdomainAt } from '@erxes/core-contract/oldAddresses';
 import { ORG_QUERY } from '@erxes/core-contract/workspacePaths';
 import { decodeJwt } from 'jose';
 import { verifyAccessToken } from '~/http/accessToken';
+import { memberSessionsIn, sessionFor } from '~/http/memberCookies';
 import { pluginOrg } from '~/http/pluginToken';
 import { readCookies, SESSION_COOKIE } from '~/http/readCookies';
 import { verifyWorkspacesToken, WORKSPACES_COOKIE } from '~/http/workspacesCookie';
@@ -47,9 +49,13 @@ const namedOrg = (request: Request) =>
   request.headers.get('x-erxes-org')?.trim() ||
   new URL(request.url).searchParams.get(ORG_QUERY)?.trim();
 
-interface Secrets {
-  jwtSecret: string;
-  signingKey: string;
+/** What the route reads of core's settings: today's keys first, then the retired ones. */
+export interface RouteSettings {
+  jwtSecrets: string[];
+  /** PEM. */
+  signingKeys: string[];
+  /** `APP_URLS_RETIRED`. */
+  oldUrls: string[];
 }
 
 /** The core a call is for, and whether a plugin's server makes it. */
@@ -58,49 +64,64 @@ export interface Destination {
   isPlugin: boolean;
 }
 
-/** The core of a person's call, or of one nobody signed in for. */
-const coreOfPerson = async (
+/** The workspace an old address names: its calls without a session share one public core. */
+const oldNameOf = (request: Request, oldUrls: string[]) =>
+  subdomainAt(
+    request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? '',
+    oldUrls,
+  );
+
+/** The core of a call nobody signed in for. */
+const coreOfStranger = (request: Request, token: string | undefined, oldUrls: string[]) =>
+  publicCore(
+    (token && claimedOrg(token)) ||
+      oldNameOf(request, oldUrls) ||
+      request.headers.get('x-forwarded-for') ||
+      '',
+  );
+
+/** The core of a browser's call. */
+const coreOfBrowser = async (
   request: Request,
-  { token, mine }: { token?: string; mine?: string },
-  signingKey: string,
+  { jwtSecrets, signingKeys, oldUrls }: RouteSettings,
 ) => {
-  const person = mine ? await verifyWorkspacesToken(mine, signingKey) : undefined;
+  const cookies = readCookies(request.headers.get('cookie') ?? '');
+  const named = namedOrg(request);
+  const member = sessionFor(await memberSessionsIn(cookies, jwtSecrets), named);
 
-  if (person) {
-    const named = namedOrg(request);
+  if (named && member) return coreOfOrg(named);
 
+  const mine = cookies[WORKSPACES_COOKIE];
+  const person = mine ? await verifyWorkspacesToken(mine, signingKeys) : undefined;
+
+  if (person)
     return named && person.orgs.includes(named) ? coreOfOrg(named) : publicCore(person.sub);
-  }
 
-  const org = token ? claimedOrg(token) : null;
-
-  return publicCore(org ?? request.headers.get('x-forwarded-for') ?? '');
+  return member
+    ? coreOfOrg(member.claims.org)
+    : coreOfStranger(request, cookies[SESSION_COOKIE], oldUrls);
 };
 
 /**
  * The core a request goes to: its organisation's for a member's session, so members who work
  * together share one, and for a plugin's token, so a plugin and a member use one chat in one place.
- * A person's session goes to the workspace the call names, when it is one of theirs. Only a token
- * core signed names an organisation, so nobody starts cores by making some up. Any other call
- * (sign-in, webhooks, keys) goes to a public core, always the same one for an organisation or an
- * address. Core itself still checks who is calling.
+ * A browser's call goes to the workspace it names, when a session of its own or the person's opens
+ * that. Only a token core signed names an organisation, so nobody starts cores by making some up.
+ * Any other call (sign-in, webhooks, keys) goes to a public core, always the same one for an
+ * organisation or an address. Core itself still checks who is calling.
  */
-export const coreFor = async (
-  request: Request,
-  { jwtSecret, signingKey }: Secrets,
-): Promise<Destination> => {
+export const coreFor = async (request: Request, settings: RouteSettings): Promise<Destination> => {
   const [, bearer] = /^Bearer (.+)$/i.exec(request.headers.get('authorization') ?? '') ?? [];
-  const cookies = readCookies(request.headers.get('cookie') ?? '');
-  const token = bearer ?? cookies[SESSION_COOKIE];
-  const session = token ? await verifyAccessToken(token, jwtSecret) : undefined;
+
+  if (!bearer) return { role: await coreOfBrowser(request, settings), isPlugin: false };
+
+  const session = await verifyAccessToken(bearer, settings.jwtSecrets);
 
   if (session) return { role: coreOfOrg(session.org), isPlugin: false };
 
-  const plugged = bearer ? await pluginOrg(bearer, signingKey) : undefined;
+  const plugged = await pluginOrg(bearer, settings.signingKeys);
 
-  if (plugged) return { role: coreOfOrg(plugged), isPlugin: true };
-
-  const mine = bearer ? undefined : cookies[WORKSPACES_COOKIE];
-
-  return { role: await coreOfPerson(request, { token, mine }, signingKey), isPlugin: false };
+  return plugged
+    ? { role: coreOfOrg(plugged), isPlugin: true }
+    : { role: coreOfStranger(request, bearer, settings.oldUrls), isPlugin: false };
 };

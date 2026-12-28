@@ -159,6 +159,7 @@ const stateOf = (): WorkspaceState => {
 
   return {
     personal: true,
+    scoped: true,
     homeOrgId: organizations[0]?.orgId ?? '',
     organizations,
     current: organizations[0] ?? null,

@@ -8,6 +8,7 @@ import { verifyJwt } from '~/lib/signing';
 import { checkSecondStep } from '../auth/twoFactor.service';
 import { useAccountCode } from './codes';
 import { attach, claimMembers, UNLOCK } from './claimMembers';
+import { proveEmail } from './provenEmail';
 import type { Person } from './session';
 
 const Unlock = z.object({ sub: z.string(), org: z.string(), user: z.string(), sv: z.int() });
@@ -16,9 +17,14 @@ const Unlock = z.object({ sub: z.string(), org: z.string(), user: z.string(), sv
 export const claimWorkspaces = async (person: Person, email: string, code: string) => {
   await useAccountCode(email, code);
 
+  // Their own, moved here with them: the code is news even when no workspace comes with it.
+  const proves = email === person.email && !person.emailVerified;
+
+  if (proves) await proveEmail(person);
+
   const { added, locked } = await claimMembers(person.accountId, email, true);
 
-  if (!added.length && !locked.length) {
+  if (!proves && !added.length && !locked.length) {
     throw fail('NOT_FOUND', `${email} is in no workspace that isn't on your account already`);
   }
 

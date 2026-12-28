@@ -4,12 +4,18 @@ import type { Store } from './store';
 export interface Visitor {
   /** Their account, which stays when the email changes; null for a member without one. */
   accountId: string | null;
+  /**
+   * An email that is theirs for sure: where people have accounts, their account's once they proved
+   * the mailbox. Empty when nobody proved one, so it can say who someone is.
+   */
   email: string;
   fullName: string | null;
   /** The workspace they are in; null on the server's own pages. */
   workspace: {
     orgId: string;
     name: string;
+    /** The email the workspace has for them. Any admin there may have typed it: only write to it. */
+    memberEmail: string | null;
     /** Their member id there. */
     userId: string;
     owner: boolean;

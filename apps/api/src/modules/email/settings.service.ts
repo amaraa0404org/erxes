@@ -18,6 +18,7 @@ import { recordAudit } from '~/modules/audit/audit.service';
 import { saveSecret } from '~/modules/secrets/vault';
 import { queueDeliveries, settleDelivery } from './deliveries';
 import { appLink, routeFor } from './email';
+import { NO_MAILBOX, NoMailbox } from './noMailbox';
 import { sendgridKey } from './events/sendgrid';
 import { requireDelivery } from './sender';
 import { renderEmail } from './templates';
@@ -245,20 +246,23 @@ export const sendTest = async (to: string | undefined) => {
       return route.send({ to: address, deliveryId, ...message });
     })
     .then(
-      () => ({ ok: true, error: null }),
+      () => ({ ok: true, error: null, noMailbox: false }),
       (error: unknown) => ({
         ok: false,
         error: error instanceof Error ? error.message : String(error),
+        noMailbox: error instanceof NoMailbox,
       }),
     );
 
   await settleDelivery(
     orgId,
     deliveryId,
-    answer.error === null
-      ? { provider, sent: true }
-      : { provider, sent: false, error: answer.error, final: true },
+    answer.noMailbox
+      ? { provider, sent: false, skipped: NO_MAILBOX }
+      : answer.error === null
+        ? { provider, sent: true }
+        : { provider, sent: false, error: answer.error, final: true },
   );
 
-  return answer;
+  return { ok: answer.ok, error: answer.error };
 };

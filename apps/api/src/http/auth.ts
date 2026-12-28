@@ -2,7 +2,8 @@ import { type Caller, type Db, enterScope, withOrg } from '@erxes/core-db';
 import type { NextFunction, Request, Response } from 'express';
 import { decodeProtectedHeader } from 'jose';
 import { z } from 'zod';
-import { readCookies, SESSION_COOKIE } from '~/http/readCookies';
+import { memberSessionOf, memberSessionsOf } from '~/http/memberSessions';
+import { isSessionCookie, readCookies } from '~/http/readCookies';
 import { publicPaths, recordKeyDenial } from '~/http/access';
 import { isCrossSiteWrite } from '~/http/crossSite';
 import { fail } from '~/http/errors';
@@ -204,42 +205,58 @@ const signedInPerson = async (req: Request, res: Response) => {
   return person;
 };
 
+/** A member's own session, as a bearer token or this browser's for the workspace the call names. */
+const resolveSession = async (
+  req: Request,
+  res: Response,
+  bearer: string,
+  target: string | undefined,
+): Promise<Resolved | null> => {
+  const claims = bearer ? await accessClaimsOf(bearer) : await memberSessionOf(req, target);
+  const member = claims && (await memberOf(claims.org, claims.sub, claims.sv, claims.sid));
+
+  if (!claims || !member) return null;
+
+  if (!bearer) await renewSession(req, res, claims);
+
+  req.sessionEndsAt = new Date((bearer ? claims.exp : signInEndsAt(claims)) * 1000);
+  req.sessionVersion = claims.sv;
+  req.sessionId = claims.sid;
+  req.log.setBindings({ orgId: claims.org, actorId: member.userId });
+
+  return { caller: member, orgId: claims.org };
+};
+
+/** Whether this browser's person has workspaces of their own: a page of none is theirs then. */
+const personHasWorkspaces = async (req: Request) => {
+  const person = await personOfCookie(req);
+
+  return person !== null && (await accessible(person)).length > 0;
+};
+
+/**
+ * A member's session, else the person's whose account this browser is signed in to; the other way
+ * round for a call that names no workspace.
+ */
 const resolveMember = async (
   req: Request,
   res: Response,
   bearer: string,
   target: string | undefined,
 ): Promise<Resolved> => {
-  const cookie = bearer ? '' : (readCookies(req.headers.cookie)[SESSION_COOKIE] ?? '');
-  const token = bearer || cookie;
+  if (!bearer) {
+    if (!Object.keys(readCookies(req.headers.cookie)).some(isSessionCookie)) throw unauthorized();
 
-  if (!token) throw unauthorized();
-
-  if (cookie && isCrossSiteWrite(req)) {
-    throw fail('CROSS_SITE', 'Cross-site request blocked');
+    if (isCrossSiteWrite(req)) throw fail('CROSS_SITE', 'Cross-site request blocked');
   }
 
-  const claims = await accessClaimsOf(token);
+  const session = await resolveSession(req, res, bearer, target);
 
-  if (!claims && cookie) {
-    const person = await signedInPerson(req, res);
+  if (session && (bearer || target || !(await personHasWorkspaces(req)))) return session;
 
-    return enterWorkspace(req, person, target);
-  }
+  if (bearer) throw unauthorized();
 
-  const member = claims && (await memberOf(claims.org, claims.sub, claims.sv));
-
-  if (!claims || !member) throw unauthorized();
-
-  if (cookie) await renewSession(req, res, claims);
-
-  req.sessionEndsAt = new Date((cookie ? signInEndsAt(claims) : claims.exp) * 1000);
-
-  req.sessionVersion = claims.sv;
-  req.sessionId = claims.sid;
-  req.log.setBindings({ orgId: claims.org, actorId: member.userId });
-
-  return { caller: member, orgId: claims.org };
+  return enterWorkspace(req, await signedInPerson(req, res), target);
 };
 
 const bearerOf = (req: Request) => {
@@ -338,37 +355,62 @@ export const mcpCallerOf = async (
   return { caller: { ...member, via: 'mcp' }, orgId: claims.org };
 };
 
-/** The member token a browser holds; `bearer` also takes one sent as a bearer. */
-export const sessionClaims = async (req: Request, options?: { bearer: true }) => {
-  const token =
-    readCookies(req.headers.cookie)[SESSION_COOKIE] || (options?.bearer && bearerOf(req));
+type SessionClaims = NonNullable<Awaited<ReturnType<typeof memberSessionOf>>>;
 
-  const claims = token ? await accessClaimsOf(token) : null;
+/** The member a session's token names. */
+const memberIn = (claims: SessionClaims) => ({
+  userId: claims.sub,
+  orgId: claims.org,
+  sessionVersion: claims.sv,
+  sessionId: claims.sid,
+  /** Unix seconds of the sign-in. */
+  since: claims.auth_time ?? claims.iat,
+  endsAt: new Date(signInEndsAt(claims) * 1000),
+});
 
-  return (
-    claims && {
-      userId: claims.sub,
-      orgId: claims.org,
-      sessionVersion: claims.sv,
-      sessionId: claims.sid,
-    }
+/** The member this call's session is, by the browser's cookie or a bearer token. */
+export const sessionClaims = async (req: Request) => {
+  const bearer = bearerOf(req);
+
+  const claims = bearer
+    ? await accessClaimsOf(bearer)
+    : await memberSessionOf(req, requestedOrg(req));
+
+  return claims && memberIn(claims);
+};
+
+/** The members whose own sessions a call holds: a bearer token's, or the browser's of each workspace. */
+export const memberSessions = async (req: Request) => {
+  const bearer = await (bearerOf(req) ? sessionClaims(req) : null);
+
+  const sessions = bearerOf(req)
+    ? bearer
+      ? [bearer]
+      : []
+    : (await memberSessionsOf(req)).map(memberIn);
+
+  const live = await Promise.all(
+    sessions.map(({ orgId, userId, sessionVersion, sessionId }) =>
+      memberOf(orgId, userId, sessionVersion, sessionId),
+    ),
   );
+
+  return sessions.filter((_, index) => live[index]);
 };
 
 /**
- * The members this browser's session acts as, outside the API (a service's redirect back, an
- * app's sign-in): the person's in every workspace they can open, or the one member session's.
+ * The members this browser acts as, outside the API (a service's redirect back, an app's sign-in):
+ * those whose own sessions it holds, and the person's in the other workspaces they can open.
  */
 export const membersOfSession = async (req: Request) => {
+  const own = await memberSessions(req);
   const person = await personOfCookie(req);
+  const rows = person ? await accessible(person) : [];
 
-  if (person) {
-    const rows = await accessible(person);
-
-    return rows.map(({ orgId, userId, version }) => ({ orgId, userId, sessionVersion: version }));
-  }
-
-  const claims = await sessionClaims(req);
-
-  return claims ? [claims] : [];
+  return [
+    ...own,
+    ...rows
+      .filter(({ orgId }) => own.every((member) => member.orgId !== orgId))
+      .map(({ orgId, userId, version }) => ({ orgId, userId, sessionVersion: version })),
+  ];
 };

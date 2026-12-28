@@ -14,7 +14,7 @@ import { pluginRoleSql } from '~/modules/plugins/pluginRole';
 import { adminDb, testDatabaseUrl, useTestDatabase } from './db';
 import { HR_SECRET } from './plugin';
 import { pluginApi } from './pluginApi';
-import { makeDue, settle } from './settle';
+import { settle } from './settle';
 import { useTwoOrgs } from './support';
 
 type Jobs = NonNullable<z.input<typeof PluginManifest>['jobs']>;
@@ -158,17 +158,20 @@ describe('jobs only where something is due', { timeout: 240_000 }, () => {
     // The nightly one waits for its retry, the frequent one is over.
     expect(api.jobs).toHaveLength(2);
 
+    // The next occurrence doesn't wait that out: it retries the job there is.
     await tick('hr');
     await settle();
     expect(api.jobs.map(({ name }) => name).toSorted()).toEqual([
       'posts.publish',
       'posts.publish',
       'reports.nightly',
+      'reports.nightly',
     ]);
 
-    await makeDue();
-    await settle();
-    expect(api.jobs.filter(({ name }) => name === 'reports.nightly')).toHaveLength(2);
+    const nightly = api.jobs.filter(({ name }) => name === 'reports.nightly');
+
+    expect(nightly.map(({ attempt }) => attempt)).toEqual([1, 2]);
+    expect(new Set(nightly.map(({ jobId }) => jobId)).size).toBe(1);
   });
 
   it('gives each organisation its job when the plugin does not know the question yet', async () => {

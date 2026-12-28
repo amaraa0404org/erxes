@@ -48,7 +48,7 @@ const field = () => {
 };
 
 const render = async (personal: boolean) => {
-  const account = { personal, homeOrgId: 'o1', organizations: [], current: null };
+  const account = { personal, scoped: true, homeOrgId: 'o1', organizations: [], current: null };
   const container = document.createElement('div');
 
   document.body.append(container);

@@ -4,7 +4,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { openOrg } from '~/modules/plans/standing';
 import type { Person } from './session';
 
-type Invitee = Pick<Person, 'accountId' | 'email'>;
+type Invitee = Pick<Person, 'accountId' | 'email' | 'emailVerified'>;
 
 const inviters = alias(users, 'inviters');
 
@@ -15,12 +15,15 @@ export const liveInvitation = and(
   gt(authTokens.expiresAt, sql`now()`),
 );
 
-/** The member an invitation to this person made, by their email or their account. */
-export const invitedAs = ({ accountId, email }: Invitee): SQL | undefined =>
+/** The member an invitation to this person made, by their email once it is proved or their account. */
+export const invitedAs = ({ accountId, email, emailVerified }: Invitee): SQL | undefined =>
   and(
     eq(users.status, 'invited'),
     eq(users.canSignIn, true),
-    or(eq(users.invitedAccountId, accountId), sql`lower(${users.email}) = ${email}`),
+    or(
+      eq(users.invitedAccountId, accountId),
+      emailVerified ? sql`lower(${users.email}) = ${email}` : undefined,
+    ),
   );
 
 /** Lists a person's active, unexpired workspace invitations; a closed workspace's wait unseen. */

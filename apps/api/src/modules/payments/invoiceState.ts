@@ -12,9 +12,8 @@ import { SETTLEABLE_STATUSES } from '@erxes/core-db/enums';
 import { and, eq, getTableColumns, inArray, ne, notExists, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { notFound } from '~/http/errors';
-import { hmacSha256 } from '~/lib/crypto';
 import { oneRow } from '~/lib/rows';
-import { coreKey } from '~/lib/coreKey';
+import { coreSigner } from '~/lib/coreKey';
 import { logger } from '~/logger';
 import { publishCoreEvents } from '~/modules/events/events.service';
 import { INTEGRATIONS } from '~/modules/integrations/registry';
@@ -78,9 +77,12 @@ export const selectInvoices = (client: Db) =>
 export const shownInvoice = async (client: Db, id: string) =>
   oneRow(await selectInvoices(client).where(eq(paymentInvoices.id, id)).limit(1));
 
+const callbackSigner = coreSigner('erxes-payment-callback-v1');
+
 /** Signs the callback address given to the gateway, so callbacks for other ids are refused. */
-export const callbackSignature = (invoiceId: string) =>
-  hmacSha256(coreKey('erxes-payment-callback-v1'), invoiceId, 'base64url');
+export const callbackSignature = callbackSigner.sign;
+
+export const isCallbackSignature = callbackSigner.isSigned;
 
 /** What `core.payment.*` events carry about the invoice. */
 export const eventPayload = (
@@ -352,6 +354,7 @@ export const refresh = async (orgId: string, id: string, callback?: { body?: unk
     gatewayInvoiceId: invoice.gatewayInvoiceId,
     amount,
     state: { ...invoice.payment, ...brought },
+    cancelled: invoice.status === 'cancelled',
   });
 
   return withOrg(orgId, async (tx) => {

@@ -52,14 +52,15 @@ const callerOf = async (req: Request) => {
   return id;
 };
 
-type Named = Pick<Redeemed, 'email' | 'fullName' | 'username' | 'avatarUrl'>;
+type Named = Pick<Redeemed, 'email' | 'emailVerified' | 'fullName' | 'username' | 'avatarUrl'>;
 
 /** What a site learns of its person. */
-const personFor = (id: string, { email, fullName, username, avatarUrl }: Named) => ({
+const personFor = (id: string, { avatarUrl, ...person }: Named) => ({
   id,
-  email,
-  fullName,
-  username,
+  email: person.email,
+  emailVerified: person.emailVerified,
+  fullName: person.fullName,
+  username: person.username,
   picture: pictureOf(id, avatarUrl),
 });
 
@@ -120,6 +121,7 @@ const heldBy = async (req: Request) => {
             accountId: accounts.id,
             person: {
               email: accounts.email,
+              emailVerified: accounts.emailVerified,
               fullName: accounts.fullName,
               username: accounts.username,
               avatarUrl: accounts.avatarUrl,

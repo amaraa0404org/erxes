@@ -179,16 +179,16 @@ const useChannelPages = (): Maybe<SettingsPage>[] => {
 const useAiPage = (): Maybe<SettingsPage> => {
   const t = useWords();
   const can = useCan();
-  const personal = useWorkspaces()?.personal === true;
+  const workspaces = useWorkspaces();
   const manages = can('assistant.manage');
   const chats = can('assistant.chat');
   // With an account of their own, a member's memory, skills and look are on Profile.
-  const own = chats && !personal;
+  const own = chats && !workspaces?.personal;
 
   return united({ key: 'ai', name: t('ai'), icon: IconSparkles }, [
     manages && { name: t('assistant-model'), to: PAGES.assistantModel },
     chats &&
-      (!personal || manages) && {
+      (!workspaces?.scoped || manages) && {
         name: t('assistant-connectors'),
         to: PAGES.assistantConnectors,
       },

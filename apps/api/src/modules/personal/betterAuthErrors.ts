@@ -23,7 +23,6 @@ const ANSWERS = new Map<string, () => Error>([
   ['OTP_EXPIRED', wrongEmailedCode],
   ['TOO_MANY_ATTEMPTS', wrongEmailedCode],
   ['INVALID_EMAIL_OR_PASSWORD', invalidCredentials],
-  ['EMAIL_NOT_VERIFIED', invalidCredentials],
   ['INVALID_PASSWORD', wrongPassword],
   ['PASSWORD_TOO_LONG', wrongPassword],
   ['INVALID_CODE', wrongFactor],

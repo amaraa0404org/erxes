@@ -23,7 +23,8 @@ const ANSWERS: Record<string, () => Response> = {
       signInPage: null,
       signIn: { password: true, emailCode: true, methods: [], byEmail: false, passkeys: null },
     }),
-  '/core/v1/auth/sign-in/providers': () => Response.json({ providers: [] }),
+  '/core/v1/auth/sign-in/providers': () =>
+    Response.json({ organization: null, password: false, providers: [] }),
 };
 
 let root: Root | undefined;

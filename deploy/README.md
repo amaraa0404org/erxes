@@ -55,6 +55,12 @@ deploy/smoke.sh http://localhost:8080   # on an empty install only (it runs setu
   search, "contains" filters and email lookups read every row (the API warns at
   start): run `ALTER FUNCTION lower(text) LEAKPROOF` and the same for
   `textlike(text,text)` and `texticlike(text,text)` as a superuser where the host has one.
+- Several organisations of one group on this server, each at its own address
+  (`APP_URL=https://{subdomain}.example.com`): with `ORG_SWITCHER=true` a member's workspace menu
+  lists the organisations where their email is an active member, and opens one without a
+  second sign-in. Whoever adds or manages members decides their emails, so turn it on only
+  when the organisations trust each other's. Before it is on, members can change their own
+  email: check who shares one across organisations first.
 
 ## On Cloudflare Workers
 
@@ -119,6 +125,7 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
   `SIGN_IN_APPS` for other sites. It checks the file first, each site's key too, and changes nothing
   when one is wrong. Then `wrangler secret put SIGN_IN_URL --name erxes-core` turns it
   on, and `wrangler secret delete` off.
+- **Workspaces had addresses of their own before**: [Moving to a new address](../docs/moving-address.md).
 - **Plugins**: each plugin's `README.md`. Hyperdrive reaches Postgres through its VPC service, with
   one configuration per plugin role. Create it with `--caching-disabled`: a saved answer could be
   old, or another organisation's.

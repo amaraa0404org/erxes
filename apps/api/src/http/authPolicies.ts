@@ -73,6 +73,8 @@ export const AUTH_ACCESS = {
   'auth.signInRequest': PUBLIC,
   'auth.workspace': PUBLIC,
   'auth.signInWithProvider': PUBLIC,
+  'auth.organizations': MEMBER,
+  'auth.switchOrganization': MEMBER,
   'auth.signOut': PUBLIC,
   'auth.signOutOthers': MEMBER,
   'auth.signInTwoFactor': PUBLIC,

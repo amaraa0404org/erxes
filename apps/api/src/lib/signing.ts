@@ -11,6 +11,7 @@ import {
   type KeyObject,
   sha256,
 } from './crypto';
+import { pemKeysIn } from './keyLists';
 
 const log = logger.child({ component: 'signing' });
 
@@ -57,8 +58,6 @@ const toPublic = (key: KeyObject): PublicKey => {
   };
 };
 
-const PEM_BLOCK = /-----BEGIN [A-Z ]+-----[\s\S]+?-----END [A-Z ]+-----/g;
-
 const devKey = (): string => {
   const file = config.auth.signingKeyFile;
 
@@ -86,9 +85,7 @@ const keys = () => {
   const current = toPublic(createPublicKey(privateKey));
   const byKid = new Map([[current.kid, current]]);
 
-  for (const block of (config.auth.retiredSigningKeys ?? '')
-    .replace(/\\n/g, '\n')
-    .match(PEM_BLOCK) ?? []) {
+  for (const block of pemKeysIn(config.auth.retiredSigningKeys)) {
     const retired = toPublic(createPublicKey(block));
 
     byKid.set(retired.kid, retired);

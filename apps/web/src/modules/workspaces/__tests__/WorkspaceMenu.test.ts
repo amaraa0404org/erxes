@@ -29,6 +29,7 @@ const NORTHWIND = workspace('northwind', 'Northwind', 'Member');
 
 const stateOf = (personal: boolean, ...organizations: (typeof ACME)[]): WorkspaceState => ({
   personal,
+  scoped: true,
   homeOrgId: ACME.orgId,
   organizations,
   current: ACME,
@@ -53,12 +54,14 @@ interface Standing {
   organizationStatus?: 'active' | 'suspended';
   /** An extension sells the workspace's plan: it has a Billing page. */
   billing?: boolean;
+  /** Those the member moves between on a server without accounts (`ORG_SWITCHER`). */
+  organizations?: { id: string; name: string }[];
 }
 
 /** The workspace's button in the bar; three things are unread in Northwind. */
 const render = async (
   state: WorkspaceState,
-  { organizationStatus = 'active', billing = false }: Standing = {},
+  { organizationStatus = 'active', billing = false, organizations = [] }: Standing = {},
 ) => {
   vi.stubGlobal(
     'fetch',
@@ -80,6 +83,7 @@ const render = async (
   const container = document.createElement('div');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
+  client.setQueryData(orpc.auth.organizations.queryKey({ input: {} }), { data: organizations });
   client.setQueryData(orpc.saas.plan.queryKey(), {
     saas: false,
     owners: [],
@@ -177,6 +181,19 @@ describe('the workspace menu', () => {
 
     expect(items()[0]?.name).toBe('Workspace settings');
     expect(items().map(({ name }) => name)).not.toContain('Add a workspace');
+  });
+
+  it('lists the organisations a member moves between on a server without accounts', async () => {
+    const organizations = [ACME, NORTHWIND].map(({ orgId, name }) => ({ id: orgId, name }));
+
+    await open(await render(stateOf(false, ACME), { organizations }));
+
+    const choices = [...document.querySelectorAll('[role="menuitemradio"]')];
+
+    expect(choices.map((item) => [item.textContent, item.getAttribute('aria-checked')])).toEqual([
+      ['Acme', 'true'],
+      ['Northwind', 'false'],
+    ]);
   });
 
   it('leads to Billing where an extension bills workspaces', async () => {

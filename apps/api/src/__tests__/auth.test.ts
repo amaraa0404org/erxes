@@ -308,7 +308,11 @@ describe('sign-in (/core/v1/auth)', () => {
 
     const browser = await signedIn();
 
+    const kept = server.browser(browser.cookie());
+
     await browser.api.auth.signOut({});
-    expect(browser.cookie()).toBe('erxes_session=');
+    expect(browser.cookie()).toBe('');
+    // A copy of the cookie is worth nothing either.
+    await expect(kept.api.auth.me()).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
   });
 });

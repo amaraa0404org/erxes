@@ -65,7 +65,7 @@ const MemberContactFields = ({ user }: { user: User }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'team-member' });
   const edit = useTeamMemberEdit();
   const permissions = useMemberPermissions(user);
-  const personal = useWorkspaces()?.personal === true;
+  const accounts = useWorkspaces()?.scoped === true;
   const { id } = user;
   const readOnly = !permissions?.canEdit;
 
@@ -109,7 +109,7 @@ const MemberContactFields = ({ user }: { user: User }) => {
           value={user.username ?? ''}
           placeholder={t('username')}
           // People with an account choose their own, in their profile.
-          disabled={readOnly || (personal && user.canSignIn)}
+          disabled={readOnly || (accounts && user.canSignIn)}
           onSave={(username) => username.trim() && edit.mutate({ id, username: username.trim() })}
         />
       </PanelField>

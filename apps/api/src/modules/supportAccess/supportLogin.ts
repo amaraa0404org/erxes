@@ -5,7 +5,6 @@ import {
   organizations,
   runAs,
   supportVisits,
-  usedTokens,
   users,
   withOrg,
   withSystem,
@@ -16,12 +15,13 @@ import type { Request, Response } from 'express';
 import { createLocalJWKSet, jwtVerify } from 'jose';
 import { z } from 'zod';
 import { config } from '~/config';
-import { forgetWorkspaces } from '~/http/accountSession';
+import { oldNameOf } from '~/http/oldAddress';
 import { startSession } from '~/http/session';
 import { lockOrganization } from '~/lib/locks';
 import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { subdomainFromHost } from '~/modules/auth/auth.service';
+import { spendToken } from '~/modules/auth/usedTokens';
 import { visitInProgress } from './onVisit';
 import { supportAccessSettings, supportAvailable } from './visits';
 
@@ -65,15 +65,7 @@ const verifySupportLink = async (token: string, subdomain: string) => {
   if (claims.exp - claims.iat > TOKEN_SECONDS) return null;
 
   // One visit per link: a URL left in a log or a browser's history is already spent.
-  const used = await withSystem('support: link', (tx) =>
-    tx
-      .insert(usedTokens)
-      .values({ jti: `support:${claims.jti}`, expiresAt: new Date(claims.exp * 1000) })
-      .onConflictDoNothing()
-      .returning({ jti: usedTokens.jti }),
-  );
-
-  return used.length ? claims : null;
+  return (await spendToken(`support:${claims.jti}`, claims.exp)) ? claims : null;
 };
 
 /** Tagged so it never meets the admin's own account on the team. */
@@ -210,7 +202,7 @@ const refused = (res: Response, subdomain: string, status: 'off' | 'invalid') =>
  */
 export const supportLogin = async (req: Request, res: Response) => {
   const host = req.get('x-forwarded-host') ?? req.get('host');
-  const named = typeof req.query.workspace === 'string' ? req.query.workspace : '';
+  const named = typeof req.query.workspace === 'string' ? req.query.workspace : oldNameOf(req);
   const subdomain = (config.auth.multiOrg ? named : subdomainFromHost(host)) ?? '';
   const token = typeof req.query.token === 'string' ? req.query.token : '';
 
@@ -233,7 +225,5 @@ export const supportLogin = async (req: Request, res: Response) => {
 
   req.log.info({ orgId, staffId: staff.sub }, 'erxes support entered');
   await startSession(req, res, { userId: member.id, orgId, sessionVersion: member.sessionVersion });
-  // The admin may be signed in to an account of their own here: its workspaces aren't this visit's.
-  forgetWorkspaces(req, res);
   res.redirect(302, config.auth.multiOrg ? orgBasePath(orgId) : '/');
 };

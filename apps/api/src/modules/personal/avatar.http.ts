@@ -4,9 +4,8 @@ import { type Request, Router } from 'express';
 import { z } from 'zod';
 import { config } from '~/config';
 import { personOfCookie } from '~/http/accountSession';
-import { sessionClaims } from '~/http/auth';
+import { memberSessions } from '~/http/auth';
 import { fail, notFound } from '~/http/errors';
-import { memberOf } from '~/http/members';
 import { storage } from '../files/storage';
 import { take } from '../signInServer/onceRows';
 import { isPreview } from './avatar';
@@ -19,21 +18,17 @@ const AccountId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 const callerAccess = async (
   req: Request,
 ): Promise<{ accountId: string | null; orgIds: string[] }> => {
+  const members = await memberSessions(req);
   const person = await personOfCookie(req);
 
-  if (person) {
-    const spaces = await membershipsOf(person.accountId);
+  if (!person && !members.length) throw fail('UNAUTHORIZED', 'Sign in to continue');
 
-    return { accountId: person.accountId, orgIds: spaces.map((space) => space.orgId) };
-  }
+  const spaces = person ? await membershipsOf(person.accountId) : [];
 
-  const claims = await sessionClaims(req, { bearer: true });
-
-  if (!claims || !(await memberOf(claims.orgId, claims.userId, claims.sessionVersion))) {
-    throw fail('UNAUTHORIZED', 'Sign in to continue');
-  }
-
-  return { accountId: null, orgIds: [claims.orgId] };
+  return {
+    accountId: person?.accountId ?? null,
+    orgIds: [...new Set([...spaces, ...members].map(({ orgId }) => orgId))],
+  };
 };
 
 const sharedWithOrg = async (targetAccountId: string, orgIds: string[]) => {

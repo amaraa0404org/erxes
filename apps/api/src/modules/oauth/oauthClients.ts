@@ -43,8 +43,11 @@ export const oauthError = (res: Response, status: number, error: string, descrip
 /** The address this request came to, through a trusted proxy's forwarded host. */
 export const originOf = (req: Request) => `${req.protocol}://${req.host}`;
 
-/** Where core's API is reached on this request: the OAuth issuer of apps, and their base. */
-export const apiBaseOf = (req: Request) => `${originOf(req)}/core/v1`;
+/** Core's API at an address: the OAuth issuer of apps, and their base. */
+export const apiAt = (origin: string) => `${origin}/core/v1`;
+
+/** The one this request reached. */
+export const apiBaseOf = (req: Request) => apiAt(originOf(req));
 
 /** The MCP server on that base: the only resource an app's token is for (RFC 8707). */
 export const mcpResourceOf = (base: string) => `${base}/mcp`;

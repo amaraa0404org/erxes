@@ -13,6 +13,7 @@ import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { normalizeEmail, normalizePhone } from '~/lib/contacts';
+import { jwtSecrets } from '~/lib/coreKey';
 import { hmacSha256, randomInt, safeEqual } from '~/lib/crypto';
 import { lockKeys } from '~/lib/locks';
 import { sendEmail } from '~/modules/email/email';
@@ -79,8 +80,11 @@ export const repliesTo = (portal: CodePortal, address: Address, method?: PhoneMe
   address.kind === 'phone' && method !== 'code' ? portal.phoneConnectionId : null;
 
 /** Keyed with core's secret: a leaked table doesn't give the codes away by trying all million. */
-const hashOf = (id: string, code: string) =>
-  hmacSha256(config.auth.jwtSecret, `${id}:${code}`, 'hex');
+const hashOf = (id: string, code: string, secret = config.auth.jwtSecret) =>
+  hmacSha256(secret, `${id}:${code}`, 'hex');
+
+const isCode = (row: { id: string; codeHash: string }, code: string) =>
+  jwtSecrets().some((secret) => safeEqual(row.codeHash, hashOf(row.id, code, secret)));
 
 /** One code at a time per address and portal, across replicas (advisory locks span organisations). */
 const lockAddress = (tx: Db, portalId: string, address: Address) =>
@@ -304,7 +308,7 @@ export const useCode = async (
     return null;
   }
 
-  if (!safeEqual(row.codeHash, hashOf(row.id, code))) {
+  if (!isCode(row, code)) {
     await tx
       .update(customerCodes)
       .set({ attempts: sql`${customerCodes.attempts} + 1` })

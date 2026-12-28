@@ -1,8 +1,7 @@
 import { type Db, integrationSubscriptions, requestOrgId, withOrg } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { coreKey } from '~/lib/coreKey';
-import { hmacSha256 } from '~/lib/crypto';
+import { coreSigner } from '~/lib/coreKey';
 import { appLink } from '~/modules/email/email';
 import { defineJob } from '~/modules/jobs/jobs';
 import { saveSecret } from '~/modules/secrets/vault';
@@ -15,12 +14,16 @@ import {
   subscriptionState,
 } from './subscriptionState';
 
-export const hookSignature = (subscriptionId: string) =>
-  hmacSha256(coreKey('erxes-integration-hook-v1'), subscriptionId, 'base64url');
+const hookSigner = coreSigner('erxes-integration-hook-v1');
+
+export const isHookSignature = hookSigner.isSigned;
 
 /** Where the app posts a subscription's events; signed, so the address alone is the key. */
 export const hookUrl = (client: Db, subscriptionId: string) =>
-  appLink(client, `/core/v1/integrations/hooks/${subscriptionId}/${hookSignature(subscriptionId)}`);
+  appLink(
+    client,
+    `/core/v1/integrations/hooks/${subscriptionId}/${hookSigner.sign(subscriptionId)}`,
+  );
 
 export const enqueueSync = (tx: Db, id: string) =>
   subscriptionSync.enqueueNow(tx, {

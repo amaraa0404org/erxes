@@ -17,7 +17,7 @@ import { createPrivateKey } from '~/lib/crypto';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { saveSecret } from '~/modules/secrets/vault';
 import { appProfile, ownApp } from './githubApp';
-import { providerLink } from './oauth';
+import { providerLink } from './callbackAddress';
 import { keyedOf } from './registry';
 import { ownerFor } from './scopes';
 

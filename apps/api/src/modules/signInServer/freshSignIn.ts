@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Person } from '~/http/accountSession';
 import { signJwt, verifyJwt } from '~/lib/signing';
+import { mustProve } from '../personal/confirm';
 
 /**
  * `prompt=login` and `max_age` of a request to sign in, as OpenID Connect means them: the site wants
@@ -48,6 +49,9 @@ export const withArrival = async <T extends Wanted>(wanted: T): Promise<T> => {
 /** Whether the person at this browser proved who they are as lately as the site wants. */
 export const isFreshEnough = async (wanted: Wanted, person: Person) => {
   if (!wanted.prompt && wanted.max_age === undefined) return true;
+
+  // A password typed just now may be a stranger's until the code from their email was.
+  if (mustProve(person)) return false;
 
   const proven = provenAt(person).getTime();
   const since = await cameAt(wanted);

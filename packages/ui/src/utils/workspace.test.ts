@@ -147,7 +147,7 @@ describe('a page under /o/<orgId>/', () => {
     local.setItem('tms:registration-draft:7', '"Passport of Bat LLC"');
     b.session.setItem('some-library', 'LLC');
     store.set(b.draft, 'Lake House LLC');
-    b.forgetPerson();
+    b.forgetPerson({ orgIds: ['org-a', 'org-b'], account: true });
 
     // The page still shows for a moment, and what runs in it writes on.
     store.set(b.draft, 'Lake House LLC, again');
@@ -158,7 +158,11 @@ describe('a page under /o/<orgId>/', () => {
   });
 
   it('keeps what is there for whose it is, in any of their organisations, and for nobody else', async () => {
-    const saraa = ['saraa-in-a', 'saraa-in-b'];
+    const saraa = [
+      { orgId: 'org-a', userId: 'saraa-in-a' },
+      { orgId: 'org-b', userId: 'saraa-in-b' },
+    ];
+
     const a = await pageAt('/o/org-a/tms');
 
     a.keepOnlyFor(saraa);
@@ -168,12 +172,12 @@ describe('a page under /o/<orgId>/', () => {
     // Signed in again, and in one organisation more.
     const again = await pageAt('/o/org-a/tms');
 
-    again.keepOnlyFor([...saraa, 'saraa-in-c']);
+    again.keepOnlyFor([...saraa, { orgId: 'org-c', userId: 'saraa-in-c' }]);
     expect(createStore().get(again.draft)).toBe('Gobi Travel LLC');
 
     const other = await pageAt('/o/org-b/tms');
 
-    other.keepOnlyFor(['bat-in-b']);
+    other.keepOnlyFor([{ orgId: 'org-b', userId: 'bat-in-b' }]);
     expect(JSON.stringify(everyValue())).not.toContain('LLC');
 
     const back = await pageAt('/o/org-a/tms');
@@ -182,17 +186,59 @@ describe('a page under /o/<orgId>/', () => {
     expect(createStore().get(back.width)).toBe(420);
   });
 
+  it('keeps each organisation’s to who works there, when they signed in to each', async () => {
+    const tuya = { orgId: 'org-a', userId: 'tuya-in-a' };
+    const a = await pageAt('/o/org-a/tms');
+
+    a.keepOnlyFor([tuya, { orgId: 'org-b', userId: 'tuya-in-b' }]);
+    createStore().set(a.draft, 'Gobi Travel LLC');
+
+    const b = await pageAt('/o/org-b/tms');
+
+    createStore().set(b.draft, 'Lake House LLC');
+    // Out of one: the other's stay.
+    b.forgetPerson({ orgIds: ['org-b'], account: false });
+    expect(local.getItem('erxes:o:org-b:tms:registration-draft')).toBeNull();
+
+    const next = await pageAt('/o/org-b/tms');
+
+    next.keepOnlyFor([tuya, { orgId: 'org-b', userId: 'bat-in-b' }]);
+    createStore().set(next.draft, 'Bat LLC');
+
+    // Tuya there again, while the session in the first ran out: hers are kept, Bat's are not.
+    const again = await pageAt('/o/org-b/tms');
+
+    again.keepOnlyFor([tuya, { orgId: 'org-b', userId: 'tuya-in-b' }]);
+    expect(getDefaultStore().get(again.draft)).toBe('');
+    again.keepOnlyFor([{ orgId: 'org-b', userId: 'tuya-in-b' }]);
+    expect(createStore().get((await pageAt('/o/org-a/tms')).draft)).toBe('Gobi Travel LLC');
+  });
+
+  it('gives what an old address handed over from nobody to who signs in there next', async () => {
+    local.setItem('erxes:account:members', 'org-a:*');
+    local.setItem('erxes:o:org-a:tms:registration-draft', '"Gobi Travel LLC"');
+
+    const page = await pageAt('/o/org-a/tms');
+
+    page.keepOnlyFor([{ orgId: 'org-a', userId: 'saraa' }]);
+    expect(createStore().get(page.draft)).toBe('Gobi Travel LLC');
+    page.keepOnlyFor([{ orgId: 'org-a', userId: 'bat' }]);
+    expect(getDefaultStore().get(page.draft)).toBe('');
+  });
+
   it('ends in a tab left open once another one signs the person out', async () => {
     const page = await pageAt('/o/org-a/tms');
     const store = getDefaultStore();
 
-    page.keepOnlyFor(['saraa']);
+    const saraa = [{ orgId: 'org-a', userId: 'saraa' }];
+
+    page.keepOnlyFor(saraa);
     const onEnd = vi.fn<() => void>();
 
-    page.endWithPerson(['saraa'], onEnd);
+    page.endWithPerson(saraa, onEnd);
     store.set(page.note, 'Gobi Travel LLC');
 
-    page.hear('saraa,saraa-in-b');
+    page.hear('org-b:saraa-in-b,org-a:saraa');
     expect(store.get(page.note)).toBe('Gobi Travel LLC');
     expect(onEnd).not.toHaveBeenCalled();
 

@@ -20,10 +20,13 @@ export const Workspace = z.object({
 });
 
 const Workspaces = z.object({
-  /** The session is a person's own account (CORE_MULTI_ORG): it works in all of these. */
+  /** The request's session is a person's own account (CORE_MULTI_ORG), not a member's. */
   personal: z.boolean(),
+  /** One address serves many organisations (CORE_MULTI_ORG): each has its pages at `/o/<orgId>/`. */
+  scoped: z.boolean(),
   /** The organisation a request that names none works in. */
   homeOrgId: z.string(),
+  /** All that this browser opens: the person's, and those whose member signed in there. */
   organizations: z.array(Workspace),
 });
 
@@ -35,7 +38,7 @@ export const workspacesContract = {
       path: '/workspaces',
       summary: 'List the organisations of this session',
       description:
-        "Every organisation the signed-in person is an active member of, by name; a member session's own one otherwise. Send `X-Erxes-Org` with one's id (or `erxesOrg` in the query) to work there as that member",
+        "Every organisation the signed-in person is an active member of, by name, and those whose member signed in on this browser; a token's own one. Send `X-Erxes-Org` with one's id (or `erxesOrg` in the query) to work there as that member",
     })
     .output(Workspaces),
 };

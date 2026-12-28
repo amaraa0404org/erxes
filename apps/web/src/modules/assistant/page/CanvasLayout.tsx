@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { ArtifactCanvasContext, ArtifactThreadContext } from '../artifacts/canvasContext';
 import { useSidepanel } from '../sidepanel/sidepanelContext';
-import { artifactTab } from '../sidepanel/sidepanelTabs';
+import { artifactTab } from '../sidepanel/sidepanelTabModel';
 import type { SidepanelChat } from '../sidepanel/WorkspaceSidepanel';
 import { useCanvas } from './useCanvas';
 

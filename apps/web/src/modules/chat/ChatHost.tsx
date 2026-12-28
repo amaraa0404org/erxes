@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { CrashBoundary } from '~/components/CrashBoundary';
 import { i18n } from '~/i18n';
 import { FLOATING_PANEL_LOADING_CLASS } from '~/modules/assistant/panelFrame';
+import { CallHost } from './calls/CallHost';
 import { useChatShown } from './chatState';
 import { SectionJump } from './sectionJump';
 
@@ -18,13 +19,17 @@ const ChatDock = lazyNamed(async () => {
 }, 'ChatDock');
 
 /**
- * Chat's panel over every page, loaded the first time it opens and kept while it is closed; and
- * the part of a page opened from chat, found once its page draws it.
+ * Chat's panel over every page, loaded the first time it opens and kept while it is closed; calls,
+ * which ring wherever the member is; and the part of a page opened from chat, found once its page
+ * draws it.
  */
 export const ChatHost = () => (
   <>
     <SectionJump />
     <ChatPanel />
+    <CrashBoundary scope="page">
+      <CallHost />
+    </CrashBoundary>
   </>
 );
 

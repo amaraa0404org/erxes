@@ -7,26 +7,20 @@ import { AuthenticationLayout } from './components/AuthenticationLayout';
 import { LoginMethodForm } from './MethodButtons';
 import { ProblemLine } from './ProblemLine';
 import { useSignInProviders } from './session';
-import { destination, useSignInSteps } from './signInFlow';
+import { useSignInSteps } from './signInFlow';
 import { LaterSteps } from './SignInSteps';
 import { useAuthWords } from './useAuthWords';
-
-/** The way to the sign-in server and back to where the person was going. */
-const useAddress = (start: string) => {
-  const { i18n } = useAuthWords();
-
-  return `${start}?${new URLSearchParams({ next: destination(), lang: i18n.language }).toString()}`;
-};
+import { useStartAddress } from './useStartAddress';
 
 /** People sign in at a server of its own: off to it, to come back to this very page. */
 export const SignInElsewhere = ({ start }: { start: string }) => (
-  <LoadPage href={useAddress(start)} />
+  <LoadPage href={useStartAddress(start)} />
 );
 
 /** They came back not signed in: what went wrong, and once more when they say so. */
 const TryAgain = ({ start, problem }: { start: string; problem: string }) => {
   const { t } = useAuthWords();
-  const address = useAddress(start);
+  const address = useStartAddress(start);
 
   return (
     <AuthenticationLayout>
@@ -43,7 +37,7 @@ const TryAgain = ({ start, problem }: { start: string; problem: string }) => {
 const PluginSignIn = ({ start, plugin }: { start: string; plugin: string }) => {
   const providers = useSignInProviders();
   const steps = useSignInSteps();
-  const address = useAddress(start);
+  const address = useStartAddress(start);
   const provider = providers.data?.providers.find((one) => one.plugin === plugin);
 
   if (providers.isPending) return <FullScreenSpinner />;

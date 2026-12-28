@@ -227,6 +227,9 @@ export const SettingsRoutes = () => (
       </Route>
       <Route path="agents" element={<Navigate to={paths.home} replace />} />
       <Route path="agents/:id" element={<ToAiEmployee />} />
+      {/* What these two were before, as bookmarks and emails from then have them. */}
+      <Route path="plugins" element={<Navigate to={paths.marketplace.root} replace />} />
+      <Route path="plan" element={<Navigate to={paths.settings.billing} replace />} />
 
       <Route element={<SettingsPage of="data-model" />}>
         <Route path="data-model/*" element={<DataModelRoutes />} />

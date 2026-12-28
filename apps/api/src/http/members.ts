@@ -1,10 +1,14 @@
 import { type Caller, readInOrg, roles, users, entitlements } from '@erxes/core-db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, not } from 'drizzle-orm';
 import { heardStanding, standingNow } from '~/modules/plans/standing';
 import { actsNow } from '~/modules/supportAccess/onVisit';
+import { hasEnded } from './endedSessions';
 
-/** A member with their role's permissions, read on every request (erxes support while visiting). */
-export const memberRow = async (orgId: string, userId: string) => {
+/**
+ * A member with their role's permissions, read on every request (erxes support while visiting);
+ * none for a session they signed out of.
+ */
+export const memberRow = async (orgId: string, userId: string, sessionId?: string) => {
   const [user] = await readInOrg(orgId, (tx) =>
     tx
       .select({
@@ -20,7 +24,13 @@ export const memberRow = async (orgId: string, userId: string) => {
       })
       .from(users)
       .innerJoin(roles, and(eq(roles.orgId, users.orgId), eq(roles.key, users.role)))
-      .where(and(eq(users.id, userId), actsNow(tx)))
+      .where(
+        and(
+          eq(users.id, userId),
+          actsNow(tx),
+          sessionId === undefined ? undefined : not(hasEnded(tx, sessionId)),
+        ),
+      )
       .limit(1),
   );
 
@@ -45,9 +55,15 @@ export const callerOfRow = (user: Pick<MemberRow, 'id' | 'role' | 'permissions' 
  * with their role's permissions. Role and status are read on every request,
  * so a disabled member or a role change applies at once. erxes support counts
  * only while their visit lasts: its end cuts off every session, key and app.
+ * `sessionId`: and only until they sign that session out.
  */
-export const memberOf = async (orgId: string, userId: string, sessionVersion?: number) => {
-  const user = await memberRow(orgId, userId);
+export const memberOf = async (
+  orgId: string,
+  userId: string,
+  sessionVersion?: number,
+  sessionId?: string,
+) => {
+  const user = await memberRow(orgId, userId, sessionId);
 
   // Disabled, kept on the team without sign-in, erxes support after the visit, or the session
   // predates a password change, reset or sign-out everywhere.

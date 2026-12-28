@@ -38,6 +38,7 @@ export const issueCode = (
 export interface Redeemed {
   accountId: string;
   email: string;
+  emailVerified: boolean;
   fullName: string | null;
   username: string | null;
   avatarUrl: string | null;
@@ -71,6 +72,7 @@ export const redeemCode = async (
     tx
       .select({
         email: accounts.email,
+        emailVerified: accounts.emailVerified,
         fullName: accounts.fullName,
         username: accounts.username,
         avatarUrl: accounts.avatarUrl,

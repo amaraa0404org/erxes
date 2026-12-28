@@ -1,5 +1,5 @@
 import type { coreContract } from '@erxes/core-contract';
-import { accountEvents, perHost, withAccount } from '@erxes/core-db';
+import { accountEvents, perHost, withAccount, withSystem } from '@erxes/core-db';
 import type { InferContractRouterInputs } from '@orpc/contract';
 import { and, eq, sql } from 'drizzle-orm';
 import { methodClaiming } from '~/extensions/extensions';
@@ -15,6 +15,7 @@ import { auth } from './betterAuth';
 import { answered, refusalOf } from './betterAuthErrors';
 import { sendAccountCode, withCode } from './codes';
 import { enter } from './enter';
+import { takeOver } from './provenEmail';
 
 type Inputs = InferContractRouterInputs<typeof coreContract>['personal'];
 
@@ -104,6 +105,8 @@ export const verifyCode = async (context: CoreContext, input: Inputs['verify']) 
 
   await refuseClaimed(email);
 
+  const before = await accountByEmail(email);
+
   const signedIn = await withCode(email, () =>
     auth.get().api.signInEmailOTP({ body: { email, otp: code }, returnHeaders: true }),
   );
@@ -119,6 +122,10 @@ export const verifyCode = async (context: CoreContext, input: Inputs['verify']) 
     signedIn,
     // The mailbox stands in for the old password, never for the second factor.
     async (kept) => {
+      if (before?.emailVerified === false) {
+        await withSystem('a mailbox proved', (tx) => takeOver(tx, account.id, kept));
+      }
+
       if (!newPassword) return;
 
       await changePassword(account.id, newPassword, kept);

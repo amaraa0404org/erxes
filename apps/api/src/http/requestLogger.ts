@@ -22,7 +22,7 @@ const requestId = (req: IncomingMessage, res: ServerResponse) => {
  * itself, so its token stays out of the logs.
  */
 const SIGNED_LINK =
-  /^(\/core\/v1\/(?:files\/signed\/|artifacts\/|automations\/hooks\/[^/?]+\/|integrations\/hooks\/[^/?]+\/|integrations\/apps\/[^/?]+\/hook\/[^/?]+\/))[^/?]+/;
+  /^(\/core\/v1\/(?:files\/signed\/|files\/pictures\/[^/?]+\/[^/?]+\/|artifacts\/|automations\/hooks\/[^/?]+\/|integrations\/hooks\/[^/?]+\/|integrations\/apps\/[^/?]+\/hook\/[^/?]+\/))[^/?]+/;
 
 /**
  * One line per request when it ends, plus `req.log` for the route: a child

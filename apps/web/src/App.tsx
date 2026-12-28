@@ -7,38 +7,31 @@ import { type ReactNode } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { Navigate, useLocation } from 'react-router-dom';
 import { CrashBoundary } from '~/components/CrashBoundary';
-import { FullScreenError, FullScreenSpinner, LoadPage } from '~/components/FullScreen';
+import { FullScreenError, FullScreenSpinner } from '~/components/FullScreen';
 import { orpc, workspaceOrgId, isApiError } from '@erxes/core-contract/client';
-import { LANDING } from '~/lib/landing';
 import { personLiveOptions } from '~/lib/live';
 import { paths } from '~/lib/paths';
-import { nextPageQuery, signInAddress } from '~/lib/nextPage';
+import { nextPageQuery } from '~/lib/nextPage';
 import { ScreenBack } from '~/modules/navigation/Back';
 import { queryClient } from '~/lib/queryClient';
 import { useLastError } from '~/lib/useLastError';
 import { ThemeEffect } from '~/modules/app/ThemeEffect';
-import {
-  isSignedOut,
-  SessionProvider,
-  useSessionQuery,
-  useSetupStatus,
-} from '~/modules/auth/session';
-import { arrivedChallenge } from '~/modules/auth/signInFlow';
+import { isSignedOut, SessionProvider, useSessionQuery } from '~/modules/auth/session';
 import { isAuthorizeRequest } from '~/modules/workspaces/authorizeRequest';
 import { WorkspaceGate } from '~/modules/workspaces/WorkspaceGate';
 import { WorkspaceRouter } from '~/modules/workspaces/WorkspaceRouter';
-import { isPersonalPage, routerBasename } from '~/modules/workspaces/workspaces';
+import { isPersonalPage } from '~/modules/workspaces/workspaces';
 import { i18n } from './i18n';
 
-// Sign-in is the first page signed out; the rarer pages load when needed. The app's code starts
-// loading now, while the session is checked, since most visits are signed in.
+// The rarer pages load when needed, sign-in among them. The app's code starts loading now, while
+// the session is checked, since most visits are signed in.
 const AppRoutes = lazyNamed(() => import('~/modules/app/AppRoutes'), 'AppRoutes');
 
 AppRoutes.preload();
 
-const SignInPage = lazyNamed(() => import('~/modules/auth/SignInPage'), 'SignInPage');
+const SignedOut = lazyNamed(() => import('~/modules/auth/SignedOut'), 'SignedOut');
 
-const SignInHandover = lazyNamed(() => import('~/modules/auth/SignInElsewhere'), 'SignInHandover');
+const GoOn = lazyNamed(() => import('~/modules/auth/SignedOut'), 'GoOn');
 
 const WorkspaceUnavailable = lazyNamed(
   () => import('~/modules/workspaces/WorkspaceUnavailable'),
@@ -66,7 +59,6 @@ const ConnectWorkspacePage = lazyNamed(
 const IntroducePage = lazyNamed(() => import('~/modules/auth/IntroducePage'), 'IntroducePage');
 
 const ProfilePage = lazyNamed(() => import('~/modules/personal/ProfilePage'), 'ProfilePage');
-const SetupPage = lazyNamed(() => import('~/modules/auth/SetupPage'), 'SetupPage');
 
 const ResetPasswordPage = lazyNamed(
   () => import('~/modules/auth/ResetPasswordPage'),
@@ -99,41 +91,6 @@ const LINK_PAGES = new Set<string>([
   paths.acceptInvitation,
   paths.confirmReplyTo,
 ]);
-
-/** Signed out: create the first organisation on a new installation, else sign in on its one page. */
-const SignedOut = () => {
-  const setup = useSetupStatus(true);
-  const { pathname, search } = useLocation();
-
-  if (setup.isPending) return <FullScreenSpinner />;
-
-  if (setup.isError) {
-    return <FullScreenError error={setup.error} onRetry={() => void setup.refetch()} />;
-  }
-
-  if (setup.data.required) return <SetupPage />;
-
-  // Sign-in is outside every organisation: under `/o/<orgId>/` the router doesn't reach it.
-  if (routerBasename)
-    return <LoadPage href={signInAddress(`${routerBasename}${pathname}${search}`)} />;
-
-  if (pathname !== paths.signIn)
-    return <Navigate to={signInAddress(`${pathname}${search}`)} replace />;
-
-  // A second step that another service's sign-in brought back is finished here.
-  if (setup.data.signInPage && !arrivedChallenge())
-    return <SignInHandover start={setup.data.signInPage} />;
-
-  return <SignInPage setup={setup.data} />;
-};
-
-/** On sign-in, signed in: on to the page they were going to, which a workspace or core may hold. */
-const GoOn = ({ next }: { next: string }) =>
-  /^\/(?:o|core)\//.test(next) ? (
-    <LoadPage href={next} />
-  ) : (
-    <Navigate to={next} state={LANDING} replace />
-  );
 
 /** A page of the person's own, outside every workspace, once they are signed in. */
 const PersonalScreen = ({ page }: { page: (person: PersonalIdentity) => ReactNode }) => {

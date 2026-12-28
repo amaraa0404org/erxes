@@ -103,6 +103,7 @@ describe('favorites across workspaces', () => {
   it('lists each workspace’s favorites under its name, opening there', async () => {
     const links = await render({
       personal: true,
+      scoped: true,
       homeOrgId: TUUL.orgId,
       organizations: [TUUL, NORTHWIND],
       current: TUUL,
@@ -119,6 +120,7 @@ describe('favorites across workspaces', () => {
   it('lists this workspace’s alone, asking no other, with one workspace', async () => {
     const links = await render({
       personal: true,
+      scoped: true,
       homeOrgId: TUUL.orgId,
       organizations: [TUUL],
       current: TUUL,

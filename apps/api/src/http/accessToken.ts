@@ -18,12 +18,18 @@ const AccessClaims = z.object({
 
 export type AccessClaims = z.infer<typeof AccessClaims>;
 
-/** The claims of a member token signed with `secret`; undefined for any other. */
-export const verifyAccessToken = async (token: string, secret: string) => {
+const verifiedWith = async (secret: string, token: string) => {
   const verified = await jwtVerify(token, new TextEncoder().encode(secret), {
     algorithms: ['HS256'],
     audience: AUDIENCE,
   }).catch(() => null);
 
-  return AccessClaims.safeParse(verified?.payload).data;
+  return verified?.payload;
+};
+
+/** The claims of a member token signed with one of `secrets`; undefined for any other. */
+export const verifyAccessToken = async (token: string, secrets: string[]) => {
+  const payloads = await Promise.all(secrets.map((secret) => verifiedWith(secret, token)));
+
+  return AccessClaims.safeParse(payloads.find(Boolean)).data;
 };

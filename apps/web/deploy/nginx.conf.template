@@ -1,11 +1,18 @@
-# erxes core UI. ${CORE_API_URL} and ${NGINX_LOCAL_RESOLVERS} (the container's DNS servers) are
-# filled in when the container starts.
+# erxes core UI. ${CORE_API_URL}, ${WEB_HOSTS_RETIRED} and ${NGINX_LOCAL_RESOLVERS} (the
+# container's DNS servers) are filled in when the container starts.
 
 # The scheme the browser used: a TLS proxy in front says it in X-Forwarded-Proto, so the API
 # builds https addresses (OAuth discovery, the MCP server's) though this hop is http.
 map $http_x_forwarded_proto $forwarded_proto {
   default $http_x_forwarded_proto;
   '' $scheme;
+}
+
+# The addresses workspaces had before (docs/moving-address.md): the API leads their pages on.
+map $host $retired {
+  hostnames;
+  default '';
+  ${WEB_HOSTS_RETIRED} 1;
 }
 
 server {
@@ -83,7 +90,17 @@ server {
     try_files $uri =404;
   }
 
+  location @core {
+    proxy_pass $core_api;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $forwarded_proto;
+  }
+
   location / {
+    error_page 418 = @core;
+    if ($retired) { return 418; }
+
     add_header Cache-Control "no-cache";
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy strict-origin-when-cross-origin always;

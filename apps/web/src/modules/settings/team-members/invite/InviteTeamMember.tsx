@@ -53,7 +53,7 @@ const InviteForm = ({ onDone }: { onDone: () => void }) => {
   const [password, setPassword] = useState('');
   const [passwordError, setPasswordError] = useState<string>();
   // People with accounts of their own sign in with those.
-  const givesPasswords = !useWorkspaces()?.personal;
+  const givesPasswords = !useWorkspaces()?.scoped;
   const role = picked ?? defaultRole;
 
   const send = () => {

@@ -3,6 +3,7 @@ import { type Request, type RequestHandler, type Response, Router } from 'expres
 import { z } from 'zod';
 import { config } from '~/config';
 import { appLink } from '~/modules/email/email';
+import { isCallbackElsewhere } from '~/modules/integrations/callbackAddress';
 import { pageAfterSignIn, startedHere } from '~/modules/integrations/oauth.http';
 import { openState, type State } from './oauth';
 import { finishSignIn } from './signIn';
@@ -82,7 +83,8 @@ const callback: RequestHandler = async (req, res, next) => {
 
   if (!signIn) return refuse(res, 400, EXPIRED);
 
-  if (!config.integrations.oauthCallbackUrl) return finish(req, res, next);
+  if (!config.integrations.oauthCallbackUrl && !isCallbackElsewhere(req))
+    return finish(req, res, next);
 
   const { search } = new URL(req.originalUrl, 'http://core');
 

@@ -1,37 +1,11 @@
-import {
-  accountCodes,
-  accountIdentities,
-  accounts,
-  newId,
-  PASSWORD_IDENTITY,
-} from '@erxes/core-db';
-import { eq } from 'drizzle-orm';
+import { accountCodes, accounts } from '@erxes/core-db';
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
-import { hashPassword } from '~/lib/crypto';
 import { adminDb, useTestDatabase } from './db';
 import { repeat, signUp, verifyEmail } from './people';
 import { eventsOf, PAT_ACME, useWorkspaces } from './workspaces.fixture';
 
 const NARA = { email: 'nara@example.test', fullName: 'Nara Bat', password: 'Personal-pass-1' };
-
-/** An account someone made for an address nobody proved: moved from the old erxes, or planted. */
-const unproven = async (email: string, password: string) => {
-  const id = newId();
-
-  await adminDb().insert(accounts).values({ id, email, fullName: 'Someone' });
-  await adminDb()
-    .insert(accountIdentities)
-    .values({
-      id: newId(),
-      accountId: id,
-      method: PASSWORD_IDENTITY,
-      subject: id,
-      passwordHash: await hashPassword(password),
-    });
-
-  return id;
-};
 
 describe('a person’s password', () => {
   useTestDatabase();
@@ -57,24 +31,6 @@ describe('a person’s password', () => {
     await verifyEmail(browser.api, email);
     expect((await browser.inOrg(t.ids.acme).auth.me({})).user.id).toBe(t.ids.patAcme);
     await expect(signIn()).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
-  });
-
-  it('never keeps a password that someone else chose for the address', async () => {
-    const planted = 'Planted-pass-1';
-    const id = await unproven(NARA.email, planted);
-    const owner = t.server.browser();
-
-    // The planter knows the password but can't read the mailbox.
-    await expect(
-      t.server.browser().api.auth.signIn({ email: NARA.email, password: planted }),
-    ).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
-    // The owner signs in with a code only.
-    await verifyEmail(owner.api, NARA.email);
-    expect(await owner.api.personal.get({})).toMatchObject({ hasPassword: false });
-    await expect(
-      t.server.browser().api.auth.signIn({ email: NARA.email, password: planted }),
-    ).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
-    expect(await adminDb().select().from(accounts).where(eq(accounts.id, id))).toHaveLength(1);
   });
 
   it('replaces a forgotten password with a code, ending every other session', async () => {

@@ -4,7 +4,8 @@ import { forgetPerson, HostSessionProvider, useToast } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { createContext, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
-import { pageOrganization } from '~/modules/workspaces/workspaces';
+import { paths } from '~/lib/paths';
+import { pageOrganization, useWorkspaces, workspaceAddress } from '~/modules/workspaces/workspaces';
 import { isApiError, messageOf, orpc, workspaceOrgId } from '@erxes/core-contract/client';
 
 export type SetupStatus = Awaited<ReturnType<typeof orpc.auth.setupStatus.call>>;
@@ -27,19 +28,41 @@ export const useSessionQuery = () =>
 export const useSignInProviders = () =>
   useQuery(orpc.auth.signInProviders.queryOptions({ input: pageOrganization() }));
 
+/**
+ * The name of the workspace whose own members sign in on this page, with passwords of their own:
+ * null when it leads to none, or people sign in to it as themselves alone.
+ */
+export const useWorkspaceName = (setup: SetupStatus | undefined) => {
+  const asked = pageOrganization();
+  const enabled = setup?.multiOrg === true && 'organizationId' in asked;
+
+  const { data, isPending } = useQuery(
+    orpc.auth.signInProviders.queryOptions({ input: asked, enabled, retry: false }),
+  );
+
+  // Elsewhere the sign-in page asks the same for itself, and stays the page it is.
+  const name = enabled && data?.password ? data.organization : null;
+
+  return { isPending: enabled && isPending, name };
+};
+
 export const isSignedOut = (error: unknown) => isApiError(error, 'UNAUTHORIZED');
 
 /**
  * Starts the app with the session a sign-in (or setup, or invitation) returned. That session is
- * the home organisation's, so a page under `/o/<orgId>/` asks again as its own organisation.
+ * the home organisation's, so a page under `/o/<orgId>/` asks again as its own organisation. The
+ * browser may have been in other workspaces already: which ones it is in now is asked again too.
  */
 export const useSignedIn = () => {
   const client = useQueryClient();
 
-  return (session: Session) =>
-    workspaceOrgId && workspaceOrgId !== session.organization.id
-      ? void client.resetQueries({ queryKey: orpc.auth.me.queryKey(), exact: true })
-      : client.setQueryData(orpc.auth.me.queryKey(), session);
+  return (session: Session) => {
+    void client.resetQueries({ queryKey: orpc.workspaces.list.queryKey() });
+
+    if (workspaceOrgId && workspaceOrgId !== session.organization.id)
+      void client.resetQueries({ queryKey: orpc.auth.me.queryKey(), exact: true });
+    else client.setQueryData(orpc.auth.me.queryKey(), session);
+  };
 };
 
 const SessionContext = createContext<Session | null>(null);
@@ -82,16 +105,21 @@ export const useCan = () => {
  * The UI clears only after the server has cleared the HttpOnly session
  * cookie: otherwise the cookie would still work while the page says
  * "signed out". Then a fresh page load drops every cache, the live stream and
- * loaded plugin UIs, and shows sign-in. A failure says the member is still signed in.
+ * loaded plugin UIs, and shows sign-in: that of the workspace, for a member who signed in to it
+ * alone. A failure says the member is still signed in.
  */
-const useSignOutHandlers = (onSuccess = () => window.location.assign('/')) => {
+const useSignOutHandlers = (after?: () => void) => {
   const { toast } = useToast();
   const { t } = useTranslation('organization');
+  const state = useWorkspaces();
+  const only = state?.scoped && !state.personal ? state.current : null;
 
   return {
-    onSuccess: () => {
-      forgetPerson();
-      onSuccess();
+    onSuccess: ({ workspaces }: { workspaces: string[] }) => {
+      forgetPerson({ orgIds: workspaces, account: !only });
+
+      if (after) after();
+      else window.location.assign(only ? workspaceAddress(only.orgId) : paths.home);
     },
     onError: (error: Error) =>
       toast({

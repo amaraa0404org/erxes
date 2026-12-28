@@ -2,6 +2,7 @@ import { CORE_API_PREFIX } from '@erxes/core-contract';
 import { FILE_GRANT_OPS } from '@erxes/core-db/enums';
 import { z } from 'zod';
 import { config } from '~/config';
+import { jwtSecrets } from '~/lib/coreKey';
 import { hmacSha256, safeEqual } from '~/lib/crypto';
 import type { Storage } from './storage';
 
@@ -27,15 +28,13 @@ const KEY =
 /** Core's own keys (a file's or an upload's), as opposed to erxes 3.x ones. */
 export const isCoreKey = (key: string) => KEY.test(key) || key.startsWith('uploads/');
 
-const signingKey = () =>
-  Buffer.from(hmacSha256(config.auth.jwtSecret, 'core-files-v1', 'hex'), 'hex');
-
-const sign = (payload: string) => hmacSha256(signingKey(), payload, 'base64url');
+const sign = (secret: string, payload: string) =>
+  hmacSha256(Buffer.from(hmacSha256(secret, 'core-files-v1', 'hex'), 'hex'), payload, 'base64url');
 
 const signGrant = (grant: FileGrant) => {
   const payload = Buffer.from(JSON.stringify(grant)).toString('base64url');
 
-  return `${payload}.${sign(payload)}`;
+  return `${payload}.${sign(config.auth.jwtSecret, payload)}`;
 };
 
 const grantOf = (payload: string) => {
@@ -55,7 +54,7 @@ export const readGrant = (token: string): FileGrant | null => {
     return null;
   }
 
-  if (!safeEqual(sign(payload), signature)) {
+  if (!jwtSecrets().some((secret) => safeEqual(sign(secret, payload), signature))) {
     return null;
   }
 

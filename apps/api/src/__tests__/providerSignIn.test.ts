@@ -7,6 +7,9 @@ import { config } from '~/config';
 import { useTestDatabase } from './db';
 import { useTwoOrgs } from './support';
 
+/** The answer where no organisation is named. */
+const NOBODYS = { organization: null, password: false, providers: [] };
+
 /**
  * A company directory behind the `hr` plugin's `/auth/sign-in`, answering as a sign-in provider:
  * who the account is when the password is right, 401 when it isn't. `accounts` holds its
@@ -99,13 +102,17 @@ describe('signing members in through a plugin (a sign-in provider)', () => {
 
   it('is offered on the sign-in screen where the plugin is installed', async () => {
     expect(await t.client().auth.signInProviders({ subdomain: 'acme' })).toEqual({
+      organization: 'Acme',
+      password: false,
       providers: [{ plugin: 'hr', label: 'Company directory' }],
     });
     expect(await t.client().auth.signInProviders({ subdomain: 'globex' })).toEqual({
+      organization: 'Globex',
+      password: false,
       providers: [],
     });
     // Two organisations here, and the address names neither.
-    expect(await t.client().auth.signInProviders({})).toEqual({ providers: [] });
+    expect(await t.client().auth.signInProviders({})).toEqual(NOBODYS);
   });
 
   it('adds a member the first time and signs the same one in after, by their id there', async () => {
@@ -221,16 +228,23 @@ describe('signing members in through a plugin (a sign-in provider)', () => {
         t.client().auth.signInProviders(input);
 
       expect(await providers({ organizationId: t.ids.org })).toEqual({
+        organization: 'Acme',
+        password: false,
         providers: [{ plugin: 'hr', label: 'Company directory' }],
       });
-      expect(await providers({ organizationId: t.ids.otherOrg })).toEqual({ providers: [] });
-      expect(await providers({ organizationId: 'no-such-org' })).toEqual({ providers: [] });
-      expect(await providers({})).toEqual({ providers: [] });
+      expect(await providers({ organizationId: t.ids.otherOrg })).toEqual({
+        ...NOBODYS,
+        organization: 'Globex',
+      });
+      expect(await providers({ organizationId: 'no-such-org' })).toEqual(NOBODYS);
+      expect(await providers({})).toEqual(NOBODYS);
 
       config.auth.multiOrg = false;
 
       // Off, as before: DEFAULT_SUBDOMAIN names Acme.
       expect(await providers({})).toEqual({
+        organization: 'Acme',
+        password: false,
         providers: [{ plugin: 'hr', label: 'Company directory' }],
       });
     });

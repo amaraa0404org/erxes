@@ -128,6 +128,8 @@ export const config = {
   },
   auth: {
     jwtSecret: env.CORE_JWT_SECRET ?? 'erxes-core-local-development-secret',
+    /** Previous secrets: what they signed (sessions, file links) stays good until it ends. */
+    retiredJwtSecrets: env.CORE_JWT_SECRETS_RETIRED,
     accessTokenTtlSeconds: env.CORE_ACCESS_TOKEN_TTL_SECONDS,
     /** Browser session (HttpOnly cookie) length. */
     sessionHours: env.CORE_SESSION_HOURS,
@@ -169,6 +171,12 @@ export const config = {
      * names one (self-hosted single organisation, local development).
      */
     defaultSubdomain: env.DEFAULT_SUBDOMAIN,
+    /**
+     * Members move between the organisations that have their email without signing in again
+     * (a self-hosted group of companies). Never where
+     * strangers' organisations share the server: people have accounts of their own there.
+     */
+    organizationSwitcher: (env.ORG_SWITCHER ?? false) && !env.CORE_MULTI_ORG,
     /** Failed sign-ins to one account within 15 minutes before owners hear about it. */
     failedSignInAlert: env.FAILED_SIGN_IN_ALERT,
     /**
@@ -182,7 +190,7 @@ export const config = {
     /** Previous keys (PEM, public or private), still published so older signatures verify. */
     retiredSigningKeys: env.CORE_SIGNING_KEYS_RETIRED,
     encryptionKey: env.CORE_ENCRYPTION_KEY ?? 'erxes-core-local-development-encryption-key',
-    retiredEncryptionKeys: (env.CORE_ENCRYPTION_KEYS_RETIRED ?? '').split(/[\s,]+/).filter(Boolean),
+    retiredEncryptionKeys: env.CORE_ENCRYPTION_KEYS_RETIRED,
   },
   /**
    * A server of its own where people sign in, for erxes and other sites
@@ -202,6 +210,8 @@ export const config = {
      * by the organisation's (`https://{subdomain}.erxes.io`).
      */
     url: env.APP_URL,
+    /** Where workspaces were before (docs/moving-address.md), as `https://{subdomain}.example.com`. */
+    oldUrls: env.APP_URLS_RETIRED,
   },
   email: {
     /**
@@ -260,6 +270,14 @@ export const config = {
       env.META_RELAY_URL && env.META_RELAY_KEY
         ? { url: env.META_RELAY_URL, key: env.META_RELAY_KEY }
         : null,
+  },
+  chat: {
+    /** The LiveKit server, which carries voice and video calls; without its keys there are none. */
+    calls: {
+      url: env.LIVEKIT_URL,
+      apiKey: env.LIVEKIT_API_KEY,
+      apiSecret: env.LIVEKIT_API_SECRET,
+    },
   },
   /** erxes.io, whose services this server may use: its AI, licenses and support. */
   erxes: {

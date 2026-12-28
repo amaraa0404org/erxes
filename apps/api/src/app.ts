@@ -20,7 +20,9 @@ import { answerError, fail } from '~/http/errors';
 import { isDraining } from '~/lib/lifecycle';
 import { publicJwks } from '~/lib/signing';
 import { mcpRoutes } from '~/modules/mcp/mcp.http';
+import { movingRouter } from '~/modules/moving/moving.http';
 import { oauthRoutes } from '~/modules/oauth/oauth.http';
+import { pictureSize, picturesRouter } from '~/modules/customerAuth/customerPictures';
 import { customerCors } from '~/modules/customerAuth/customerPortals';
 import { paymentCallbackRouter } from '~/modules/payments/payments.http';
 import { broadcastLinksRouter } from '~/modules/broadcasts/broadcasts.http';
@@ -31,6 +33,7 @@ import { oauthCallbackRouter } from '~/modules/integrations/oauth.http';
 import { mcpOAuthRouter } from '~/modules/mcpClient/oauth.http';
 import { personalAvatarRouter } from '~/modules/personal/avatar.http';
 import { personStreamRouter } from '~/modules/personal/stream.http';
+import { openSwitch } from '~/modules/auth/organizationSwitch.http';
 import { signInMethodsRouter } from '~/modules/auth/signInMethods.http';
 import { signInServerRouter } from '~/modules/signInServer/signInServer.http';
 import { githubAppRouter } from '~/modules/integrations/githubApp.http';
@@ -88,6 +91,16 @@ const SIGN_IN_PATHS = [
   '/core/v1/email/reply-tos/confirm',
 ];
 
+/** Who may call core's portal API from a browser, and how often: before anything else on its paths. */
+const portalLimits = (app: Express, limit: ReturnType<typeof createRateLimits>) => {
+  // Portals call these from their own origins (decision 42).
+  // A publishable portal key is traded from them too.
+  app.use(['/core/v1/portal', '/core/v1/portal-auth'], customerCors);
+  app.use(CUSTOMER_CODE_PATHS, limit.customerCode);
+  app.use('/core/v1/portal/contact', limit.portalContact);
+  app.use('/core/v1/portal/me/picture', limit.customerPicture, pictureSize);
+};
+
 export const createApp = (log: Logger = logger): Express => {
   const app = express();
   const limit = createRateLimits();
@@ -99,23 +112,26 @@ export const createApp = (log: Logger = logger): Express => {
   app.use(requestLogger(log));
   app.use(requestContext);
 
+  // A workspace's old address: people's pages go on to today's, calls are answered as here.
+  app.use('/core/v1/arrive', limit.arrive);
+  app.use(movingRouter);
+
   // Signed file links stream bytes: before the JSON parser and sign-in.
   app.use('/core/v1/files/signed', limit.upload, signedFilesRouter);
 
-  // Portals call these from their own origins (decision 42).
-  // A publishable portal key is traded from them too.
-  app.use(['/core/v1/portal', '/core/v1/portal-auth'], customerCors);
+  portalLimits(app, limit);
 
   // Guessing passwords and secrets: limited per address before anything else.
   app.use(SIGN_IN_PATHS, limit.signIn);
-  app.use(CUSTOMER_CODE_PATHS, limit.customerCode);
-  app.use('/core/v1/portal/contact', limit.portalContact);
 
   // The server's own extensions: their calls keep their raw bodies, and they sign people in themselves.
   app.use('/core/v1', extensionsRouter(limit.pluginPublic));
 
   // erxes support opening a workspace with a link erxes.io signed.
   app.get('/core/v1/support-login', limit.signInMethod, supportLogin);
+
+  // A member opening another of their organisations: a signed link, no sign-in.
+  app.get('/core/v1/auth/switch', limit.organizationSwitch, openSwitch);
 
   // erxes 3.x file links (`<api>/read-file?key=`), at its path and core's: no sign-in, as in 3.x.
   app.use(['/core/v1', '/gateway'], legacyFilesRouter);
@@ -188,6 +204,9 @@ export const createApp = (log: Logger = logger): Express => {
 
   // Personal profile photos: authenticated via session cookie, authorized for self or shared workspace teammates.
   app.use('/core/v1', personalAvatarRouter);
+
+  // Customers' pictures, which portals show with no sign-in: a signed address per file.
+  app.use('/core/v1', picturesRouter);
 
   // Reports members published: static pages anyone with the link opens.
   app.use('/core/v1/artifacts', limit.publicArtifact, publicArtifactsRouter);

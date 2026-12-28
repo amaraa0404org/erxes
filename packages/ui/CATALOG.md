@@ -106,6 +106,8 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `<PanelFormRow label icon required error hint>` One field of a form in the side panel, laid out like `PanelField`.
 - `<PanelLabel tooltip>` A side panel label cut at two lines, with the full text on hover.
 - `<PanelSection title icon nested>` A plain heading that groups the side panel's rows.
+- `<PrintProductLabels {...PrintProductLabelsProps}>` Core's window that prints barcode labels for products.
+- `type PrintProductLabelsProps { productIds, open, onOpenChange }` What `PrintProductLabels` takes.
 - `type ProductChoice { id, name, code }` A product as a picker shows it.
 - `type ProductQueries { page, byIds, categories }` Where the product pickers read the catalog.
 - `type ProductRecord { price, currency, unit, categoryId }` A product as product pickers list it: core's `Product` has more.
@@ -125,6 +127,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `<SelectContactContent kind value onValueChange contacts multiple>` A picker's searchable list of customers or companies, the picked first.
 - `setConnectionPicker` Registers core's connection picker.
 - `setIntegrationLogo` Registers core's integration logos.
+- `setPrintProductLabels` Registers core's barcode label window.
 - `setReceiptPrintSettings` Registers core's receipt print settings.
 - `setRecordPage` Web registers how a record draws on its own page.
 - `setRecordTimeline` Registers core's timeline; web calls it at startup and plugins don't.
@@ -353,7 +356,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `type DraftExtensionsProps { contentType, defaults, contacts, onSave }` What the host component of a draft's extensions is given.
 - `endWithPerson(members, onEnd)` Forgets here too once another tab signs these `members` out.
 - `fixNum(value, p)` A number, or "1,234.5" text, rounded to `p` decimals (4 by default).
-- `forgetPerson()` Leaves only the views (`view`) in the browser, for a sign-out.
+- `forgetPerson({ orgIds, account })` Leaves only the views (`view`) in the browser, for a sign-out.
 - `forgetWorkspaceStorage(orgId)` Drops what the browser keeps for one organisation.
 - `formatAmount(amount, kind)` An amount to read: 2 decimals, or with `short` "1.2k", "3m", "4b".
 - `formatMoney(amount, currency, language)` An amount as people read it in `language`: 150000 MNT → "MNT 1,500.00".

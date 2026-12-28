@@ -143,11 +143,12 @@ describe('session security', () => {
     });
   });
 
-  it('counts sign-ins per address across replicas: 20 a minute in total, not per app', async () => {
-    for (let index = 0; index < 20; index += 1)
-      expect((await signInFrom(index)).status).not.toBe(429);
+  it('counts sign-ins per address across replicas: 120 a minute in total, not per app', async () => {
+    const answers = await Promise.all(Array.from({ length: 120 }, (_, index) => signInFrom(index)));
 
-    const limited = await signInFrom(20);
+    expect(answers.filter(({ status }) => status === 429)).toEqual([]);
+
+    const limited = await signInFrom(120);
 
     expect(limited.status).toBe(429);
     expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);

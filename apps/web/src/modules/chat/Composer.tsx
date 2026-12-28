@@ -6,7 +6,7 @@ import {
   type User,
 } from '@erxes/core-contract';
 import { IconArrowUp, IconAt } from '@tabler/icons-react';
-import { Button, IconTip, isAiMember, memberName } from 'erxes-ui';
+import { Button, IconTip, isAiMember, lazyNamed, LoadingBoundary, memberName } from 'erxes-ui';
 import { atom, useAtom } from 'jotai';
 import { type KeyboardEvent, use, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,8 +19,12 @@ import { usePickingFor } from '~/modules/assistant/pickerSession';
 import { type Picked, usePagePicker } from '~/modules/assistant/usePagePicker';
 import { ChatNavContext } from './chatState';
 import { EmojiPicker } from './EmojiPicker';
+import { ReplyingBar, useReplying } from './Quote';
 import { useTypingSignal } from './typing';
 import { useSendMessage } from './useChat';
+import { RecordButton, useVoiceRecorder } from './VoiceRecorder';
+
+const RecordingBar = lazyNamed(() => import('./RecordingBar'), 'RecordingBar');
 
 const personOption = (member: User) => (
   <>
@@ -108,6 +112,8 @@ const useDraft = (channelId: string, threadId: string | undefined) => {
   const { textarea, body, setBody, mentions, attachments, picker } = parts;
   const send = useSendMessage();
   const typing = useTypingSignal(channelId, threadId);
+  const { replying, stop } = useReplying(channelId, threadId);
+  const recorder = useVoiceRecorder({ channelId, threadId, replyToId: replying?.id }, stop);
   const sections = picker.items.flatMap(sectionOf);
 
   const ready =
@@ -134,10 +140,12 @@ const useDraft = (channelId: string, threadId: string | undefined) => {
         mentions: mentions.mentionsIn(text),
         fileIds: attachments.files.map((file) => file.id),
         sections,
+        replyToId: replying?.id,
       },
       {
         onSuccess: () => {
           typing.stop();
+          stop();
           setBody('');
           mentions.reset();
           attachments.reset();
@@ -175,6 +183,9 @@ const useDraft = (channelId: string, threadId: string | undefined) => {
   return {
     ...parts,
     ready,
+    replying,
+    stopReplying: stop,
+    recorder,
     pending: send.isPending,
     submit,
     onKeyDown,
@@ -211,6 +222,7 @@ const Toolbar = ({ draft }: { draft: Draft }) => {
       <span className="ml-auto hidden pr-2 text-2xs text-muted-foreground @2xl:inline">
         {t('composer-hint', 'Enter to send · Shift + Enter for a new line · Markdown works')}
       </span>
+      <RecordButton recorder={draft.recorder} />
       <IconTip label={t('send', 'Send')}>
         <Button
           type="button"
@@ -245,15 +257,29 @@ export const Composer = ({
   const draft = useDraft(channelId, threadId);
   const { textarea, mentions, attachments, picker } = draft;
 
+  const replyingId = draft.replying?.id;
+
   // The conversation (or thread) just opened is where the member came to write; it remounts
-  // for each one (keyed by its id).
+  // for each one (keyed by its id). Answering a message goes on in the composer too.
   useEffect(() => {
-    if (focusOnOpen) textarea.current?.focus();
-  }, [focusOnOpen, textarea]);
+    if (focusOnOpen || replyingId) textarea.current?.focus();
+  }, [focusOnOpen, replyingId, textarea]);
+
+  if (draft.recorder.active)
+    return (
+      <div className="px-5 pt-1 pb-4">
+        <div className="rounded-xl border border-primary/50 bg-background shadow-sm">
+          <LoadingBoundary fallback={<div className="h-14" />}>
+            <RecordingBar recorder={draft.recorder} />
+          </LoadingBoundary>
+        </div>
+      </div>
+    );
 
   return (
     <div className="@container px-5 pt-1 pb-4">
       <div className="relative rounded-xl border bg-background shadow-xs transition-colors focus-within:border-primary/50 focus-within:shadow-sm">
+        {draft.replying && <ReplyingBar message={draft.replying} onStop={draft.stopReplying} />}
         <textarea
           ref={textarea}
           value={draft.body}

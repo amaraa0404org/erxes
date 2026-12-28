@@ -9,8 +9,8 @@ import {
 } from '@erxes/core-db';
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { coreKey } from '~/lib/coreKey';
-import { hmacSha256, sha256 } from '~/lib/crypto';
+import { coreSigner } from '~/lib/coreKey';
+import { sha256 } from '~/lib/crypto';
 import { signJwt, verifyJwt } from '~/lib/signing';
 import { newSecret, sameHash, splitCredential } from '~/modules/oauth/oauthClients';
 
@@ -31,8 +31,16 @@ const CUSTOMER_ACCESS_SECONDS = 900;
  */
 const REUSE_GRACE_SECONDS = 60;
 
+const refreshSigner = () => coreSigner('erxes-customer-refresh-v1');
+
 const secretAfter = (sessionId: string, secret: string) =>
-  hmacSha256(coreKey('erxes-customer-refresh-v1'), `${sessionId}.${secret}`, 'base64url');
+  refreshSigner().sign(`${sessionId}.${secret}`);
+
+/** The secret that replaced this one, whichever key made it. */
+const replacementOf = (sessionId: string, secret: string, tokenHash: string) =>
+  refreshSigner()
+    .signatures(`${sessionId}.${secret}`)
+    .find((next) => sameHash(tokenHash, next));
 
 /** Who a session signs in: the account, its portal and its customer. */
 export interface CustomerSessionRef {
@@ -184,9 +192,9 @@ export const rotateSession = ({ row, secret }: FoundSession) =>
 
     if (!session.previousTokenHash || !sameHash(session.previousTokenHash, secret)) return null;
 
-    if (session.justRotated) {
-      return tokensFor(ref, `${row.id}.${secretAfter(row.id, secret)}`);
-    }
+    const next = session.justRotated && replacementOf(row.id, secret, session.tokenHash);
+
+    if (next) return tokensFor(ref, `${row.id}.${next}`);
 
     await tx
       .update(customerSessions)

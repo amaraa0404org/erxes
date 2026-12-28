@@ -40,6 +40,7 @@ const open = async (member: string) => {
 
   client.setQueryData(orpc.workspaces.list.queryKey(), {
     personal: false,
+    scoped: false,
     homeOrgId: 'gobi',
     organizations: [
       {
@@ -121,7 +122,7 @@ describe('what somebody left, on a browser others use too', () => {
   });
 
   it('is gone once they sign out', async () => {
-    vi.stubGlobal('fetch', async () => Response.json({ ok: true }));
+    vi.stubGlobal('fetch', async () => Response.json({ ok: true, workspaces: ['gobi'] }));
     await open('saraa');
     await press('type');
     expect(shown()).toBe('Gobi Travel LLC');

@@ -1,6 +1,7 @@
 import { config } from '~/config';
 import { logger } from '~/logger';
 import { loggedEmails } from './email';
+import { hasNoMailbox } from './noMailbox';
 import { serverTransport } from './transport';
 
 const log = logger.child({ component: 'server email' });
@@ -20,6 +21,12 @@ export const sendFromServer = async (email: {
   if (!transport) {
     loggedEmails.push(email);
     log.info({ to: email.to, subject: email.subject }, 'email (not sent: EMAIL_DRIVER=log)');
+
+    return;
+  }
+
+  if (hasNoMailbox(email.to)) {
+    log.info({ subject: email.subject }, 'email not sent: no mailbox can exist at its address');
 
     return;
   }

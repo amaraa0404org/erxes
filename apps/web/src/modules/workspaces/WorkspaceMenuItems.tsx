@@ -6,6 +6,7 @@ import { paths } from '~/lib/paths';
 import { useBillingEnabled } from '~/modules/extensions/useExtensionSlots';
 import { useLeaveWorkspace } from './useLeaveWorkspace';
 import { useIsClosed } from '~/modules/plan/usePlan';
+import { OrganizationItems } from './OrganizationItems';
 import { useWorkspaces } from './workspaces';
 
 /** Leaving the workspace this page is in goes to the person's others. */
@@ -34,6 +35,7 @@ export const WorkspaceMenuItems = () => {
 
   return (
     <>
+      {!personal && <OrganizationItems />}
       {!closed && (
         <DropdownMenu.LinkItem render={<Link to={paths.settings.general} />}>
           <IconSettings />

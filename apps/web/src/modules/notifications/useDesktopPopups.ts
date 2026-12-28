@@ -15,7 +15,7 @@ import { useInboxAddress } from './useInboxAddress';
 import { useIsHere, useOpenNotification } from './useOpenNotification';
 
 /** Chat's notifications, and the conversation each is about (`/chat/<id>?thread=`). */
-const CHAT_KINDS = new Set(['core.chat.mentioned', 'core.chat.direct']);
+const CHAT_KINDS = new Set(['core.chat.mentioned', 'core.chat.direct', 'core.chat.missed_call']);
 
 /** Core's alerts from the assistant and automations, told while the member works in erxes too. */
 const isAgentAlert = ({ source, kind }: PersonalNotification) =>

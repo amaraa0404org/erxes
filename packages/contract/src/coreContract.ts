@@ -10,6 +10,7 @@ import { broadcastsContract } from './broadcasts';
 import { broadcastSchedulesContract } from './broadcastSchedules';
 import { chatContract } from './chat';
 import { chatBridgesContract } from './chatBridges';
+import { chatCallsContract } from './chatCalls';
 import { chatCategoriesContract } from './chatCategories';
 import { chatMessagesContract } from './chatMessages';
 import { suppressionsContract } from './suppressions';
@@ -41,6 +42,7 @@ import { paymentsContract } from './payments';
 import { ebarimtContract } from './ebarimt';
 import { pluginsContract } from './plugins';
 import { productInventoriesContract } from './productInventories';
+import { productLabelsContract } from './productLabels';
 import { productCategoriesContract } from './productCategories';
 import { productsContract } from './products';
 import { recordTypesContract } from './recordTypes';
@@ -91,6 +93,7 @@ export type CoreContract = {
   chatMessages: typeof chatMessagesContract;
   chatBridges: typeof chatBridgesContract;
   chatCategories: typeof chatCategoriesContract;
+  chatCalls: typeof chatCallsContract;
   companies: typeof companiesContract;
   customers: typeof customersContract;
   dataFields: typeof dataFieldsContract;
@@ -125,6 +128,7 @@ export type CoreContract = {
   plugins: typeof pluginsContract;
   productCategories: typeof productCategoriesContract;
   productInventories: typeof productInventoriesContract;
+  productLabels: typeof productLabelsContract;
   products: typeof productsContract;
   recordTypes: typeof recordTypesContract;
   roles: typeof rolesContract;
@@ -171,6 +175,7 @@ export const coreContract: CoreContract = {
   chatMessages: chatMessagesContract,
   chatBridges: chatBridgesContract,
   chatCategories: chatCategoriesContract,
+  chatCalls: chatCallsContract,
   companies: companiesContract,
   customers: customersContract,
   dataFields: dataFieldsContract,
@@ -205,6 +210,7 @@ export const coreContract: CoreContract = {
   plugins: pluginsContract,
   productCategories: productCategoriesContract,
   productInventories: productInventoriesContract,
+  productLabels: productLabelsContract,
   products: productsContract,
   recordTypes: recordTypesContract,
   roles: rolesContract,

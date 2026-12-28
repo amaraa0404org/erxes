@@ -1,5 +1,5 @@
 import { orgBasePath, orpc, scopeCoreAddress, workspaceOrgId } from '@erxes/core-contract/client';
-import { orgOfPath, ownPage } from '@erxes/core-contract/workspacePaths';
+import { ORG_QUERY, orgOfPath, ownPage } from '@erxes/core-contract/workspacePaths';
 import { useQuery } from '@tanstack/react-query';
 import { stored } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
@@ -47,12 +47,21 @@ export const useLastWorkspace = <T extends { orgId: string }>(organizations: T[]
   return organizations.find(({ orgId }) => orgId === last) ?? organizations[0];
 };
 
+/** The organisation an address of this site is of: its `/o/<orgId>/`, or `erxesOrg` on core's. */
+export const organizationOf = (address: string) => {
+  const { pathname, searchParams } = new URL(address, window.location.origin);
+
+  return (
+    orgOfPath(pathname) ?? (pathname.startsWith('/core/') ? searchParams.get(ORG_QUERY) : null)
+  );
+};
+
 /**
- * What a signed-out page sends to name its organisation (sign-in providers, password reset): the
- * one whose page, under `/o/<orgId>/`, sent the person to sign in. Else nothing, and core finds it.
+ * What a signed-out page sends to name its organisation (sign-in, its providers, a password reset):
+ * its own, or the one whose page sent the person to sign in. Else nothing, and core finds it.
  */
 export const pageOrganization = () => {
-  const organizationId = orgOfPath(nextPage() ?? '');
+  const organizationId = workspaceOrgId ?? organizationOf(nextPage() ?? paths.home);
 
   return organizationId ? { organizationId } : {};
 };

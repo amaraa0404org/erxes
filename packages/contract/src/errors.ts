@@ -96,6 +96,8 @@ export const ERRORS = {
   WRONG_PASSKEY: { status: 400 },
   SAME_PASSWORD: { status: 400 },
   TOO_MANY_ATTEMPTS: { status: 429 },
+  /** A single-use link opened a second time. */
+  TOKEN_USED: { status: 400 },
   ORGANIZATION_REQUIRED: { status: 400 },
   ALREADY_ENABLED: { status: 409 },
   NOT_ENABLED: { status: 409 },

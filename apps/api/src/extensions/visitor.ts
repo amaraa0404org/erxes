@@ -2,14 +2,24 @@ import { caller, organizations, requestOrgId, users, withOrg } from '@erxes/core
 import type { Visitor } from '@erxes/extension';
 import { eq } from 'drizzle-orm';
 import type { Request } from 'express';
+import { config } from '~/config';
 import { can, fromBrowser } from '~/http/access';
+import type { Person } from '~/http/accountSession';
 import { fail } from '~/http/errors';
+import { requestedOrg } from '~/http/requestedOrg';
 import { seatCount } from '~/modules/organizations/workspaceRows';
 import { profileOf } from '~/modules/personal/profile';
-import { requestedOrg } from '~/http/requestedOrg';
+import { provedEmail } from '~/modules/personal/provenEmail';
+
+/** Where one organisation has the server, its admins say who everybody is. */
+const sureEmail = (person: Person | undefined, memberEmail: string | null) => {
+  if (person) return provedEmail(person);
+
+  return config.auth.multiOrg ? '' : (memberEmail ?? '');
+};
 
 /** The member in their workspace: a browser's session only, not a key, an app or an agent. */
-const memberVisitor = async (accountId: string | null): Promise<Visitor> => {
+const memberVisitor = async (person: Person | undefined): Promise<Visitor> => {
   const who = caller();
 
   if (who.type !== 'user' || !fromBrowser(who)) {
@@ -29,12 +39,13 @@ const memberVisitor = async (accountId: string | null): Promise<Visitor> => {
     if (!row) throw fail('UNAUTHORIZED', 'Sign in to continue');
 
     return {
-      accountId,
-      email: row.email ?? '',
+      accountId: person?.accountId ?? null,
+      email: sureEmail(person, row.email),
       fullName: row.fullName,
       workspace: {
         orgId,
         name: row.name,
+        memberEmail: row.email,
         userId: who.userId,
         owner: who.role === 'owner' && !who.support,
         managesPlugins: can(who, 'plugins.manage'),
@@ -47,9 +58,14 @@ const memberVisitor = async (accountId: string | null): Promise<Visitor> => {
 
 /** Who opened an extension's address: the member, or the person when no workspace is named. */
 export const visitorOf = async (req: Request): Promise<Visitor> => {
-  if (!req.personal || requestedOrg(req)) return memberVisitor(req.personal?.accountId ?? null);
+  if (!req.personal || requestedOrg(req)) return memberVisitor(req.personal);
 
-  const { email, fullName } = await profileOf(req.personal);
+  const { fullName } = await profileOf(req.personal);
 
-  return { accountId: req.personal.accountId, email, fullName, workspace: null };
+  return {
+    accountId: req.personal.accountId,
+    email: provedEmail(req.personal),
+    fullName,
+    workspace: null,
+  };
 };

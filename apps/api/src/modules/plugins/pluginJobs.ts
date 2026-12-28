@@ -47,6 +47,12 @@ const targetOf = (orgId: string, plugin: string, name: string) =>
       : null;
   });
 
+/** What `core_plugin_job` adds to a schedule's dedupe key: one unfinished run per organisation. */
+const SCHEDULED = 'cron';
+
+const scheduledKey = (plugin: string, orgId: string, name: string) =>
+  [plugin, orgId, name, SCHEDULED].join(':');
+
 /**
  * One attempt: POST `{ jobId, orgId, name, attempt, payload }` to
  * `<api.url>/jobs/<name>` with a 5-minute core token and
@@ -54,13 +60,19 @@ const targetOf = (orgId: string, plugin: string, name: string) =>
  * retries with the manifest's `retry` (core_enqueue_job writes it on the
  * job), else 8 attempts from 30 s up to 6 hours apart. After the last one the
  * job stays failed. Uninstalled, or the job left the manifest: nothing to send.
+ *
+ * A plugin runs at most 6 at a time on one server (its name is the job's group), of 12 workers: one
+ * that hangs until the timeout never holds them all. Within a plugin an organisation's jobs take
+ * turns with the others' (`core_plugin_job`). A scheduled run that succeeded leaves no row.
  */
 export const pluginJob = defineJob({
   queue: JOB_QUEUE,
   timeoutSeconds: 60,
-  concurrency: 10,
-  perGroup: 3,
+  concurrency: 12,
+  perGroup: 6,
   anywhere: true,
+  forget: ({ orgId, dedupeKey, payload }) =>
+    dedupeKey === scheduledKey(payload.plugin, orgId, payload.name),
   payload: z.object({
     plugin: z.string(),
     name: z.string(),
@@ -140,38 +152,49 @@ const questionOf = (timed: TimedJob) =>
     return { url, orgIds: having.map(({ orgId }) => orgId) };
   });
 
-/** A job in each organisation that has it, or in those of `due` alone. */
-const queueEach = (timed: TimedJob, dedupeKey: string, due?: string[]) =>
-  withSystem('plugin job schedule', (tx) =>
-    tx
+/**
+ * A job in each organisation that has it, or in those of `due` alone, that has finished its last
+ * run, so runs never pile up behind a slow plugin. A failed run waiting for its retry (up to 6
+ * hours) runs now instead: the schedule keeps its pace, and the run its attempts.
+ */
+const queueEach = ({ plugin, name, ...timed }: TimedJob, due?: string[]) =>
+  withSystem('plugin job schedule', async (tx) => {
+    await tx.execute(sql`
+      update core_queue.job set start_after = now()
+      where name = ${JOB_QUEUE} and state = 'retry' and not blocked and start_after > now()
+        and data->'payload'->>'plugin' = ${plugin} and data->'payload'->>'name' = ${name}
+        and singleton_key = concat_ws(':', ${plugin}::text, data->>'orgId', ${name}::text, ${SCHEDULED}::text)
+        ${due ? sql`and data->>'orgId' in ${due}` : sql.empty()}
+    `);
+
+    await tx
       .select({
-        id: sql`core_plugin_job(${timed.plugin}, ${pluginInstallations.orgId}, ${timed.name}, '{}'::jsonb, null, ${dedupeKey})`,
+        id: sql`core_plugin_job(${plugin}, ${pluginInstallations.orgId}, ${name}, '{}'::jsonb, null, ${SCHEDULED})`,
       })
       .from(pluginInstallations)
       .innerJoin(plugins, eq(plugins.name, pluginInstallations.plugin))
       .innerJoin(organizations, eq(organizations.id, pluginInstallations.orgId))
       .leftJoin(pluginVersions, itsVersion)
-      .where(and(hasJob(timed), due && inArray(organizations.id, due))),
-  );
+      .where(and(hasJob({ plugin, name, ...timed }), due && inArray(organizations.id, due)));
+  });
 
 /**
- * One occurrence of a job's `cron`: a job for each open organisation that has the plugin, deduped by the
- * occurrence, so a retried fan-out adds none twice while the first ones wait. An `onlyWhenDue` job
- * goes to those the plugin names, one at a time in each.
+ * One occurrence of a job's `cron`: a job for each open organisation that has the plugin, one at a
+ * time in each. An `onlyWhenDue` job goes to those the plugin names.
  */
 const fanOut = async (raw: RunningJob) => {
   const timed = CronData.parse(raw.data);
   const question = await questionOf(timed);
 
   if (!question) {
-    await queueEach(timed, `cron:${raw.id}`);
+    await queueEach(timed);
 
     return;
   }
 
   const due = await askWhoIsDue({ ...timed, url: question.url }, question.orgIds);
 
-  if (due.length) await queueEach(timed, 'due', due);
+  if (due.length) await queueEach(timed, due);
 };
 
 /**
@@ -191,6 +214,9 @@ export const pluginJobSchedules = {
 };
 
 const BACKFILLS_A_MINUTE = 50;
+
+/** Below every other job of the plugin, however many its organisation has waiting (`core_plugin_job`). */
+const BACKFILL_PRIORITY = -1000;
 
 export const installJobs = (manifest: StoredPluginManifest | null | undefined) =>
   (manifest?.jobs ?? []).filter((job) => job.onInstall);
@@ -218,8 +244,9 @@ export const queueInstallJobs = async (
         data: { orgId, payload: { plugin, name: job.name, payload: {} } },
         // As core_plugin_job keys one: a job per plugin, organisation, name and change.
         singletonKey: `${plugin}:${orgId}:${job.name}:install:${updatedAt.toISOString()}`,
+        group: { id: plugin },
         startAfter: `${Math.floor((ahead + at) / BACKFILLS_A_MINUTE)} minutes`,
-        priority: -1,
+        priority: BACKFILL_PRIORITY,
         ...(job.retry && {
           retryLimit: job.retry.attempts - 1,
           retryDelay: job.retry.delay,

@@ -20,7 +20,8 @@ const refused = (code: string, status: number) =>
 const ANSWERS: Record<string, () => Response> = {
   '/core/v1/auth/me': () => refused('UNAUTHORIZED', 401),
   '/core/v1/setup': () => Response.json(SETUP),
-  '/core/v1/auth/sign-in/providers': () => Response.json({ providers: [] }),
+  '/core/v1/auth/sign-in/providers': () =>
+    Response.json({ organization: null, password: false, providers: [] }),
   '/core/v1/auth/sign-in/at': () => Response.json({ redirect: '/core/v1/sign-in/sso?email=x' }),
   '/core/v1/personal/start': () => Response.json({ ok: true }),
 };
@@ -128,6 +129,30 @@ it('gets past a forgotten password on the same page', async () => {
   // Back to a typo in the address: it is still there to mend.
   await press('Change');
   expect(inputOf('email')?.value).toBe('erin@example.test');
+});
+
+it('keeps the email typed before the server said which plugins sign people in', async () => {
+  const [setup, providers] = ['/core/v1/setup', '/core/v1/auth/sign-in/providers'];
+  const before = { setup: ANSWERS[setup], providers: ANSWERS[providers] };
+
+  const answered = vi.fn<() => Response>(() =>
+    Response.json({ organization: 'Gobi', password: true, providers: [] }),
+  );
+
+  // A server of one workspace, whose members all have passwords there.
+  ANSWERS[setup] = () =>
+    Response.json({ ...SETUP, multiOrg: false, signIn: { ...SETUP.signIn, emailCode: false } });
+  ANSWERS[providers] = answered;
+
+  window.history.replaceState(null, '', '/sign-in');
+  await openApp();
+  await vi.waitFor(() => expect(inputOf('email')).not.toBeNull());
+  await typeEmail('erin@example.test');
+  await vi.waitFor(() => expect(answered).toHaveBeenCalled());
+  await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  expect(inputOf('email')?.value).toBe('erin@example.test');
+
+  Object.assign(ANSWERS, { [setup]: before.setup, [providers]: before.providers });
 });
 
 it('keeps a person on the code they are typing when the sign-in is checked again', async () => {

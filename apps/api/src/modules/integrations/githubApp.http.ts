@@ -1,7 +1,9 @@
 import { enterScope, withOrg } from '@erxes/core-db';
 import { type RequestHandler, Router } from 'express';
 import { z } from 'zod';
+import { config } from '~/config';
 import { appPageLink } from '~/modules/email/email';
+import { isCallbackElsewhere } from './callbackAddress';
 import { appIn, userInstallations, userToken } from './githubApp';
 import { connectInstallation, ticketFor } from './githubAppConnect';
 import { openState } from './oauth';
@@ -34,6 +36,8 @@ const callback: RequestHandler = async (req, res) => {
       .status(400)
       .type('text/plain')
       .send('This sign-in expired. Start again from Settings.');
+
+  if (isCallbackElsewhere(req)) return res.redirect(`${config.app.url}${req.originalUrl}`);
 
   const member = await startedHere(req, state);
 

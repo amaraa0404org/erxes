@@ -5,9 +5,15 @@ import { config } from '~/config';
 import { logger } from '~/logger';
 import { lateSince, MISSED } from '~/lib/lateness';
 import { defineJob, describeError, type Job } from '~/modules/jobs/jobs';
-import { AttachmentMissing, type FileAttachment, readAttachments } from './attachments';
+import {
+  AttachmentMissing,
+  attachmentsOf,
+  type FileAttachment,
+  readAttachments,
+} from './attachments';
 import { type EmailOrigin, queueDeliveries, settleDelivery } from './deliveries';
 import { MailConnectionOff, openMailConnection } from './mailConnections';
+import { hasNoMailbox, NO_MAILBOX, NoMailbox } from './noMailbox';
 import { isAuthSource } from './ramp';
 import { decideAtSend } from './sendGate';
 import { connectionFrom, ownFrom, serverFrom } from './sender';
@@ -38,18 +44,6 @@ interface Message {
   /** Its row in the delivery log: the provider's events come back tagged with it. */
   deliveryId: string;
 }
-
-/** Nodemailer's attachments: images the HTML shows by their content id, then the files. */
-const attachmentsOf = (images: InlineImage[] | undefined, files: FileAttachment[] | undefined) => [
-  ...(images ?? []).map(({ cid, filename, base64 }) => ({
-    cid,
-    filename,
-    content: Buffer.from(base64, 'base64'),
-    contentType: 'image/png',
-    contentDisposition: 'inline' as const,
-  })),
-  ...(files ?? []),
-];
 
 /** Sent emails while `EMAIL_DRIVER=log` (development, tests). */
 export const loggedEmails: Omit<Message, 'deliveryId'>[] = [];
@@ -129,17 +123,8 @@ const connectionRoute = async (orgId: string, connectionId: string) => {
   };
 };
 
-/**
- * How the organisation's emails go out now: its `provider` (for the delivery
- * log, known before a try fails) and `send`, which sends one email or throws
- * the server's refusal (nodemailer's `responseCode`). With `connectionId`,
- * through that Mail service connection (`MailConnectionOff` while it isn't
- * active). Else Organization email: self-hosted, an organisation with its own
- * settings (Settings › Organization email) sends from its address through its
- * provider; the others, and every organisation with managed email, through the server's
- * from `EMAIL_FROM`'s address under the organisation's name (`sender.ts`).
- */
-export const routeFor = async (orgId: string, connectionId?: string | null) => {
+/** The route the organisation's emails take now; `routeFor` keeps addresses without a mailbox off it. */
+const openRoute = async (orgId: string, connectionId?: string | null) => {
   if (connectionId) return connectionRoute(orgId, connectionId);
 
   const own = config.email.managed ? null : await orgTransport(orgId);
@@ -203,6 +188,32 @@ export const routeFor = async (orgId: string, connectionId?: string | null) => {
   };
 };
 
+/**
+ * How the organisation's emails go out now: its `provider` (for the delivery
+ * log, known before a try fails) and `send`, which sends one email or throws
+ * the server's refusal (nodemailer's `responseCode`). With `connectionId`,
+ * through that Mail service connection (`MailConnectionOff` while it isn't
+ * active). Else Organization email: self-hosted, an organisation with its own
+ * settings (Settings › Organization email) sends from its address through its
+ * provider; the others, and every organisation with managed email, through the server's
+ * from `EMAIL_FROM`'s address under the organisation's name (`sender.ts`). No server is asked for an
+ * address where no mailbox can exist (`NoMailbox`), unless the emails are only logged.
+ */
+export const routeFor = async (orgId: string, connectionId?: string | null) => {
+  const route = await openRoute(orgId, connectionId);
+
+  if (route.provider === 'log') return route;
+
+  return {
+    provider: route.provider,
+    send: async (message: Message) => {
+      if (hasNoMailbox(message.to)) throw new NoMailbox(message.to);
+
+      await route.send({ ...message, cc: message.cc?.filter((address) => !hasNoMailbox(address)) });
+    },
+  };
+};
+
 /** The scope's organisation (`withOrg`): its id and subdomain. */
 const organizationHere = async (client: Db) => {
   const [organization] = await client
@@ -213,15 +224,16 @@ const organizationHere = async (client: Db) => {
   return organization;
 };
 
+/** An address of this server's settings, with the scope's organisation's subdomain (`withOrg`). */
+export const atOrganization = async (client: Db, address: string) =>
+  address.replace('{subdomain}', (await organizationHere(client))?.subdomain ?? '');
+
 /**
  * An address on the scope's organisation's erxes server (`withOrg`): `APP_URL`, with its
  * subdomain. For core addresses (`/core/v1/…`) and origins; an app page is `appPageLink`.
  */
-export const appLink = async (client: Db, path: string) => {
-  const organization = await organizationHere(client);
-
-  return `${config.app.url.replace('{subdomain}', organization?.subdomain ?? '')}${path}`;
-};
+export const appLink = (client: Db, path: string) =>
+  atOrganization(client, `${config.app.url}${path}`);
 
 /**
  * A link to app page `path` (`/reset-password?token=…`) in the scope's organisation. Under
@@ -278,6 +290,12 @@ const sendQueued = async ({
       ...renderEmail(payload),
     });
   } catch (error) {
+    if (error instanceof NoMailbox) {
+      await settle(orgId, payload.deliveryId, { sent: false, provider, skipped: NO_MAILBOX });
+
+      return;
+    }
+
     // A missing file or a connection that is off doesn't come back by trying again.
     const hopeless = error instanceof AttachmentMissing || error instanceof MailConnectionOff;
 

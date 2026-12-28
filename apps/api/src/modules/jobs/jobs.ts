@@ -45,7 +45,10 @@ export interface JobQueue {
    * job, so a queue that can back up wants at least 2.
    */
   concurrency: number;
-  /** How many of one group (`group` on the job) run at once, on any server. Default: as above. */
+  /**
+   * How many of one group (`group` on the job) run at once on one server, each queue's
+   * `concurrency` then being its workers. Default: as above.
+   */
   perGroup?: number;
   /**
    * It needs nothing its organisation's server keeps in memory, so the server that fetched it runs
@@ -64,6 +67,7 @@ export interface Job<P> {
   id: string;
   orgId: string;
   payload: P;
+  dedupeKey: string | null;
   /** 1 on the first try. */
   attempt: number;
   /** No retry follows when this attempt fails. */
@@ -112,10 +116,12 @@ type Definition<P> = Handler<P> & {
    * organisation opens (`core_hold_job`, drizzle/0234_closed_means_stopped.sql).
    */
   whileClosed?: string;
-  /** One organisation's share of it (`JobQueue`). */
+  /** One group's share of it (`JobQueue`). */
   perGroup?: number;
   /** `JobQueue`'s: it only reads the database and calls out. */
   anywhere?: boolean;
+  /** A job whose row goes as soon as it succeeds, instead of staying 7 days. A failed one stays. */
+  forget?: (job: Job<P>) => boolean;
   /** After the last attempt failed, in the organisation's transaction (pg-boss's dead letter queue). */
   onDead?: (job: Job<P>, error: string, tx: Transaction) => Promise<void>;
 };
@@ -256,6 +262,7 @@ const jobReader =
       id: raw.id,
       orgId: data.orgId,
       payload: payload.parse(data.payload),
+      dedupeKey: raw.singletonKey,
       attempt: retryCount + 1,
       lastAttempt: retryCount >= raw.retryLimit,
     };
@@ -303,6 +310,9 @@ export const defineJob = <S extends z.ZodType<Record<string, unknown>, Record<st
       });
     } else {
       await definition.handle({ ...job, finish });
+
+      // `raw` names the attempt: one that timed out leaves the row to the attempt that replaced it.
+      if (definition.forget?.(job)) await queue().deleteJob(name, raw);
     }
   };
 

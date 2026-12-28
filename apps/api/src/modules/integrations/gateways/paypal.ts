@@ -7,6 +7,7 @@ import {
   json,
   pageInstructions,
   parse,
+  sha256,
   tokenCache,
   withBearer,
   defineIntegration,
@@ -16,6 +17,7 @@ import {
   type ClientOptions,
   type CreateInvoiceInput,
   GatewayError,
+  type GatewayInvoice,
 } from '@erxes/plugin-sdk/integrations';
 
 const keys = z.object({
@@ -55,7 +57,7 @@ const Order = z.object({
     .nullish(),
 });
 
-const Refund = z.object({ id: z.string().min(1) });
+const Refund = z.object({ id: z.string().min(1), status: z.string(), amount: Money.nullish() });
 
 /** The invoice's currency, which PayPal refunds name. */
 const State = z.object({ paypalCurrency: z.string() });
@@ -141,12 +143,18 @@ const createOrder = async ({ order }: Client, input: CreateInvoiceInput) => {
   };
 };
 
-/** The order, captured once the payer approved it (PayPal-Request-Id makes it once). */
-const checkOrder = async ({ order }: Client, orderId: string, amount: number) => {
+/**
+ * The order, captured once the payer approved it (PayPal-Request-Id makes it once). Capturing
+ * charges the payer, so a cancelled invoice's order is only read.
+ */
+const checkOrder = async (
+  { order }: Client,
+  { gatewayInvoiceId: orderId, amount, cancelled }: GatewayInvoice,
+) => {
   const path = `/v2/checkout/orders/${encodeURIComponent(orderId)}`;
   let current = await order(path);
 
-  if (current.status === 'APPROVED')
+  if (current.status === 'APPROVED' && !cancelled)
     current = await order(`${path}/capture`, {
       method: 'POST',
       headers: { 'PayPal-Request-Id': `capture-${orderId}` },
@@ -215,11 +223,11 @@ export const paypal = defineIntegration({
     refunds: 'partial',
     pays: 'paypal',
     createInvoice: createOrder,
-    check: (client, { gatewayInvoiceId, amount }) => checkOrder(client, gatewayInvoiceId, amount),
+    check: checkOrder,
     async cancel() {
       // An order nobody approved lapses on its own; PayPal has no call to void it.
     },
-    async refund({ call }, { paymentId, amount, note, state }) {
+    async refund({ call }, { paymentId, amount, note, state, requestId }) {
       const currency = State.parse(state).paypalCurrency;
 
       const refund = parse(
@@ -227,6 +235,11 @@ export const paypal = defineIntegration({
         Refund,
         await call(`/v2/payments/captures/${encodeURIComponent(paymentId)}/refund`, {
           method: 'POST',
+          headers: {
+            Prefer: 'return=representation',
+            // 38 characters, within PayPal's length limit for this header.
+            ...(requestId && { 'PayPal-Request-Id': `refund-${sha256(requestId).slice(0, 31)}` }),
+          },
           body: json({
             amount: { currency_code: currency, value: decimalAmount(amount, currency) },
             note_to_payer: note.slice(0, 255),
@@ -234,6 +247,15 @@ export const paypal = defineIntegration({
         }),
         'no refund',
       );
+
+      if (refund.status !== 'COMPLETED' && refund.status !== 'PENDING')
+        throw new GatewayError(`PayPal answered the refund ${refund.status}`);
+
+      if (
+        refund.amount?.currency_code !== currency ||
+        fromDecimal(refund.amount.value, currency) !== amount
+      )
+        throw new GatewayError('PayPal refunded another amount than the one asked');
 
       return { refundId: refund.id };
     },

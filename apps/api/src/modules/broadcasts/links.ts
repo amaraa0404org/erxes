@@ -1,5 +1,4 @@
-import { hmacSha256, safeEqual } from '~/lib/crypto';
-import { coreKey } from '~/lib/coreKey';
+import { coreSigner } from '~/lib/coreKey';
 
 /**
  * A recipient's own addresses: unsubscribe, the open pixel and tracked links.
@@ -7,28 +6,26 @@ import { coreKey } from '~/lib/coreKey';
  * unsubscribe or count an open for a recipient they weren't sent; a tracked
  * link also signs its target, so the address can't redirect anywhere else.
  */
-const key = () => coreKey('erxes-broadcast-links-v1');
+const { sign, isSigned } = coreSigner('erxes-broadcast-links-v1');
 
-const sign = (value: string) => hmacSha256(key(), value, 'base64url');
-
-const recipientSignature = (recipientId: string) => sign(`r:${recipientId}`);
+const recipient = (recipientId: string) => `r:${recipientId}`;
 
 export const isRecipientSignature = (recipientId: string, signature: string) =>
-  safeEqual(signature, recipientSignature(recipientId));
+  isSigned(recipient(recipientId), signature);
 
-const targetSignature = (recipientId: string, target: string) => sign(`t:${recipientId}:${target}`);
+const linkTarget = (recipientId: string, target: string) => `t:${recipientId}:${target}`;
 
 export const isTargetSignature = (recipientId: string, target: string, signature: string) =>
-  safeEqual(signature, targetSignature(recipientId, target));
+  isSigned(linkTarget(recipientId, target), signature);
 
 /** The paths under `APP_URL` (the API answers `/core/v1` on the same origin). */
 export const recipientPaths = (recipientId: string) => {
-  const base = `/core/v1/b/${recipientId}/${recipientSignature(recipientId)}`;
+  const base = `/core/v1/b/${recipientId}/${sign(recipient(recipientId))}`;
 
   return {
     unsubscribe: `${base}/unsubscribe`,
     open: `${base}/open.gif`,
     click: (target: string) =>
-      `${base}/click?u=${encodeURIComponent(target)}&s=${targetSignature(recipientId, target)}`,
+      `${base}/click?u=${encodeURIComponent(target)}&s=${sign(linkTarget(recipientId, target))}`,
   };
 };

@@ -203,7 +203,7 @@ export const InvoiceDetails = ({ invoice, onClose }: { invoice: Invoice; onClose
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <Dialog.Content className="max-w-lg">
+      <Dialog.Content className="max-w-lg grid-cols-1">
         <Dialog.HeaderCombined
           title={invoice.description}
           description={`${invoice.source} · ${invoice.referenceType} ${invoice.referenceId}`}

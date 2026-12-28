@@ -12,8 +12,8 @@ import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { coreKey } from '~/lib/coreKey';
 import { hmacSha256, randomToken, safeEqual, sha256 } from '~/lib/crypto';
-import { appLink } from '~/modules/email/email';
 import { readSecret, saveSecret } from '~/modules/secrets/vault';
+import { callbackUrl } from './callbackAddress';
 import type { ConnectionRow } from './connections';
 import {
   gatewayHttp,
@@ -31,8 +31,6 @@ import { metaRelayFor, withoutRelayPrefix } from './metaRelay';
 const STATE_MINUTES = 10;
 
 const REFRESH_MARGIN_SECONDS = 60;
-
-const CALLBACK_PATH = '/core/v1/integrations/oauth/callback';
 
 export const Client = z.object({ clientId: z.string().min(1), clientSecret: z.string().min(1) });
 
@@ -97,16 +95,6 @@ export const oauthFacts = async (tx: Db, key: string) => {
 };
 
 export const appClientOf = async (tx: Db, key: string) => serverClient(key) ?? orgClient(tx, key);
-
-const callbackUrl = (tx: Db) => config.integrations.oauthCallbackUrl ?? appLink(tx, CALLBACK_PATH);
-
-export const providerLink = (tx: Db, path: string) => {
-  const fixed = config.integrations.oauthCallbackUrl;
-
-  return fixed?.endsWith(CALLBACK_PATH)
-    ? `${fixed.slice(0, -CALLBACK_PATH.length)}${path}`
-    : appLink(tx, path);
-};
 
 const signed = (body: string) =>
   hmacSha256(coreKey('erxes-integration-oauth-state-v1'), body, 'base64url');

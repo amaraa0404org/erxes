@@ -62,7 +62,11 @@ export const signInRouter = {
     signInWithMethod: auth.signInWithMethod.handler(({ input, context }) =>
       signInWithMethod(context, input),
     ),
-    signInProviders: auth.signInProviders.handler(() => ({ providers: [] })),
+    signInProviders: auth.signInProviders.handler(() => ({
+      organization: null,
+      password: false,
+      providers: [],
+    })),
     signInRequest: auth.signInRequest.handler(({ input }) => readHint(input.hint)),
     signInTwoFactor: auth.signInTwoFactor.handler(async ({ input, context }) => {
       const person = await finishWithFactor(context, input);
@@ -76,7 +80,7 @@ export const signInRouter = {
 
       if (await personOfCookie(req)) await endAccountSession(req, res);
 
-      return { ok: true as const };
+      return { ok: true as const, workspaces: [] };
     }),
   },
   personal: {

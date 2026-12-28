@@ -84,7 +84,7 @@ const storePassword = (
     });
 
 /** What stays signed in when the rest ends: this browser's sessions, or its pending second step. */
-interface Kept {
+export interface Kept {
   sessionId?: string;
   token?: string;
   challenge?: string;

@@ -12,12 +12,11 @@ import express, { type Request, type RequestHandler, type Response, Router } fro
 import { z } from 'zod';
 import { fail, invalidInput } from '~/http/errors';
 import { forwardedHeaders, SANDBOXED_ANSWER } from '~/http/forwarded';
-import { safeEqual } from '~/lib/crypto';
 import { repeatWhile } from '~/lib/sequence';
 import { type LiveSignal, liveHub } from '~/modules/live/hub';
 import { requireOpenDoor, standingOf } from '~/modules/plans/doors';
 import { Reply } from './actions/reply';
-import { HookRequest, hookSignature, replySteps, saveHookSample, startHookRun } from './hooks';
+import { HookRequest, isHookSignature, replySteps, saveHookSample, startHookRun } from './hooks';
 import { noHookSubject } from './hookSubject';
 import { definitionOf } from './runs';
 
@@ -46,7 +45,7 @@ const noHook = () => fail('NOT_FOUND', 'No such webhook');
 const hookOf = async (req: Request): Promise<Hook> => {
   const params = Params.safeParse(req.params);
 
-  if (!params.success || !safeEqual(params.data.sig, hookSignature(params.data.id))) throw noHook();
+  if (!params.success || !isHookSignature(params.data.id, params.data.sig)) throw noHook();
 
   const { id } = params.data;
 

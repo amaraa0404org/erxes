@@ -44,8 +44,14 @@ const VIEW = /^erxes:(?:ui:|(?:o:[^:]+:)?view:)/;
 
 const viewKey = (key: string) => `erxes:view:${key.replace(/^erxes:/, '')}`;
 
-/** Empties the values this page holds that are no view, by the storage they are kept in. */
-const emptyOwn = { local: new Set<() => void>(), session: new Set<() => void>() };
+/** A value this page holds that is no view: the name it is kept by, and what empties it. */
+interface Own {
+  key: () => string;
+  empty: () => void;
+}
+
+/** They, by the storage they are kept in. */
+const own = { local: new Set<Own>(), session: new Set<Own>() };
 
 /** Set once who used this page signed out: the page still shows, and keeps nothing any more. */
 let ended = false;
@@ -88,7 +94,10 @@ export const stored = <T>({ key, schema, initial, session, view }: StoredOptions
   );
 
   if (!stays) {
-    emptyOwn[session ? 'session' : 'local'].add(() => getDefaultStore().set(kept, RESET));
+    own[session ? 'session' : 'local'].add({
+      key: () => workspaceStorageKey(name),
+      empty: () => getDefaultStore().set(kept, RESET),
+    });
   }
 
   return kept;
@@ -115,49 +124,118 @@ const forgetKeys = (matches: (key: string) => boolean, from: readonly Kept[] = K
   }
 };
 
+const WORKSPACE = 'erxes:o:';
+
+const isIn = (key: string, orgIds: readonly string[]) =>
+  orgIds.some((orgId) => key.startsWith(`${WORKSPACE}${orgId}:`));
+
 /**
  * Drops what the browser keeps for one organisation. Its tabs, drafts and assistant state go
  * when the session no longer works there.
  */
-export const forgetWorkspaceStorage = (orgId: string) =>
-  forgetKeys((key) => key.startsWith(`erxes:o:${orgId}:`));
+export const forgetWorkspaceStorage = (orgId: string) => forgetKeys((key) => isIn(key, [orgId]));
 
-/** Drops all that is no view, in every organisation and by whatever name it was written. */
-const forgetOwn = (from: readonly Kept[]) => {
-  for (const kind of from) emptyOwn[kind].forEach((empty) => empty());
+/** Drops what is no view of the keys that match: all, by whatever name it was written. */
+const forgetOwn = (from: readonly Kept[], matches: (key: string) => boolean = () => true) => {
+  for (const kind of from) {
+    own[kind].forEach(({ key, empty }) => matches(key()) && empty());
+  }
 
-  forgetKeys((key) => !VIEW.test(key), from);
+  forgetKeys((key) => !VIEW.test(key) && matches(key), from);
 };
 
+/** Who works in an organisation. */
+interface StorageMember {
+  orgId: string;
+  userId: string;
+}
+
 /**
- * Leaves only the views (`view`) in the browser, for a sign-out. The page still shows until the
- * next one loads, and keeps nothing any more.
+ * Whose values a storage holds: `<orgId>:<userId>` for each organisation. A `*` is whoever signs
+ * in there next, as when a workspace's old address handed them over from somebody signed out.
  */
-export const forgetPerson = () => {
-  forgetOwn(KEPT);
+const MEMBERS = 'erxes:account:members';
+
+const entriesOf = (kept: string | null) => kept?.split(',').filter(Boolean) ?? [];
+
+/** Whether `entry` is of `member`. One without an organisation is from before they were named. */
+const isOf = (entry: string, { orgId, userId }: StorageMember) =>
+  [`${orgId}:${userId}`, `${orgId}:*`, userId].includes(entry);
+
+const holds = (entries: readonly string[], members: readonly StorageMember[]) =>
+  members.some((member) => entries.some((entry) => isOf(entry, member)));
+
+/** The entries of other organisations than these. */
+const besides = (entries: readonly string[], orgIds: readonly string[]) =>
+  entries.filter(
+    (entry) => entry.includes(':') && !orgIds.some((orgId) => entry.startsWith(`${orgId}:`)),
+  );
+
+/**
+ * Leaves only the views (`view`) in the browser, for a sign-out. It ended the sessions in
+ * `orgIds`: while somebody works in another organisation on this browser, theirs stays, and what
+ * is of none goes with an `account`. The page still shows until the next one loads, and keeps
+ * nothing any more.
+ */
+export const forgetPerson = ({
+  orgIds,
+  account,
+}: {
+  orgIds: readonly string[];
+  account: boolean;
+}) => {
+  const leaves = (key: string) =>
+    isIn(key, orgIds) || (account && !key.startsWith(WORKSPACE) && key !== MEMBERS);
+
+  for (const kind of KEPT) {
+    try {
+      const storage = window[`${kind}Storage`];
+      const others = besides(entriesOf(storage.getItem(MEMBERS)), orgIds);
+
+      forgetOwn([kind], others.length ? leaves : undefined);
+
+      if (others.length) storage.setItem(MEMBERS, others.join(','));
+    } catch {
+      // Blocked storage keeps nothing of anybody's.
+    }
+  }
+
   ended = true;
 };
 
-/** Whose values a storage holds: the ids of their members, one per organisation. */
-const MEMBERS = 'erxes:account:members';
-
-const includesAny = (kept: string | null, members: readonly string[]) =>
-  (kept?.split(',') ?? []).some((member) => members.includes(member));
-
 /**
  * Leaves what the browser keeps only to whose it is. `members` are the signed-in person's, one
- * per organisation; when none of them was here last, all that is no view goes.
+ * per organisation: in one where somebody else was last, all that is no view goes, and when none
+ * of them was here, everywhere. An organisation they aren't signed in to now keeps its own.
  */
-export const keepOnlyFor = (members: readonly string[]) => {
+export const keepOnlyFor = (members: readonly StorageMember[]) => {
   ended = false;
 
   for (const kind of KEPT) {
     try {
       const storage = window[`${kind}Storage`];
+      const kept = entriesOf(storage.getItem(MEMBERS));
+      const entries = holds(kept, members) ? kept : [];
+      const others = members.filter((member) => !holds(entries, [member]));
 
-      if (!includesAny(storage.getItem(MEMBERS), members)) forgetOwn([kind]);
+      const theirs = (key: string) =>
+        isIn(
+          key,
+          others.map(({ orgId }) => orgId),
+        );
 
-      storage.setItem(MEMBERS, members.join(','));
+      forgetOwn([kind], entries.length ? theirs : undefined);
+
+      storage.setItem(
+        MEMBERS,
+        [
+          ...besides(
+            entries,
+            members.map(({ orgId }) => orgId),
+          ),
+          ...members.map(({ orgId, userId }) => `${orgId}:${userId}`),
+        ].join(','),
+      );
     } catch {
       // Blocked storage keeps nothing of anybody's.
     }
@@ -169,9 +247,9 @@ export const keepOnlyFor = (members: readonly string[]) => {
  * can't reach what this one keeps for itself. `onEnd` then takes the page away. Returns what
  * stops it.
  */
-export const endWithPerson = (members: readonly string[], onEnd: () => void) => {
+export const endWithPerson = (members: readonly StorageMember[], onEnd: () => void) => {
   const onStorage = (event: StorageEvent) => {
-    if (event.key !== MEMBERS || includesAny(event.newValue, members)) return;
+    if (event.key !== MEMBERS || holds(entriesOf(event.newValue), members)) return;
 
     forgetOwn(['session']);
     ended = true;

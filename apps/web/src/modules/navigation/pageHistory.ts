@@ -46,10 +46,10 @@ const isUnder = (pathname: string, root: string) =>
 const opens = (state: WorkspaceState | null, orgId: string | null, pathname: string) => {
   if (!state) return true;
 
-  if (!state.personal) return orgId === null;
+  if (!state.scoped) return orgId === null;
 
   return orgId === null
-    ? isPersonalPage(pathname)
+    ? state.personal && isPersonalPage(pathname)
     : state.organizations.some((workspace) => workspace.orgId === orgId);
 };
 

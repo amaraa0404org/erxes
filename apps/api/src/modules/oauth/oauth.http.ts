@@ -2,9 +2,11 @@ import { organizations, users, withOrg } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
 import express, { type Request, type RequestHandler, type Response, Router } from 'express';
 import { z } from 'zod';
-import { orgBasePath, SIGN_IN_PATH } from '@erxes/core-contract';
+import { ORG_QUERY, orgBasePath, SIGN_IN_PATH } from '@erxes/core-contract';
 import { config } from '~/config';
+import { personOfCookie } from '~/http/accountSession';
 import { membersOfSession } from '~/http/auth';
+import { oldNameIn, workspaceNamed } from '~/http/oldAddress';
 import { requestedOrg } from '~/http/requestedOrg';
 import { ISSUER, verifyJwt } from '~/lib/signing';
 import { requireOpenToPrograms } from '~/modules/plans/programs';
@@ -19,11 +21,13 @@ import {
 } from './oauthAuthorize';
 import {
   APP_SCOPES,
+  apiAt,
   apiBaseOf,
   clientOf,
   newRedirectRefusal,
   type OAuthClient,
   oauthError,
+  originOf,
   param,
   ORG_APP_SCOPE,
   redirectAllowed,
@@ -63,7 +67,12 @@ const memberOfSession = async (req: Request, client: OAuthClient) => {
 
   if (chosen) await requireOpenToPrograms(chosen);
 
-  if (!session) return mine.length ? 'outsider' : null;
+  if (!session) {
+    // Where workspaces share an address, a member of another alone may have a password here too.
+    const signsIn = !mine.length || (config.auth.multiOrg && !(await personOfCookie(req)));
+
+    return signsIn ? null : 'outsider';
+  }
 
   const [row] = await withOrg(session.orgId, (tx) =>
     tx
@@ -83,6 +92,27 @@ const memberOfSession = async (req: Request, client: OAuthClient) => {
     return null;
 
   return row;
+};
+
+/**
+ * The base an app knows this server by. A browser that comes from an address the workspace had
+ * before says so (`erxesAt`, `pageNow`): the app checks the issuer, and calls on there.
+ */
+const authorizeBaseOf = async (req: Request) => {
+  const at = typeof req.query.erxesAt === 'string' ? req.query.erxesAt : '';
+  const name = oldNameIn(at);
+  const isTheirs = name && (await workspaceNamed(name)) === requestedOrg(req);
+
+  return isTheirs ? apiAt(new URL(at).origin) : apiBaseOf(req);
+};
+
+/** Sign-in, and back to the app's request: an organisation's own app says where to sign in. */
+const signInFor = (req: Request, client: OAuthClient) => {
+  const next = new URL(req.originalUrl, originOf(req));
+
+  if (config.auth.multiOrg && client.kind === 'org') next.searchParams.set(ORG_QUERY, client.orgId);
+
+  return `${SIGN_IN_PATH}?next=${encodeURIComponent(`${next.pathname}${next.search}`)}`;
 };
 
 oauthRouter.get('/authorize', async (req: Request, res: Response) => {
@@ -113,7 +143,7 @@ oauthRouter.get('/authorize', async (req: Request, res: Response) => {
 
   if (!member) {
     // Sign in first, then come back here.
-    return res.redirect(302, `${SIGN_IN_PATH}?next=${encodeURIComponent(req.originalUrl)}`);
+    return res.redirect(302, signInFor(req, client));
   }
 
   const known = redirectAllowed(client, redirectUri, member.subdomain);
@@ -124,7 +154,7 @@ oauthRouter.get('/authorize', async (req: Request, res: Response) => {
   const checked = checkAuthorization(
     client,
     { ...query, redirect_uri: redirectUri },
-    apiBaseOf(req),
+    await authorizeBaseOf(req),
   );
 
   if ('refused' in checked) {

@@ -13,6 +13,8 @@ import { Composer } from './Composer';
 import { MessageList } from './MessageList';
 import { channelTitle, useChannel, useChatAction } from './useChat';
 
+const ThreadPanel = lazyNamed(() => import('./ThreadPanel'), 'ThreadPanel');
+
 // Details (settings, people, bridges) load when first opened.
 const DetailsPanel = lazyNamed<
   'DetailsPanel',
@@ -24,8 +26,6 @@ const DetailsPanel = lazyNamed<
     onOpenThread: (id: string) => void;
   }
 >(() => import('./DetailsPanel'), 'DetailsPanel');
-
-const ThreadPanel = lazyNamed(() => import('./ThreadPanel'), 'ThreadPanel');
 
 // A file opens with the assistant's code and words, fetched with the first one.
 const ArtifactPanel = lazyNamed(async () => {

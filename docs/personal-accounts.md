@@ -51,6 +51,21 @@ to confirm it is them: with a passkey if they have one, with the app or a recove
 two-factor sign-in is on, else with the password or an emailed code. That holds for 10 minutes, in
 that browser session only. Changing the password signs out the other devices.
 
+### Accounts that moved here
+
+An account brought from another server (`core_accounts.email_verified` false) opens the workspaces it
+came with, with its old password. Nothing comes to it because of its email until its person proves
+the mailbox here: no invitation, no workspace that has a member with it, no page an extension keeps
+for that email. A code or Google proves it, and nobody is asked to. Whoever comes in by the mailbox
+alone ends the old password, passkeys and sessions, which may be somebody else's; who is signed in
+with the password keeps it. Until then only the emailed code confirms it is them, here and for another
+site that asks for a fresh sign-in, so nobody who merely knows the password can change how the account
+is signed in to. Where the server can't send email, the password confirms.
+
+The members of a workspace that moved here keep the password they have there. With a sign-in server
+at its own address, such a workspace shows its own sign-in page, and the password opens that
+workspace only. [Moving to a new address](moving-address.md) has the rest.
+
 ### Passkeys
 
 A passkey is a key the person's device or password manager keeps, used with their finger, face or
@@ -89,9 +104,10 @@ with its callback addresses and the public half of an ES256 key:
    that asks who is there now, add `prompt=login`, or `max_age` with how many seconds ago is recent
    enough. Whoever is signed in confirms it is them and stays signed in.
 2. `POST /apps/token` with `grant_type=authorization_code`, `code`, `redirect_uri` and
-   `code_verifier` answers `{ person: { id, email, fullName, username, picture }, session, auth_time }`.
-   `auth_time` is when they last signed in or confirmed, in seconds: check it yourself, because a
-   browser can leave `prompt` and `max_age` out.
+   `code_verifier` answers
+   `{ person: { id, email, emailVerified, fullName, username, picture }, session, auth_time }`. Trust
+   `email` only with `emailVerified`. `auth_time` is when they last signed in or confirmed, in
+   seconds: check it yourself, because a browser can leave `prompt` and `max_age` out.
 3. `POST /apps/session` with `session` answers the person, or 401 `SESSION_ENDED` once they signed
    out: ask every few minutes. `POST /apps/session/end` signs them out.
 

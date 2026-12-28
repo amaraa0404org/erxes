@@ -17,6 +17,7 @@ import {
   readAttachments,
 } from '~/modules/email/attachments';
 import { routeFor } from '~/modules/email/email';
+import { NO_MAILBOX, NoMailbox } from '~/modules/email/noMailbox';
 import { sendingRoom } from '~/modules/email/ramp';
 import { defineJob, describeError } from '~/modules/jobs/jobs';
 import { requireOpen } from '~/modules/plans/standing';
@@ -125,8 +126,15 @@ const sendCopy = async (
       tried: { provider: route?.provider ?? null, sent: true },
     };
   } catch (error) {
-    const refused = outcomeOf(error);
     const provider = route?.provider ?? null;
+
+    if (error instanceof NoMailbox)
+      return {
+        outcome: { status: 'failed', reason: NO_MAILBOX },
+        tried: { provider, sent: false, skipped: NO_MAILBOX },
+      };
+
+    const refused = outcomeOf(error);
 
     return {
       outcome: refused,

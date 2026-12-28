@@ -54,6 +54,8 @@ export * from './leads';
 
 export * from './products';
 
+export * from './productLabels';
+
 export * from './stock';
 
 export * from './customerAuth';
@@ -127,3 +129,5 @@ export type * from './chatValues';
 export * from './chatCategories';
 
 export * from './chatReactions';
+
+export * from './chatCalls';

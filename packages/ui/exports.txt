@@ -42,6 +42,7 @@ type PersonOption
 type PluginLiveMessage
 type PluginRuntime
 type PluginSession
+type PrintProductLabelsProps
 type ProductChoice
 type ProductQueries
 type ProductRecord
@@ -220,6 +221,7 @@ value PhoneField
 value PhoneInput
 value Popover
 value PopoverScoped
+value PrintProductLabels
 value ProductsInline
 value RadioGroup
 value Rating
@@ -331,6 +333,7 @@ value setDraftExtensions
 value setFileStorage
 value setIntegrationLogo
 value setPluginRuntime
+value setPrintProductLabels
 value setReceiptPrintSettings
 value setRecordCardExtensions
 value setRecordExtensions

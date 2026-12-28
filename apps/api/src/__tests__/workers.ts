@@ -45,6 +45,7 @@ const coreWorker = (modelUrl: string, vars: Record<string, string>) => {
       // One installation's settings: at many workspaces the assistant is each person's own.
       CORE_MULTI_ORG: 'false',
       CORE_ACCOUNT_REGISTRATION: 'false',
+      APP_URLS_RETIRED: '',
       ...vars,
     },
   };
