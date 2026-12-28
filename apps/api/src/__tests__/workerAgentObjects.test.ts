@@ -1,11 +1,12 @@
-import { entitlements } from '@erxes/core-db';
-import { eq } from 'drizzle-orm';
-import { beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import { entitlements, schema, withSystem } from '@erxes/core-db';
+import { eq, sql } from 'drizzle-orm';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { queue } from '~/modules/jobs/jobs';
 import { follow, liveText, textOf, userMessage } from './assistantChat';
 import { connections } from './connections';
 import { adminDb, useTestDatabase } from './db';
 import { connectProvider, userTextOf } from './fakeModel';
+import { TEST_RUNTIME_ROLE } from './globalSetup';
 import { type CoreClient, useTwoOrgs } from './support';
 import { useWorkers, WORKER_MODEL_KEY } from './workers';
 
@@ -17,6 +18,10 @@ const SOON = { timeout: 20_000, interval: 200 };
 /** Longer than the minute a conversation stays open once nothing uses it. */
 const ONCE_IDLE = { timeout: 90_000, interval: 500 };
 
+const { agentDurableMetadata: metadata } = schema;
+
+const RUNTIME = sql.identifier(TEST_RUNTIME_ROLE);
+
 const send = async (api: CoreClient, text: string) =>
   (await api.assistant.send({ model: 'kimi-k3', message: userMessage(text) })).threadId;
 
@@ -25,7 +30,9 @@ describe('the objects of agents’ conversations', { timeout: 150_000 }, () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
-  const { owner, other, model, agents, nextAlarm, doorbell } = useWorkers(t);
+
+  const { owner, other, model, agents, nextAlarm, doorbell, doorbellFault, tellAgent } =
+    useWorkers(t);
 
   /** Nothing is left of them but what Postgres keeps. */
   const nothingOpen = async (wait: typeof SOON) => {
@@ -41,6 +48,28 @@ describe('the objects of agents’ conversations', { timeout: 150_000 }, () => {
       connectProvider(other(), WORKER_MODEL_KEY),
     ]),
   );
+
+  const closing = () => [{ o: t.ids.org, k: 'standing' as const }];
+
+  const suspend = () =>
+    adminDb().insert(entitlements).values({ orgId: t.ids.org, orgStatus: 'suspended' });
+
+  /** An answer that is being written, and the conversation it is in. */
+  const writing = async () => {
+    model().script(() => ({ text: LONG, delayMs: 1000 }));
+
+    const threadId = await send(owner(), 'Go');
+
+    await follow(owner(), threadId, (view) => liveText(view).includes('w2'));
+
+    return { orgId: t.ids.org, storageKey: `assistant:${threadId}` };
+  };
+
+  afterEach(async () => {
+    await adminDb().execute(sql`grant select on ${entitlements} to ${RUNTIME}`);
+    await doorbellFault('answers');
+    await adminDb().delete(entitlements).where(eq(entitlements.orgId, t.ids.org));
+  });
 
   it('answer two organisations at once, and sleep with no connection once nobody uses them', async () => {
     model().script((request) => ({ text: `${LONG}${userTextOf(request)}`, delayMs: 50 }));
@@ -116,5 +145,40 @@ describe('the objects of agents’ conversations', { timeout: 150_000 }, () => {
 
     expect(textOf(view)).toBe('Open again.');
     expect(times).toBe(2);
+    await nothingOpen(ONCE_IDLE);
+  });
+
+  it('say that they closed, told that their workspace did, only once they have', async () => {
+    // The doorbell knows of none that opens now: only the test tells it.
+    await doorbellFault('fails');
+
+    const conversation = await writing();
+
+    expect(await tellAgent(conversation, closing())).toEqual({ active: 1 });
+    await suspend();
+    expect(await tellAgent(conversation, closing())).toEqual({ active: 0 });
+
+    const [lease] = await withSystem('test: who holds it', (tx) =>
+      tx
+        .select({ owner: metadata.leaseOwner })
+        .from(metadata)
+        .where(eq(metadata.storageKey, conversation.storageKey)),
+    );
+
+    expect(lease).toEqual({ owner: null });
+  });
+
+  it('are told again when they could not look whether it closed', async () => {
+    const conversation = await writing();
+
+    await vi.waitFor(async () => expect(await doorbell()).toMatchObject({ agents: 1 }), SOON);
+    await adminDb().execute(sql`revoke select on ${entitlements} from ${RUNTIME}`);
+    await suspend();
+    expect(await tellAgent(conversation, closing())).toBeNull();
+    expect(await doorbell()).toMatchObject({ agents: 1 });
+
+    await adminDb().execute(sql`grant select on ${entitlements} to ${RUNTIME}`);
+    // By the doorbell alone: nobody announces it anew.
+    await nothingOpen(SOON);
   });
 });

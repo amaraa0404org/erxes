@@ -70,11 +70,16 @@ const changesOf = (harness: Harness, conversationId: ConversationId, signal: Abo
     watch.start(async (call) => {
       if (call.kind === 'value') await push({ ops: call.ops });
     });
+
+    // It may have gone before anybody listened for that.
+    if (signal.aborted) end();
+
     await push({ value: watch.value });
 
-    if (signal.aborted || isDraining()) end();
+    if (isDraining()) end();
 
     await stop;
+    signal.removeEventListener('abort', end);
     liveHub().off('closing', end);
     await watch.stop();
   });
@@ -126,7 +131,8 @@ const Asked = z.custom<WatchRequest>((value) => typeof value === 'object' && val
 export const watchHere = async (asked: unknown, signal: AbortSignal) => {
   const { agent, scope, conversationId } = Asked.parse(asked);
   const gone = new AbortController();
-  const followed = await followHere(agentNamed(agent), scope, conversationId, gone.signal);
+  const ends = AbortSignal.any([signal, gone.signal]);
+  const followed = await followHere(agentNamed(agent), scope, conversationId, ends);
 
   if ('error' in followed) {
     const { error } = followed;
@@ -141,12 +147,15 @@ export const watchHere = async (asked: unknown, signal: AbortSignal) => {
   const { events } = followed;
 
   const leave = () => {
+    signal.removeEventListener('abort', leave);
     gone.abort();
-    void events.return(undefined);
+    events.return(undefined).catch((error: unknown) => {
+      log.warn({ err: error, key: scope.key }, 'agents: could not end the watch of a conversation');
+    });
   };
 
-  if (signal.aborted) leave();
-  else signal.addEventListener('abort', leave, { once: true });
+  // One that has gone already ends the events by itself, once they begin (`changesOf`).
+  signal.addEventListener('abort', leave, { once: true });
 
   return new Response(watchLines(events, leave));
 };
@@ -166,6 +175,8 @@ const followFar = async (
     const { status, body } = await away.watch(watched, signal);
 
     if (body && status === 200) return { events: eventsIn(body, signal) };
+
+    await body?.cancel().catch(() => undefined);
 
     return {
       error:

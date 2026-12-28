@@ -1,6 +1,7 @@
 import { holdRequestPool, ownConnections } from '@erxes/core-db';
 import type { DurableObjectState } from 'cloudflare:workers';
 import { withoutValues } from '@erxes/plugin-sdk/logger';
+import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { type Conversation, objectOf } from '~/modules/agents/agentHost';
 import { submitMessage } from '~/modules/agents/agentRun';
@@ -22,6 +23,11 @@ const log = logger.child({ component: 'agents' });
 
 registerAgents();
 
+/** Until the doorbell listens again nobody knows what is said; then every agent begins again. */
+const hearAgain = async (mode: Heard['mode']) => {
+  if (mode === 'live') await hearResync();
+};
+
 /**
  * What an `Agent` does, loaded with core's modules by its first call. Everything here is this
  * object's own: others may run in the same process.
@@ -32,7 +38,14 @@ export const agentWork = (conversation: Conversation, storage: DurableObjectStat
     poolMax: CONNECTIONS,
   });
 
-  const ticks = agentTicks({ conversation, storage, end: () => later(closeAgents) });
+  const ticks = agentTicks({ conversation, storage, end });
+
+  /** Another copy runs instead. */
+  function end() {
+    run(closeAgents).catch((error: unknown) => {
+      log.error({ err: error, ...conversation }, 'agents: could not close a replaced conversation');
+    });
+  }
 
   const host = objectOf({
     conversation,
@@ -70,23 +83,11 @@ export const agentWork = (conversation: Conversation, storage: DurableObjectStat
     }
   };
 
-  const later = (work: () => unknown) => {
-    run(work).catch((error: unknown) => {
-      log.error({ err: error, ...conversation }, 'agents: could not do what was announced');
-    });
-  };
-
   const registered = registration({
     conversation,
     isOpen: host.isOpen,
-    heard: ({ mode, missed }) => {
-      // Until the doorbell listens again nobody knows what is said; then every agent begins again.
-      if (mode === 'live')
-        later(() => {
-          if (missed) missed.forEach(hearSignal);
-          else hearResync();
-        });
-    },
+    heard: ({ mode, missed }) =>
+      run(() => (missed ? inOrder(missed, hearSignal) : hearAgain(mode))),
   });
 
   /** Runs `work` for a call from outside. */
@@ -96,8 +97,11 @@ export const agentWork = (conversation: Conversation, storage: DurableObjectStat
     return run(work);
   };
 
-  /** Has the open conversation do what the doorbell tells; without one the doorbell need tell no more. */
-  const hear = async (work: () => void) => {
+  /**
+   * Has the open conversation do what the doorbell tells, which tries again when that fails; without
+   * one the doorbell need tell no more.
+   */
+  const hear = async (work: () => Promise<void>) => {
     if (host.isOpen()) await run(work);
 
     const active = host.isOpen() ? 1 : 0;
@@ -126,8 +130,8 @@ export const agentWork = (conversation: Conversation, storage: DurableObjectStat
     watch: (asked: unknown, signal: AbortSignal) => answer(() => watchHere(asked, signal)),
     stop: () => answer(() => stopHere(conversation.storageKey)),
     close: () => run(() => closeHere(conversation.storageKey)),
-    tell: (signals: LiveSignal[]) => hear(() => signals.forEach(hearSignal)),
-    beginAgain: ({ mode }: Heard) => hear(mode === 'live' ? hearResync : () => {}),
+    tell: (signals: LiveSignal[]) => hear(() => inOrder(signals, hearSignal)),
+    beginAgain: ({ mode }: Heard) => hear(() => hearAgain(mode)),
   };
 };
 

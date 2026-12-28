@@ -17,32 +17,52 @@ const log = logger.child({ component: 'agents' });
 
 /**
  * What an object tells of its conversation, one event a line. The next event is asked for once the
- * one before was taken, so pi folds the changes made meanwhile. `leave` ends the events.
+ * one before was taken, so pi folds the changes made meanwhile. `leave` ends the events: it is called
+ * once, however the stream ends.
  */
 export const watchLines = (events: AsyncIterator<AgentWatchEvent>, leave: () => void) => {
   const encoder = new TextEncoder();
-  let endBeats: (() => void) | undefined;
+  let endBeats: (() => void) | null = null;
+
+  const finish = () => {
+    if (!endBeats) return;
+
+    endBeats();
+    endBeats = null;
+    leave();
+  };
 
   return new ReadableStream<Uint8Array>({
     start: (controller) => {
-      endBeats = every(BEAT_MS, () => controller.enqueue(encoder.encode('\n')));
+      endBeats = every(BEAT_MS, () => {
+        try {
+          controller.enqueue(encoder.encode('\n'));
+        } catch {
+          // Its reader has gone, and nobody said so.
+          finish();
+        }
+      });
     },
     pull: async (controller) => {
-      const next = await events.next().catch((error: unknown) => {
-        endBeats?.();
+      try {
+        const next = await events.next();
+
+        if (!next.done) {
+          controller.enqueue(encoder.encode(`${JSON.stringify(next.value)}\n`));
+
+          return;
+        }
+
+        controller.close();
+      } catch (error) {
+        finish();
 
         throw error;
-      });
+      }
 
-      if (next.done) {
-        endBeats?.();
-        controller.close();
-      } else controller.enqueue(encoder.encode(`${JSON.stringify(next.value)}\n`));
+      finish();
     },
-    cancel: () => {
-      endBeats?.();
-      leave();
-    },
+    cancel: finish,
   });
 };
 

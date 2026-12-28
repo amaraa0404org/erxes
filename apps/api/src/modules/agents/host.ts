@@ -24,13 +24,26 @@ const log = logger.child({ component: 'agents' });
  * Workers it stays empty: each conversation is open in an object of its own.
  */
 const runningInNode = serverState(() => {
-  serverHub().on('resync', hearResync);
-  serverHub().on('signal', hearSignal);
+  serverHub().on('resync', () => logged(hearResync()));
+  serverHub().on('signal', (signal: LiveSignal) => logged(hearSignal(signal)));
 
   return new Map<string, Promise<Running>>();
 });
 
 const running = () => objectHost()?.running ?? runningInNode();
+
+/** The conversation, if it is open here. */
+const openHere = (storageKey: string) =>
+  running()
+    .get(storageKey)
+    ?.catch(() => null);
+
+/** For what nobody waits for. */
+const logged = (done: Promise<unknown>) => {
+  done.catch((error: unknown) => {
+    log.error({ err: error }, 'agents: could not do what was announced');
+  });
+};
 
 const closeHarness = async (storageKey: string, { harness, closed }: Running) => {
   await harness.close(BACKGROUND_CONTEXT).catch((error: unknown) => {
@@ -86,7 +99,8 @@ const start = (agent: Agent, scope: AgentScope, storageKey: string) => {
   const hasClosed = objectHost()?.opens();
 
   const forget = (wakesAt?: number) => {
-    open.delete(storageKey);
+    if (open.get(storageKey) === started) open.delete(storageKey);
+
     hasClosed?.(wakesAt);
   };
 
@@ -187,10 +201,7 @@ const acquire = async (agent: Agent, scope: AgentScope, kind: 'holds' | 'watcher
 
 export const holdHere = async (agent: Agent, scope: AgentScope) => {
   const storageKey = storageKeyOf(agent, scope.key);
-
-  const entry = await running()
-    .get(storageKey)
-    ?.catch(() => null);
+  const entry = await openHere(storageKey);
 
   return entry && !entry.closing ? hold(storageKey, entry, 'holds') : null;
 };
@@ -222,7 +233,7 @@ export const withHarness = async <T>(
 
 /** Stops the root conversation's run if it is open here. */
 export const stopHere = async (storageKey: string) => {
-  const entry = await running().get(storageKey);
+  const entry = await openHere(storageKey);
 
   if (!entry || entry.closing) return;
 
@@ -233,9 +244,7 @@ export const stopHere = async (storageKey: string) => {
 
 /** Closes the conversation if it is open here, at work or not. */
 export const closeHere = async (storageKey: string) => {
-  const entry = await running()
-    .get(storageKey)
-    ?.catch(() => null);
+  const entry = await openHere(storageKey);
 
   if (entry) await close(storageKey, entry);
 };
@@ -280,17 +289,12 @@ const evictHere = (prefixes: readonly string[]) =>
       }),
   );
 
-const evictLogged = (prefixes: readonly string[]) =>
-  evictHere(prefixes).catch((error: unknown) => {
-    log.warn({ err: error, prefixes }, 'agents: could not close conversations');
-  });
-
 const EVICT_CHUNK = 100;
 
 /** Closes the conversations here and, once `client`'s transaction commits, on every server. */
 export const evictConversations = async (client: Db, orgId: string, prefixes: string[]) => {
   // Not awaited: closing one writes on a connection of its own while `client` holds another.
-  void evictLogged(prefixes);
+  logged(evictHere(prefixes));
 
   await inOrder(partsOf(prefixes, EVICT_CHUNK), (chunk) => {
     const signal = JSON.stringify({ o: orgId, k: 'agent-evict', s: chunk });
@@ -334,26 +338,17 @@ const stopClosed = async (orgId?: string) => {
   await inOrder([...byOrg], ([org, entries]) => closeIfClosed(org, entries));
 };
 
-const stopClosedLogged = (orgId?: string) => {
-  stopClosed(orgId).catch((error: unknown) => {
-    log.error({ err: error, orgId }, 'agents: could not stop those of a closed organisation');
-  });
-};
-
 /** Something may have been announced that nobody heard here: all of it may be meant. */
-export const hearResync = () => {
-  void evictLogged(['']);
-  stopClosedLogged();
+export const hearResync = async () => {
+  await evictHere(['']);
+  await stopClosed();
 };
 
-/** Does what another server announced, with what runs here. */
-export const hearSignal = (signal: LiveSignal) => {
-  if (signal.k === 'standing') stopClosedLogged(signal.o);
-  else if (signal.k === 'agent-evict') void evictLogged(signal.s);
-  else if (signal.k === 'agent-stop')
-    stopHere(signal.s).catch((error: unknown) => {
-      log.warn({ err: error, storageKey: signal.s }, 'agents: could not stop a conversation');
-    });
+/** Does what another server announced, with what runs here. It ends once what that closes has closed. */
+export const hearSignal = async (signal: LiveSignal) => {
+  if (signal.k === 'standing') await stopClosed(signal.o);
+  else if (signal.k === 'agent-evict') await evictHere(signal.s);
+  else if (signal.k === 'agent-stop') await stopHere(signal.s);
 };
 
 const STORAGE_TABLES = [

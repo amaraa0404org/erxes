@@ -258,17 +258,20 @@ export const endRequestPool = async () => {
 };
 
 /**
- * Keeps the request's connections open until the function it answers with is called, once. The last
+ * Keeps the request's connections open until the function it answers with is called. The last
  * to let go ends them, also when it began to hold them after everything before had let go.
  */
 export const holdRequestPool = () => {
   const request = requests.getStore();
 
+  let isHeld = request !== undefined;
+
   if (request) request.holds += 1;
 
   return async () => {
-    if (!request) return;
+    if (!request || !isHeld) return;
 
+    isHeld = false;
     request.holds -= 1;
 
     if (!request.holds) await endPool(request);

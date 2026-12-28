@@ -2,6 +2,7 @@ import { bound, DEPLOY, hear, isBroken, isOld } from './workerEnv';
 import { type DurableObjectState, env } from 'cloudflare:workers';
 import { z } from 'zod';
 import type { HandMessage } from '~/modules/agents/agentRun';
+import type { LiveSignal } from '~/modules/live/signals';
 import { type JobOutcome, orgOf, type RunningJob } from '~/modules/jobs/queues';
 import handler, {
   Agent as DeployedAgent,
@@ -113,9 +114,11 @@ export class JobWorker extends DeployedJobWorker {
   }
 }
 
+const Signals = z.custom<LiveSignal[]>();
+
 /** This deploy's own agents, whichever deploy Cloudflare would have them on. */
 const agentHere = z
-  .custom<{ getByName: (name: string) => Pick<Agent, 'crash' | 'nextAlarm'> }>()
+  .custom<{ getByName: (name: string) => Pick<Agent, 'crash' | 'nextAlarm' | 'tell'> }>()
   .parse(bound[`AGENT_${DEPLOY}`]);
 
 const crash = async (losesAlarm: boolean) => {
@@ -134,6 +137,13 @@ const TESTS: Record<string, (request: Request, asked: URLSearchParams) => Promis
   },
   '/__begun': async () => [...begun],
   '/__next-alarm': (_request, asked) => agentHere.getByName(asked.get('name') ?? '').nextAlarm(),
+  // As the doorbell does; null when it fails, and the doorbell would try again.
+  '/__tell': async (request, asked) => {
+    const agent = agentHere.getByName(asked.get('name') ?? '');
+    const [told] = await Promise.allSettled([agent.tell(Signals.parse(await request.json()))]);
+
+    return told.status === 'fulfilled' ? told.value : null;
+  },
   '/__handed': async () => handed,
   // What a background core of this deploy hears each half minute.
   '/__turn': () =>

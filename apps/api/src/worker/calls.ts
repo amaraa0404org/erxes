@@ -60,6 +60,8 @@ export const callsOf = (nextEvent: () => void) => {
       // It may have ended just as its call was let through.
       signal.throwIfAborted();
     },
+    /** Whether some wait for the next event. */
+    isWaiting: () => waiting.size > 0,
     /** A new event began. Answers whether calls wait for one more, which the caller then asks for. */
     renew: () => {
       const next = [...waiting].slice(0, CALLS_PER_EVENT);

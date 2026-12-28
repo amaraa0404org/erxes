@@ -40,7 +40,7 @@ const ring = (storage = storageOf()) => {
 
   const rooms = fanOut({
     storage,
-    calls: { take, renew: () => false, stop: () => {} },
+    calls: { take },
     roomNamed: (name) => ({
       open: async () => null,
       fetch: async () => new Response(),
@@ -134,6 +134,29 @@ describe('what the doorbell passes on', () => {
     expect(await tellsOf({ o: 'acme', k: 'standing' })).toEqual([one, two, bot, 'org:acme']);
     // What changed for browsers is nothing to an agent.
     expect(await tellsOf({ o: 'acme', k: 'topic', t: 'chat' })).toEqual(['org:acme']);
+  });
+
+  it('is replayed to an agent that opens only when it is for that agent', async () => {
+    const { rooms } = ring();
+    const agent = agentOf('acme', 'assistant:one');
+
+    const evict = (o: string, s: string[]) =>
+      rooms.hear(JSON.stringify({ o, k: 'agent-evict', s }));
+
+    rooms.begin();
+    await vi.advanceTimersByTimeAsync(5000);
+
+    const since = Date.now();
+
+    // More than a room is told at once: they would have it begin again.
+    for (let index = 0; index <= 1000; index += 1) evict('acme', [`employee:${index}`]);
+
+    evict('globex', ['assistant:one']);
+    evict('acme', ['assistant:']);
+
+    const { missed } = rooms.watch(roomOfAgent(agent), keysOfAgent(agent), { since, run: null });
+
+    expect(missed).toEqual([{ o: 'acme', k: 'agent-evict', s: ['assistant:'] }]);
   });
 
   it('goes to a room no more once it says that it is empty, unless somebody came since', async () => {

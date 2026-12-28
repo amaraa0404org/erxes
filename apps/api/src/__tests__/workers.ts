@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { afterAll, beforeAll } from 'vite-plus/test';
 import { createTestHarness } from 'wrangler';
 import type { Conversation } from '~/modules/agents/agentHost';
+import type { LiveSignal } from '~/modules/live/signals';
 import { objectName } from '~/worker/agents/agentRooms';
 import { fakeModel } from './fakeModel';
 import { clientsOf, type useTwoOrgs } from './support';
@@ -87,6 +88,17 @@ export const useWorkerd = (settings: Settings = {}) => {
     /** When Cloudflare calls the object of a conversation next: null when nothing wakes it. */
     nextAlarm: (conversation: Conversation) =>
       ask('/__next-alarm', { name: objectName(conversation) }),
+    /** Tells the object of a conversation what is announced, as the doorbell does: null when it fails. */
+    tellAgent: async (conversation: Conversation, signals: LiveSignal[]): Promise<unknown> => {
+      const asked = new URLSearchParams({ name: objectName(conversation) }).toString();
+
+      const answer = await fetch(`${started.base}/__tell?${asked}`, {
+        method: 'POST',
+        body: JSON.stringify(signals),
+      });
+
+      return answer.json();
+    },
     /** From now on the agents get no alarms, as when Cloudflare started other copies. */
     replaceAgents: () => ask('/__replace'),
     /** The messages that a background core of before agents had their own objects was handed. */

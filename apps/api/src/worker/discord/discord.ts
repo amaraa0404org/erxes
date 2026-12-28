@@ -80,7 +80,7 @@ export class Discord extends DurableObject {
     });
   }
 
-  /** Connects the bots something listens on; with none left nothing wakes it but cron. */
+  /** Connects the bots something listens on. With none left, and no message to hand over, it sleeps. */
   private async follow() {
     try {
       await this.sessions.refresh();
@@ -89,7 +89,10 @@ export class Discord extends DurableObject {
       log.error({ err: error }, 'erxes-discord could not ask core who listens');
     }
 
-    if (this.sessions.bots() === 0) {
+    // The alarm is the other copy's.
+    if (this.hasEnded) return;
+
+    if (this.sessions.bots() === 0 && !this.calls.isWaiting()) {
       this.nextTick.stop();
       await this.ctx.storage.deleteAlarm();
     } else if ((await this.ctx.storage.getAlarm()) === null) this.tickIn(REFRESH_MS);
@@ -103,9 +106,10 @@ export class Discord extends DurableObject {
     this.hasEnded = false;
     this.nextTick.waitFor(() => this.end());
 
-    const wait = this.calls.renew() ? 0 : REFRESH_MS;
+    const isWaiting = this.calls.renew();
 
-    if (this.sessions.bots() > 0) await this.ctx.storage.setAlarm(Date.now() + wait);
+    if (isWaiting || this.sessions.bots() > 0)
+      await this.ctx.storage.setAlarm(Date.now() + (isWaiting ? 0 : REFRESH_MS));
 
     this.following ??= this.follow().finally(() => {
       this.following = null;

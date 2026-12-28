@@ -2,7 +2,7 @@ import type { DurableObjectState } from 'cloudflare:workers';
 import { type Known, MARGIN_MS, recentSignals } from '~/modules/live/recent';
 import { parseSignal } from '~/modules/live/signals';
 import type { Heard } from '~/modules/live/stream';
-import { type AgentRoom, objectOfRoom } from '../agents/agentRooms';
+import { type AgentRoom, isFor, objectOfRoom } from '../agents/agentRooms';
 import type { Calls } from '../calls';
 import { keysOfSignal, type Watched } from '../live/rooms';
 import { log } from './log';
@@ -12,7 +12,7 @@ import { MAX_AT_ONCE, roomQueues } from './roomQueues';
 interface FanOut {
   storage: DurableObjectState['storage']['kv'];
   roomNamed: (name: string) => AgentRoom;
-  calls: Calls;
+  calls: Pick<Calls, 'take'>;
 }
 
 /** A call to a room has no attempt to end: only the doorbell's own end refuses it. */
@@ -57,7 +57,9 @@ export const fanOut = ({ storage, roomNamed, calls }: FanOut) => {
 
     const missed = recent
       .since(since)
-      ?.filter((signal) => keysOfSignal(signal).some((key) => theirs.has(key)));
+      ?.filter(
+        (signal) => isFor(signal, name) && keysOfSignal(signal).some((key) => theirs.has(key)),
+      );
 
     return missed && missed.length <= MAX_AT_ONCE ? missed : null;
   };

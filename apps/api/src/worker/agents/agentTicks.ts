@@ -21,31 +21,46 @@ export const agentTicks = ({ conversation, storage, end }: Ticks) => {
   /** Whether a call from outside asked for a tick at once (`ask`). */
   let isAsked = false;
 
+  let before = Promise.resolve();
+
+  /** One at a time, so that the last one counts. */
   const setAlarm = (at: number | undefined) => {
+    const set = before.then(() =>
+      at === undefined ? storage.deleteAlarm() : storage.setAlarm(at),
+    );
+
+    before = set.catch(() => {});
+
+    return set;
+  };
+
+  /** The same, for whoever waits for nothing. */
+  const setSoon = (at: number | undefined) => {
     if (isReplaced) return;
 
-    (at === undefined ? storage.deleteAlarm() : storage.setAlarm(at)).catch((error: unknown) => {
+    setAlarm(at).catch((error: unknown) => {
       log.error({ err: error, ...conversation }, 'agents: could not set an alarm');
     });
   };
 
   return {
     isReplaced: () => isReplaced,
-    opens: () => setAlarm(Date.now()),
+    opens: () => setSoon(Date.now()),
     /** None follows but the one a sleeping task needs. */
     hasClosed: (wakesAt: number | undefined) => {
       nextTick.stop();
-      setAlarm(wakesAt);
+      setSoon(wakesAt);
     },
     /**
      * A call from outside has it tick at once. Cloudflare allows 16 calls in a chain and counts this
      * object's own from the newest one it got: an agent whose tool calls back here would put its
-     * next calls deeper each time. An alarm starts a new chain.
+     * next calls deeper each time. An alarm starts a new chain. One that comes here says too that no
+     * other copy runs instead, whatever `goesOn` took from a late alarm.
      */
     ask: () => {
       isAsked = true;
 
-      return storage.setAlarm(Date.now());
+      return setAlarm(Date.now());
     },
     begins: () => {
       nextTick.stop();
@@ -59,7 +74,7 @@ export const agentTicks = ({ conversation, storage, end }: Ticks) => {
         end();
       });
 
-      return storage.setAlarm(isAsked ? Date.now() : Date.now() + TICK_MS);
+      return setAlarm(isAsked ? Date.now() : Date.now() + TICK_MS);
     },
   };
 };

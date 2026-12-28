@@ -238,6 +238,15 @@ describe('the connections of a server beside others', () => {
 
     await holding.letGo();
     await vi.waitFor(async () => expect(await connections('server-one')).toBe(0));
+
+    // To let go again takes nothing from whoever holds them now.
+    const next = await one.run(async () => ({ letGo: holdRequestPool() }));
+
+    await holding.letGo();
+    await one.run(() => look(t.ids.org));
+    expect(await connections('server-one')).toBe(1);
+    await next.letGo();
+    await vi.waitFor(async () => expect(await connections('server-one')).toBe(0));
     // The next one opens new ones.
     await expect(one.run(() => look(t.ids.org))).resolves.toMatchObject({ limit: '15s' });
     await vi.waitFor(async () => expect(await connections('server-one')).toBe(0));
