@@ -44,6 +44,7 @@ const SCOPES = new Set<PluginScope>([
   'payments:read',
   'products:read',
   'products:write',
+  'public:answer',
   'units:read',
   'users:read',
 ]);

@@ -206,6 +206,16 @@ describe('a plugin whose screens run in a closed frame', () => {
     await vi.waitFor(() => expect(did).toEqual(['goes to plan', 'on to all']));
   });
 
+  it('counts from when its page shows, which may be after the frame has loaded', async () => {
+    const { did, load, say } = await openFrame();
+
+    await load();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    say({ type: 'opened' });
+    say({ type: 'navigate', page: 'plan' });
+    await vi.waitFor(() => expect(did).toEqual(['on to plan']));
+  });
+
   it('says it keeps to the top bar’s branch, and hears each change of it', async () => {
     const { did, told, draw, load, say } = await openFrame();
     const context = { page: 'all', theme: 'light', language: 'en', timezone: 'Asia/Ulaanbaatar' };

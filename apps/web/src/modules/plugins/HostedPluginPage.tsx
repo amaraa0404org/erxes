@@ -36,7 +36,7 @@ const Screen = ({ name, title, screens, page }: HostedPlugin & { page: string })
   const { toast } = useToast();
   const navigate = useNavigate();
   const theme = useAppliedTheme();
-  const { timezone } = useSession().organization;
+  const { id: orgId, timezone } = useSession().organization;
   const [attempt, setAttempt] = useState(0);
   const [left, setLeft] = useState(false);
   // Each page says for itself whether it keeps to the top bar's branch.
@@ -71,7 +71,8 @@ const Screen = ({ name, title, screens, page }: HostedPlugin & { page: string })
     <HostedFrame
       key={`${screens.url}#${attempt}`}
       title={title}
-      src={screens.url}
+      // The frame opens this workspace's page and no other, and needn't wait for a token to know it.
+      src={`${screens.url}#${orgId}`}
       context={{
         page,
         theme,

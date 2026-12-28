@@ -71,6 +71,8 @@ export const HostedFrame = (props: HostedFrameProps) => {
     const { data: message } = FromFrame.safeParse(data);
     const now = latest.current;
 
+    if (message?.type === 'opened') opened.current.at = performance.now();
+
     if (message?.type === 'navigate' && now.pages.includes(message.page))
       now.onNavigate(message.page, performance.now() - opened.current.at < AT_ONCE_MS);
 

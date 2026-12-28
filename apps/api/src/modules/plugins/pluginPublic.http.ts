@@ -56,6 +56,9 @@ const findRoute: RequestHandler = async (req, res, next) => {
 
   if (!apiUrl || !isPublic(installation.manifest?.publicPaths, path)) throw notFound();
 
+  // Only a plugin an extension keeps has a `run`, and its owner says yes to this first.
+  if (installation.run && !installation.scopes.includes('public:answer')) throw notFound();
+
   requireOpenDoor(installation.standing);
 
   res.locals.target = `${apiUrl.replace(/\/+$/, '')}/public${path}`;
@@ -114,8 +117,9 @@ const forward = async (
  * an app install) reaching a plugin for one organisation. Core forwards it to the plugin's
  * `<api.url>/public/<path>` when the organisation has the plugin installed and the manifest's
  * `publicPaths` name the path, with a 60-second token naming the organisation and signing the
- * body. The plugin's answer comes back with its status, type and redirect, never its cookies.
- * `limits` run first, on the decoded plugin and organisation.
+ * body. A plugin an extension keeps also needs the owner's yes (`public:answer`). The plugin's
+ * answer comes back with its status, type and redirect, never its cookies. `limits` run first, on
+ * the decoded plugin and organisation.
  */
 export const pluginPublicRouter = (limits: RequestHandler[]) =>
   Router().all(

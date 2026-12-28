@@ -1,4 +1,5 @@
-import { pluginInstallations } from '@erxes/core-db';
+import { PLUGIN_SCOPES } from '@erxes/core-contract';
+import { pluginInstallations, plugins } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
 import { gzipSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
@@ -23,6 +24,9 @@ describe('plugin public routes', () => {
 
   const publicUrl = (path: string, org = t.ids.org) =>
     t.url(`/core/v1/plugins/hr/public/${org}${path}`);
+
+  const hr = async () =>
+    (await t.owner().plugins.list({})).data.find((plugin) => plugin.name === 'hr');
 
   beforeAll(async () => {
     api = await pluginApi(t.url(''));
@@ -68,6 +72,20 @@ describe('plugin public routes', () => {
     // A client address the caller made up doesn't reach it; core says where the call came from.
     expect(call?.headers['x-real-ip']).toBeUndefined();
     expect(call?.headers['x-forwarded-for']).toBeTruthy();
+  });
+
+  it('asks no owner anything new of the server’s own plugins', async () => {
+    expect(await hr()).toMatchObject({ needsApproval: false, manifest: { title: 'HR' } });
+
+    // One that sent no manifest was granted all there was, and what came since isn't asked of it.
+    await adminDb().update(plugins).set({ manifest: null }).where(eq(plugins.name, 'hr'));
+    await adminDb()
+      .update(pluginInstallations)
+      .set({ grantedScopes: PLUGIN_SCOPES.filter((scope) => scope !== 'public:answer') })
+      .where(eq(pluginInstallations.plugin, 'hr'));
+    expect(await hr()).toMatchObject({ needsApproval: false, manifest: null });
+
+    await register(api.url);
   });
 
   it('passes a body that isn’t text on byte for byte', async () => {

@@ -40,6 +40,7 @@
     "payments-write": "Create invoices and refunds",
     "products-read": "Read the product catalog",
     "products-write": "Create and edit products",
+    "public-answer": "Answer anybody on the internet",
     "units-read": "Read branches and departments",
     "units-write": "Change branches and departments, and who is in them",
     "users-read": "Read team members",

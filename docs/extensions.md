@@ -175,10 +175,13 @@ await plugins.put({
 - It gets the scopes that person was shown. What a new version asks for waits for them.
 - Its manifest has the parts above, `description`, `translations`, `subscriptions`, `jobs` and
   `publicPaths`, and only scopes about a workspace's own records. Anything else is refused.
+- With `publicPaths`, ask for the scope `public:answer` too: the person reads that it answers anybody
+  on the internet, and until they say yes its paths are 404.
 - Its screens open in a sandboxed `iframe` without an origin, which gets a 5-minute token for the
   plugin and nothing of erxes. Set `PLUGIN_FRAMES` of the web Worker to where they are served, so a
   screen can't move its frame to another site. It hears the page to show, the theme, the
-  language and the workspace's time zone.
+  language and the workspace's time zone. The workspace's id is behind the `#` of its address. A
+  frame that opens its page later than itself posts `{ type: 'opened' }` when the page shows.
 - A page that shows a branch's records may follow the top bar's branch: it posts
   `{ type: 'follows', branch: true }` through its port, and its context has `branchIds` (the branch
   and the ones under it) while one is picked. Every page says so for itself.
