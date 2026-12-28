@@ -8,7 +8,7 @@
  * WORKER_EXTENSIONS names the module with this installation's extensions.
  */
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -45,11 +45,41 @@ const Config = z.object({ name: z.string(), vars: z.object({ APP_URL: z.url() })
 
 const Health = z.object({ running: z.boolean(), version: z.string() });
 
+const SourceMap = z.looseObject({ sourcesContent: z.unknown() });
+
+/**
+ * Builds core, and answers its file. The text of the sources is left out of its source map:
+ * Cloudflare needs the map only to say where in them an error came from, and takes 60 MiB at most.
+ * With the text core's is larger.
+ */
+const buildCore = (folder: string) => {
+  const extensions = process.env.WORKER_EXTENSIONS;
+
+  run('wrangler', [
+    'deploy',
+    '-c',
+    values.config,
+    '--dry-run',
+    '--outdir',
+    folder,
+    ...(extensions ? ['--alias', `~/worker/extensions:${extensions}`] : []),
+  ]);
+
+  const file = join(folder, 'index.js');
+
+  const { sourcesContent: _, ...map } = SourceMap.parse(
+    JSON.parse(readFileSync(`${file}.map`, 'utf8')),
+  );
+
+  writeFileSync(`${file}.map`, JSON.stringify(map));
+
+  return file;
+};
+
 /** Deploys, and answers which version that made. */
 const deployCore = () => {
   const folder = mkdtempSync(join(tmpdir(), 'erxes-core-deploy-'));
   const output = join(folder, 'output.ndjson');
-  const extensions = process.env.WORKER_EXTENSIONS;
   const secrets = values['secrets-file'];
 
   try {
@@ -57,9 +87,13 @@ const deployCore = () => {
       'wrangler',
       [
         'deploy',
+        buildCore(join(folder, 'built')),
         '-c',
         values.config,
-        ...(extensions ? ['--alias', `~/worker/extensions:${extensions}`] : []),
+        // It is built and minified already.
+        '--no-bundle',
+        '--minify=false',
+        '--upload-source-maps',
         // As typed where pnpm was started, which runs this in apps/api.
         ...(secrets ? ['--secrets-file', resolve(process.env.INIT_CWD ?? '.', secrets)] : []),
       ],
