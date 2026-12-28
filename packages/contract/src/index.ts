@@ -116,6 +116,8 @@ export * from './loyaltyRules';
 
 export * from './stream';
 
+export * from './liveSocket';
+
 export * from './money';
 
 export * from './mongolianBanks';

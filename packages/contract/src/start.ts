@@ -27,6 +27,8 @@ const answerOf = <T extends AnySchema>(procedure: { '~orpc': { outputSchema?: T 
  */
 export const StartAnswer = z
   .object({
+    /** The server's clock before it read any of it: a live stream tells what changed since then. */
+    at: z.number(),
     me: answerOf(authContract.me),
     workspaces: answerOf(workspacesContract.list),
     person: answerOf(personalContract.get),

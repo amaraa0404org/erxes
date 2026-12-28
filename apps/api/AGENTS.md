@@ -138,9 +138,22 @@ automation webhooks). Code that only one deployment needs is an extension (`src/
   part (`budgetOf`, `src/lib/sequence.ts`), then ends itself with `finish(tx)` and adds the rest
   under its own key in the same transaction (`loyaltyOrgDaily`). Hyperdrive ends a statement after
   60 s: `withSystem` with `statementMs` goes straight to Postgres.
-- Until core has a Worker for live updates, the background core also feeds browsers' streams: the
-  three paths `isStream` names in `src/worker/index.ts`. No other HTTP goes to a Durable Object
-  (`core/no-http-object`).
+- Browsers' live updates are WebSockets in `erxes-live` (`src/worker/live`), one Durable Object a room:
+  an organisation's (`org:<id>`) or a person's (`person:<account>`). Core lets a browser in as any
+  request (`src/worker/liveStreams.ts`) and asks the room for its WebSocket; Server-Sent Events are the
+  same, read by core. A room sleeps while nothing changes, and Cloudflare answers its pings. So it keeps
+  whom a stream is for with each WebSocket (`Guest`, `src/modules/live/guests.ts`): ids, never a token
+  or a cookie, and at most 16 KB.
+- The doorbell hears `core_live` and tells only the rooms that hear of a signal
+  (`src/worker/doorbell/fanOut.ts`), which it keeps in its storage. It holds the last minute, for browsers
+  that come back (`since`, `run`). After it was away every room begins again (`resync`); while it has
+  lost Postgres they poll. It listens as Node's server does (`openEar`, `src/modules/live/ear.ts`).
+- Each minute a room asks core who may still listen (`LiveAuth`, `src/worker/index.ts`), up to 500 in a
+  call. Node's server asks the same of its own streams (`recheck`, `src/modules/live/recheck.ts`).
+- The live and doorbell Workers import no zod, settings, logger or database client: they stay small,
+  and types come from `src/modules/live` as they are.
+- The background core answers one path, an agent's `watch` (`isWatch`, `src/worker/index.ts`). No other
+  HTTP goes to a Durable Object (`core/no-http-object`).
 - Every deploy has its own background core (`backgroundCore`, `src/worker/cores.ts`). The one before
   ends once the new one runs and what it began is done. So for a while two servers run, as
   in Node: what they must agree on is in Postgres, and one tells the other with a notice
@@ -148,7 +161,7 @@ automation webhooks). Code that only one deployment needs is an extension (`src/
 - What only Workers have (the bucket, the compute runner) comes from `bindings()`
   (`src/lib/platform.ts`). Code that must differ asks `onWorkers`.
 - Calls to outside servers go through `src/lib/outbound.ts`, which has a transport for each.
-- `worker.test.ts`, `doorbellWorker.test.ts` and `signInWorker.test.ts` run them in Cloudflare's own
+- `worker.test.ts`, `doorbellWorker.test.ts`, `workerLive.test.ts` and `signInWorker.test.ts` run them in Cloudflare's own
   runtime, the `workerDeploy*` tests through deploys, each a Worker of its own
   (`src/__tests__/workers.ts`). `workerJobs.ts` has queues that break their Worker.
 - Workers' `node:crypto` has no `argon2`, and importing it by name stops the Worker from loading:

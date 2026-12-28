@@ -6,6 +6,8 @@ import { type JobOutcome, orgOf, type RunningJob } from '~/modules/jobs/queues';
 import { backgroundName, objectNamed } from '~/worker/cores';
 import handler, { Core as DeployedCore, JobWorker as DeployedJobWorker } from '~/worker/index';
 
+export { LiveAuth } from '~/worker/index';
+
 /** Whether the background core Cloudflare runs is another copy now: this one gets no alarms. */
 let isReplaced = false;
 

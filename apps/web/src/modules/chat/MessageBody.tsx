@@ -9,7 +9,6 @@ import { i18n } from '~/i18n';
 import { fileDownloadUrl } from '~/lib/files';
 import { Markdown } from '~/modules/assistant/Markdown';
 import { filesOf } from './messageArtifacts';
-import { MessageSections } from './MessageSections';
 
 // A file's row has the assistant's look and words, fetched with the first message that has one.
 const ArtifactRow = lazyNamed(async () => {
@@ -22,6 +21,8 @@ const ArtifactRow = lazyNamed(async () => {
 }, 'ArtifactRow');
 
 const VoicePlayer = lazyNamed(() => import('./VoicePlayer'), 'VoicePlayer');
+
+const MessageSections = lazyNamed(() => import('./MessageSections'), 'MessageSections');
 
 /** The reports, tables and documents an AI employee made with its answer: each opens beside it. */
 const MessageArtifacts = ({ message }: { message: ChatMessage }) =>
@@ -161,7 +162,11 @@ export const MessageBody = ({
     <div className="flex min-w-0 flex-col gap-2">
       <MessageWords message={message} members={members} />
       <MessageArtifacts message={message} />
-      <MessageSections sections={message.sections} />
+      {message.sections.length > 0 && (
+        <Suspense fallback={<Skeleton className="h-28 w-64" />}>
+          <MessageSections sections={message.sections} />
+        </Suspense>
+      )}
       <MessageFiles fileIds={message.fileIds} />
     </div>
   );

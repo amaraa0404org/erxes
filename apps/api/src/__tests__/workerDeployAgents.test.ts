@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { useTestDatabase } from './db';
 import { connectProvider, userTextOf } from './fakeModel';
-import { openStream } from './liveStream';
 import { HR_SECRET } from './plugin';
 import { pluginApi } from './pluginApi';
 import { useTwoOrgs } from './support';
@@ -17,7 +16,7 @@ describe('an answer during a deploy', { timeout: 120_000 }, () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
-  const { worker, owner, model, deploy } = useWorkers(t, { deploys: 3 });
+  const { worker, owner, model, deploy, background } = useWorkers(t, { deploys: 3 });
 
   let hr: Awaited<ReturnType<typeof pluginApi>>;
 
@@ -48,18 +47,10 @@ describe('an answer during a deploy', { timeout: 120_000 }, () => {
   const deployed = async () => {
     const at = await deploy();
 
-    await vi.waitFor(
-      async () => {
-        const stream = await openStream(
-          worker.url('/core/v1/stream'),
-          worker.headers(await t.token()),
-        );
-
-        await stream.close();
-        expect(stream.deploy).toBe(at);
-      },
-      { timeout: 15_000, interval: 300 },
-    );
+    await vi.waitFor(async () => expect(await background()).toBe(at), {
+      timeout: 15_000,
+      interval: 300,
+    });
   };
 
   beforeAll(async () => {

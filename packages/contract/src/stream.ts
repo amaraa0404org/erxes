@@ -1,5 +1,6 @@
 import { PERSON_TOPICS, STREAM_TOPICS } from '@erxes/core-db/enums';
 import { z } from 'zod';
+import { LiveMode } from './values';
 
 /** On `/personal/stream` only, with `inbox`: a person hears nothing else of their workspaces there. */
 export const PersonTopic = z.enum(PERSON_TOPICS);
@@ -34,3 +35,26 @@ export const StreamTyping = z.object({
 });
 
 export type StreamTyping = z.infer<typeof StreamTyping>;
+
+/**
+ * What a stream tells: signals, never data.
+ * - `hello`: it is open, and pushes, or polls while the server can't listen. `at` is the server's
+ *   clock, and `run` names the server: a stream opened with both (`since`, `run`) tells what changed
+ *   after that time. `resync`: it can't, so refetch everything;
+ * - `changed`: the topics that changed;
+ * - `typing`: a member or AI employee is writing in a chat conversation the member is in;
+ * - `resync`: something may have been missed (big bursts, the server heard nothing for a while);
+ * - `bye`: the session ended (signed out everywhere, member disabled): don't reconnect.
+ */
+export const StreamMessage = z.discriminatedUnion('event', [
+  z.object({
+    event: z.literal('hello'),
+    data: z.object({ mode: LiveMode, at: z.number(), run: z.string(), resync: z.boolean() }),
+  }),
+  z.object({ event: z.literal('changed'), data: StreamChanged }),
+  z.object({ event: z.literal('typing'), data: StreamTyping }),
+  z.object({ event: z.literal('resync') }),
+  z.object({ event: z.literal('bye'), data: z.object({ reason: z.string() }) }),
+]);
+
+export type StreamMessage = z.infer<typeof StreamMessage>;

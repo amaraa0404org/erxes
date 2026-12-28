@@ -1,6 +1,7 @@
 import type { StartAnswer } from '@erxes/core-contract';
 import { orpc, readStart } from '@erxes/core-contract/client';
 import type { QueryClient } from '@tanstack/react-query';
+import { knowUntil } from '~/lib/live';
 import { isSignedOut } from '~/modules/auth/session';
 import type { AskedStart } from './askForStart';
 
@@ -42,6 +43,8 @@ export const beginWithStart = (client: QueryClient) => {
 
   const readSession = async () => {
     const parts = await partsOf(asked);
+
+    if (parts.at) knowUntil(parts.at);
 
     client.setQueryData(orpc.workspaces.list.queryKey(), parts.workspaces);
     client.setQueryData(orpc.personal.get.queryKey(), parts.person);

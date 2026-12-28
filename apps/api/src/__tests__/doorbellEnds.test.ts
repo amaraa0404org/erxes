@@ -56,7 +56,9 @@ const ring = () => {
   const runJob = vi.fn<() => Promise<never>>(() => new Promise(() => {}));
 
   const doorbell = new Doorbell(
-    z.custom<DurableObjectState>().parse({ storage: { setAlarm } }),
+    z
+      .custom<DurableObjectState>()
+      .parse({ storage: { setAlarm, kv: { list: () => [], put: () => {} } } }),
     z.custom<DoorbellEnv>().parse({
       JOBS: { version: async () => 'v1', queues: async () => [SPEC], runJob },
     }),
@@ -123,6 +125,37 @@ describe('the doorbell’s ticks and its end', () => {
     await doorbell.wake();
     await vi.advanceTimersByTimeAsync(0);
     expect(queue.boss.work).toHaveBeenCalledOnce();
+  });
+
+  it('is woken by a room at once, but no sooner than it tries again while Postgres is away', async () => {
+    const { doorbell, alarms } = ring();
+    const watch = () => doorbell.watchRoom('org:acme', ['org:acme'], null);
+
+    await watch();
+    expect(alarms()).toEqual([Date.now()]);
+
+    queue.boss.start.mockRejectedValue(new Error('Postgres is away'));
+    await doorbell.alarm();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const planned = alarms();
+
+    expect(planned.at(-1)).toBe(Date.now() + 5000);
+    await watch();
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(await watch()).toMatchObject({ mode: 'polling' });
+    expect(alarms()).toEqual(planned);
+
+    // The alarm is late.
+    await vi.advanceTimersByTimeAsync(1000);
+    await watch();
+    expect(alarms()).toEqual([...planned, Date.now()]);
+
+    // Another copy runs instead.
+    await vi.advanceTimersByTimeAsync(REPLACED_MS);
+    await watch();
+    expect(alarms()).toHaveLength(planned.length + 1);
+    queue.boss.start.mockResolvedValue();
   });
 
   it('fails the jobs whose calls wait when it ends, and leaves the others their time', async () => {

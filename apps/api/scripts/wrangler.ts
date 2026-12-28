@@ -91,6 +91,14 @@ export const requireHyperdrive = (config: string) => {
   );
 };
 
+/** The Worker of browsers' live updates. */
+export const LIVE = {
+  name: 'erxes-live',
+  config: 'wrangler.live.jsonc',
+  /** Its very first deploy, bound to nothing: core and the doorbell can only be bound to it after. */
+  firstConfig: 'wrangler.live-first.jsonc',
+};
+
 /** Cloudflare's code for a Worker that was never deployed. */
 const NO_WORKER = 'code: 10007';
 

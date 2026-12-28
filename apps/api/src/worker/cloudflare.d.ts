@@ -8,9 +8,23 @@ declare module 'cloudflare:workers' {
     readonly storage: {
       get: <T>(key: string) => Promise<T | undefined>;
       put: (key: string, value: unknown) => Promise<void>;
+      getAlarm: () => Promise<number | null>;
       setAlarm: (time: number) => Promise<void>;
       deleteAlarm: () => Promise<void>;
+      /** The same storage, answered at once. */
+      kv: {
+        list: <T>(options: { prefix: string }) => Iterable<[string, T]>;
+        put: (key: string, value: unknown) => void;
+        delete: (key: string) => boolean;
+      };
     };
+    /** Holds a WebSocket under these tags, while the object sleeps too. */
+    acceptWebSocket: <T>(socket: HeldWebSocket<T>, tags: string[]) => void;
+    /** Those with this tag, or all. */
+    getWebSockets: <T>(tag?: string) => HeldWebSocket<T>[];
+    setWebSocketAutoResponse: (pair: WebSocketRequestResponsePair) => void;
+    /** When Cloudflare last answered it so; null when it never did. */
+    getWebSocketAutoResponseTimestamp: <T>(socket: HeldWebSocket<T>) => Date | null;
     /** Ends the object, and what it still runs. */
     abort: (reason?: string) => void;
   }
@@ -58,6 +72,40 @@ declare module 'cloudflare:node' {
   export const httpServerHandler: (options: { port: number }) => {
     fetch: (request: Request, env: unknown, context: unknown) => Promise<Response>;
   };
+}
+
+/** One end of a WebSocket in a Worker, with the value `T` that Cloudflare keeps for it. */
+interface HeldWebSocket<T = unknown> extends EventTarget {
+  readonly readyState: number;
+  /** Takes the messages here, for one no object holds (`acceptWebSocket`). */
+  accept: () => void;
+  send: (message: string) => void;
+  close: (code: number, reason?: string) => void;
+  /** Has Cloudflare keep a value with it while its object sleeps. */
+  serializeAttachment: (value: T) => void;
+  deserializeAttachment: () => T;
+}
+
+/** Both ends of a new WebSocket. */
+declare class WebSocketPair<T = unknown> {
+  readonly 0: HeldWebSocket;
+  readonly 1: HeldWebSocket<T>;
+}
+
+/** What Cloudflare answers to one message without starting the object. */
+declare class WebSocketRequestResponsePair {
+  constructor(request: string, response: string);
+  readonly request: string;
+  readonly response: string;
+}
+
+/** An answer that takes the browser's end of a WebSocket along. */
+interface UpgradeInit extends ResponseInit {
+  webSocket?: HeldWebSocket | null;
+}
+
+interface Response {
+  readonly webSocket?: HeldWebSocket | null;
 }
 
 /** Tells R2 how long the stream it gets is; fails when the stream isn't. */

@@ -6,7 +6,7 @@ import { inOrder, repeatWhile } from '~/lib/sequence';
 import { follow, textOf, userMessage } from './assistantChat';
 import { useTestDatabase } from './db';
 import { connectProvider } from './fakeModel';
-import { heard, openStream } from './liveStream';
+import { openStream } from './liveStream';
 import { useTwoOrgs } from './support';
 import { useWorkers, WORKER_MODEL_KEY } from './workers';
 
@@ -21,7 +21,7 @@ describe('a deploy', { timeout: 120_000 }, () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
-  const { worker, owner, model, deploy, cron, crash } = useWorkers(t, { deploys: 7 });
+  const { worker, owner, model, deploy, cron, crash, background } = useWorkers(t, { deploys: 7 });
 
   const jobs = { started: [] as string[], ended: 0 };
 
@@ -96,6 +96,13 @@ describe('a deploy', { timeout: 120_000 }, () => {
 
   const listen = async () =>
     openStream(worker.url('/core/v1/stream'), worker.headers(await t.token(t.ids.member)));
+
+  /** The background core of the deploy made then has taken over. */
+  const settles = (at: string) =>
+    vi.waitFor(async () => expect(await background()).toBe(at), {
+      timeout: 30_000,
+      interval: 500,
+    });
 
   /** An upload that takes 5 seconds to send. */
   const slowUpload = async () => {
@@ -190,30 +197,40 @@ describe('a deploy', { timeout: 120_000 }, () => {
     expect(jobs.started).toHaveLength(1);
   });
 
-  it('ends a browser’s stream, and the next one hears of every change', async () => {
-    const before = await listen();
+  /** A browser's stream that hears what changes during and after `change`: what else it was told. */
+  const toldThrough = async (change: () => Promise<unknown>) => {
+    const stream = await listen();
 
-    await before.next('hello');
-    await deploy();
-    await cron();
+    const hears = async (firstName: string) => {
+      const { id } = await owner().customers.create({ firstName });
 
-    const first = await owner().customers.create({ firstName: 'Said during the deploy' });
-
-    await before.hears(`timeline:customer:${first.id}`);
-    await before.ended;
-
-    const after = await listen();
+      await stream.hears(`timeline:customer:${id}`);
+    };
 
     try {
-      expect((await after.next('hello')).data).toBe('{"mode":"live"}');
+      expect((await stream.next('hello')).data).toMatchObject({ mode: 'live' });
 
-      const second = await owner().customers.create({ firstName: 'Said after it' });
+      const changing = change();
 
-      await after.hears(`timeline:customer:${second.id}`);
-      expect(heard(after.events)).not.toContain(`timeline:customer:${first.id}`);
+      await hears('Said meanwhile');
+      await changing;
+      await hears('Said after it');
+
+      return stream.events.map(({ event }) => event).filter((event) => event !== 'changed');
     } finally {
-      await after.close();
+      await stream.close();
     }
+  };
+
+  it('leaves a browser’s stream as it is', async () => {
+    const told = await toldThrough(async () => {
+      const at = await deploy();
+
+      await cron();
+      await settles(at);
+    });
+
+    expect(told).toEqual(['hello']);
   });
 
   it('is what answers at once, also while its background core starts on the old code', async () => {
@@ -226,12 +243,12 @@ describe('a deploy', { timeout: 120_000 }, () => {
     });
     await sleep(4000);
 
-    const lagging = await listen();
+    expect(await background()).not.toBeNull();
 
-    await lagging.next('hello');
-    await deploy();
+    const next = await deploy();
+
     await cron();
-    await lagging.ended;
+    await settles(next);
 
     const { failed, slowest, writes, names } = await calling.stop();
 
@@ -240,27 +257,8 @@ describe('a deploy', { timeout: 120_000 }, () => {
     expect(new Set(names).size).toBe(writes);
   });
 
-  it('ends a browser’s stream when the background core that feeds it crashes', async () => {
-    const stream = await listen();
-
-    await stream.next('hello');
-
-    const [cut] = await Promise.all([
-      Promise.allSettled([stream.ended]),
-      crash(stream.deploy ?? ''),
-    ]);
-
-    expect(cut).toMatchObject([{ status: 'rejected', reason: { message: 'terminated' } }]);
-
-    const next = await vi.waitFor(async () => {
-      const opened = await listen();
-
-      await opened.next('hello');
-
-      return opened;
-    });
-
-    await next.close();
+  it('leaves it so too when its background core crashes', async () => {
+    expect(await toldThrough(crash)).toEqual(['hello']);
   });
 
   it('lets a new message into a conversation the old core still has open', async () => {

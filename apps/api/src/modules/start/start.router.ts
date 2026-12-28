@@ -101,6 +101,7 @@ export const startRouter = {
 
     await countStarts(context.req?.personal?.accountId ?? who.userId);
 
+    const at = Date.now();
     const ask = procedures(context);
     const [ours, theirs] = await Promise.all([ofWorkspace(ask, input.page), ofPerson(ask)]);
 
@@ -108,6 +109,6 @@ export const startRouter = {
     const plugins = theirs.plan && ours.plugins;
 
     // Each procedure has encoded its dates already, as this one's output does again.
-    return z.encode(StartAnswer, { ...ours, ...theirs, plugins });
+    return z.encode(StartAnswer, { at, ...ours, ...theirs, plugins });
   }),
 };

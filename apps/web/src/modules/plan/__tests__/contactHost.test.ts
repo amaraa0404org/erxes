@@ -9,6 +9,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { i18nReady } from '~/i18n';
+import { FakeSocket } from '~/lib/__tests__/fakeSocket';
 import {
   button,
   click,
@@ -70,15 +71,6 @@ const answer = async (input: RequestInfo | URL, init?: RequestInit) => {
 
   return Response.json({ appeal: host.appeal });
 };
-
-/** A stream that says nothing. */
-class SilentStream extends EventTarget {
-  static CLOSED = 2;
-  readyState = 1;
-  close() {
-    this.readyState = SilentStream.CLOSED;
-  }
-}
 
 let root: Root | undefined;
 
@@ -183,7 +175,7 @@ afterEach(() => {
 
 const stub = () => {
   vi.stubGlobal('fetch', answer);
-  vi.stubGlobal('EventSource', SilentStream);
+  vi.stubGlobal('WebSocket', FakeSocket);
   vi.stubGlobal('BroadcastChannel', undefined);
 };
 

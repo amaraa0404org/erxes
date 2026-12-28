@@ -39,7 +39,13 @@ export class Doorbell extends DeployedDoorbell {
   override async wake() {
     if (!isReplaced) await super.wake();
   }
+
+  async crash() {
+    this.ctx.abort('a test crashed it');
+  }
 }
+
+const Doorbells = z.custom<{ getByName: (name: string) => Doorbell }>();
 
 export default {
   ...handler,
@@ -48,6 +54,8 @@ export default {
 
     if (pathname === '/__deploys') told = ToldDeploys.parse(await request.json());
     else if (pathname === '/__replace') isReplaced = true;
+    else if (pathname === '/__crash')
+      await Promise.allSettled([Doorbells.parse(bound.DOORBELL).getByName('doorbell').crash()]);
     else return handler.fetch(request, given);
 
     return Response.json(null);

@@ -1,0 +1,15 @@
+{
+  // The very first deploy of erxes-live. Core can't be bound to a Worker that isn't there, nor this
+  // one to them, so it has neither core nor the doorbell: it refuses every browser, which polls, until
+  // wrangler.live.jsonc replaces it (deploy/README.md).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "erxes-live",
+  "main": "src/worker/live/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "minify": true,
+  "define": { "process.env.NODE_ENV": "\"production\"" },
+  "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "Live" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Live"] }],
+}

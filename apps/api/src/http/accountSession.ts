@@ -1,5 +1,4 @@
-import { accountSessions, withAccount } from '@erxes/core-db';
-import { and, eq, gt } from 'drizzle-orm';
+import { withAccount } from '@erxes/core-db';
 import type { Request, Response } from 'express';
 import { config } from '~/config';
 import { readCookies } from '~/http/readCookies';
@@ -100,20 +99,6 @@ export const personAtWork = async (req: Request, res: Response) => {
   }
 
   return read.person;
-};
-
-/** Whether a session opened a while ago still signs its person in. */
-export const sessionLives = async ({ accountId, sessionId, endsAt }: Person) => {
-  if (endsAt.getTime() <= Date.now()) return false;
-
-  const rows = await withAccount(accountId, (tx) =>
-    tx
-      .select({ id: accountSessions.id })
-      .from(accountSessions)
-      .where(and(eq(accountSessions.id, sessionId), gt(accountSessions.expiresAt, new Date()))),
-  );
-
-  return rows.length > 0;
 };
 
 /** Signs this browser out of the person's account, here and at every site it signed in to. */

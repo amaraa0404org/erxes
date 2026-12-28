@@ -4,44 +4,8 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { useLiveUpdates } from '~/lib/live';
+import { FakeSocket } from '~/lib/__tests__/fakeSocket';
 import { conversationOptions, shownView } from '../useThread';
-
-class Stream {
-  static all: Stream[] = [];
-  static CLOSED = 2;
-  readyState = 1;
-  private listeners: Record<string, ((event: { type: string; data: string }) => void)[]> = {};
-
-  constructor() {
-    Stream.all.push(this);
-  }
-
-  addEventListener(type: string, listener: (event: { type: string; data: string }) => void) {
-    this.listeners[type] = [...(this.listeners[type] ?? []), listener];
-  }
-
-  send(type: string, data: unknown = {}) {
-    for (const listener of this.listeners[type] ?? [])
-      listener({ type, data: JSON.stringify(data) });
-  }
-
-  fail() {
-    this.readyState = Stream.CLOSED;
-    this.send('error');
-  }
-
-  close() {
-    this.readyState = Stream.CLOSED;
-  }
-}
-
-const latest = () => {
-  const stream = Stream.all.at(-1);
-
-  if (!stream) throw new Error('no stream opened');
-
-  return stream;
-};
 
 const encoder = new TextEncoder();
 
@@ -102,7 +66,7 @@ let root: Root | null = null;
 beforeAll(() => {
   Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('fetch', answer);
-  vi.stubGlobal('EventSource', Stream);
+  vi.stubGlobal('WebSocket', FakeSocket);
   vi.stubGlobal('BroadcastChannel', undefined);
 });
 
@@ -126,29 +90,24 @@ const open = async () => {
       ),
     ),
   );
-  await vi.waitFor(() => expect(Stream.all).toHaveLength(1));
-  act(() => latest().send('hello', { mode: 'live' }));
+  await vi.waitFor(() => expect(FakeSocket.open()).toHaveLength(1));
+  act(() => FakeSocket.current().hello());
   await vi.waitFor(() => expect(container.textContent).toBe('entry 1'));
 
   return container;
 };
 
-describe('an open chat when the API restarts', () => {
+describe('an open chat whose watch broke', () => {
   it('shows the conversation again by itself once the API is back', async () => {
     const chat = await open();
-    const dropped = latest();
 
     api.down = true;
     act(() => {
       for (const controller of api.watches) controller.error(new TypeError('network error'));
-      dropped.fail();
     });
     await vi.waitFor(() => expect(chat.textContent).toBe('Reload conversation'));
 
     api.down = false;
-    await vi.waitFor(() => expect(latest()).not.toBe(dropped));
-    act(() => latest().send('hello', { mode: 'live' }));
-
-    await vi.waitFor(() => expect(chat.textContent).toBe('entry 1'));
-  });
+    await vi.waitFor(() => expect(chat.textContent).toBe('entry 1'), { timeout: 8000 });
+  }, 12_000);
 });

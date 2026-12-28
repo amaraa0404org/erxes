@@ -1,5 +1,4 @@
-import { StreamTyping } from '@erxes/core-contract';
-import type { EventSourceMessage } from 'eventsource-parser/stream';
+import type { StreamMessage } from '@erxes/core-contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
 import { liveHub } from '~/modules/live/hub';
@@ -12,8 +11,7 @@ import { teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-typing-tests-1';
 
-const typed = (events: EventSourceMessage[]) =>
-  of(events, 'typing').map((message) => StreamTyping.parse(JSON.parse(message.data)));
+const typed = (events: StreamMessage[]) => of(events, 'typing').map((message) => message.data);
 
 describe('who is typing in chat', { timeout: 60_000 }, () => {
   useTestDatabase();
@@ -66,7 +64,7 @@ describe('who is typing in chat', { timeout: 60_000 }, () => {
 
     await t.member().chat.typing({ id: room.id });
     await t.member().chat.typing({ id: room.id, threadId: root.id });
-    await owner.next('typing', (message) => message.data.includes(root.id));
+    await owner.next('typing', (message) => message.data.threadId === root.id);
 
     expect(typed(owner.events)).toMatchObject([
       { channelId: room.id, threadId: null, userId: t.ids.member },

@@ -20,6 +20,8 @@
     "bindings": [
       { "name": "CORE", "class_name": "Core" },
       { "name": "RUNNER", "class_name": "Runner", "script_name": "erxes-compute" },
+      // Holds browsers' live updates (src/worker/live).
+      { "name": "LIVE", "class_name": "Live", "script_name": "erxes-live" },
     ],
     // How long the background core of the deploy before may go on with what it began
     // (src/worker/core.ts): longer than an agent takes. Cloudflare's own limit is 5 minutes.

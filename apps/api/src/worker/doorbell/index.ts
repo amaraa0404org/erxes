@@ -16,7 +16,7 @@ const health = async (bound: DoorbellEnv) => {
   if (last.until < Date.now()) {
     const told = await doorbell(bound)
       .health()
-      .catch(() => ({ running: false, jobs: null, heard: 0 }));
+      .catch(() => ({ running: false, jobs: null, heard: 0, rooms: 0 }));
 
     last.running = told.running;
     last.body = JSON.stringify({ ...told, version: bound.VERSION.id });

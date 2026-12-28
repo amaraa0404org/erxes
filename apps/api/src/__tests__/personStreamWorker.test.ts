@@ -1,17 +1,27 @@
+import { setTimeout as sleep } from 'node:timers/promises';
+import { accounts } from '@erxes/core-db';
+import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { config } from '~/config';
-import { useTestDatabase } from './db';
-import { notify } from './inbox.fixture';
+import { adminDb, useTestDatabase } from './db';
+import { NARA, notify } from './inbox.fixture';
 import { heard, openStream } from './liveStream';
+import { signUp } from './people';
 import { useWorkerd } from './workers';
 import { useWorkspaces } from './workspaces.fixture';
+
+const accountOf = async (email: string) => {
+  const [account] = await adminDb().select().from(accounts).where(eq(accounts.email, email));
+
+  return account?.id;
+};
 
 describe('a person’s live updates on Cloudflare Workers', () => {
   useTestDatabase();
 
   const t = useWorkspaces();
 
-  const { worker } = useWorkerd({
+  const { worker, room } = useWorkerd({
     vars: { CORE_MULTI_ORG: 'true', APP_URL: config.app.url },
   });
 
@@ -28,7 +38,7 @@ describe('a person’s live updates on Cloudflare Workers', () => {
     const inboxes = () => heard(stream.events).filter((topic) => topic === 'inbox').length;
 
     try {
-      await stream.next('hello', (message) => message.data === '{"mode":"live"}');
+      await stream.next('hello', ({ data }) => data.mode === 'live');
 
       const acme = worker.client({ user: t.ids.patAcme, org: t.ids.acme });
 
@@ -39,6 +49,50 @@ describe('a person’s live updates on Cloudflare Workers', () => {
 
       await globex.notifications.markRead({ ids: [atGlobex] });
       await vi.waitFor(() => expect(inboxes()).toBe(2), 8000);
+    } finally {
+      await stream.close();
+    }
+  });
+
+  it('name their invitations, and the workspaces they join and leave', async () => {
+    const registration = config.auth.registration;
+
+    config.auth.registration = true;
+
+    const nara = t.server.browser();
+
+    await signUp(nara.api, NARA);
+    config.auth.registration = registration;
+
+    const stream = await openStream(worker.url('/core/v1/personal/stream'), {
+      cookie: nara.cookie(),
+    });
+
+    const times = (topic: string) => heard(stream.events).filter((each) => each === topic).length;
+
+    try {
+      await stream.next('hello', ({ data }) => data.mode === 'live');
+
+      const { id } = await (await t.patAtAcme()).api.users.invite({ email: NARA.email });
+
+      await stream.hears('invitations');
+      expect(times('workspaces')).toBe(0);
+
+      // The room asks core which workspaces they have now, and hears of this one from then on.
+      await nara.api.personal.acceptInvitation({ organizationId: t.ids.acme });
+      await stream.hears('workspaces');
+      expect(await room(`person:${await accountOf(NARA.email)}`, 'kept')).toContain(t.ids.acme);
+      await notify(t.ids.acme, id, 'Welcome');
+      await stream.hears('inbox');
+
+      const joined = times('workspaces');
+      const inboxes = times('inbox');
+
+      await nara.api.personal.leave({ organizationId: t.ids.acme });
+      await vi.waitFor(() => expect(times('workspaces')).toBeGreaterThan(joined), 8000);
+      await notify(t.ids.acme, id, 'Not theirs any more');
+      await sleep(1000);
+      expect(times('inbox')).toBe(inboxes);
     } finally {
       await stream.close();
     }

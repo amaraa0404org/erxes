@@ -82,7 +82,7 @@ export const exceptions = [
       '**/{tsdown,playwright}.config.ts',
       'apps/web/rsbuild{,.sign-in}.config.ts',
       'apps/web/worker/index.ts',
-      'apps/api/src/{worker/index,worker/signIn/index,worker/doorbell/index,compute/worker,__tests__/worker.entry,__tests__/doorbell.entry,__tests__/workerFront.entry}.ts',
+      'apps/api/src/{worker/index,worker/signIn/index,worker/doorbell/index,worker/live/index,compute/worker,__tests__/worker.entry,__tests__/doorbell.entry,__tests__/live.entry,__tests__/workerFront.entry}.ts',
       'packages/db/drizzle.config.ts',
       'tools/lint/core.ts',
       'packages/lint/src/{shadcn,*/index}.ts',
@@ -123,8 +123,8 @@ export const exceptions = [
     },
   },
   {
-    // The background Durable Object feeds browsers' streams until core has a Worker for live
-    // updates. Every other request is the plain Worker's.
+    // The background Durable Object tells what an agent it runs does (`isWatch`, worker/index.ts).
+    // Every other request is the plain Worker's.
     files: ['apps/api/src/worker/core.ts'],
     rules: { 'core/no-http-object': 'off' },
   },

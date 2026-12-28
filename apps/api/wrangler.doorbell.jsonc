@@ -10,7 +10,13 @@
   "minify": true,
   "define": { "process.env.NODE_ENV": "\"production\"" },
   // No `code_update_strategy`: it runs no job itself, so a deploy may start it anew at once.
-  "durable_objects": { "bindings": [{ "name": "DOORBELL", "class_name": "Doorbell" }] },
+  "durable_objects": {
+    "bindings": [
+      { "name": "DOORBELL", "class_name": "Doorbell" },
+      // The rooms browsers listen in (src/worker/live), which it tells what changed.
+      { "name": "LIVE", "class_name": "Live", "script_name": "erxes-live" },
+    ],
+  },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Doorbell"] }],
   // Core's Worker runs the jobs it claims (src/worker/index.ts): deploy that first.
   "services": [{ "binding": "JOBS", "service": "erxes-core", "entrypoint": "JobWorker" }],

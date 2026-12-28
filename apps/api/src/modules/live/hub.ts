@@ -1,63 +1,14 @@
 import { EventEmitter } from 'node:events';
-import { PersonTopic, StreamTopic } from '@erxes/core-contract';
 import type { Duplex } from 'node:stream';
 import { inRequest, sslOptions } from '@erxes/core-db';
-import { Client } from 'pg';
-import { z } from 'zod';
 import { config } from '~/config';
 import { serverState } from '~/lib/serverState';
 import { logger } from '~/logger';
+import { openEar } from './ear';
+import { recentSignals } from './recent';
+import { parseSignal } from './signals';
 
 const log = logger.child({ component: 'live' });
-
-/** What a committed change announces (`core_live_topic`, `core_live_person`). */
-const LiveSignal = z.discriminatedUnion('k', [
-  /** Topic `t` changed: for everyone in the organisation, or members `u`. */
-  z.object({
-    o: z.string(),
-    k: z.literal('topic'),
-    t: StreamTopic,
-    u: z.array(z.string()).optional(),
-  }),
-  /** Stop the run of agent storage `s`'s root conversation, on whichever server runs it. */
-  z.object({ o: z.string(), k: z.literal('agent-stop'), s: z.string() }),
-  z.object({ o: z.string(), k: z.literal('agent-evict'), s: z.array(z.string()) }),
-  /**
-   * Member `w` is typing in chat conversation `c` (its thread `t`), as of `at`: for its people
-   * `u` (everyone when absent).
-   */
-  z.object({
-    o: z.string(),
-    k: z.literal('typing'),
-    c: z.string(),
-    t: z.string().nullable(),
-    w: z.string(),
-    at: z.coerce.date(),
-    u: z.array(z.string()).optional(),
-  }),
-  /** The organisation was opened, closed or deleted (`core_standing_changed`). */
-  z.object({ o: z.string(), k: z.literal('standing') }),
-  /** Many records changed at once (merge, import): refetch everything. */
-  z.object({ o: z.string(), k: z.literal('resync') }),
-  /** `t` changed for the person with account `a`, or whose email's SHA-256 is `e`. */
-  z.object({
-    o: z.string(),
-    k: z.literal('person'),
-    t: PersonTopic,
-    a: z.string().nullable(),
-    e: z.string().nullable(),
-  }),
-]);
-
-export type LiveSignal = z.infer<typeof LiveSignal>;
-
-const parseSignal = (payload: string) => {
-  try {
-    return LiveSignal.safeParse(JSON.parse(payload)).data ?? null;
-  } catch {
-    return null;
-  }
-};
 
 /** Where to LISTEN, and the socket to reach it through (`DbOptions.stream`). */
 interface ListenOptions {
@@ -74,9 +25,13 @@ interface ListenOptions {
  */
 class LiveHub extends EventEmitter {
   connected = false;
-  private client: Client | null = null;
-  private stopped = false;
-  private attempt = 0;
+  /** What it heard lately. */
+  readonly recent = recentSignals();
+  /** This server, for as long as it runs: another one can't say what its browsers missed. */
+  readonly run: string = crypto.randomUUID();
+  private ear: ReturnType<typeof openEar> | null = null;
+  /** Something may have been said that it didn't hear. */
+  private isBehind = false;
 
   start({ url = config.live.listenUrl, stream }: ListenOptions = {}) {
     if (!url) {
@@ -85,67 +40,47 @@ class LiveHub extends EventEmitter {
       return;
     }
 
-    this.stopped = false;
-    void this.connect({ url, stream });
+    this.ear = openEar(
+      {
+        connectionString: url,
+        ssl: sslOptions(config.data),
+        ...(stream ? { stream } : {}),
+        application_name: 'erxes-core-live',
+      },
+      {
+        signal: (payload) => this.receive(payload),
+        listening: () => this.listens(),
+        lost: (error) => this.lost(error),
+      },
+    );
   }
 
   private receive(payload: string) {
     const signal = parseSignal(payload);
 
-    if (signal) this.emit('signal', signal);
-    else log.warn({ payload }, 'live updates: unreadable signal');
+    if (signal) {
+      this.recent.add(signal);
+      this.emit('signal', signal);
+    } else log.warn({ payload }, 'live updates: unreadable signal');
   }
 
-  private async connect(listen: ListenOptions) {
-    const { url, stream } = listen;
+  private listens() {
+    const wasBehind = this.isBehind;
 
-    const client = new Client({
-      connectionString: url,
-      ssl: sslOptions(config.data),
-      ...(stream ? { stream } : {}),
-      application_name: 'erxes-core-live',
-      keepAlive: true,
-    });
+    this.isBehind = false;
+    this.recent.setListening(true);
+    this.setConnected(true);
+    log.info('live updates: listening');
 
-    client.on('notification', (message) => this.receive(message.payload ?? ''));
-    client.on('error', (error) => {
-      log.error({ err: error }, 'live updates: listen connection error');
-    });
-    client.on('end', () => {
-      if (this.client === client) this.lost(listen);
-    });
-
-    try {
-      await client.connect();
-      await client.query('LISTEN core_live');
-      this.client = client;
-
-      const reconnected = this.attempt > 0;
-
-      this.attempt = 0;
-      this.setConnected(true);
-      log.info('live updates: listening');
-
-      // Notifications may have been missed: every client refetches.
-      if (reconnected) this.emit('resync');
-    } catch (error) {
-      log.error({ err: error }, 'live updates: could not listen');
-      await client.end().catch(() => undefined);
-      this.lost(listen);
-    }
+    // Notifications may have been missed: every client refetches.
+    if (wasBehind) this.emit('resync');
   }
 
-  private lost(listen: ListenOptions) {
-    this.client = null;
+  private lost(error: unknown) {
+    log.error({ err: error }, 'live updates: not listening');
+    this.isBehind = true;
+    this.recent.setListening(false);
     this.setConnected(false);
-
-    if (this.stopped) return;
-
-    // 1 s, 2 s, 4 s … up to 30 s, with jitter so servers don't reconnect in step.
-    const delay = Math.min(30_000, 1000 * 2 ** this.attempt) * (0.75 + Math.random() / 2);
-
-    this.attempt += 1;
-    setTimeout(() => void this.connect(listen), delay).unref();
   }
 
   private setConnected(connected: boolean) {
@@ -156,13 +91,11 @@ class LiveHub extends EventEmitter {
   }
 
   async stop() {
-    this.stopped = true;
+    const { ear } = this;
 
-    const client = this.client;
-
-    this.client = null;
+    this.ear = null;
     this.setConnected(false);
-    await client?.end().catch(() => undefined);
+    await ear?.close();
   }
 }
 

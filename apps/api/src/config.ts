@@ -116,6 +116,8 @@ export const config = {
     listenUrl: listenUrl(),
     /** Open streams a member may have at once (browsers share one across tabs). */
     maxStreamsPerUser: env.LIVE_MAX_STREAMS_PER_USER,
+    /** Open streams a server holds at once: past them it refuses, and browsers poll. */
+    maxStreams: env.LIVE_MAX_STREAMS,
   },
   /** JavaScript files that add to this server without a fork (`docs/extensions.md`). */
   extensions: env.ERXES_EXTENSIONS,

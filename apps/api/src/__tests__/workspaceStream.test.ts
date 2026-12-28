@@ -35,7 +35,7 @@ describe('live updates in one of my workspaces (?erxesOrg=)', () => {
     await pat.api.personal.leave({ organizationId: t.ids.globex });
     await aMinuteLater();
 
-    expect(JSON.parse((await open.next('bye')).data)).toEqual({ reason: 'session-ended' });
+    expect((await open.next('bye')).data).toEqual({ reason: 'session-ended' });
     await open.close();
   });
 });
