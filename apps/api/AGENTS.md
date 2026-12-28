@@ -122,18 +122,32 @@ automation webhooks). Code that only one deployment needs is an extension (`src/
   kept promise or pool (`core/no-kept-promise`, `core/no-module-pool`). Work a request begins and
   doesn't wait for goes to `afterAnswer` (`src/lib/afterAnswer.ts`): it has 30 seconds, on the
   request's connections.
-- What outlives a request runs in one Durable Object, the background core (`Core`,
-  `src/worker/core.ts`): Postgres's notices (`LISTEN`, so it connects to Postgres itself), Discord,
-  agents. A request or a job hands it messages for agents (`submitMessage`,
-  `src/modules/agents/agentRun.ts`). What that server has open is kept with `serverState`
-  (`src/lib/serverState.ts`), which Node's one server uses too.
+- Each conversation of an agent runs in a Durable Object of its own (`Agent`, `src/worker/agents`),
+  named `<org>:<storage key>`. Requests, jobs and other agents reach it through `agentAway`
+  (`src/modules/agents/agentHost.ts`), null where the caller runs the conversation itself, as in Node.
+  Several objects may share a process: what one has open is in its `objectHost`, its up to 4
+  connections in `ownConnections` (`@erxes/core-db`), never in a module.
+- An agent's object keeps itself running with an alarm every half minute while its conversation is open.
+  A minute after the last use it closes: no connection, no alarm but the one a sleeping task needs.
+  After a crash or a deploy in the middle of an answer the next alarm, message, `watch` or
+  `agents.recover` opens it again, and it goes on from what is in Postgres. It takes the lease of its own
+  last copy at once; any other holder's it waits for.
+- An agent never listens to Postgres. It tells the doorbell while it is open (`registration.ts`), which
+  passes on `agent-evict`, `standing` and `resync`. No agent waits for that. `stopAgent` and
+  `removeAgent` call the object itself, which does nothing when it isn't open.
+- A `watch` is a request like any: core checks who asks, gives its connections back, and reads the
+  conversation's changes from its object, one JSON line each (`watchLines.ts`).
+- Discord's connections are in `erxes-discord` (`src/worker/discord`), a small Worker with one Durable
+  Object and no database. Core's `DiscordBridge` (`src/worker/index.ts`) says which bots something
+  listens on and takes what they hear. The sessions are Node's own (`discordSessions.ts`). With no bot it
+  sleeps, and cron asks every minute.
 - The doorbell (`src/worker/doorbell`), a small Worker with one Durable Object, claims jobs and runs
   the schedules, and hands each job to core's `JobWorker` (`src/worker/index.ts`, a plain Worker's
   entrypoint). It asks core for the queues, so a new job needs no deploy of it. It imports nothing
   of core's but `src/modules/jobs/queues.ts` and small files of `@erxes/core-db`, which import no
   settings, logger or database client. A Worker that dies in a job, or throws, fails that attempt at once.
-- A job on Workers can keep nothing open, as a request: no agent, stream or timer outlives it. Work that
-  needs the background core goes there through `bindings()` (`recoverAgents`).
+- A job on Workers can keep nothing open, as a request: no agent, stream or timer outlives it.
+  `recoverAgents` only wakes the objects of the conversations it finds.
 - A job on Workers has a request's connections and CPU time (30 s). One that can grow does a bounded
   part (`budgetOf`, `src/lib/sequence.ts`), then ends itself with `finish(tx)` and adds the rest
   under its own key in the same transaction (`loyaltyOrgDaily`). Hyperdrive ends a statement after
@@ -150,18 +164,18 @@ automation webhooks). Code that only one deployment needs is an extension (`src/
   lost Postgres they poll. It listens as Node's server does (`openEar`, `src/modules/live/ear.ts`).
 - Each minute a room asks core who may still listen (`LiveAuth`, `src/worker/index.ts`), up to 500 in a
   call. Node's server asks the same of its own streams (`recheck`, `src/modules/live/recheck.ts`).
-- The live and doorbell Workers import no zod, settings, logger or database client: they stay small,
-  and types come from `src/modules/live` as they are.
-- The background core answers one path, an agent's `watch` (`isWatch`, `src/worker/index.ts`). No other
-  HTTP goes to a Durable Object (`core/no-http-object`).
-- Every deploy has its own background core (`backgroundCore`, `src/worker/cores.ts`). The one before
-  ends once the new one runs and what it began is done. So for a while two servers run, as
-  in Node: what they must agree on is in Postgres, and one tells the other with a notice
-  (`core_live`). A message for a conversation an agent still works in goes to the server that holds it.
+- The live, doorbell and Discord Workers import no database client of core's, settings or logger: they stay small,
+  and types come from `src/modules` as they are. Only the last has zod.
+- No HTTP goes to a Durable Object (`core/no-http-object`): an agent's answers one `fetch` of core's own,
+  its `watch`.
+- `Core` (`src/worker/core.ts`) ran agents and Discord before. It does no work now. Cron has it say that a
+  newer deploy runs, so the one of a deploy before ends once what it began is done; until then a message
+  for a conversation it holds goes to it (`leaseHolder`, `src/worker/cores.ts`).
 - What only Workers have (the bucket, the compute runner) comes from `bindings()`
   (`src/lib/platform.ts`). Code that must differ asks `onWorkers`.
 - Calls to outside servers go through `src/lib/outbound.ts`, which has a transport for each.
-- `worker.test.ts`, `doorbellWorker.test.ts`, `workerLive.test.ts` and `signInWorker.test.ts` run them in Cloudflare's own
+- `worker.test.ts`, `workerAgents.test.ts`, `workerAgentObjects.test.ts`, `workerDiscord.test.ts`,
+  `doorbellWorker.test.ts`, `workerLive.test.ts` and `signInWorker.test.ts` run them in Cloudflare's own
   runtime, the `workerDeploy*` tests through deploys, each a Worker of its own
   (`src/__tests__/workers.ts`). `workerJobs.ts` has queues that break their Worker.
 - Workers' `node:crypto` has no `argon2`, and importing it by name stops the Worker from loading:

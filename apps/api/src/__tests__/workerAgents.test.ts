@@ -2,7 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { schema, withSystem } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it, vi } from 'vite-plus/test';
-import { follow, liveText, textOf, userMessage } from './assistantChat';
+import { follow, liveText, messagesOf, textOf, userMessage } from './assistantChat';
 import { queue } from '~/modules/jobs/jobs';
 import { useTestDatabase } from './db';
 import { connectProvider } from './fakeModel';
@@ -13,7 +13,7 @@ const LONG = Array.from({ length: 300 }, (_, index) => `w${index} `).join('');
 
 const { agentDurableMetadata: metadata } = schema;
 
-/** The minute a dead core keeps its conversation, over. */
+/** The minute a dead agent keeps its conversation, over. */
 const leaseRunsOut = (threadId: string) =>
   withSystem('test: end a lease', (tx) =>
     tx
@@ -22,84 +22,86 @@ const leaseRunsOut = (threadId: string) =>
       .where(eq(metadata.storageKey, `assistant:${threadId}`)),
   );
 
-const leaseOwner = async (threadId: string) => {
-  const rows = await withSystem('test: read a lease', (tx) =>
-    tx
-      .select({ owner: metadata.leaseOwner })
-      .from(metadata)
-      .where(eq(metadata.storageKey, `assistant:${threadId}`)),
-  );
-
-  return rows[0]?.owner;
-};
-
 const IN_TIME = { timeout: 20_000, interval: 250 };
 
 describe('AI agents on Cloudflare Workers', { timeout: 60_000 }, () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
-  const { owner, model, crash, cron, isUp } = useWorkers(t);
+  const { owner, model, crash } = useWorkers(t);
 
   const ask = async () =>
     (await owner().assistant.send({ model: 'kimi-k3', message: userMessage('Go') })).threadId;
 
-  beforeAll(() => connectProvider(owner(), WORKER_MODEL_KEY));
-
-  it('goes on with a reply a crash cut off, while its chat is open', async () => {
-    let asked = 0;
+  /** The model is cut off in its first answer, and gives `text` the next time: how often it was asked. */
+  const cutOff = async (text: string, losesAlarm: boolean) => {
+    const asked = { times: 0 };
 
     model().script(() => {
-      asked += 1;
+      asked.times += 1;
 
-      return asked === 1 ? { text: LONG, delayMs: 100 } : { text: 'Resumed answer.' };
+      return asked.times === 1 ? { text: LONG, delayMs: 100 } : { text };
     });
 
     const threadId = await ask();
 
     await follow(owner(), threadId, (view) => liveText(view).includes('w9'));
-    await crash();
-    await leaseRunsOut(threadId);
+    await crash({ losesAlarm });
 
+    return { threadId, asked };
+  };
+
+  /**
+   * Each question and each finished answer the conversation holds once it is answered so. What the
+   * model had written of the first one may stay, as cut off.
+   */
+  const answered = async (threadId: string, text: string) => {
     // The panel watches again each time the stream ends, as a browser does.
     const view = await vi.waitFor(
-      () => follow(owner(), threadId, (seen) => textOf(seen).includes('Resumed answer.')),
-      { timeout: 40_000, interval: 500 },
+      () => follow(owner(), threadId, (seen) => textOf(seen) === text),
+      IN_TIME,
     );
 
-    expect(textOf(view)).toBe('Resumed answer.');
+    return messagesOf(view).flatMap((message) =>
+      message.role === 'user' || (message.role === 'assistant' && message.stopReason === 'stop')
+        ? [message.role]
+        : [],
+    );
+  };
+
+  beforeAll(() => connectProvider(owner(), WORKER_MODEL_KEY));
+
+  it('go on by themselves with a reply a crash cut off, at their next tick', async () => {
+    const { threadId, asked } = await cutOff('Resumed alone.', false);
+
+    // Nobody watches, and its lease is not over: the object takes it from its own last copy.
+    await vi.waitFor(() => expect(asked.times).toBe(2), { timeout: 40_000, interval: 250 });
+    expect(await answered(threadId, 'Resumed alone.')).toEqual(['user', 'assistant']);
+    expect(asked.times).toBe(2);
   });
 
-  it('goes on with one nobody watches in the background core, when the schedule finds it', async () => {
-    let asked = 0;
+  it('go on with it when its chat is open, also when nothing woke them', async () => {
+    const { threadId, asked } = await cutOff('Resumed answer.', true);
 
-    model().script(() => {
-      asked += 1;
+    expect(await answered(threadId, 'Resumed answer.')).toEqual(['user', 'assistant']);
+    expect(asked.times).toBe(2);
+  });
 
-      return asked === 1 ? { text: LONG, delayMs: 100 } : { text: 'Found again.', delayMs: 300 };
-    });
+  it('go on with one nobody watches when the schedule finds it', async () => {
+    const { threadId, asked } = await cutOff('Found again.', true);
 
-    const threadId = await ask();
-
-    await follow(owner(), threadId, (view) => liveText(view).includes('w9'));
-    await crash();
-    await cron();
-    await vi.waitFor(async () => expect(await isUp()).toBe(true), IN_TIME);
-    // The new core looks as it starts, and leaves it: the dead one's lease isn't over.
+    // The sweep leaves it: for all it knows another server still runs it.
+    await queue().send('agents.recover', {});
     await sleep(3000);
-    expect(asked).toBe(1);
+    expect(asked.times).toBe(1);
 
     await leaseRunsOut(threadId);
     await queue().send('agents.recover', {});
-    await vi.waitFor(() => expect(asked).toBe(2), IN_TIME);
-    expect(await leaseOwner(threadId)).toContain('/background:');
-
-    const view = await follow(owner(), threadId, (seen) => textOf(seen).includes('Found again.'));
-
-    expect(textOf(view)).toBe('Found again.');
+    await vi.waitFor(() => expect(asked.times).toBe(2), IN_TIME);
+    expect(await answered(threadId, 'Found again.')).toEqual(['user', 'assistant']);
   });
 
-  it('answers other calls while many replies stop at once', async () => {
+  it('answer other calls while many replies stop at once', async () => {
     model().script(() => ({ text: LONG, delayMs: 100 }));
 
     const threads = await Promise.all(Array.from({ length: 8 }, ask));

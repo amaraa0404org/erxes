@@ -3,18 +3,17 @@ import { beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { userMessage } from './assistantChat';
 import { adminDb, useTestDatabase } from './db';
 import { connectProvider, firstWords } from './fakeModel';
-import { TEST_RUNTIME_ROLE } from './globalSetup';
 import { useTwoOrgs } from './support';
 import { useWorkers, WORKER_MODEL_KEY } from './workers';
 
 /** How long the model takes for a title: the request that asks for it is answered long before. */
 const TITLE_MS = 1500;
 
-/** The connections of requests: only they log in as the runtime role, as through Hyperdrive. */
+/** The connections of requests: an agent has its own, for as long as its conversation is open. */
 const ofRequests = async () => {
   const { rows } = await adminDb().execute<{ pid: number }>(sql`
     select pid from pg_stat_activity
-    where datname = current_database() and usename = ${TEST_RUNTIME_ROLE}
+    where datname = current_database() and application_name = 'erxes-core'
   `);
 
   return rows.map(({ pid }) => pid);

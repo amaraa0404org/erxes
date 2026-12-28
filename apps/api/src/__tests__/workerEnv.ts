@@ -1,12 +1,14 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { connect } from 'cloudflare:sockets';
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
 import type { CoreEnv } from '~/worker/bindings';
-import { BACKGROUND, readName } from '~/worker/cores';
-import { type TestDeploys, ToldDeploys } from './workerDeployed';
+import { agentsOf, ToldDeploys, UNTOLD } from './workerDeployed';
 
 /** `TEST_DEPLOY`: which deploy's Worker this is. Each deploy of a test is one, with its own isolates. */
-const bound = z.looseObject({ TEST_DEPLOY: z.coerce.number(), TEST_BROKEN: z.string() }).parse(env);
+export const bound = z
+  .looseObject({ TEST_DEPLOY: z.coerce.number(), TEST_BROKEN: z.string() })
+  .parse(env);
 
 /** Which of the test's deploys this Worker is, from 0. */
 export const DEPLOY = bound.TEST_DEPLOY;
@@ -14,34 +16,49 @@ export const DEPLOY = bound.TEST_DEPLOY;
 export const isBroken = bound.TEST_BROKEN === 'true';
 
 /** What the test did so far; the front (`./workerFront.entry.ts`) tells every deploy's Worker. */
-let told: TestDeploys = { times: [new Date(0).toISOString()], lags: null, deploysCore: 'answers' };
+let told = UNTOLD;
 
 export const hear = async (request: Request) => {
   told = ToldDeploys.parse(await request.json());
 };
 
-export const howDeploysCoreIs = () => told.deploysCore;
+/** Whether another deploy runs since. */
+export const isOld = () => told.times.length - 1 > DEPLOY;
 
-const Namespace = z.custom<CoreEnv['CORE']>();
+const Cores = z.custom<CoreEnv['CORE']>();
 
-/** The Worker whose code Cloudflare starts an object on: its own deploy's, or lagging the one before. */
-const startsOn = (name: string) => {
-  const { deploy, role } = readName(name);
-  const index = told.times.findIndex((time) => time === deploy);
+const Doorbells = z.custom<CoreEnv['DOORBELL']>();
 
-  if (role !== BACKGROUND || index < 0) return 0;
+const doorbellFault = async () => {
+  if (told.doorbell === 'fails') throw new Error('a test broke the doorbell');
 
-  return told.lags === index ? index - 1 : index;
+  if (told.doorbell === 'hangs') await sleep(60_000);
+};
+
+/** The doorbell as an agent finds it. */
+const doorbellNamed: CoreEnv['DOORBELL']['getByName'] = (...args) => {
+  const doorbell = Doorbells.parse(bound['DOORBELL']).getByName(...args);
+
+  return {
+    watchRoom: async (...watched) => {
+      await doorbellFault();
+
+      return doorbell.watchRoom(...watched);
+    },
+    unwatchRoom: async (name) => {
+      await doorbellFault();
+      await doorbell.unwatchRoom(name);
+    },
+  };
 };
 
 Object.assign(env, {
   // The tunnel to Postgres exists only on Cloudflare: here the Worker reaches it directly.
   POSTGRES: { connect },
   // One namespace over all deploys, as on Cloudflare.
-  CORE: {
-    getByName: (...[name, options]: Parameters<CoreEnv['CORE']['getByName']>) =>
-      Namespace.parse(bound[`CORE_${startsOn(name)}`]).getByName(name, options),
-  },
+  CORE: Cores.parse(bound['CORE_0']),
+  AGENT: agentsOf(bound, () => told),
+  DOORBELL: { getByName: doorbellNamed },
   VERSION: {
     get id() {
       return `version of ${this.timestamp}`;

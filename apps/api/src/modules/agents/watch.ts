@@ -1,20 +1,23 @@
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
-import type { Op } from '@earendil-works/chord/delta';
-import type {
-  ConversationId,
-  ConversationView,
-  EntryQuery,
-  Harness,
-} from '@earendil-works/pi-durable';
+import type { ConversationId, EntryQuery, Harness } from '@earendil-works/pi-durable';
+import { endRequestPool } from '@erxes/core-db';
 import { Repeater } from '@repeaterjs/repeater';
+import { z } from 'zod';
 import { isDraining } from '~/lib/lifecycle';
+import { logger } from '~/logger';
 import { liveHub } from '~/modules/live/hub';
 import type { Agent, AgentScope } from './agent';
-import { holdHere, runsElsewhere, watchHold } from './host';
-import { openHarness } from './openHarness';
+import { agentAway } from './agentHost';
+import type { AgentObject, WatchRequest } from './agentObject';
+import { holdHere, watchHold } from './host';
+import { agentNamed } from './names';
+import { openHarness, storageKeyOf } from './openHarness';
 import { StorageBusy } from './storage';
+import { type AgentWatchEvent, eventsIn, watchLines } from './watchLines';
 
 const WINDOW = { min: 100, max: 200 };
+
+const log = logger.child({ component: 'agents' });
 
 const readOnly = async <T>(
   agent: Agent,
@@ -44,14 +47,11 @@ const readView = (agent: Agent, scope: AgentScope, conversationId: ConversationI
     return watch.value;
   });
 
-/** A conversation as a browser follows it: the view, then the Chord operations of each change. */
-export type AgentWatchEvent = { value: ConversationView } | { ops: readonly Op[] };
-
 /**
  * The conversation as this server commits it, until the client leaves or the Harness closes. A
  * change waits until the client took the one before, so pi folds the changes made meanwhile.
  */
-const followHere = (harness: Harness, conversationId: ConversationId, signal: AbortSignal) =>
+const changesOf = (harness: Harness, conversationId: ConversationId, signal: AbortSignal) =>
   new Repeater<AgentWatchEvent>(async (push, stop) => {
     const conversation = await harness.conversation(conversationId, BACKGROUND_CONTEXT);
 
@@ -79,6 +79,105 @@ const followHere = (harness: Harness, conversationId: ConversationId, signal: Ab
     await watch.stop();
   });
 
+type Held = Awaited<ReturnType<typeof watchHold>>;
+
+async function* heldEvents(
+  { harness, release }: Held,
+  conversationId: ConversationId,
+  signal: AbortSignal,
+): AsyncGenerator<AgentWatchEvent> {
+  try {
+    yield* changesOf(harness, conversationId, signal);
+  } finally {
+    release();
+  }
+}
+
+/** The events of a conversation, or why this server can't follow it. */
+type Followed = { events: AsyncGenerator<AgentWatchEvent> } | { error: unknown };
+
+const followHere = async (
+  agent: Agent,
+  scope: AgentScope,
+  conversationId: ConversationId,
+  signal: AbortSignal,
+): Promise<Followed> => {
+  if (isDraining()) return { error: new StorageBusy('This server stops') };
+
+  try {
+    return {
+      events: heldEvents(await watchHold(agent, scope), conversationId, signal),
+    };
+  } catch (error) {
+    return { error };
+  }
+};
+
+/** The status of an object's answer when another server runs its conversation. */
+const BUSY = 409;
+
+/** `followFar` wrote it. */
+const Asked = z.custom<WatchRequest>((value) => typeof value === 'object' && value !== null);
+
+/**
+ * Follows a conversation in its object, for `followFar`: until whoever asked has gone (`signal`) or
+ * the Harness closes.
+ */
+export const watchHere = async (asked: unknown, signal: AbortSignal) => {
+  const { agent, scope, conversationId } = Asked.parse(asked);
+  const gone = new AbortController();
+  const followed = await followHere(agentNamed(agent), scope, conversationId, gone.signal);
+
+  if ('error' in followed) {
+    const { error } = followed;
+
+    if (error instanceof StorageBusy) return new Response(null, { status: BUSY });
+
+    log.warn({ err: error, key: scope.key }, 'agents: could not open a conversation to follow it');
+
+    return new Response(null, { status: 500 });
+  }
+
+  const { events } = followed;
+
+  const leave = () => {
+    gone.abort();
+    void events.return(undefined);
+  };
+
+  if (signal.aborted) leave();
+  else signal.addEventListener('abort', leave, { once: true });
+
+  return new Response(watchLines(events, leave));
+};
+
+/**
+ * Follows a conversation through its object. The request may take hours, and holds no connection to
+ * Postgres meanwhile.
+ */
+const followFar = async (
+  away: AgentObject,
+  watched: WatchRequest,
+  signal: AbortSignal,
+): Promise<Followed> => {
+  await endRequestPool();
+
+  try {
+    const { status, body } = await away.watch(watched, signal);
+
+    if (body && status === 200) return { events: eventsIn(body, signal) };
+
+    return {
+      error:
+        status === BUSY
+          ? new StorageBusy('Another server runs this conversation')
+          : new Error('The conversation could not be opened'),
+    };
+  } catch (error) {
+    return { error };
+  }
+};
+
 /**
  * Follows one conversation. The server running it streams each change as it commits, until the
  * client leaves or the Harness closes. Another server, or one that can't set the agent up now,
@@ -90,25 +189,22 @@ export async function* watchConversation(
   conversationId: ConversationId,
   signal: AbortSignal,
 ): AsyncGenerator<AgentWatchEvent> {
-  const held =
-    isDraining() || runsElsewhere()
-      ? { error: new StorageBusy('This server runs no agents') }
-      : await watchHold(agent, scope).catch((error: unknown) => ({ error }));
+  const away = agentAway({ orgId: scope.orgId, storageKey: storageKeyOf(agent, scope.key) });
 
-  if ('error' in held) {
-    const value = await readView(agent, scope, conversationId);
+  const followed = away
+    ? await followFar(away, { agent: agent.name, scope, conversationId }, signal)
+    : await followHere(agent, scope, conversationId, signal);
 
-    if (value) yield { value };
-    else if (!(held.error instanceof StorageBusy)) throw held.error;
+  if ('events' in followed) {
+    yield* followed.events;
 
     return;
   }
 
-  try {
-    yield* followHere(held.harness, conversationId, signal);
-  } finally {
-    held.release();
-  }
+  const value = await readView(agent, scope, conversationId);
+
+  if (value) yield { value };
+  else if (!(followed.error instanceof StorageBusy)) throw followed.error;
 }
 
 export type HistoryQuery = Omit<EntryQuery, 'conversationId'>;

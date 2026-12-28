@@ -1,49 +1,70 @@
-import { DEPLOY, hear, howDeploysCoreIs, isBroken } from './workerEnv';
-import { setTimeout as sleep } from 'node:timers/promises';
-import { env } from 'cloudflare:workers';
+import { bound, DEPLOY, hear, isBroken, isOld } from './workerEnv';
+import { type DurableObjectState, env } from 'cloudflare:workers';
 import { z } from 'zod';
+import type { HandMessage } from '~/modules/agents/agentRun';
 import { type JobOutcome, orgOf, type RunningJob } from '~/modules/jobs/queues';
-import { backgroundName, objectNamed } from '~/worker/cores';
-import handler, { Core as DeployedCore, JobWorker as DeployedJobWorker } from '~/worker/index';
+import handler, {
+  Agent as DeployedAgent,
+  Core as DeployedCore,
+  JobWorker as DeployedJobWorker,
+} from '~/worker/index';
 
-export { LiveAuth } from '~/worker/index';
+export { DiscordBridge, LiveAuth } from '~/worker/index';
 
-/** Whether the background core Cloudflare runs is another copy now: this one gets no alarms. */
+/** Whether the agents Cloudflare runs are other copies now: these get no alarms. */
 let isReplaced = false;
 
-export class Core extends DeployedCore {
-  protected override async load() {
-    if (isBroken) throw new Error('a test broke this deploy');
+/** The agents that began in this Worker since the last crash, by the names of their objects. */
+const begun = new Set<string>();
 
-    return super.load();
+export class Agent extends DeployedAgent {
+  private readonly name = this.ctx.id.name ?? '';
+
+  constructor(ctx: DurableObjectState, given: unknown) {
+    super(ctx, given);
+    begun.add(this.name);
   }
 
-  override async deploys() {
-    if (howDeploysCoreIs() === 'fails')
-      throw new Error('a test broke the object that knows deploys');
+  protected override async worked() {
+    if (isBroken) throw new Error('a test broke the agents of this deploy');
 
-    if (howDeploysCoreIs() === 'hangs') await sleep(20_000);
-
-    return super.deploys();
+    return super.worked();
   }
 
   override async alarm() {
-    if (!isReplaced) await super.alarm();
+    if (isReplaced) return;
+
+    // Cloudflare has one object of a name: one that isn't open starts on the new code.
+    if (isOld() && (await this.tell([])).active === 0)
+      await env.AGENT.getByName(this.name).resume();
+    else await super.alarm();
   }
 
-  override async wake() {
-    if (!isReplaced) await super.wake();
+  /** Ends as a crash does. Its alarm stays, as on Cloudflare, unless the test takes it. */
+  async crash(losesAlarm: boolean) {
+    if (losesAlarm) await this.ctx.storage.deleteAlarm();
+
+    this.ctx.abort('a test crashed it');
   }
 
-  override async fetch(request: Request) {
-    if (new URL(request.url).pathname === '/__crash') this.ctx.abort('a test crashed it');
+  nextAlarm() {
+    return this.ctx.storage.getAlarm();
+  }
+}
 
-    const answer = await super.fetch(request);
-    const named = new Response(answer.body, answer);
+/** The messages the background core of an older deploy was handed. */
+const handed: string[] = [];
 
-    named.headers.set('x-test-deploy', env.VERSION.timestamp);
+/** One of a deploy before agents had their own objects, which still ends the turns it began. */
+const isOldCore = (name = '') => name.startsWith('2020-');
 
-    return named;
+export class Core extends DeployedCore {
+  override async takeMessage(...[message, waits]: Parameters<HandMessage>) {
+    if (!isOldCore(this.ctx.id.name)) return super.takeMessage(message, waits);
+
+    handed.push(message.input.requestId);
+
+    return { outcome: null };
   }
 }
 
@@ -92,28 +113,45 @@ export class JobWorker extends DeployedJobWorker {
   }
 }
 
-const background = () => objectNamed(backgroundName());
+/** This deploy's own agents, whichever deploy Cloudflare would have them on. */
+const agentHere = z
+  .custom<{ getByName: (name: string) => Pick<Agent, 'crash' | 'nextAlarm'> }>()
+  .parse(bound[`AGENT_${DEPLOY}`]);
+
+const crash = async (losesAlarm: boolean) => {
+  const names = [...begun];
+
+  begun.clear();
+  await Promise.allSettled(names.map((name) => agentHere.getByName(name).crash(losesAlarm)));
+};
 
 /** What tests ask of a deploy's Worker. */
-const TESTS: Record<string, (request: Request) => Promise<unknown>> = {
+const TESTS: Record<string, (request: Request, asked: URLSearchParams) => Promise<unknown>> = {
   '/__deploys': hear,
-  '/__crash': (request) =>
-    background()
-      .fetch(request)
-      .catch(() => undefined),
+  '/__crash': (_request, asked) => crash(asked.has('loses-alarm')),
   '/__replace': async () => {
     isReplaced = true;
   },
-  '/__is-up': () => background().isUp(),
+  '/__begun': async () => [...begun],
+  '/__next-alarm': (_request, asked) => agentHere.getByName(asked.get('name') ?? '').nextAlarm(),
+  '/__handed': async () => handed,
+  // What a background core of this deploy hears each half minute.
+  '/__turn': () =>
+    env.CORE.getByName('deploys').announce({
+      deploy: env.VERSION.timestamp,
+      byCron: false,
+      works: true,
+    }),
 };
 
 export default {
   ...handler,
   fetch: async (request: Request, bindings: unknown, context: unknown) => {
-    const test = TESTS[new URL(request.url).pathname];
+    const { pathname, searchParams } = new URL(request.url);
+    const test = TESTS[pathname];
 
     return test
-      ? Response.json((await test(request)) ?? null)
+      ? Response.json((await test(request, searchParams)) ?? null)
       : handler.fetch(request, bindings, context);
   },
 };

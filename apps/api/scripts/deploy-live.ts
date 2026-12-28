@@ -7,11 +7,11 @@
  * can't load, and without it browsers poll. Every open connection ends and opens again.
  */
 import { runCli, say } from './cli';
-import { deploy, LIVE, liveVersion } from './wrangler';
+import { CORE, deploy, DOORBELL, LIVE, liveVersion } from './wrangler';
 
 const NEEDS = [
-  ['erxes-core', 'worker:deploy'],
-  ['erxes-doorbell', 'worker:deploy:doorbell'],
+  [CORE, 'worker:deploy'],
+  [DOORBELL.name, 'worker:deploy:doorbell'],
 ] as const;
 
 const main = async () => {

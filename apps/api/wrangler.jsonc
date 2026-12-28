@@ -19,26 +19,33 @@
   "durable_objects": {
     "bindings": [
       { "name": "CORE", "class_name": "Core" },
+      // Each runs one conversation of an agent (src/worker/agents).
+      { "name": "AGENT", "class_name": "Agent" },
       { "name": "RUNNER", "class_name": "Runner", "script_name": "erxes-compute" },
       // Holds browsers' live updates (src/worker/live).
       { "name": "LIVE", "class_name": "Live", "script_name": "erxes-live" },
+      // Tells open agents what is announced (src/worker/doorbell).
+      { "name": "DOORBELL", "class_name": "Doorbell", "script_name": "erxes-doorbell" },
     ],
-    // How long the background core of the deploy before may go on with what it began
-    // (src/worker/core.ts): longer than an agent takes. Cloudflare's own limit is 5 minutes.
+    // How long an agent at work may go on with the code of the deploy before
+    // (src/worker/agents): longer than an answer takes. Cloudflare's own limit is 5 minutes.
     "code_update_strategy": { "mode": "deferred", "max_delay": 7200 },
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Core"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Core"] },
+    { "tag": "v2", "new_sqlite_classes": ["Agent"] },
+  ],
   // Its domain is set up with `wrangler email sending enable` (deploy/README.md).
   "send_email": [{ "name": "EMAIL" }],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "erxes-files" }],
-  // Postgres for requests: `wrangler hyperdrive create` prints the id (deploy/README.md), and
+  // Postgres for requests and agents: `wrangler hyperdrive create` prints the id (deploy/README.md), and
   // `pnpm --filter @erxes/api worker:deploy` deploys nothing without one.
   "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "set-the-id-of-the-hyperdrive-for-core" }],
-  // Postgres for the background core, which listens: through the tunnel (deploy/README.md).
+  // Postgres itself, for a job's statement that takes minutes: through the tunnel (deploy/README.md).
   "vpc_services": [{ "binding": "POSTGRES", "service_id": "01a2a767-77f4-7a21-8773-2a67f2d764d7" }],
   // What failed in which organisation, counted (src/lib/failures.ts).
   "analytics_engine_datasets": [{ "binding": "FAILURES", "dataset": "erxes_failures" }],
-  // Which deploy this is: each has its own background core (src/worker/cores.ts).
+  // Which deploy this is: health answers it, and the doorbell asks for it.
   "version_metadata": { "binding": "VERSION" },
   "triggers": { "crons": ["* * * * *"] },
   "vars": {
@@ -54,7 +61,7 @@
     "CORE_ACCOUNT_REGISTRATION": "true",
     // The addresses workspaces had before; `erxes-web` has the same line (docs/moving-address.md).
     "APP_URLS_RETIRED": "https://{subdomain}.xos.amartuvshin.com",
-    // Where the background core runs: the region nearest to Postgres (Durable Objects' location hints).
+    // Where agents run: the region nearest to Postgres (Durable Objects' location hints).
     "CORE_LOCATION": "apac-ne",
     // Refused "Open as support" links return to the admin console, not erxes.io.
     "SUPPORT_RESULT_URL": "https://admin.amartuvshin.com",

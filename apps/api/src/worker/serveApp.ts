@@ -1,5 +1,5 @@
 import type { Server } from 'node:http';
-import { type DbOptions, holdRequestPool, inRequest, rootDb } from '@erxes/core-db';
+import { type DbOptions, holdRequestPool, rootDb } from '@erxes/core-db';
 import { httpServerHandler } from 'cloudflare:node';
 import { waitUntil } from 'cloudflare:workers';
 import { sql } from 'drizzle-orm';
@@ -12,8 +12,8 @@ interface App {
   port: number;
   /** The database settings of one request. */
   database: () => DbOptions;
-  /** What the first request needs besides: it fails while this Worker can't work. */
-  prepare: () => Promise<unknown>;
+  /** What the first request needs besides (`preparing`). */
+  prepare: () => Promise<void>;
 }
 
 /**
@@ -26,9 +26,6 @@ export const serveApp = ({ server, port, database, prepare }: App) => {
 
   // Before the app, which may answer at once.
   server.prependListener('request', (_request, response) => {
-    // The background core's streams come here too, on connections of its own.
-    if (!inRequest()) return;
-
     const letGo = holdRequestPool();
 
     response.once('close', () => waitUntil(letGo()));

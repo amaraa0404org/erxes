@@ -2,7 +2,7 @@ import type { JobWithMetadata, PgBoss } from 'pg-boss';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import type { JobOutcome } from '~/modules/jobs/queues';
-import { callsOf } from '~/worker/doorbell/calls';
+import { callsOf } from '~/worker/calls';
 import { dispatcher } from '~/worker/doorbell/dispatch';
 
 const Claimed = z.custom<JobWithMetadata<unknown>>();
@@ -108,7 +108,7 @@ describe('a job the doorbell handed on', () => {
     t.calls.stop();
     expect(await waiting).toMatchObject({
       status: 'failed',
-      output: { message: 'the doorbell ends' },
+      output: { message: 'another copy of this object runs instead' },
     });
     expect(t.fail).toHaveBeenCalledOnce();
     expect(t.listeners.now).toBe(0);

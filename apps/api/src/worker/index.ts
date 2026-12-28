@@ -1,16 +1,26 @@
 import { env, WorkerEntrypoint } from 'cloudflare:workers';
+import type { DiscordTarget } from '~/modules/integrations/discordSessions';
 import type { JobsService, RunningJob } from '~/modules/jobs/queues';
 import type { Guest } from '~/modules/live/guests';
-import { backgroundCore, backgroundName, objectNamed } from './cores';
+import type { AppEvent } from '@erxes/plugin-sdk/integrations';
+import { announceDeploy } from './cores';
+import type { DiscordCore } from './discord/bindings';
 import { loaded } from './failedStart';
 import { httpWorker } from './httpWorker';
 import type { GuestChecks } from './live/rooms';
 
+export { Agent } from './agents/agent';
+
 export { Core } from './core';
+
+/** How long after a deploy cron sees to its license; the daily job does after that. */
+const LICENSE_MS = 60 * 60_000;
 
 const http = httpWorker(async () => (await import('./server')).app);
 
 const jobs = () => loaded(() => import('./jobWorker'));
+
+const discord = () => loaded(() => import('./discordBridge'));
 
 /**
  * Runs core's jobs for the doorbell, which claims them (`./doorbell`): only a Worker bound to this
@@ -41,8 +51,19 @@ export class LiveAuth extends WorkerEntrypoint implements GuestChecks {
   }
 }
 
-/** The answer that stays open and tells what an agent in the background core does. */
-const isWatch = (path: string) => /^\/core\/v1\/assistant\/threads\/[^/]+\/watch$/.test(path);
+/**
+ * Says which Discord bots something listens on, and takes what they hear, for `erxes-discord`
+ * (`./discord`): only a Worker bound to this entrypoint reaches it.
+ */
+export class DiscordBridge extends WorkerEntrypoint implements DiscordCore {
+  async loadTargets() {
+    return (await discord()).loadTargets();
+  }
+
+  async publish(targets: DiscordTarget[], event: AppEvent) {
+    await (await discord()).publish(targets, event);
+  }
+}
 
 /** `/core/health`: whether this version answers requests, its database too. */
 const health = async () => {
@@ -54,21 +75,28 @@ const health = async () => {
   );
 };
 
+/** Loads core only for a new deploy that has a key. */
+const fetchFirstLicense = async () => {
+  if (env.ERXES_ACTIVATION_KEY && Date.now() - Date.parse(env.VERSION.timestamp) < LICENSE_MS)
+    await (await loaded(() => import('./firstLicense'))).fetchFirstLicense();
+};
+
 /**
  * Core on Cloudflare Workers: the app `src/main.ts` serves in Node, answered by the Worker itself.
- * Its jobs run in `JobWorker`, browsers listen in `erxes-live` (`./liveStreams.ts`), and what else
- * outlives a request runs in the background core (`Core`). It has no address of its own: web's Worker is bound to it (apps/web/wrangler.jsonc).
+ * Its jobs run in `JobWorker`, each conversation of an agent in an object of its own (`Agent`), and
+ * browsers listen in `erxes-live` (`./liveStreams.ts`). It has no address of its own: web's Worker
+ * is bound to it (apps/web/wrangler.jsonc).
  */
 export default {
-  fetch: async (request: Request, bindings: unknown, context: unknown) => {
-    const { pathname } = new URL(request.url);
+  fetch: async (request: Request, bindings: unknown, context: unknown) =>
+    new URL(request.url).pathname === '/core/health'
+      ? health()
+      : http.fetch(request, bindings, context),
+  /** Sees to what a deploy brings: one that fails doesn't keep the other from it. */
+  scheduled: async () => {
+    const seen = await Promise.allSettled([announceDeploy(), fetchFirstLicense()]);
+    const failed = seen.find((one) => one.status === 'rejected');
 
-    if (pathname === '/core/health') return health();
-
-    if (isWatch(pathname)) return (await backgroundCore()).fetch(request);
-
-    return http.fetch(request, bindings, context);
+    if (failed) throw failed.reason;
   },
-  /** Starts the background core after a crash or a deploy; its alarm keeps it running. */
-  scheduled: () => objectNamed(backgroundName()).wake(),
 };

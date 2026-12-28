@@ -1,7 +1,7 @@
 import type { JobWithMetadata, PgBoss } from 'pg-boss';
 import { describeError, isLastAttempt, type JobOutcome, orgOf, spare } from '~/modules/jobs/queues';
+import type { Calls } from '../calls';
 import type { DoorbellEnv } from './bindings';
-import type { Calls } from './calls';
 import { log } from './log';
 
 interface Dispatch {

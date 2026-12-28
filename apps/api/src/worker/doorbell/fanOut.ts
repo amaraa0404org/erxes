@@ -2,15 +2,16 @@ import type { DurableObjectState } from 'cloudflare:workers';
 import { type Known, MARGIN_MS, recentSignals } from '~/modules/live/recent';
 import { parseSignal } from '~/modules/live/signals';
 import type { Heard } from '~/modules/live/stream';
-import { keysOfSignal, type LiveRoom, type Watched } from '../live/rooms';
-import type { Calls } from './calls';
+import { type AgentRoom, objectOfRoom } from '../agents/agentRooms';
+import type { Calls } from '../calls';
+import { keysOfSignal, type Watched } from '../live/rooms';
 import { log } from './log';
 import { roomIndex } from './roomIndex';
 import { MAX_AT_ONCE, roomQueues } from './roomQueues';
 
 interface FanOut {
   storage: DurableObjectState['storage']['kv'];
-  roomNamed: (name: string) => LiveRoom;
+  roomNamed: (name: string) => AgentRoom;
   calls: Calls;
 }
 
@@ -18,8 +19,8 @@ interface FanOut {
 const always = new AbortController().signal;
 
 /**
- * Passes on what `core_live` announces to the rooms that hear of it (`Live`), and to no other: a
- * signal nobody listens for costs no call.
+ * Passes on what `core_live` announces to the rooms that hear of it (`Live`), an open agent being one
+ * too (`Agent`), and to no other: a signal nobody listens for costs no call.
  */
 export const fanOut = ({ storage, roomNamed, calls }: FanOut) => {
   const rooms = roomIndex(storage);
@@ -107,7 +108,12 @@ export const fanOut = ({ storage, roomNamed, calls }: FanOut) => {
       return { ...now(), missed };
     },
     unwatch: rooms.remove,
-    /** How many notices it heard, and how many rooms listen. */
-    counts: () => ({ heard: count, rooms: rooms.size() }),
+    /** How many notices it heard, how many rooms listen and how many agents are open. */
+    counts: () => {
+      const names = rooms.names();
+      const agents = names.filter((name) => objectOfRoom(name) !== null).length;
+
+      return { heard: count, rooms: names.length - agents, agents };
+    },
   };
 };

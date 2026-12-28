@@ -1,9 +1,9 @@
 import { hostname } from 'node:os';
 import { type Isolation, newId, schema, withStorage } from '@erxes/core-db';
-import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, eq, isNull, like, lt, or, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
-import { bindings } from '~/lib/platform';
 import { logger } from '~/logger';
+import { objectHost } from './agentHost';
 import { AgentStorage } from './durable/agentStorage';
 import type { StorageDatabase, Tx } from './durable/database';
 
@@ -18,6 +18,9 @@ const log = logger.child({ component: 'agents' });
 
 /** This API server; each open storage adds its own id, so even this server can't open it twice. */
 const SERVER = `${hostname()}:${process.pid}`;
+
+/** The Durable Object that runs the conversation on Workers: there is one for each. */
+const OBJECT = 'agent-object';
 
 const { agentDurableMetadata: metadata } = schema;
 
@@ -46,8 +49,9 @@ export const busy = (error: unknown) => {
  * request. The storage has a lease in its metadata row: opening takes it, a timer renews it while
  * the storage is open, and every write transaction first extends it where this storage still owns
  * it, holding the row until commit. Another server takes the lease only once it ran out, and then
- * this one's next write fails, so two servers never both write one storage. Operations run one at
- * a time in admission order.
+ * this one's next write fails, so two servers never both write one storage. A conversation's own
+ * object takes it at once from the copy of itself that ran before, which a restart cut off.
+ * Operations run one at a time in admission order.
  */
 class AgentDatabase implements StorageDatabase {
   private tail: Promise<unknown> = Promise.resolve();
@@ -55,7 +59,8 @@ class AgentDatabase implements StorageDatabase {
   private failure: Error | undefined;
   private renewal: NodeJS.Timeout | undefined;
   private renewing = false;
-  private readonly owner = `${bindings().server?.() ?? SERVER}:${newId()}`;
+  private readonly isObject = objectHost() !== undefined;
+  private readonly owner = `${this.isObject ? OBJECT : SERVER}:${newId()}`;
 
   constructor(
     private readonly orgId: string,
@@ -137,7 +142,11 @@ class AgentDatabase implements StorageDatabase {
           .where(
             and(
               eq(metadata.singleton, 1),
-              or(isNull(metadata.leaseOwner), lt(metadata.leaseUntil, sql`now()`)),
+              or(
+                isNull(metadata.leaseOwner),
+                lt(metadata.leaseUntil, sql`now()`),
+                this.isObject ? like(metadata.leaseOwner, `${OBJECT}:%`) : undefined,
+              ),
             ),
           )
           .returning({ singleton: metadata.singleton });

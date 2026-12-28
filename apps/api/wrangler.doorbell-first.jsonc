@@ -1,0 +1,15 @@
+{
+  // The very first deploy of erxes-doorbell. Core can't be bound to a Worker that isn't there, nor
+  // this one to core, so it is bound to nothing: it claims no jobs and listens to nothing until
+  // wrangler.doorbell.jsonc replaces it (deploy/README.md).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "erxes-doorbell",
+  "main": "src/worker/doorbell/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "minify": true,
+  "define": { "process.env.NODE_ENV": "\"production\"" },
+  "durable_objects": { "bindings": [{ "name": "DOORBELL", "class_name": "Doorbell" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Doorbell"] }],
+}

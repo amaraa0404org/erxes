@@ -4,7 +4,7 @@ import { type CryptoKey, decodeJwt, exportJWK, generateKeyPair, SignJWT } from '
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { config } from '~/config';
-import { fetchLicense } from '~/modules/license/activation';
+import { fetchLicense, fetchLicenseSince } from '~/modules/license/activation';
 import { ERXES_LICENSE_KEYS } from '~/modules/license/keys';
 import { useTestDatabase } from './db';
 import { useTwoOrgs } from './support';
@@ -124,6 +124,22 @@ describe('the erxes license fetched with an activation key (self-hosted)', () =>
 
     return status.checkError;
   };
+
+  it('asks for it once with each deploy, also when that failed', async () => {
+    const deployed = new Date(Date.now() - 1000);
+
+    received = undefined;
+    answerWith(500);
+    await fetchLicenseSince(deployed);
+    expect(lastCall()?.authorization).toBe(`Bearer ${KEY}`);
+
+    received = undefined;
+    await fetchLicenseSince(deployed);
+    expect(lastCall()).toBeUndefined();
+
+    await fetchLicenseSince(new Date(Date.now() + 1000));
+    expect(lastCall()?.authorization).toBe(`Bearer ${KEY}`);
+  });
 
   it('takes the license erxes.io has for the server, and tells it what the server runs', async () => {
     await registerHr();

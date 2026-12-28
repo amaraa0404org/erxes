@@ -1,5 +1,5 @@
 import { plugins } from '@erxes/core-db';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
 import { sha256 } from '~/lib/crypto';
@@ -21,6 +21,23 @@ describe('plugin names', () => {
     } finally {
       config.pluginKeys.delete(secret);
     }
+  });
+
+  it('registers a new plugin once, whoever starts at the same time', async () => {
+    config.pluginKeys.set(secret, 'brand-new');
+
+    try {
+      await Promise.all(Array.from({ length: 8 }, syncPluginSecrets));
+    } finally {
+      config.pluginKeys.delete(secret);
+    }
+
+    const rows = await adminDb()
+      .select({ hash: plugins.secretHash, before: plugins.previousSecretHash })
+      .from(plugins)
+      .where(eq(plugins.name, 'brand-new'));
+
+    expect(rows).toEqual([{ hash: sha256(secret), before: null }]);
   });
 
   it("keeps a plugin registered under a core area's name from declaring core permissions", async () => {

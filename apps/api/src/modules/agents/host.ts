@@ -1,8 +1,7 @@
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
 import { type Harness, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable';
 import { eq, sql } from 'drizzle-orm';
-import { type Db, inRequest, schema, withOrg } from '@erxes/core-db';
-import { bindings } from '~/lib/platform';
+import { type Db, schema, withOrg } from '@erxes/core-db';
 import { inOrder, partsOf } from '~/lib/sequence';
 import { serverState } from '~/lib/serverState';
 import { logger } from '~/logger';
@@ -11,6 +10,7 @@ import { serverHub } from '~/modules/live/hub';
 import type { LiveSignal } from '~/modules/live/signals';
 import { requireOpen } from '~/modules/plans/standing';
 import type { Agent, AgentScope, NamedAgent } from './agent';
+import { agentAway, objectHost, type Running } from './agentHost';
 import { openHarness, storageKeyOf } from './openHarness';
 import { discardWorkspaceFiles } from './workspace/workspaceDoc';
 
@@ -19,46 +19,30 @@ const IDLE_MS = 60_000;
 
 const log = logger.child({ component: 'agents' });
 
-interface Running {
-  orgId: string;
-  harness: Harness;
-  holds: number;
-  watchers: number;
-  idle?: NodeJS.Timeout;
-  stale?: boolean;
-  closing?: Promise<void>;
-  shouldReopen?: () => Promise<boolean>;
-}
-
-/** What this server runs, by storage key. It follows stops and changes other servers announce. */
-const runningHere = serverState(() => {
-  followSignals();
+/**
+ * What Node's server runs, by storage key. It follows stops and changes other servers announce. On
+ * Workers it stays empty: each conversation is open in an object of its own.
+ */
+const runningInNode = serverState(() => {
+  serverHub().on('resync', hearResync);
+  serverHub().on('signal', hearSignal);
 
   return new Map<string, Promise<Running>>();
 });
 
-/**
- * Whether the caller is a Worker's request, which runs no agent: one outlives the request that
- * started it. The background Durable Object runs them (`submitMessage`).
- */
-export const runsElsewhere = () => inRequest() && bindings().submitMessage !== undefined;
+const running = () => objectHost()?.running ?? runningInNode();
 
-const running = () => (runsElsewhere() ? new Map<string, Promise<Running>>() : runningHere());
-
-/** Whether a conversation is open on this server. */
-export const runsAgents = () => running().size > 0;
-
-const closeHarness = (storageKey: string, harness: Harness) =>
-  harness.close(BACKGROUND_CONTEXT).catch((error: unknown) => {
+const closeHarness = async (storageKey: string, { harness, closed }: Running) => {
+  await harness.close(BACKGROUND_CONTEXT).catch((error: unknown) => {
     log.warn({ err: error, storageKey }, 'agents: could not close a conversation');
   });
+  await closed;
+};
 
+/** Closes it. It counts as open until its lease is given back, so whoever wants it next waits. */
 const close = (storageKey: string, entry: Running) => {
-  if (!entry.closing) {
-    running().delete(storageKey);
-    clearTimeout(entry.idle);
-    entry.closing = closeHarness(storageKey, entry.harness);
-  }
+  clearTimeout(entry.idle);
+  entry.closing ??= closeHarness(storageKey, entry);
 
   return entry.closing;
 };
@@ -67,10 +51,14 @@ const wakeOf = (storageKey: string, entry: Running) => {
   if (entry.closing) return null;
 
   try {
-    return entry.harness.wake();
+    const wake = entry.harness.wake();
+
+    entry.wakesAt = wake.at;
+
+    return wake;
   } catch (error) {
     log.debug({ err: error, storageKey }, 'agents: harness already closed during wake check');
-    entry.closing ??= Promise.resolve();
+    entry.closing ??= entry.closed;
 
     return null;
   }
@@ -94,30 +82,34 @@ const closeWhenIdle = (storageKey: string, entry: Running) => {
 };
 
 const start = (agent: Agent, scope: AgentScope, storageKey: string) => {
+  const open = running();
+  const hasClosed = objectHost()?.opens();
+
+  const forget = (wakesAt?: number) => {
+    open.delete(storageKey);
+    hasClosed?.(wakesAt);
+  };
+
   const started = openHarness(agent, scope, false).then(({ harness, shouldReopen }) => {
     const entry: Running = {
       orgId: scope.orgId,
       harness,
       holds: 0,
       watchers: 0,
+      // A storage error or a lost lease ends the Harness too; the next use opens it again.
+      closed: harness.closed.finally(() => {
+        entry.closing ??= Promise.resolve();
+        clearTimeout(entry.idle);
+        forget(entry.wakesAt);
+      }),
       ...(shouldReopen ? { shouldReopen } : {}),
     };
-
-    // A storage error or a lost lease ends the Harness; the next use opens it again.
-    void harness.closed.finally(() => {
-      entry.closing ??= Promise.resolve();
-      clearTimeout(entry.idle);
-
-      if (running().get(storageKey) === started) running().delete(storageKey);
-    });
 
     return entry;
   });
 
-  running().set(storageKey, started);
-  started.catch(() => {
-    if (running().get(storageKey) === started) running().delete(storageKey);
-  });
+  open.set(storageKey, started);
+  started.catch(() => forget());
 
   return started;
 };
@@ -228,33 +220,24 @@ export const withHarness = async <T>(
   }
 };
 
-/**
- * Whether an agent works in the conversation here. One that is only open closes, so the server that
- * asks can open it.
- */
-export const isAtWork = async (storageKey: string) => {
+/** Stops the root conversation's run if it is open here. */
+export const stopHere = async (storageKey: string) => {
+  const entry = await running().get(storageKey);
+
+  if (!entry || entry.closing) return;
+
+  const conversation = await entry.harness.conversation(ROOT_CONVERSATION_ID, BACKGROUND_CONTEXT);
+
+  await conversation?.abort(BACKGROUND_CONTEXT);
+};
+
+/** Closes the conversation if it is open here, at work or not. */
+export const closeHere = async (storageKey: string) => {
   const entry = await running()
     .get(storageKey)
     ?.catch(() => null);
 
-  if (!entry) return false;
-
-  if (inUse(storageKey, entry)) return true;
-
-  await close(storageKey, entry);
-
-  return false;
-};
-
-const stopHere = async (storageKey: string) => {
-  const started = running().get(storageKey);
-
-  if (!started) return;
-
-  const { harness } = await started;
-  const conversation = await harness.conversation(ROOT_CONVERSATION_ID, BACKGROUND_CONTEXT);
-
-  await conversation?.abort(BACKGROUND_CONTEXT);
+  if (entry) await close(storageKey, entry);
 };
 
 /**
@@ -263,6 +246,13 @@ const stopHere = async (storageKey: string) => {
  */
 export const stopAgent = async (agent: NamedAgent, scope: AgentScope) => {
   const storageKey = storageKeyOf(agent, scope.key);
+  const away = agentAway({ orgId: scope.orgId, storageKey });
+
+  if (away) {
+    await away.stop();
+
+    return;
+  }
 
   if (running().has(storageKey)) {
     await stopHere(storageKey);
@@ -350,32 +340,20 @@ const stopClosedLogged = (orgId?: string) => {
   });
 };
 
-const followSignals = () => {
-  serverHub().on('resync', () => {
-    void evictLogged(['']);
-    stopClosedLogged();
-  });
-  serverHub().on('moved', () => void evictLogged(['']));
+/** Something may have been announced that nobody heard here: all of it may be meant. */
+export const hearResync = () => {
+  void evictLogged(['']);
+  stopClosedLogged();
+};
 
-  serverHub().on('signal', (signal: LiveSignal) => {
-    if (signal.k === 'standing') {
-      stopClosedLogged(signal.o);
-
-      return;
-    }
-
-    if (signal.k === 'agent-evict') {
-      void evictLogged(signal.s);
-
-      return;
-    }
-
-    if (signal.k !== 'agent-stop') return;
-
+/** Does what another server announced, with what runs here. */
+export const hearSignal = (signal: LiveSignal) => {
+  if (signal.k === 'standing') stopClosedLogged(signal.o);
+  else if (signal.k === 'agent-evict') void evictLogged(signal.s);
+  else if (signal.k === 'agent-stop')
     stopHere(signal.s).catch((error: unknown) => {
       log.warn({ err: error, storageKey: signal.s }, 'agents: could not stop a conversation');
     });
-  });
 };
 
 const STORAGE_TABLES = [
@@ -390,9 +368,9 @@ const STORAGE_TABLES = [
 ];
 
 /**
- * Closes the conversation on this server, then deletes everything its storage holds, discards its
- * workspace files and runs `also`, in one transaction. A server that still runs it loses its lease at
- * its next commit. Call it outside a transaction: closing writes on a connection of its own.
+ * Closes the conversation, then deletes everything its storage holds, discards its workspace files
+ * and runs `also`, in one transaction. A server that still runs it loses its lease at its next
+ * commit. Call it outside a transaction: closing writes on a connection of its own.
  */
 export const removeAgent = async (
   agent: Agent,
@@ -400,12 +378,13 @@ export const removeAgent = async (
   also?: (tx: Db) => Promise<unknown>,
 ) => {
   const storageKey = storageKeyOf(agent, scope.key);
+  const away = agentAway({ orgId: scope.orgId, storageKey });
 
-  const entry = await running()
-    .get(storageKey)
-    ?.catch(() => null);
-
-  if (entry) await close(storageKey, entry);
+  if (away)
+    await away.close().catch((error: unknown) => {
+      log.warn({ err: error, storageKey }, 'agents: a conversation goes without having closed');
+    });
+  else await closeHere(storageKey);
 
   // After the writer is closed, so a file it was saving is in the manifest by now.
   await withOrg(scope.orgId, async (tx) => {
@@ -417,7 +396,7 @@ export const removeAgent = async (
   });
 };
 
-/** Closes every conversation this server runs, at shutdown; their tasks resume elsewhere. */
+/** Closes every conversation that is open here, at shutdown; their tasks resume elsewhere. */
 export const closeAgents = () =>
   Promise.all(
     [...running().entries()].map(async ([storageKey, started]) =>

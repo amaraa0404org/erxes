@@ -12,7 +12,8 @@ import {
   HEARTBEAT_MS,
   type Join,
 } from '~/modules/live/openStream';
-import { roomNamed, roomOf, SOCKET_HEADER, type Ticket } from './live/rooms';
+import { roomOf, SOCKET_HEADER, type Ticket } from './live/rooms';
+import { objectNamed } from './objects';
 import type { ServedApp } from './serveApp';
 
 const STREAMS = new Set(['/core/v1/stream', '/core/v1/personal/stream']);
@@ -37,7 +38,7 @@ const answerOf = <T>(asked: Promise<T>) =>
 
 /** Asks the guest's room (`Live`) for a WebSocket; undefined when it can't be served now. */
 const enterRoom = async (ticket: Ticket) => {
-  const room = roomNamed(env, roomOf(ticket.guest));
+  const room = objectNamed(env.LIVE, roomOf(ticket.guest), env.CORE_LOCATION);
 
   const id = await answerOf(room.open(ticket));
 

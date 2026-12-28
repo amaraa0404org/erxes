@@ -4,6 +4,7 @@
  *
  * It ends well once the new core answers requests, its database too (`/core/health`). One that doesn't
  * in time goes back to the version before, and so does `compute`: the command says why and fails. When somebody else has deployed since, it changes nothing any more.
+ * Cloudflare puts no version back from before a change of `migrations`: then the new one stays live.
  * WORKER_EXTENSIONS names the module with this installation's extensions.
  */
 import { spawn } from 'node:child_process';
@@ -17,7 +18,16 @@ import { z } from 'zod';
 import { repeatWhile } from '~/lib/sequence';
 import { FAILED_START } from '~/worker/failedStart';
 import { runCli, say } from './cli';
-import { deploy, LIVE, liveVersion, requireHyperdrive, rollBack, run, works } from './wrangler';
+import {
+  deploy,
+  DOORBELL,
+  LIVE,
+  liveVersion,
+  requireHyperdrive,
+  rollBack,
+  run,
+  works,
+} from './wrangler';
 
 const { values } = parseArgs({
   options: {
@@ -180,6 +190,17 @@ const deployBoth = (name: string, before: string | null) => {
   }
 };
 
+/** Whether the version before is live again: Cloudflare may refuse it, and wrangler says why. */
+const putBack = (before: string) => {
+  try {
+    rollBack(values.config, before);
+
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 const main = async () => {
   const { name, vars } = Config.parse(
     experimental_readRawConfig({ config: values.config }).rawConfig,
@@ -187,12 +208,14 @@ const main = async () => {
 
   requireHyperdrive(values.config);
 
-  if (!liveVersion(LIVE.name)) {
-    say(
-      `${LIVE.name} is not there yet, and core is bound to it: until worker:deploy:live browsers poll.`,
-    );
-    run('wrangler', ['deploy', '-c', LIVE.firstConfig]);
-  }
+  for (const [{ name: needed, firstConfig }, until] of [
+    [LIVE, 'worker:deploy:live browsers poll'],
+    [DOORBELL, 'worker:deploy:doorbell no jobs run'],
+  ] as const)
+    if (!liveVersion(needed)) {
+      say(`${needed} is not there yet, and core is bound to it: until ${until}.`);
+      run('wrangler', ['deploy', '-c', firstConfig]);
+    }
 
   const before = liveVersion(name);
   const { version, computeBefore } = deployBoth(name, before);
@@ -220,13 +243,18 @@ const main = async () => {
       `${version} did not work, and ${live ?? 'nothing'} is live since: nothing was put back.`,
     );
 
-  rollBack(values.config, before);
+  const wentBack = putBack(before);
 
-  if (computeBefore) rollBack(COMPUTE.config, computeBefore);
+  if (wentBack && computeBefore) rollBack(COMPUTE.config, computeBefore);
 
   throw new Error(
     [
-      `${version} did not work within ${LONGEST_MS / 1000} seconds: ${before} is live again.`,
+      `${version} did not work within ${LONGEST_MS / 1000} seconds: ${wentBack ? `${before} is live again` : `it is still live, as ${before} could not be put back`}.`,
+      ...(wentBack
+        ? []
+        : [
+            'Cloudflare puts no version back from before a change of `migrations`: deploy a commit that keeps them and works.',
+          ]),
       ...(core.reasons.length > 0 ? core.reasons : ['It logged no reason.']),
     ].join('\n  '),
   );

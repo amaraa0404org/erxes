@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { callsOf } from '~/worker/doorbell/calls';
+import { callsOf } from '~/worker/calls';
 
 const started = () => {
   const seen = { events: 0, calls: 0 };
@@ -19,7 +19,7 @@ const started = () => {
 const settled = () => new Promise((resolve) => setTimeout(resolve));
 
 /** Cloudflare lets one event make 32 calls: these are counted per event. */
-describe('the calls of the doorbell', () => {
+describe('the calls of an object', () => {
   it('go out while the event has some left, and wait for the next one then', async () => {
     const { seen, calls, many } = started();
 
@@ -79,13 +79,13 @@ describe('the calls of the doorbell', () => {
     expect(seen.calls).toBe(24);
   });
 
-  it('are refused at once when the doorbell ends, until it ticks again', async () => {
+  it('are refused at once when the object ends, until it ticks again', async () => {
     const { seen, calls, call, many } = started();
     const waiting = Promise.allSettled(many(3));
 
     calls.stop();
     expect((await waiting).map(({ status }) => status)).toEqual(Array(3).fill('rejected'));
-    await expect(call()).rejects.toThrow('the doorbell ends');
+    await expect(call()).rejects.toThrow('another copy of this object runs instead');
     expect(seen).toEqual({ events: 1, calls: 0 });
 
     calls.renew();

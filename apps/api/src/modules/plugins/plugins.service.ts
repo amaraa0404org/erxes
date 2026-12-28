@@ -17,7 +17,6 @@ import { planSource } from '~/extensions/extensions';
 import { PLUGIN_TOKEN } from '~/http/pluginToken';
 import { fail } from '~/http/errors';
 import { randomToken, safeEqual, sha256 } from '~/lib/crypto';
-import { oneRow } from '~/lib/rows';
 import { inOrder } from '~/lib/sequence';
 import { signJwt } from '~/lib/signing';
 import { syncPluginDataFields } from '~/modules/dataExtensions/pluginFieldSync';
@@ -141,47 +140,61 @@ export const deletePlugin = async (tx: Db, name: string) => {
   await tx.delete(plugins).where(eq(plugins.name, name));
 };
 
+/** The plugin's row, which nobody else changes until `tx` ends. */
+const lockPlugin = async (tx: Db, name: string) => {
+  const [found] = await tx
+    .select()
+    .from(plugins)
+    .where(eq(plugins.name, name))
+    .for('update')
+    .limit(1);
+
+  return found;
+};
+
+/** Registers a new plugin; with auto-install every organisation gets it. False when it is there. */
+const registerPlugin = async (tx: Db, name: string, hash: string) => {
+  const [row] = await tx
+    .insert(plugins)
+    .values({ name, secretHash: hash, secretRotatedAt: sql`now()` })
+    .onConflictDoNothing({ target: plugins.name })
+    .returning();
+
+  if (!row) return false;
+
+  if (config.plugins.autoInstall) {
+    const orgs = await tx.select({ id: organizations.id }).from(organizations);
+
+    await installAll(
+      tx,
+      orgs.map((org) => org.id),
+      [row],
+    );
+  }
+
+  return true;
+};
+
 /**
  * Makes `hash` the plugin's secret. A new plugin is registered (and, with
  * auto-install, installed in every organisation once: a system scope); a
- * changed secret keeps the old one working for 24 hours.
+ * changed secret keeps the old one working for 24 hours. Several copies of a
+ * Worker may do so at once as they start: one registers it, the others find it.
  */
 const storeSecret = (name: string, hash: string) =>
   withSystem('plugin registry', async (tx) => {
-    const [found] = await tx
-      .select()
-      .from(plugins)
-      .where(eq(plugins.name, name))
-      .for('update')
-      .limit(1);
+    const found = await lockPlugin(tx, name);
 
     // The server's own plugin takes its name back, with nothing of the other's left on it.
     if (found?.publisher) await deletePlugin(tx, name);
 
-    const existing = found?.publisher ? undefined : found;
+    const isNew = !found || found.publisher !== null;
 
-    if (!existing) {
-      const row = oneRow(
-        await tx
-          .insert(plugins)
-          .values({ name, secretHash: hash, secretRotatedAt: sql`now()` })
-          .returning(),
-      );
+    if (isNew && (await registerPlugin(tx, name, hash))) return;
 
-      if (config.plugins.autoInstall) {
-        const orgs = await tx.select({ id: organizations.id }).from(organizations);
+    const existing = isNew ? await lockPlugin(tx, name) : found;
 
-        await installAll(
-          tx,
-          orgs.map((org) => org.id),
-          [row],
-        );
-      }
-
-      return;
-    }
-
-    if (existing.secretHash === hash) return;
+    if (!existing || existing.secretHash === hash) return;
 
     await tx
       .update(plugins)
@@ -198,7 +211,10 @@ const storeSecret = (name: string, hash: string) =>
 /** A plugin named after a core area would declare core's permissions as its own. */
 export const reservedName = (name: string) => CORE_PERMISSION_AREAS.has(name);
 
-/** Brings the registry in line with `CORE_PLUGIN_KEYS` (`name:secret`) at startup. */
+/**
+ * Brings the registry in line with `CORE_PLUGIN_KEYS` (`name:secret`) at startup: on Workers that is
+ * each copy's first call, so it writes only what changed.
+ */
 export const syncPluginSecrets = async () => {
   const reserved = [...config.pluginKeys.values()].filter(reservedName);
 
@@ -208,6 +224,8 @@ export const syncPluginSecrets = async () => {
     );
   }
 
+  if (config.pluginKeys.size === 0) return;
+
   const keys = Array.from(config.pluginKeys, ([secret, name]) => ({ name, hash: sha256(secret) }));
 
   const stored = await withSystem('plugin registration', (tx) =>
@@ -216,12 +234,14 @@ export const syncPluginSecrets = async () => {
 
   const hashes = new Map(stored.map(({ name, hash }) => [name, hash]));
 
+  // One name may come with two secrets (a rotation): they are stored in order, and the later one wins.
+  const newest = new Map(keys.map(({ name, hash }) => [name, hash]));
+
   const changed = new Set(
-    keys.flatMap((key) => (hashes.get(key.name) === key.hash ? [] : [key.name])),
+    [...newest].flatMap(([name, hash]) => (hashes.get(name) === hash ? [] : [name])),
   );
 
-  // In order: one name may come with two secrets (a rotation), and the later one wins.
-  return inOrder(
+  await inOrder(
     keys.filter(({ name }) => changed.has(name)),
     ({ name, hash }) => storeSecret(name, hash),
   );

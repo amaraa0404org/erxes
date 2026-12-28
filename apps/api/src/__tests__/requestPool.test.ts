@@ -4,6 +4,7 @@ import {
   customers,
   endRequestPool,
   holdRequestPool,
+  ownConnections,
   perRequest,
   rootDb,
   type Transaction,
@@ -201,6 +202,45 @@ describe('the connections of a request', () => {
     await closeDb();
     configureDb({ url: testDatabaseUrl(), role: TEST_RUNTIME_ROLE, poolMax: 5 });
     expect((await look(t.ids.org)).pid).not.toBe(before.pid);
+  });
+});
+
+/** What several servers in one process do, each with connections of its own. */
+describe('the connections of a server beside others', () => {
+  useTestDatabase();
+
+  const t = useTwoOrgs();
+
+  it('are shared by all it runs, and end once nothing holds them', async () => {
+    const one = ownConnections(asRuntime('server-one'));
+    const other = ownConnections(asRuntime('server-other'));
+    const holding = await one.run(async () => ({ letGo: holdRequestPool() }));
+    const later = Promise.withResolvers<number>();
+
+    const [first, beside] = await Promise.all([
+      one.run(async () => {
+        const seen = await look(t.ids.org);
+
+        // A timer it leaves behind is still its own.
+        setTimeout(() => {
+          look(t.ids.org).then(({ pid }) => later.resolve(pid), later.reject);
+        }, 50);
+
+        return seen;
+      }),
+      other.run(() => look(t.ids.otherOrg)),
+    ]);
+
+    expect(await later.promise).toBe(first.pid);
+    expect(beside.pid).not.toBe(first.pid);
+    await vi.waitFor(async () => expect(await connections('server-other')).toBe(0));
+    expect(await connections('server-one')).toBe(1);
+
+    await holding.letGo();
+    await vi.waitFor(async () => expect(await connections('server-one')).toBe(0));
+    // The next one opens new ones.
+    await expect(one.run(() => look(t.ids.org))).resolves.toMatchObject({ limit: '15s' });
+    await vi.waitFor(async () => expect(await connections('server-one')).toBe(0));
   });
 });
 

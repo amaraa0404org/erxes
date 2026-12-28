@@ -6,6 +6,7 @@ import { refuseBypassingRole } from '~/lib/runtimeRole';
 import { loadSigningKeys } from '~/lib/signing';
 import { createSignInApp } from '~/modules/signInServer/signInApp';
 import { argon2id } from '../argon2';
+import { preparing } from '../requests';
 import { serveApp } from '../serveApp';
 import { requestDb } from '../tunnel';
 
@@ -25,8 +26,8 @@ export const app = serveApp({
   server: createSignInApp().listen(PORT),
   port: PORT,
   database: () => requestDb('erxes-sign-in'),
-  prepare: async () => {
+  prepare: preparing(async () => {
     loadSigningKeys();
     await refuseBypassingRole();
-  },
+  }),
 });

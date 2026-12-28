@@ -3,14 +3,14 @@ import { type DurableObjectState, env } from 'cloudflare:workers';
 import { z } from 'zod';
 import type { DoorbellEnv } from '~/worker/doorbell/bindings';
 import handler, { Doorbell as DeployedDoorbell } from '~/worker/doorbell/index';
-import { type TestDeploys, ToldDeploys } from './workerDeployed';
+import { agentsOf, ToldDeploys, UNTOLD } from './workerDeployed';
 
 const bound = z.looseObject({}).parse(env);
 
 const Jobs = z.custom<DoorbellEnv['JOBS']>();
 
 /** What the test did so far; the front (`./workerFront.entry.ts`) tells it. */
-let told: TestDeploys = { times: [new Date(0).toISOString()], lags: null, deploysCore: 'answers' };
+let told = UNTOLD;
 
 /** Whether the doorbell Cloudflare runs is another copy now: this one gets no alarms. */
 let isReplaced = false;
@@ -24,6 +24,7 @@ export class Doorbell extends DeployedDoorbell {
       ...given,
       // The tunnel to Postgres exists only on Cloudflare: here the Worker reaches it directly.
       POSTGRES: { connect },
+      AGENT: agentsOf(bound, () => told),
       JOBS: {
         version: () => live().version(),
         queues: () => live().queues(),

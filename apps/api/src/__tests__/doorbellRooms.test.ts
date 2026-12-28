@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { z } from 'zod';
 import type { LiveSignal } from '~/modules/live/signals';
 import type { Heard } from '~/modules/live/stream';
+import { keysOfAgent, roomOfAgent } from '~/worker/agents/agentRooms';
 import { fanOut } from '~/worker/doorbell/fanOut';
 
 type Kv = DurableObjectState['storage']['kv'];
@@ -61,6 +62,8 @@ const ring = (storage = storageOf()) => {
 
 const topic = (o: string, t: string, u?: string[]) => JSON.stringify({ o, k: 'topic', t, u });
 
+const agentOf = (orgId: string, storageKey: string) => ({ orgId, storageKey });
+
 const soon = () => vi.advanceTimersByTimeAsync(20);
 
 /** Its part of the doorbell alone, on a clock of the test's. */
@@ -97,7 +100,40 @@ describe('what the doorbell passes on', () => {
     await soon();
     expect(take).toHaveBeenCalledTimes(2);
     expect(storage.put).not.toHaveBeenCalled();
-    expect(rooms.counts()).toEqual({ heard: 4, rooms: 2 });
+    expect(rooms.counts()).toEqual({ heard: 4, rooms: 2, agents: 0 });
+  });
+
+  it('goes to the open agents that a signal is for, and to them alone', async () => {
+    const { rooms, told } = ring();
+
+    const open = [
+      agentOf('acme', 'assistant:one'),
+      agentOf('acme', 'assistant:two'),
+      agentOf('acme', 'employee:bot:one'),
+      agentOf('globex', 'assistant:one'),
+    ];
+
+    const [one, two, bot, theirs] = open.map(roomOfAgent);
+
+    rooms.begin();
+    rooms.watch('org:acme', ['org:acme', 'standing:acme'], null);
+    open.forEach((agent) => rooms.watch(roomOfAgent(agent), keysOfAgent(agent), null));
+    expect(rooms.counts()).toMatchObject({ rooms: 1, agents: 4 });
+
+    const tellsOf = async (signal: Record<string, unknown>) => {
+      told.length = 0;
+      rooms.hear(JSON.stringify(signal));
+      await soon();
+
+      return told.map(([name]) => name).toSorted();
+    };
+
+    expect(await tellsOf({ o: 'acme', k: 'agent-stop', s: 'assistant:one' })).toEqual([one]);
+    expect(await tellsOf({ o: 'acme', k: 'agent-evict', s: ['assistant:'] })).toEqual([one, two]);
+    expect(await tellsOf({ o: 'globex', k: 'agent-evict', s: [''] })).toEqual([theirs]);
+    expect(await tellsOf({ o: 'acme', k: 'standing' })).toEqual([one, two, bot, 'org:acme']);
+    // What changed for browsers is nothing to an agent.
+    expect(await tellsOf({ o: 'acme', k: 'topic', t: 'chat' })).toEqual(['org:acme']);
   });
 
   it('goes to a room no more once it says that it is empty, unless somebody came since', async () => {

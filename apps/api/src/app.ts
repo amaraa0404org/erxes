@@ -11,11 +11,8 @@ import { requestLogger } from '~/http/requestLogger';
 import { auditExportRouter } from '~/modules/audit/audit.http';
 import { downloadRouter, publicFilesRouter, signedFilesRouter } from '~/modules/files/files.http';
 import { streamRouter } from '~/modules/live/stream.http';
-import { registerAgent, registerMadeAgents, registerPluginAgents } from '~/modules/agents/names';
-import { pluginAgent } from '~/modules/agents/pluginAgent';
-import { assistantAgent } from '~/modules/assistant/agent';
+import { registerAgents } from '~/modules/agents/registerAgents';
 import { publicArtifactsRouter } from '~/modules/assistant/artifacts.http';
-import { madeAgent } from '~/modules/agents/madeAgent';
 import { answerError, fail } from '~/http/errors';
 import { isDraining } from '~/lib/lifecycle';
 import { publicJwks } from '~/lib/signing';
@@ -64,13 +61,6 @@ const CUSTOMER_CODE_PATHS = [
   '/core/v1/portal/me/logins',
   '/core/v1/portal/me/logins/confirm',
 ];
-
-/** The agents this server runs: the assistant, those admins make and plugins' own. */
-const registerAgents = () => {
-  registerAgent(assistantAgent);
-  registerMadeAgents(madeAgent);
-  registerPluginAgents(pluginAgent);
-};
 
 const SIGN_IN_PATHS = [
   '/core/v1/personal/start',

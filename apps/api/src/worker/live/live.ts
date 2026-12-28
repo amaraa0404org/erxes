@@ -6,6 +6,7 @@ import { hear, keyOf } from '~/modules/live/guests';
 import type { Known } from '~/modules/live/recent';
 import type { LiveSignal } from '~/modules/live/signals';
 import { type Checked, type Heard, RECHECKED_AT_ONCE, Stream } from '~/modules/live/stream';
+import { objectNamed } from '../objects';
 import type { LiveEnv } from './bindings';
 import { handOuts } from './handOuts';
 import { log } from './log';
@@ -78,10 +79,7 @@ export class Live extends DurableObject implements LiveRoom {
 
     if (!DOORBELL) throw new Error('erxes-live is not bound to the doorbell yet');
 
-    this.watcher ??= DOORBELL.getByName(
-      'doorbell',
-      CORE_LOCATION ? { locationHint: CORE_LOCATION } : {},
-    );
+    this.watcher ??= objectNamed(DOORBELL, 'doorbell', CORE_LOCATION);
 
     try {
       return await ask(this.watcher);

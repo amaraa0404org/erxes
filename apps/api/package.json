@@ -17,6 +17,7 @@
     "bench:filters": "tsx --env-file-if-exists=../../.env --env-file-if-exists=../../.env.local scripts/bench-filters.ts",
     "openapi": "tsx scripts/openapi.ts",
     "worker:deploy": "tsx scripts/deploy-worker.ts",
+    "worker:deploy:discord": "tsx scripts/deploy-discord.ts",
     "worker:deploy:doorbell": "tsx scripts/deploy-doorbell.ts",
     "worker:deploy:live": "tsx scripts/deploy-live.ts",
     "worker:deploy:sign-in": "tsx scripts/deploy-sign-in.ts"

@@ -16,9 +16,8 @@ export interface Known {
   run: string | null;
 }
 
-/** Whoever typed a moment ago has stopped, or says so again; no browser hears of agents. */
-const isPassing = ({ k }: LiveSignal) =>
-  k === 'typing' || k === 'agent-stop' || k === 'agent-evict';
+/** Whoever typed a moment ago has stopped, or says so again; an agent that opens is to run. */
+const isPassing = ({ k }: LiveSignal) => k === 'typing' || k === 'agent-stop';
 
 /**
  * The signals of the last minute, for a browser that says until when it knows everything: it hears

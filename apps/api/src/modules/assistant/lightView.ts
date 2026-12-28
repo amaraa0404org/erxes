@@ -1,7 +1,7 @@
 import type { JsonValue, Op } from '@earendil-works/chord/delta';
 import { copyJson } from '@earendil-works/chord/json';
 import type { EntryRecord } from '@earendil-works/pi-durable';
-import type { AgentWatchEvent } from '~/modules/agents/watch';
+import type { AgentWatchEvent } from '~/modules/agents/watchLines';
 import { Entries, View } from './lockedView';
 
 /** The value with every image the model was sent emptied: a chat shows the file, not its pages. */

@@ -1,5 +1,5 @@
 import { organizations, plugins, serverLicense, users, withOrg, withSystem } from '@erxes/core-db';
-import { count, eq, isNull } from 'drizzle-orm';
+import { count, eq, gte, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { config } from '~/config';
 import { planSource } from '~/extensions/extensions';
@@ -99,6 +99,24 @@ export const fetchLicense = async (now = new Date()) => {
   );
 
   forgetStoredLicense();
+};
+
+/**
+ * Fetches the license unless somebody asked since `started`: a new activation key takes effect with
+ * the deploy that brings it, not at the next daily fetch.
+ */
+export const fetchLicenseSince = async (started: Date) => {
+  if (!config.license.activationKey || planSource()) return;
+
+  const [asked] = await withSystem('erxes license', (tx) =>
+    tx
+      .select({ id: serverLicense.id })
+      .from(serverLicense)
+      .where(gte(serverLicense.checkedAt, started))
+      .limit(1),
+  );
+
+  if (!asked) await fetchLicense();
 };
 
 /** Every day; core also fetches it when it starts. */

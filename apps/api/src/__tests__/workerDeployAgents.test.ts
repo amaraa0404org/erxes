@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { useTestDatabase } from './db';
 import { connectProvider, userTextOf } from './fakeModel';
@@ -16,7 +17,7 @@ describe('an answer during a deploy', { timeout: 120_000 }, () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
-  const { worker, owner, model, deploy, background } = useWorkers(t, { deploys: 3 });
+  const { worker, owner, model, deploy } = useWorkers(t, { deploys: 5 });
 
   let hr: Awaited<ReturnType<typeof pluginApi>>;
 
@@ -43,14 +44,19 @@ describe('an answer during a deploy', { timeout: 120_000 }, () => {
     return asked;
   };
 
-  /** Deploys, and waits until the new deploy's background core runs. */
-  const deployed = async () => {
-    const at = await deploy();
+  /** As `writeLongFirst`, but a restart cuts the long answer off: the second time it is a short one. */
+  const cutOffFirst = () => {
+    const asked: string[] = [];
 
-    await vi.waitFor(async () => expect(await background()).toBe(at), {
-      timeout: 15_000,
-      interval: 300,
+    model().script((request) => {
+      const text = userTextOf(request);
+
+      asked.push(text);
+
+      return asked.length === 1 ? { text: LONG, delayMs: 100 } : { text: `Answer to: ${text}` };
     });
+
+    return asked;
   };
 
   beforeAll(async () => {
@@ -74,7 +80,7 @@ describe('an answer during a deploy', { timeout: 120_000 }, () => {
 
     await agents().pluginSubmit({ ...conversation('two'), text: 'First' });
     await vi.waitFor(() => expect(asked).toHaveLength(1), { timeout: 15_000 });
-    await deployed();
+    await deploy();
     await agents().pluginSubmit({ ...conversation('two'), text: 'Second' });
 
     await vi.waitFor(
@@ -93,12 +99,48 @@ describe('an answer during a deploy', { timeout: 120_000 }, () => {
     const waiting = agents().pluginAsk({ ...conversation('ask'), text: 'First' });
 
     await vi.waitFor(() => expect(asked).toHaveLength(1), { timeout: 15_000 });
-    await deployed();
+    await deploy();
 
     const next = agents().pluginAsk({ ...conversation('ask'), text: 'Second' });
 
     expect((await waiting).answer).toBe(LONG);
     expect((await next).answer).toBe('Answer to: Second');
     expect(asked).toEqual(['First', 'Second']);
+  });
+
+  it('is written again when the deploy restarts its agent, and the plugin hears each once', async () => {
+    const asked = cutOffFirst();
+
+    await agents().pluginSubmit({ ...conversation('cut'), text: 'First' });
+    await vi.waitFor(() => expect(asked).toHaveLength(1), { timeout: 15_000 });
+    await sleep(1000);
+    await deploy({ isAtOnce: true });
+    await agents().pluginSubmit({ ...conversation('cut'), text: 'Second' });
+
+    const answers = [
+      ['core.plugin_agent.finished', 'Answer to: First'],
+      ['core.plugin_agent.finished', 'Answer to: Second'],
+    ];
+
+    await vi.waitFor(() => expect(told('cut')).toEqual(answers), {
+      timeout: 60_000,
+      interval: 500,
+    });
+    // Nothing comes twice: neither the model nor the plugin hears of it again.
+    await sleep(3000);
+    expect(told('cut')).toEqual(answers);
+    expect(asked).toEqual(['First', 'First', 'Second']);
+  });
+
+  it('reaches the plugin that waited as its agent restarted', async () => {
+    const asked = cutOffFirst();
+    const waiting = agents().pluginAsk({ ...conversation('cut-ask'), text: 'First' });
+
+    await vi.waitFor(() => expect(asked).toHaveLength(1), { timeout: 15_000 });
+    await sleep(1000);
+    await deploy({ isAtOnce: true });
+
+    expect((await waiting).answer).toBe('Answer to: First');
+    expect(asked).toEqual(['First', 'First']);
   });
 });

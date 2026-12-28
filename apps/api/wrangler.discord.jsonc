@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "erxes-discord",
+  "main": "src/worker/discord/index.ts",
+  "compatibility_date": "2026-12-01",
+  // Its log lines go to `process.stdout`.
+  "compatibility_flags": ["nodejs_compat"],
+  // Only `/health` answers there: `worker:deploy:discord` and monitoring ask it.
+  "workers_dev": true,
+  "minify": true,
+  "define": { "process.env.NODE_ENV": "\"production\"" },
+  "durable_objects": { "bindings": [{ "name": "DISCORD", "class_name": "Discord" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Discord"] }],
+  // Core says which bots something listens on, and takes what they hear (src/worker/index.ts):
+  // deploy that first.
+  "services": [{ "binding": "CORE", "service": "erxes-core", "entrypoint": "DiscordBridge" }],
+  "version_metadata": { "binding": "VERSION" },
+  "triggers": { "crons": ["* * * * *"] },
+  "vars": {
+    // Where it runs: beside core's own objects, as in wrangler.jsonc.
+    "CORE_LOCATION": "apac-ne",
+  },
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": { "enabled": true, "invocation_logs": false },
+  },
+}

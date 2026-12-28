@@ -27,10 +27,7 @@ describe('live updates on Cloudflare Workers', { timeout: 90_000 }, () => {
   const rooms = useLiveRooms();
   const { t, url, headers, listen, ask, newCustomer, doorbell, cron } = rooms;
 
-  it('reach an organisation’s browsers alone, and never wake the background core', async () => {
-    await rooms.crash();
-    expect(await rooms.isUp()).toBe(false);
-
+  it('reach an organisation’s browsers alone, and never start an agent', async () => {
     const [member, boss] = await Promise.all([listen(), listen({}, t.ids.owner)]);
 
     const stranger = await openStream(url(), await headers(t.ids.otherOwner, t.ids.otherOrg));
@@ -43,7 +40,7 @@ describe('live updates on Cloudflare Workers', { timeout: 90_000 }, () => {
     await rooms.other().customers.create({ firstName: 'Theirs' });
     await vi.waitFor(() => expect(heard(stranger.events)).toHaveLength(1), SOON);
     expect(heard(stranger.events)).not.toContain(topic);
-    expect(await rooms.isUp()).toBe(false);
+    expect(await rooms.agents()).toEqual([]);
 
     await Promise.all([member.close(), boss.close(), stranger.close()]);
     await cron();

@@ -7,7 +7,7 @@ import { config } from '~/config';
 import { useTestDatabase } from './db';
 import { SIGN_IN_PASSWORD, TEST_SIGN_IN_ROLE } from './globalSetup';
 import { verifyEmail } from './people';
-import { hyperdriveTo } from './workers';
+import { hyperdriveTo } from './workerSettings';
 import { PAT_ACME, useWorkspaces } from './workspaces.fixture';
 
 const api = resolve(import.meta.dirname, '../..');

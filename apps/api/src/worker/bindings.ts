@@ -1,8 +1,10 @@
 import type { EmailMessage } from 'cloudflare:email';
 import type { ComputeRunner } from '~/compute/bound';
 import type { FileBucket } from '~/modules/files/r2Storage';
+import type { AgentCalls } from './agents/agentRooms';
 import type { Core } from './core';
-import type { LiveRooms } from './live/rooms';
+import type { LiveRoom, RoomWatcher } from './live/rooms';
+import type { Objects } from './objects';
 
 /** A TCP connection a Worker opened. */
 export interface TunnelConnection {
@@ -27,16 +29,20 @@ export interface Hyperdrive {
 
 /** What wrangler.jsonc binds to core's Worker. */
 export interface CoreEnv {
-  CORE: { getByName: (name: string, options?: { locationHint?: string }) => Core };
-  /** Where the background core starts, e.g. `apac`: the region nearest to Postgres. */
+  CORE: Objects<Core>;
+  /** Each runs one conversation of an agent (`./agents`). */
+  AGENT: Objects<AgentCalls>;
+  /** Tells an agent what is announced (`./doorbell`), in a Worker of its own. */
+  DOORBELL: Objects<RoomWatcher>;
+  /** Where objects start, e.g. `apac`: the region nearest to Postgres. */
   CORE_LOCATION?: string;
   /** `src/compute/worker.ts`, in a Worker of its own. */
   RUNNER: { newUniqueId: () => WeakKey; get: (id: WeakKey) => ComputeRunner };
   /** The rooms browsers listen in (`./live`), in a Worker of their own. */
-  LIVE: LiveRooms;
+  LIVE: Objects<LiveRoom>;
   /** Postgres for requests (deploy/README.md). Tests without one go through the tunnel. */
   HYPERDRIVE?: Hyperdrive;
-  /** Postgres itself, for the background core: it listens, which no pooler passes on. */
+  /** Postgres itself, for a job's statement that takes minutes. */
   POSTGRES: TunnelService;
   /** A transaction pooler in front of it, for requests without `HYPERDRIVE`. */
   POOLER?: TunnelService;
@@ -45,6 +51,8 @@ export interface CoreEnv {
   EMAIL: { send: (message: EmailMessage) => Promise<unknown> };
   /** Workers Analytics Engine: one point for each failure (`~/lib/failures`). */
   FAILURES?: { writeDataPoint: (point: { indexes: [string]; blobs: string[] }) => void };
+  /** Of a server that fetches its license (`./firstLicense.ts`). */
+  ERXES_ACTIVATION_KEY?: string;
   /** The deploy this code came with. */
   VERSION: { id: string; timestamp: string };
 }

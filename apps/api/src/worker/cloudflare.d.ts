@@ -65,10 +65,7 @@ declare module 'cloudflare:email' {
 }
 
 declare module 'cloudflare:node' {
-  /** Hands a request to the `node:http` server listening on `port` in this Worker. */
-  export const handleAsNodeRequest: (port: number, request: Request) => Promise<Response>;
-
-  /** The same as a Worker's own handler. */
+  /** A Worker's handler that hands requests to the `node:http` server listening on `port` in it. */
   export const httpServerHandler: (options: { port: number }) => {
     fetch: (request: Request, env: unknown, context: unknown) => Promise<Response>;
   };

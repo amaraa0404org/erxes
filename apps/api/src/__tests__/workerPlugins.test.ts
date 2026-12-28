@@ -29,7 +29,7 @@ describe('plugins of core on Cloudflare Workers', { timeout: 150_000 }, () => {
 
   afterAll(() => api.close());
 
-  it('get their jobs from the background core, and call back', async () => {
+  it('get their jobs from core’s Worker, and call back', async () => {
     const calledBack: number[] = [];
 
     api.answers.job = async () => {

@@ -11,7 +11,7 @@ const through = (service: TunnelService) =>
   new TunnelSocket(() => service.connect(new URL(config.data.url).host));
 
 /** A connection to Postgres, which this Worker reaches through the tunnel beside it. */
-export const postgres = () => through(env.POSTGRES);
+const postgres = () => through(env.POSTGRES);
 
 /** The settings of every connection. The tunnel and Hyperdrive encrypt the way to Postgres. */
 const settings = (applicationName: string) => ({
@@ -19,16 +19,6 @@ const settings = (applicationName: string) => ({
   ssl: false,
   applicationName,
   onIdleError: (error: Error) => log.warn({ err: error }, 'idle database connection failed'),
-});
-
-/**
- * The background core's connections, straight to Postgres: for its agents, and beside them the one
- * that listens (`serverHub`).
- */
-export const backgroundDb = (): DbOptions => ({
-  ...settings('erxes-core'),
-  stream: postgres,
-  poolMax: 8,
 });
 
 /**

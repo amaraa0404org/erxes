@@ -23,11 +23,13 @@ const keysOfGuest = (guest: Guest) =>
 /** What anyone in a room hears of, in one order: the doorbell finds the room under each. */
 export const keysOf = (guests: Guest[]) => [...new Set(guests.flatMap(keysOfGuest))].toSorted();
 
-/** Under which keys a signal is heard; none for one that is no browser's business. */
+/** Under which keys a signal is heard: browsers' (`keysOfGuest`) and agents' (`keysOfAgent`). */
 export const keysOfSignal = (signal: LiveSignal) => {
   const { o, k } = signal;
 
-  if (k === 'agent-stop' || k === 'agent-evict') return [];
+  if (k === 'agent-stop') return [`agent:${o}:${signal.s}`];
+
+  if (k === 'agent-evict') return [`agents:${o}`];
 
   if (k === 'person')
     return [
@@ -35,7 +37,7 @@ export const keysOfSignal = (signal: LiveSignal) => {
       ...(signal.e === null ? [] : [`email:${signal.e}`]),
     ];
 
-  if (k === 'standing') return [`org:${o}`, `standing:${o}`];
+  if (k === 'standing') return [`org:${o}`, `standing:${o}`, `agents:${o}`];
 
   if (k === 'topic' && signal.t === 'inbox')
     return [`org:${o}`, ...(signal.u ?? []).map((userId) => `member:${o}:${userId}`)];
@@ -82,16 +84,6 @@ export interface LiveRoom {
   /** The doorbell heard nothing for a while, so everyone refetches; or it hears nothing now, and they poll. */
   beginAgain: (heard: Heard) => Promise<Held>;
 }
-
-export interface LiveRooms {
-  getByName: (name: string, options?: { locationHint?: string }) => LiveRoom;
-}
-
-/** The room of this name, near the doorbell: Cloudflare starts an object near its first caller. */
-export const roomNamed = (
-  { LIVE, CORE_LOCATION }: { LIVE: LiveRooms; CORE_LOCATION?: string | undefined },
-  name: string,
-) => LIVE.getByName(name, CORE_LOCATION ? { locationHint: CORE_LOCATION } : {});
 
 /** What rooms call of core (`LiveAuth`). */
 export interface GuestChecks {

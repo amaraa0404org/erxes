@@ -160,8 +160,8 @@ type Connected = Parameters<Pool['connect']>[0];
 /**
  * The pool core queries. A Worker's request may not use a socket another request opened, so inside
  * `perRequest` it connects through a small pool of that request's own, and Hyperdrive keeps the
- * connections to Postgres. Anywhere else (Node, the background Durable Object, scripts, tests) it
- * is one pool, open until `closeDb`.
+ * connections to Postgres. An agent's Durable Object has its own in the same way (`ownConnections`).
+ * Anywhere else (Node, scripts, tests) it is one pool, open until `closeDb`.
  */
 class RequestPool extends Pool {
   private shared: Pool | null = null;
@@ -222,7 +222,7 @@ export const db = (): Db => openScope()?.tx ?? rootDb();
 
 /**
  * Called once at startup (and by tests) before `db()` is used. It forgets the connections made
- * before: a Durable Object that starts anew in the same process can neither use nor end them.
+ * before: `closeDb` ends them first.
  */
 export const configureDb = (next: DbOptions) => {
   processOptions = next;
@@ -272,6 +272,28 @@ export const holdRequestPool = () => {
     request.holds -= 1;
 
     if (!request.holds) await endPool(request);
+  };
+};
+
+/**
+ * Connections of a server that runs beside others in one process, as a Durable Object does: every
+ * `run` shares them, the timers and the work it leaves behind too. They end once nothing holds them
+ * (`holdRequestPool`), and the next one opens new ones.
+ */
+export const ownConnections = (options: DbOptions) => {
+  const own: Request = { options, pool: null, holds: 0 };
+
+  return {
+    run: <T>(work: () => Promise<T>) =>
+      requests.run(own, async () => {
+        const letGo = holdRequestPool();
+
+        try {
+          return await work();
+        } finally {
+          await letGo();
+        }
+      }),
   };
 };
 

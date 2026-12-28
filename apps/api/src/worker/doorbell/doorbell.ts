@@ -3,10 +3,12 @@ import { DurableObject, type DurableObjectState } from 'cloudflare:workers';
 import { withoutValues } from '@erxes/plugin-sdk/logger';
 import type { PgBoss } from 'pg-boss';
 import type { Known } from '~/modules/live/recent';
-import { roomNamed, type RoomWatcher } from '../live/rooms';
+import { objectOfRoom } from '../agents/agentRooms';
+import { callsOf } from '../calls';
+import type { RoomWatcher } from '../live/rooms';
+import { objectNamed } from '../objects';
 import { TICK_MS, tickWatch } from '../tick';
 import type { DoorbellEnv } from './bindings';
-import { callsOf } from './calls';
 import { dispatcher } from './dispatch';
 import { fanOut } from './fanOut';
 import { log } from './log';
@@ -30,8 +32,9 @@ interface Started {
 /**
  * The one object that stays connected to Postgres on Workers: it hears when a job is added, claims
  * it and has core's Worker run it (`JobWorker`), and hears what `core_live` announces, which it
- * passes on to the rooms that browsers listen in (`Live`). It runs no job and holds no code of
- * core's, so it is small and a job that breaks its Worker leaves it be.
+ * passes on to the rooms that browsers listen in (`Live`) and to the agents that are open (`Agent`).
+ * It runs no job and holds no code of core's, so it is small and a job that breaks its Worker leaves
+ * it be.
  *
  * An alarm keeps it running, and cron starts it after a crash or a deploy.
  */
@@ -46,7 +49,7 @@ export class Doorbell extends DurableObject implements RoomWatcher {
   /** Notices that it ticks no more. */
   private readonly nextTick = tickWatch();
   private readonly calls = callsOf(() => this.tickIn(0));
-  /** The browsers' rooms, which hear what it hears. */
+  /** The browsers' rooms and the open agents, which hear what it hears. */
   private readonly rooms: ReturnType<typeof fanOut>;
 
   constructor(
@@ -55,11 +58,15 @@ export class Doorbell extends DurableObject implements RoomWatcher {
   ) {
     super(ctx, bound);
 
-    const { LIVE, CORE_LOCATION } = bound;
-
     this.rooms = fanOut({
       storage: ctx.storage.kv,
-      roomNamed: (name) => roomNamed({ LIVE, CORE_LOCATION }, name),
+      roomNamed: (name) => {
+        const agent = objectOfRoom(name);
+
+        return agent === null
+          ? objectNamed(bound.LIVE, name, bound.CORE_LOCATION)
+          : objectNamed(bound.AGENT, agent, bound.CORE_LOCATION);
+      },
       calls: this.calls,
     });
   }

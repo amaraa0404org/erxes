@@ -1,5 +1,6 @@
 import type { DurableObjectState } from 'cloudflare:workers';
 import type { LiveSignal } from '~/modules/live/signals';
+import { isFor } from '../agents/agentRooms';
 import { keysOfSignal } from '../live/rooms';
 
 type Storage = DurableObjectState['storage']['kv'];
@@ -50,7 +51,6 @@ export const roomIndex = (storage: Storage) => {
     add(key.slice(PREFIX.length), keys);
 
   return {
-    size: () => rooms.size,
     names: () => [...rooms.keys()],
     /** Which time it is that the room says it is here; undefined for one that isn't. */
     turnOf: (name: string) => rooms.get(name)?.turn,
@@ -70,6 +70,10 @@ export const roomIndex = (storage: Storage) => {
     },
     /** The rooms that hear of a signal. */
     hearing: (signal: LiveSignal) =>
-      new Set(keysOfSignal(signal).flatMap((key) => [...(hearing.get(key) ?? [])])),
+      new Set(
+        keysOfSignal(signal)
+          .flatMap((key) => [...(hearing.get(key) ?? [])])
+          .filter((name) => isFor(signal, name)),
+      ),
   };
 };

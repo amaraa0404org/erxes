@@ -1,8 +1,9 @@
 import type { FileBucket } from '~/modules/files/r2Storage';
 import type { ComputeRunner } from '~/compute/bound';
 import type { SendMail } from '~/modules/email/cloudflareMail';
-import type { HandMessage, submitMessage } from '~/modules/agents/agentRun';
-import type { recoverAgents } from '~/modules/agents/recovery';
+import type { Conversation } from '~/modules/agents/agentHost';
+import type { AgentObject } from '~/modules/agents/agentObject';
+import type { HandMessage } from '~/modules/agents/agentRun';
 
 /** Core runs as a Cloudflare Worker (`src/worker`), not in Node. */
 export const onWorkers = navigator.userAgent === 'Cloudflare-Workers';
@@ -28,14 +29,13 @@ interface Bindings {
   argon2id?: Argon2id;
   /** Has a Worker go on with work after its answer (`~/lib/afterAnswer`). */
   waitUntil?: (work: Promise<unknown>) => void;
-  /** `submitMessage` on the server that runs agents, for a request in one that doesn't. */
-  submitMessage?: typeof submitMessage;
-  /** `recoverAgents` there. */
-  recoverAgents?: typeof recoverAgents;
-  /** The name this server's leases carry, by which others reach it (`agentServer`). */
-  server?: () => string;
-  /** Hands messages to the server a lease names; null when nobody can reach it. */
-  agentServer?: (owner: string) => HandMessage | null;
+  /** The Durable Object that runs a conversation (`src/worker/agents/agent.ts`). */
+  agentObject?: (conversation: Conversation) => AgentObject;
+  /**
+   * Hands messages to the server a lease names: the background core of the deploy before agents had
+   * objects of their own, while it ends what it began. Null when the lease is another's.
+   */
+  leaseHolder?: (owner: string) => HandMessage | null;
   /** Counts what fails, by organisation (`~/lib/failures`). */
   countFailure?: (failure: { orgId: string; path: string; code: string }) => void;
 }

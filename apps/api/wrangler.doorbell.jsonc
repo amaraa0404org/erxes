@@ -15,6 +15,8 @@
       { "name": "DOORBELL", "class_name": "Doorbell" },
       // The rooms browsers listen in (src/worker/live), which it tells what changed.
       { "name": "LIVE", "class_name": "Live", "script_name": "erxes-live" },
+      // Core's agents, of which it tells the open ones (src/worker/agents).
+      { "name": "AGENT", "class_name": "Agent", "script_name": "erxes-core" },
     ],
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Doorbell"] }],

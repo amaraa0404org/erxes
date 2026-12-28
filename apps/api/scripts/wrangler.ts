@@ -91,12 +91,23 @@ export const requireHyperdrive = (config: string) => {
   );
 };
 
-/** The Worker of browsers' live updates. */
+/** Core's own Worker. */
+export const CORE = 'erxes-core';
+
+/**
+ * The Workers core is bound to, and they to core. `firstConfig` is for their very first deploy, bound
+ * to nothing: core can only be bound to them after.
+ */
 export const LIVE = {
   name: 'erxes-live',
   config: 'wrangler.live.jsonc',
-  /** Its very first deploy, bound to nothing: core and the doorbell can only be bound to it after. */
   firstConfig: 'wrangler.live-first.jsonc',
+};
+
+export const DOORBELL = {
+  name: 'erxes-doorbell',
+  config: 'wrangler.doorbell.jsonc',
+  firstConfig: 'wrangler.doorbell-first.jsonc',
 };
 
 /** Cloudflare's code for a Worker that was never deployed. */

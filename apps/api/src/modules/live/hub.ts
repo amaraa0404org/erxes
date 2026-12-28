@@ -1,5 +1,4 @@
 import { EventEmitter } from 'node:events';
-import type { Duplex } from 'node:stream';
 import { inRequest, sslOptions } from '@erxes/core-db';
 import { config } from '~/config';
 import { serverState } from '~/lib/serverState';
@@ -10,18 +9,11 @@ import { parseSignal } from './signals';
 
 const log = logger.child({ component: 'live' });
 
-/** Where to LISTEN, and the socket to reach it through (`DbOptions.stream`). */
-interface ListenOptions {
-  url?: string;
-  stream?: () => Duplex;
-}
-
 /**
  * One LISTEN connection per API server, shared by every open stream:
  * `signal` for each committed change, `state` when the connection is up or lost, `resync` after a
- * reconnect (notifications sent meanwhile were missed, so clients refetch), `moved` when newer
- * servers took over, and browsers should follow those. On Workers the background Durable Object is
- * the one that listens (`src/worker/core.ts`).
+ * reconnect (notifications sent meanwhile were missed, so clients refetch). On Workers the doorbell
+ * listens instead (`src/worker/doorbell`), and tells browsers' rooms and the agents.
  */
 class LiveHub extends EventEmitter {
   connected = false;
@@ -33,7 +25,7 @@ class LiveHub extends EventEmitter {
   /** Something may have been said that it didn't hear. */
   private isBehind = false;
 
-  start({ url = config.live.listenUrl, stream }: ListenOptions = {}) {
+  start({ url = config.live.listenUrl }: { url?: string } = {}) {
     if (!url) {
       log.info('live updates: off (no listen connection; browsers poll)');
 
@@ -44,7 +36,6 @@ class LiveHub extends EventEmitter {
       {
         connectionString: url,
         ssl: sslOptions(config.data),
-        ...(stream ? { stream } : {}),
         application_name: 'erxes-core-live',
       },
       {

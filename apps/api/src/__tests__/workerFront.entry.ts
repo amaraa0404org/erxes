@@ -7,7 +7,12 @@ import { type TestDeploys, ToldDeploys } from './workerDeployed';
 const Service = z.custom<{ fetch: (request: Request) => Promise<Response> }>();
 
 const bound = z
-  .looseObject({ TEST_DEPLOYS: z.coerce.number(), DOORBELL: Service, LIVE: Service })
+  .looseObject({
+    TEST_DEPLOYS: z.coerce.number(),
+    DOORBELL: Service,
+    LIVE: Service,
+    DISCORD: Service.optional(),
+  })
   .parse(env);
 
 const workerOf = (index: number) => Service.parse(bound[`DEPLOY_${index}`]);
@@ -16,6 +21,7 @@ const workerOf = (index: number) => Service.parse(bound[`DEPLOY_${index}`]);
 const BEHIND = new Map([
   ['/__doorbell', bound.DOORBELL],
   ['/__live', bound.LIVE],
+  ['/__discord', bound.DISCORD],
 ]);
 
 let deploys: TestDeploys | null = null;
@@ -25,7 +31,7 @@ const tell = async (next: TestDeploys) => {
   const workers = Array.from({ length: bound.TEST_DEPLOYS }, (_, index) => workerOf(index));
 
   await Promise.all(
-    [...workers, bound.DOORBELL].map((worker) =>
+    [...workers, bound.DOORBELL, ...(bound.DISCORD ? [bound.DISCORD] : [])].map((worker) =>
       worker.fetch(
         new Request('https://core/__deploys', { method: 'POST', body: JSON.stringify(next) }),
       ),
@@ -56,21 +62,11 @@ export default {
     if (!deploys) return new Response('nothing is deployed', { status: 503 });
 
     const { times } = deploys;
-    const runs = times.length - 1;
     const asked = times.indexOf(searchParams.get('of') ?? '');
 
     // As web's own Worker: core hears when the browser leaves.
-    const answer = await workerOf(asked < 0 ? runs : asked).fetch(
+    return workerOf(asked < 0 ? times.length - 1 : asked).fetch(
       new Request(request, { signal: request.signal }),
     );
-
-    if (answer.status === 101 || answer.headers.has('x-test-deploy')) return answer;
-
-    // The background core names its own deploy, which may be the one before.
-    const named = new Response(answer.body, answer);
-
-    named.headers.set('x-test-deploy', times[runs] ?? '');
-
-    return named;
   },
 };

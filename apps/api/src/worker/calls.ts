@@ -1,8 +1,11 @@
 /**
  * Cloudflare lets one event of an object call other Workers 32 times, and counts what its background
- * work calls on its newest event. The rest are for asking the version and the queues.
+ * work calls on its newest event. The rest are for what each tick asks of core.
  */
 const CALLS_PER_EVENT = 24;
+
+/** Why no call goes out any more. */
+const ENDS = 'another copy of this object runs instead';
 
 interface Waiter {
   go: () => void;
@@ -10,8 +13,9 @@ interface Waiter {
 }
 
 /**
- * Lets the jobs' calls through while the newest event has some left. Then `nextEvent` asks for
- * another event, as an alarm at once, and the calls after it wait for that (`renew`).
+ * Lets the calls of an object's background work through while the newest event has some left. Then
+ * `nextEvent` asks for another event, as an alarm at once, and the calls after it wait for that
+ * (`renew`).
  */
 export const callsOf = (nextEvent: () => void) => {
   const waiting = new Set<Waiter>();
@@ -48,7 +52,7 @@ export const callsOf = (nextEvent: () => void) => {
     take: async (signal: AbortSignal) => {
       signal.throwIfAborted();
 
-      if (isStopped) throw new Error('the doorbell ends');
+      if (isStopped) throw new Error(ENDS);
 
       if (left > 0) left -= 1;
       else await wait(signal);
@@ -79,7 +83,7 @@ export const callsOf = (nextEvent: () => void) => {
       isStopped = true;
       left = 0;
       waiting.clear();
-      refused.forEach(({ refuse }) => refuse(new Error('the doorbell ends')));
+      refused.forEach(({ refuse }) => refuse(new Error(ENDS)));
     },
   };
 };

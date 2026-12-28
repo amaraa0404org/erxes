@@ -1,4 +1,5 @@
 import type { CoreEnv } from '../bindings';
+import type { Objects } from '../objects';
 import type { GuestChecks, RoomWatcher } from './rooms';
 
 /**
@@ -6,7 +7,7 @@ import type { GuestChecks, RoomWatcher } from './rooms';
  * and the doorbell need before they can be bound to it (deploy/README.md).
  */
 export interface LiveEnv extends Pick<CoreEnv, 'CORE_LOCATION'> {
-  DOORBELL?: { getByName: (name: string, options?: { locationHint?: string }) => RoomWatcher };
+  DOORBELL?: Objects<RoomWatcher>;
   /** Core's `LiveAuth`. */
   AUTH?: GuestChecks;
 }

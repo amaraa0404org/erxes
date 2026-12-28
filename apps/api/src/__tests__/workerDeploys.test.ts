@@ -21,7 +21,7 @@ describe('a deploy', { timeout: 120_000 }, () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
-  const { worker, owner, model, deploy, cron, crash, background } = useWorkers(t, { deploys: 7 });
+  const { worker, owner, model, deploy, cron, crash, doorbell } = useWorkers(t, { deploys: 6 });
 
   const jobs = { started: [] as string[], ended: 0 };
 
@@ -97,9 +97,9 @@ describe('a deploy', { timeout: 120_000 }, () => {
   const listen = async () =>
     openStream(worker.url('/core/v1/stream'), worker.headers(await t.token(t.ids.member)));
 
-  /** The background core of the deploy made then has taken over. */
+  /** The doorbell gives its jobs to the deploy made then. */
   const settles = (at: string) =>
-    vi.waitFor(async () => expect(await background()).toBe(at), {
+    vi.waitFor(async () => expect(await doorbell()).toMatchObject({ jobs: `version of ${at}` }), {
       timeout: 30_000,
       interval: 500,
     });
@@ -233,22 +233,25 @@ describe('a deploy', { timeout: 120_000 }, () => {
     expect(told).toEqual(['hello']);
   });
 
-  it('is what answers at once, also while its background core starts on the old code', async () => {
+  it('is what answers at once, also while an agent goes on with the old code', async () => {
+    model().script(() => ({ text: LONG, delayMs: 100 }));
+
+    const { threadId } = await owner().assistant.send({
+      model: 'kimi-k3',
+      message: userMessage('Go'),
+    });
+
     const calling = keepCalling('lagging');
-    const version = `version of ${await deploy({ lags: true })}`;
+    const version = `version of ${await deploy()}`;
 
     expect(await (await fetch(worker.url('/core/health'))).json()).toEqual({
       running: true,
       version,
     });
-    await sleep(4000);
 
-    expect(await background()).not.toBeNull();
+    const view = await follow(owner(), threadId, (seen) => textOf(seen).includes('w59'));
 
-    const next = await deploy();
-
-    await cron();
-    await settles(next);
+    expect(textOf(view)).toBe(LONG);
 
     const { failed, slowest, writes, names } = await calling.stop();
 
@@ -257,11 +260,11 @@ describe('a deploy', { timeout: 120_000 }, () => {
     expect(new Set(names).size).toBe(writes);
   });
 
-  it('leaves it so too when its background core crashes', async () => {
-    expect(await toldThrough(crash)).toEqual(['hello']);
+  it('leaves it so too when its agents crash', async () => {
+    expect(await toldThrough(() => crash())).toEqual(['hello']);
   });
 
-  it('lets a new message into a conversation the old core still has open', async () => {
+  it('lets a new message into a conversation an agent on the old code still has open', async () => {
     model().script(() => ({ text: 'First.' }));
 
     const { threadId } = await owner().assistant.send({

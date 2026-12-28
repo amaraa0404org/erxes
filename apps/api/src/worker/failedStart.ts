@@ -15,7 +15,7 @@ export const loaded = async <T>(load: () => Promise<T>) => {
 };
 
 /** Logs why a core can't start. Settings nobody can read stop the logger too. */
-export const logFailedStart = async (reason: unknown) => {
+const logFailedStart = async (reason: unknown) => {
   const core = await import('~/logger').catch(() => null);
 
   if (core) {

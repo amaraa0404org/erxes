@@ -12,11 +12,12 @@ import { config } from '~/config';
 import { fail, passedError } from '~/http/errors';
 import { fixedWindow } from '~/http/rateLimit';
 import { bindings } from '~/lib/platform';
-import { serverState } from '~/lib/serverState';
 import { requireOpen } from '~/modules/plans/standing';
 import type { Agent, AgentScope, NamedAgent } from './agent';
+import { agentAway } from './agentHost';
+import type { AgentObject } from './agentObject';
 import { runEntries, shownBlocks } from './blocks';
-import { isAtWork, runsElsewhere, withHarness } from './host';
+import { withHarness } from './host';
 import { agentNamed } from './names';
 import { storageKeyOf } from './openHarness';
 import { handOffOf, modelOf, replyOf, runFailureText, whenUnanswered } from './runs';
@@ -55,7 +56,7 @@ interface Outcome {
   run: EntryRecord[];
 }
 
-/** Hands a message to the server that holds its conversation; null when that let go of it. */
+/** Hands a message to the server a lease names; null when no agent works in its conversation there. */
 export type HandMessage = (
   message: AgentMessage,
   waits: boolean,
@@ -100,36 +101,10 @@ const submitHere = async (agent: Agent, message: AgentMessage, waits: boolean) =
   return outcome;
 };
 
-/** A message from a server that couldn't open its conversation: this one takes it while an agent works there. */
-export const takeMessage: HandMessage = async (message, waits) => {
-  const agent = agentNamed(message.agent);
-
-  return (await isAtWork(storageKeyOf(agent, message.scope.key)))
-    ? { outcome: await submitHere(agent, message, waits) }
-    : null;
-};
-
 /** How often, and how far apart, a conversation another server just let go of is tried. */
 const TRIES = 5;
 
 const TRY_AGAIN_MS = 200;
-
-/** How many callers wait here for an answer another server's agent writes. */
-const waiting = serverState(() => ({ count: 0 }));
-
-export const awaitsAgents = () => waiting().count > 0;
-
-const handTo = async (hand: HandMessage, message: AgentMessage, waits: boolean) => {
-  const callers = waiting();
-
-  callers.count += 1;
-
-  try {
-    return await hand(message, waits);
-  } finally {
-    callers.count -= 1;
-  }
-};
 
 /** Submits the message here, or on the server whose agent works in its conversation now. */
 const submitNear = async (
@@ -143,12 +118,12 @@ const submitNear = async (
   } catch (error) {
     const hand =
       error instanceof StorageBusy && error.owner !== null
-        ? bindings().agentServer?.(error.owner)
+        ? bindings().leaseHolder?.(error.owner)
         : null;
 
     if (!hand || tries <= 1) throw error;
 
-    const taken = await handTo(hand, message, waits);
+    const taken = await hand(message, waits);
 
     if (taken) return taken.outcome;
   }
@@ -158,13 +133,13 @@ const submitNear = async (
   return submitNear(agent, message, waits, tries - 1);
 };
 
-/** What `submitMessage` answers. An error loses its kind on its way to a Worker's request. */
+/** What `submitMessage` answers. An error loses its kind on its way out of an object. */
 export type Submitted =
   | { outcome: Outcome | null }
   | { busy: string }
   | { refused: ReturnType<ORPCError<string, unknown>['toJSON']> };
 
-/** Submits a message for a Worker's request, which runs no agents itself. */
+/** Submits a message in the object of its conversation, for whoever asked that (`AgentObject`). */
 export const submitMessage = async (message: AgentMessage, waits: boolean): Promise<Submitted> => {
   try {
     return { outcome: await submitNear(agentNamed(message.agent), message, waits) };
@@ -177,10 +152,8 @@ export const submitMessage = async (message: AgentMessage, waits: boolean): Prom
   }
 };
 
-const submitFar = async (message: AgentMessage, waits: boolean) => {
-  const submitted = await bindings().submitMessage?.(message, waits);
-
-  if (!submitted) throw new Error('no server runs agents for this one');
+const submitFar = async (away: AgentObject, message: AgentMessage, waits: boolean) => {
+  const submitted = await away.submitMessage(message, waits);
 
   if ('busy' in submitted) throw new StorageBusy(submitted.busy);
 
@@ -193,10 +166,16 @@ const submitFar = async (message: AgentMessage, waits: boolean) => {
  * Submits the message where its conversation is, so one during an answer waits its turn there.
  * Rejects with `StorageBusy` when that server can't be reached.
  */
-const submit = (message: AgentMessage, waits: boolean) =>
-  runsElsewhere()
-    ? submitFar(message, waits)
-    : submitNear(agentNamed(message.agent), message, waits);
+const submit = (message: AgentMessage, waits: boolean) => {
+  const { agent, scope } = message;
+
+  const away = agentAway({
+    orgId: scope.orgId,
+    storageKey: storageKeyOf({ name: agent }, scope.key),
+  });
+
+  return away ? submitFar(away, message, waits) : submitNear(agentNamed(agent), message, waits);
+};
 
 const answered = async (message: AgentMessage) => {
   const outcome = await submit(message, true);

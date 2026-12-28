@@ -3,7 +3,7 @@ import { copyJson } from '@earendil-works/chord/json';
 import type { ConversationView, EntryRecord } from '@earendil-works/pi-durable';
 import { AssistantEntry } from '@erxes/core-contract/assistantEntries';
 import { z } from 'zod';
-import type { AgentWatchEvent } from '~/modules/agents/watch';
+import type { AgentWatchEvent } from '~/modules/agents/watchLines';
 import { isModelSelectionLocked, redactIdentity } from './locked';
 
 const NAMED = new Set([

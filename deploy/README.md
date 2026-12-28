@@ -84,9 +84,9 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
   wrangler hyperdrive create erxes-core --service-id <postgres-service> --database erxes \
     --user erxes_app --password <password> --caching-disabled --origin-connection-limit 40
   ```
-  Live updates hold no connection. The background core and the doorbell connect to Postgres
-  themselves, through `POSTGRES`, for `LISTEN`: up to 9 connections for the first, as many again for up to two hours after a deploy, and 7
-  for the second. Deleting a workspace takes one more.
+  Live updates and Discord hold no connection. An agent's conversation takes up to 4 of them while it is
+  open, and none a minute after its last use. The doorbell connects to Postgres itself, through
+  `POSTGRES`, for `LISTEN`: up to 7 connections. Deleting a workspace takes one more.
 - **Files**: `wrangler r2 bucket create erxes-files`.
 - **Email**: `wrangler email sending enable <domain>`, then in `apps/api/wrangler.jsonc` a
   `send_email` binding named `EMAIL`, `EMAIL_DRIVER=cloudflare` and an `EMAIL_FROM` on that domain.
@@ -95,7 +95,7 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
   `erxes_failures`: the organisation (`index1`), the procedure, route or queue (`blob1`) and the code
   (`blob2`). Turn Analytics Engine on once in the dashboard, or take the binding `FAILURES` out.
 - **Core**: set `APP_URL` in `apps/api/wrangler.jsonc`, and `CORE_LOCATION` to the region nearest to
-  Postgres, where the background core starts. Smart Placement moves requests there by itself. Run
+  Postgres, where agents run. Smart Placement moves requests there by itself. Run
   `pnpm db:migrate` from a computer that
   reaches Postgres, then `pnpm --filter @erxes/api worker:deploy --secrets-file <file>`. The file
   holds `DATA_URL` (as `erxes_app`, any host name), `CORE_JWT_SECRET`, `CORE_ENCRYPTION_KEY`,
@@ -109,8 +109,14 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
 - **Live updates**: `erxes-live` holds browsers' WebSockets. Put core's `CORE_LOCATION` in
   `apps/api/wrangler.live.jsonc`, and after the doorbell run
   `pnpm --filter @erxes/api worker:deploy:live`. It needs no secrets. Core and the doorbell are bound to
-  it and it to them, so the first `worker:deploy` puts an empty one there (`wrangler.live-first.jsonc`);
-  until the last step browsers poll every 30 seconds.
+  it and it to them, so the first `worker:deploy` puts an empty one there (`wrangler.live-first.jsonc`),
+  and an empty doorbell (`wrangler.doorbell-first.jsonc`); until the last step browsers poll every 30
+  seconds.
+- **Discord**: `erxes-discord` keeps the bots' connections. Put core's `CORE_LOCATION` in
+  `apps/api/wrangler.discord.jsonc`, and after core run
+  `pnpm --filter @erxes/api worker:deploy:discord`. It needs no secrets: core hands it the bots' tokens.
+  It connects a bot within a minute of the first automation or chat bridge that listens on it, and
+  sleeps while none does. Without this Worker nothing is heard from Discord; sending still works.
 - **Web**: `wrangler r2 bucket create erxes-web-builds`, then
   `wrangler r2 bucket lifecycle add erxes-web-builds old-builds --expire-days 30`: tabs that stay open
   through a deploy get their build's scripts from it, for that long. Then
@@ -128,30 +134,34 @@ Everything but Postgres can run on Workers: web, core, `compute` and the plugins
 - **Plugins**: each plugin's `README.md`. Each has a Hyperdrive of its own, with the plugin's role
   and `--caching-disabled`.
 - Starting a plugin takes more than the 10 ms of CPU the free Workers plan gives a request.
-- **Again**: deploy at any time. The new version answers requests at once. Its background core takes over
-  agents within a minute, and the one before finishes what it began, for up to two hours. Live updates
-  go on. The doorbell has jobs run by the new version at once and works its queues within half a minute:
+- **Again**: deploy at any time. The new version answers requests at once, and runs each conversation that
+  isn't open. An agent at work finishes on the version before, for up to two hours. Live updates and
+  Discord go on. The doorbell has jobs run by the new version at once and works its queues within half a minute:
   deploy it again only when `apps/api/src/worker/doorbell`, `src/modules/jobs/queues.ts` or
   `src/modules/live` changed. Jobs that run while it is deployed are tried again once their queue's time
   is over, and browsers refetch once it is back. Deploy `erxes-live` again when `apps/api/src/worker/live`
-  or `src/modules/live` changed: every browser then connects anew, within 3 seconds. A migration must suit the running code too: it is applied before the deploy.
+  or `src/modules/live` changed: every browser then connects anew, within 3 seconds. Deploy
+  `erxes-discord` again when `apps/api/src/worker/discord` or `discordSessions.ts` changed: what is said
+  in Discord during those seconds is not heard. A migration must suit the running code too: it is applied before the deploy.
 - **A core that can't answer** undoes itself: `worker:deploy` waits until `/core/health` at web's address
   says `running` for the new version: it loaded and reached Postgres. After a minute it puts core and
   `compute` back, says why and fails; people get errors until then. When somebody else has deployed
   since, it leaves theirs alone. `--only-core` leaves `compute` as it is.
-- **Going back** later: `wrangler rollback <version>` in `apps/api`, whose `wrangler.jsonc` gives the
-  background core its time. The older version works again within three minutes, and keeps at it.
+- **Going back** later: `wrangler rollback <version>` in `apps/api`, to one since agents have objects of
+  their own (`v2` in `wrangler.jsonc`'s `migrations`). Cloudflare puts none back from before that: deploy
+  the older code again, with `v2`, the binding `AGENT` and the export `Agent` left in, and delete
+  `erxes-discord` so that no bot is connected twice. Such a core works again within three minutes.
   One from before the doorbell runs the jobs itself, and the doorbell then claims none. With one from
   before `erxes-live` browsers of today's web poll: put web back too, and they have live updates again.
-  To a version without `/core/health`, add `--durable-objects-code-update-mode immediate`: it doesn't
-  know about deploys, and the newer background core would go on beside it. The sign-in server can't go
+  The sign-in server can't go
   back to a version that ran in a Durable Object: deploy that code again instead.
-- **Watch `/core/health`**: it answers 503 when requests can't reach Postgres. A background core that
+- **Watch `/core/health`**: it answers 503 when requests can't reach Postgres. An agent that
   can't start shows in the log (`a core could not start`), not here. The doorbell's own `/health`, on
-  the address `worker:deploy:doorbell` prints, answers 503 while no jobs are claimed.
+  the address `worker:deploy:doorbell` prints, answers 503 while no jobs are claimed, and
+  `erxes-discord`'s while core doesn't say who listens.
 - **Logs**: read the stored ones (Observability in Cloudflare's dashboard). `wrangler tail` and the
   dashboard's live view count as a code update, once when they start and once when they stop: two hours
-  after each, the background core that ran then starts anew. `worker:deploy` listens only when the new
+  after each, the agents that ran then start anew, and go on where they were. `worker:deploy` listens only when the new
   version hasn't answered within 20 seconds.
 
 ## Updating
