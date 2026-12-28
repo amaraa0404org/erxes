@@ -30,7 +30,7 @@ const destination = (
   headers: Record<string, string>,
   { path = '', ...changed }: Partial<RouteSettings> & { path?: string } = {},
 ) =>
-  coreFor(new Request(`https://erxes.example/core/v1/auth/me${path}`, { headers }), {
+  coreFor(new Request(new URL(path, 'https://erxes.example/core/v1/auth/me'), { headers }), {
     ...settings,
     ...changed,
   });
@@ -41,6 +41,10 @@ const person = async (headers: Record<string, string> = {}) => ({
   cookie: `${WORKSPACES_COOKIE}=${await cookie([OURS])}`,
   ...headers,
 });
+
+/** The headers of a call the page at `referer` makes. */
+const personAt = (referer: string, headers: Record<string, string> = {}) =>
+  person({ 'x-forwarded-host': 'erxes.example', referer, ...headers });
 
 const ours = () => signAccessToken('member1', OURS);
 
@@ -56,6 +60,27 @@ describe('the core a person’s call goes to', () => {
   it('is the named workspace’s, in a header or in the address', async () => {
     expect(await coreOf(await person({ 'x-erxes-org': OURS }))).toBe(`org:${OURS}`);
     expect(await coreOf(await person(), { path: `?erxesOrg=${OURS}` })).toBe(`org:${OURS}`);
+  });
+
+  it('is the one of the page the call comes from, when it names none', async () => {
+    const page = `/o/${OURS}/sales/deals`;
+
+    expect(await coreOf(await personAt(`https://erxes.example${page}`))).toBe(`org:${OURS}`);
+    // A proxy may leave the port out.
+    expect(await coreOf(await personAt(`https://erxes.example:8443${page}`))).toBe(`org:${OURS}`);
+    expect(await coreOf(await personAt('https://erxes.example/profile'))).toMatch(/^public:/);
+    expect(await coreOf(await personAt(`https://elsewhere.example${page}`))).toMatch(/^public:/);
+    expect(
+      await coreOf(await personAt(`https://erxes.example${page}`, { 'x-erxes-org': NOT_OURS })),
+    ).toMatch(/^public:/);
+  });
+
+  // A workspace's core hears nothing of the others (`liveRelay.ts`).
+  it('is a public one for what the person asks as themselves, whatever the page', async () => {
+    const headers = await personAt(`https://erxes.example/o/${OURS}/inbox`);
+
+    expect(await coreOf(headers, { path: '/core/v1/personal/stream' })).toMatch(/^public:/);
+    expect(await coreOf(headers, { path: '/core/v1/x/marketplace/front' })).toMatch(/^public:/);
   });
 
   it('is a public one for a workspace the cookie does not have, or none', async () => {
@@ -95,6 +120,16 @@ describe('the core a member’s call goes to', () => {
     expect(await coreOf({ cookie: await both(), 'x-erxes-org': OURS })).toBe(`org:${OURS}`);
     expect(await coreOf({ cookie: await both(), 'x-erxes-org': NOT_OURS })).toBe(`org:${NOT_OURS}`);
     expect(await coreOf({ cookie: await both() })).toMatch(/^org:/);
+
+    const fromPageOf = async (org: string) =>
+      coreOf({
+        cookie: await both(),
+        'x-forwarded-host': 'erxes.example',
+        referer: `https://erxes.example/o/${org}/sales`,
+      });
+
+    expect(await fromPageOf(OURS)).toBe(`org:${OURS}`);
+    expect(await fromPageOf(NOT_OURS)).toBe(`org:${NOT_OURS}`);
     // A page of none is the person's, when the browser has their account too.
     expect(
       await coreOf({ cookie: `${await both()}; ${WORKSPACES_COOKIE}=${await cookie([OURS])}` }),

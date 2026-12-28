@@ -22,7 +22,7 @@ import { portalClaimsOfCall } from '~/modules/customerAuth/portalCalls';
 import { customerOfToken } from '~/modules/customerAuth/customerSessions';
 import { config } from '~/config';
 import { personAtWork, personOfCookie } from '~/http/accountSession';
-import { requestedOrg, workspaceUnavailable } from '~/http/requestedOrg';
+import { orgOfCall, requestedOrg, workspaceUnavailable } from '~/http/requestedOrg';
 import { accessible, enterWorkspace } from '~/modules/personal/membership';
 
 declare global {
@@ -293,7 +293,7 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
 
   const bearer = bearerOf(req);
   const typ = bearer ? typOf(bearer) : undefined;
-  const target = requestedOrg(req);
+  const target = bearer ? requestedOrg(req) : orgOfCall(req);
 
   // An extension's page about the whole server: the person, in no workspace.
   if (config.auth.multiOrg && req.path.startsWith('/x/') && !bearer && !target) {
@@ -372,9 +372,7 @@ const memberIn = (claims: SessionClaims) => ({
 export const sessionClaims = async (req: Request) => {
   const bearer = bearerOf(req);
 
-  const claims = bearer
-    ? await accessClaimsOf(bearer)
-    : await memberSessionOf(req, requestedOrg(req));
+  const claims = bearer ? await accessClaimsOf(bearer) : await memberSessionOf(req, orgOfCall(req));
 
   return claims && memberIn(claims);
 };

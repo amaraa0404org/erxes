@@ -12,6 +12,7 @@ import { recordAudit } from '~/modules/audit/audit.service';
 import { requireOpenDoor, standingOf } from '~/modules/plans/doors';
 import { downloadUrlOf, readyFile } from './files.service';
 import { contentDisposition } from './disposition';
+import { addressElsewhere } from './fileWorkspace';
 import { type FileGrant, readGrant } from './grants';
 import { servedStorage } from './storage';
 
@@ -97,12 +98,19 @@ signedFilesRouter.get('/:token', async (req, res) => {
 /**
  * `GET /core/v1/files/:id/download` for signed-in members and plugins: a
  * stable address (for `<img src>`, links) that checks access, then redirects
- * to a short-lived storage link. `?download=1` saves instead of showing.
+ * to a short-lived storage link. `?download=1` saves instead of showing. A link that names no
+ * workspace is answered in the one of the person's that has the file.
  */
 export const downloadRouter = Router();
 
 downloadRouter.get('/files/:id/download', async (req, res) => {
   await enforceKeyAccess('files.get');
+
+  res.setHeader('Cache-Control', 'private, no-store');
+
+  const elsewhere = await addressElsewhere(req, req.params.id);
+
+  if (elsewhere) return res.redirect(302, elsewhere);
 
   const url = await withOrg(requestOrgId(), async (tx) => {
     const row = await readyFile(tx, req.params.id);
@@ -122,8 +130,7 @@ downloadRouter.get('/files/:id/download', async (req, res) => {
     return address;
   });
 
-  res.setHeader('Cache-Control', 'private, no-store');
-  res.redirect(302, url);
+  return res.redirect(302, url);
 });
 
 const PublicId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);

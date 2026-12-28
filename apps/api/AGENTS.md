@@ -93,8 +93,8 @@ automation webhooks). Code that only one deployment needs is an extension (`src/
   `src/lib/coreKey.ts` derives the keys that sign links, from the same setting: a link that is kept
   somewhere (an email, another service) is signed and checked with `coreSigner`, so retired keys count.
 - A browser holds one session per workspace beside the person's account (`src/http/memberCookies.ts`).
-  A call takes the one of the workspace it names; `sessionClaims` and `memberSessions`
-  (`src/http/auth.ts`) read them outside `authenticate`.
+  A call takes the one of the workspace it names, else of the page it comes from (`orgOfCall`);
+  `sessionClaims` and `memberSessions` (`src/http/auth.ts`) read them outside `authenticate`.
 - Code a member's input drives for long or into much memory (their programs, document parsers)
   runs in a worker: add it to `WORKERS` (`src/compute/workers.ts`) and to `tsdown.config.ts`, and
   call it with `runWorker` (`src/lib/runWorker.ts`) behind a `workerGate`. With `COMPUTE_URL` set it
