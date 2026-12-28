@@ -1,11 +1,19 @@
-import { type Db, emailDeliveries, emailRamps, withOrg, withSystem } from '@erxes/core-db';
-import { gte, inArray, sql } from 'drizzle-orm';
+import {
+  type Db,
+  emailDeliveries,
+  emailRamps,
+  emailSettings,
+  withOrg,
+  withSystem,
+} from '@erxes/core-db';
+import { and, eq, exists, getTableColumns, gte, inArray, sql } from 'drizzle-orm';
+import { config } from '~/config';
 import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { defineSchedule } from '~/modules/jobs/jobs';
 import { openOrg } from '~/modules/plans/standing';
 import { isActive, limitOf, RAMP_RULES, type RampRow, rampMode, rampOf } from './ramp';
-import { noticeHalted, noticeMissingEventsKey } from './rampNotices';
+import { missesEventsKey, noticeHalted, noticeMissingEventsKey } from './rampNotices';
 
 const log = logger.child({ component: 'email ramp' });
 
@@ -21,29 +29,29 @@ export const windowStart = (ramp: RampRow, now = new Date()) => {
   return ramp.resumedAt && ramp.resumedAt > start ? ramp.resumedAt : start;
 };
 
-/** Emails taken, bounced and complained about since `since`, from the delivery log. */
+const countOf = (...statuses: (typeof TAKEN)[number][]) =>
+  sql<number>`count(*) filter (where ${inArray(emailDeliveries.status, statuses)})`.mapWith(Number);
+
+/** Emails taken, bounced and complained about, of those a query reads from the delivery log. */
+const counts = {
+  sent: countOf(...TAKEN).as('sent'),
+  bounced: countOf('bounced').as('bounced'),
+  complained: countOf('complained').as('complained'),
+};
+
+const rateOf = ({ sent, bounced, complained }: Record<keyof typeof counts, number>) =>
+  sent ? (bounced + complained) / sent : 0;
+
+/** What the organisation sent since `since`, and how much of it came back. */
 export const windowStats = async (client: Db, since: Date) => {
   const [row] = await client
-    .select({
-      sent: sql<number>`count(*) filter (where ${inArray(emailDeliveries.status, [...TAKEN])})`.mapWith(
-        Number,
-      ),
-      bounced: sql<number>`count(*) filter (where ${emailDeliveries.status} = 'bounced')`.mapWith(
-        Number,
-      ),
-      complained:
-        sql<number>`count(*) filter (where ${emailDeliveries.status} = 'complained')`.mapWith(
-          Number,
-        ),
-    })
+    .select(counts)
     .from(emailDeliveries)
     .where(gte(emailDeliveries.createdAt, since));
 
-  const sent = row?.sent ?? 0;
-  const bounced = row?.bounced ?? 0;
-  const complained = row?.complained ?? 0;
+  const counted = row ?? { sent: 0, bounced: 0, complained: 0 };
 
-  return { since, sent, bounced, complained, rate: sent ? (bounced + complained) / sent : 0 };
+  return { since, ...counted, rate: rateOf(counted) };
 };
 
 type WindowStats = Awaited<ReturnType<typeof windowStats>>;
@@ -52,13 +60,17 @@ type WindowStats = Awaited<ReturnType<typeof windowStats>>;
 export const advanceSample = (tier: number) => Math.max(RAMP_RULES.minSample, limitOf(tier));
 
 /** The tier may move once a day: when it may next. */
-export const nextMoveAt = (ramp: RampRow) =>
+export const nextMoveAt = (ramp: Pick<RampRow, 'tierChangedAt'>) =>
   ramp.tierChangedAt ? new Date(ramp.tierChangedAt.getTime() + DAY) : null;
 
 type Judgement = { halt: string; percent: string; sent: number } | { tier: number } | null;
 
 /** What the window's rates say for the ramp: halt, a step down or up, or nothing. */
-const judge = (ramp: RampRow, stats: WindowStats, now = new Date()): Judgement => {
+const judge = (
+  ramp: Pick<RampRow, 'haltedAt' | 'tier' | 'tierChangedAt'>,
+  stats: Pick<WindowStats, 'sent' | 'rate'>,
+  now = new Date(),
+): Judgement => {
   if (ramp.haltedAt) return null;
 
   const judged = stats.sent >= RAMP_RULES.minSample;
@@ -116,13 +128,57 @@ export const evaluateRamp = async (client: Db) => {
   return verdict;
 };
 
-/** Every open organisation that sent email, each in its own scope; one that fails doesn't stop the rest. */
-const evaluateRamps = async () => {
-  const orgIds = await withSystem('email ramp', (tx) =>
-    tx.select({ orgId: emailRamps.orgId }).from(emailRamps).where(openOrg(emailRamps)),
-  );
+/**
+ * The open organisations whose ramp is to move, or whose admins are to hear that events are refused.
+ * One statement measures them all: with hundreds that ever sent an email, a look into each takes
+ * longer than the schedule has.
+ */
+const dueOrgs = async (tx: Db) => {
+  const start = new Date(Date.now() - RAMP_RULES.windowDays * DAY);
 
-  await inOrder(orgIds, async ({ orgId }) => {
+  const measured = tx
+    .select(counts)
+    .from(emailDeliveries)
+    .where(
+      and(
+        eq(emailDeliveries.orgId, emailRamps.orgId),
+        gte(
+          emailDeliveries.createdAt,
+          sql`greatest(${start.toISOString()}::timestamptz, ${emailRamps.resumedAt})`,
+        ),
+      ),
+    )
+    .as('measured');
+
+  const refused = tx
+    .select({ orgId: emailSettings.orgId })
+    .from(emailSettings)
+    .where(and(eq(emailSettings.orgId, emailRamps.orgId), missesEventsKey));
+
+  const ramps = await tx
+    .select({
+      ...getTableColumns(emailRamps),
+      sent: measured.sent,
+      bounced: measured.bounced,
+      complained: measured.complained,
+      isRefused: sql<boolean>`${exists(refused)}`,
+    })
+    .from(emailRamps)
+    .innerJoinLateral(measured, sql`true`)
+    .where(openOrg(emailRamps));
+
+  return ramps.filter(
+    (ramp) =>
+      judge(ramp, { sent: ramp.sent, rate: rateOf(ramp) }) !== null ||
+      (ramp.isRefused && !ramp.eventsNoticeAt && !config.email.managed),
+  );
+};
+
+/** Moves the ramps that are due, each in its organisation's scope; one that fails doesn't stop the rest. */
+const evaluateRamps = async () => {
+  const due = await withSystem('email ramp', dueOrgs);
+
+  await inOrder(due, async ({ orgId }) => {
     try {
       await withOrg(orgId, (tx) => evaluateRamp(tx));
     } catch (error) {

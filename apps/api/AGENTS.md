@@ -125,8 +125,9 @@ automation webhooks). Code that only one deployment needs is an extension (`src/
 - An organisation's core sleeps when nobody is there: two hours after a person's last call
   (`src/worker/awake.ts`), or about a minute after anything else woke it. It is paid for while awake,
   and a repeating timer or an open connection keeps it so: nothing there may hold one without work.
-  While it starts, the background core answers what is only read. A plugin's calls go to a public
-  core unless it is awake anyway (`awakeCore`, `src/worker/awakeCore.ts`).
+  While it starts, the background core answers what a person only reads. A plugin's calls go to a
+  public core unless it is awake anyway (`awakeCore`, `src/worker/awakeCore.ts`), and never to the
+  background core: Cloudflare allows 16 calls in a chain and would count its next jobs from there.
 - Several can share one process. State a module keeps goes in `perHost` (`@erxes/core-db`), one per
   core, never in a plain module variable; a constant or a cache of pure results may.
 - What only Workers have (the bucket, the compute runner) comes from `bindings()`

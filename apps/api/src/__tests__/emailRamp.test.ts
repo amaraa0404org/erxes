@@ -1,12 +1,24 @@
-import { emailRamps, emailSettings, newId, suppressions, withOrg } from '@erxes/core-db';
+import {
+  emailDeliveries,
+  emailRamps,
+  emailSettings,
+  newId,
+  suppressions,
+  withOrg,
+} from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
 import { loggedEmails } from '~/modules/email/email';
+import { rampSchedule } from '~/modules/email/rampEvaluation';
 import { saveSecret } from '~/modules/secrets/vault';
 import { adminDb, useTestDatabase } from './db';
 import { useEmailRamp } from './emailRamp.fixture';
 import { makeDue, settle } from './settle';
+
+/** The organisation's ramp as it is stored: asking the Limits page would measure it. */
+const rampIn = async (orgId: string) =>
+  (await adminDb().select().from(emailRamps).where(eq(emailRamps.orgId, orgId)))[0];
 
 /** The sending ramp: every email counts, the limit grows with a clean rate, a bad one halts. */
 describe('email sending ramp', { timeout: 240_000 }, () => {
@@ -115,6 +127,30 @@ describe('email sending ramp', { timeout: 240_000 }, () => {
     await logged(94, 'delivered');
     await logged(6, 'bounced');
     expect(await measured()).toMatchObject({ tier: 1, rate: 0.06, haltedAt: null });
+  });
+
+  it('moves on schedule in every organisation that is due, without a look into the others', async () => {
+    const globex = eq(emailRamps.orgId, t.ids.otherOrg);
+
+    await t.other().emails.limits();
+    await adminDb().update(emailRamps).set({ evaluatedAt: null }).where(globex);
+    await logged(500, 'delivered');
+    await logged(499, 'delivered', t.ids.otherOrg);
+    await rampSchedule.queues[0]?.run();
+
+    expect(await rampIn(t.ids.org)).toMatchObject({ tier: 1 });
+    // One email short of the next step.
+    expect(await rampIn(t.ids.otherOrg)).toMatchObject({ tier: 0, evaluatedAt: null });
+
+    await logged(1, 'delivered', t.ids.otherOrg);
+    await rampSchedule.queues[0]?.run();
+
+    expect(await rampIn(t.ids.otherOrg)).toMatchObject({ tier: 1 });
+    // It moved today already.
+    expect(await rampIn(t.ids.org)).toMatchObject({ tier: 1 });
+
+    await adminDb().delete(emailDeliveries).where(eq(emailDeliveries.orgId, t.ids.otherOrg));
+    await adminDb().delete(emailRamps).where(globex);
   });
 
   it('halts at 10%, tells admins once, and leaves other organisations alone', async () => {

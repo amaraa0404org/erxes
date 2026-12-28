@@ -15,6 +15,8 @@ export interface Running {
   newest: string;
   /** When cron last named it while its jobs ran. */
   heard: number;
+  /** Its cores that stay awake, as its background core last said. */
+  held: string[];
 }
 
 interface Store {
@@ -29,6 +31,8 @@ export interface Word {
   byCron: boolean;
   /** Whether its jobs run. */
   works: boolean;
+  /** Its cores that stay awake (`Relay.held`). */
+  held: string[];
 }
 
 /** `runs`; `next`: it does once its jobs run; `replaced`: another one does. */
@@ -36,15 +40,20 @@ export type Turn = 'runs' | 'next' | 'replaced';
 
 const KEY = 'running';
 
-/** Which deploy runs, the one before it, the newest that ever ran, and whether cron's one works. */
+/**
+ * Which deploy runs, the one before it, the newest that ever ran, whether cron's one works, and
+ * which of its cores stay awake.
+ */
 export const readDeploys = async (store: Store) => {
   const running = await store.get(KEY);
+  const isHeard = running !== undefined && Date.now() - running.heard < SILENT_MS;
 
   return {
     running: running?.deploy ?? null,
     before: running?.before ?? null,
     newest: running?.newest ?? null,
-    isHeard: running !== undefined && Date.now() - running.heard < SILENT_MS,
+    isHeard,
+    held: isHeard ? running.held : [],
   };
 };
 
@@ -62,11 +71,13 @@ const mayRun = ({ deploy, byCron }: Word, running: Running) => {
 
 /** A deploy's background core says so here every half minute, and hears whether its deploy runs. */
 export const announce = async (store: Store, word: Word): Promise<Turn> => {
-  const { deploy, byCron, works } = word;
+  const { deploy, byCron, works, held } = word;
   const running = await store.get(KEY);
 
   if (running?.deploy === deploy) {
-    if (byCron && works) await store.put(KEY, { ...running, heard: Date.now() });
+    const heard = byCron && works ? Date.now() : running.heard;
+
+    await store.put(KEY, { ...running, heard, held });
 
     return 'runs';
   }
@@ -80,6 +91,7 @@ export const announce = async (store: Store, word: Word): Promise<Turn> => {
     before: running?.deploy ?? null,
     newest: running && isNewer(running.newest, deploy) ? running.newest : deploy,
     heard: Date.now(),
+    held,
   });
 
   return 'runs';

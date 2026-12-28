@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { env, waitUntil } from 'cloudflare:workers';
 import { awakeUntil } from './awake';
-import { coreNamed, servingCore } from './cores';
+import { askDeploys, servingCore } from './cores';
 import { BACKGROUND, type Destination, orgOfCore, publicCore } from './route';
 
 /** How much sooner the call's own core is asked: when both are up, it answers. */
@@ -22,13 +22,18 @@ const held = { at: 0, roles: Promise.resolve<string[]>([]) };
 const isHeld = async (role: string) => {
   if (Date.now() - held.at > HELD_MS) {
     held.at = Date.now();
-    held.roles = coreNamed(BACKGROUND, env.VERSION.timestamp)
-      .heldCores()
-      .catch(() => []);
+    held.roles = askDeploys().then((deploys) => deploys?.held ?? []);
   }
 
   return (await held.roles).includes(role);
 };
+
+/**
+ * Whether a person waits for the answer: in a browser, or signed in from an app. Any other call may
+ * come from a plugin that does a job of the background core's.
+ */
+const isPerson = (request: Request, { role, isPlugin }: Destination) =>
+  awakeUntil(request) > 0 || (orgOfCore(role) !== null && !isPlugin);
 
 /** Whether its answer goes on for a while. */
 const isStream = (request: Request, path: string) =>
@@ -76,11 +81,16 @@ const firstUp = async (request: Request, role: string) => {
 
 /**
  * The core that answers a request. A workspace's core sleeps while nobody is there, and takes about
- * two seconds to start: meanwhile the background core, which never sleeps, answers what is only
- * read. Everything else waits for the workspace's own. A plugin's server doesn't wake it: a public
- * core answers that, unless the workspace's is awake anyway.
+ * two seconds to start: meanwhile the background core, which never sleeps, answers what a person
+ * only reads. Everything else waits for the workspace's own. A plugin's server doesn't wake it: a
+ * public core answers that, unless the workspace's is awake anyway.
+ *
+ * No plugin's call reaches the background core, for its answer or anything else. Cloudflare counts
+ * that core's next jobs from the newest call it got, and refuses the sixteenth in a chain
+ * (`Core.askToListen`): plugins at work on many jobs at once would have it refuse the next ones.
  */
-export const awakeCore = async (request: Request, { role, isPlugin }: Destination) => {
+export const awakeCore = async (request: Request, to: Destination) => {
+  const { role, isPlugin } = to;
   const deploy = env.VERSION.timestamp;
   const path = new URL(request.url).pathname;
 
@@ -90,7 +100,7 @@ export const awakeCore = async (request: Request, { role, isPlugin }: Destinatio
   const answers = isPlugin && !(await isHeld(role)) ? publicCore(role) : role;
   const isKnownUp = Date.now() - (upAt.get(answers) ?? 0) < UP_MS;
 
-  if (isKnownUp || (orgOfCore(answers) && !isRead(request, path)))
+  if (!isPerson(request, to) || isKnownUp || (orgOfCore(answers) && !isRead(request, path)))
     return servingCore(answers, deploy);
 
   return firstUp(request, answers);

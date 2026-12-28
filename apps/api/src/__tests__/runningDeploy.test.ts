@@ -23,9 +23,10 @@ const deployTo = (store: ReturnType<typeof storage>) => {
   return {
     deploy,
     /** Its own half-minute tick. */
-    ticks: (works = true) => announce(store, { deploy, byCron: false, works }),
+    ticks: (works = true, held: string[] = []) =>
+      announce(store, { deploy, byCron: false, works, held }),
     /** Cron calls it, as it calls only the one that is live. */
-    cron: (works = true) => announce(store, { deploy, byCron: true, works }),
+    cron: (works = true) => announce(store, { deploy, byCron: true, works, held: [] }),
   };
 };
 
@@ -164,5 +165,23 @@ describe('the running deploy', () => {
     later(60_000);
     await old.ticks();
     expect(await readDeploys(store)).toMatchObject({ running: old.deploy, isHeard: false });
+  });
+
+  it('says which of its cores stay awake, as long as it is heard', async () => {
+    const store = storage();
+    const old = deployTo(store);
+
+    await old.cron();
+    await old.ticks(true, ['org:acme']);
+    expect(await readDeploys(store)).toMatchObject({ held: ['org:acme'] });
+    later(60_000);
+
+    const newer = deployTo(store);
+
+    await newer.ticks(true, ['org:globex']);
+    await old.ticks(true, ['org:acme']);
+    expect(await readDeploys(store)).toMatchObject({ held: ['org:globex'] });
+    later(3 * 60_000);
+    expect(await readDeploys(store)).toMatchObject({ held: [] });
   });
 });
